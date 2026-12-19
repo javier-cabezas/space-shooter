@@ -23,7 +23,14 @@ BackgroundSim::BackgroundSim(std::uint64_t seed) : rng_(seed) {
 
 void BackgroundSim::update(float dt) {
     for (std::size_t i = 0; i < scroll_.size(); ++i) {
-        scroll_[i] = wrap(scroll_[i] + kScrollSpeed[i] * dt, kHeight);
+        scroll_[i] = wrap(scroll_[i] + kScrollSpeed[i] * dt, 2.0f * kHeight);  // 2x: mirrored layers
+    }
+
+    planet_pos_.y += kPlanetSpeed * dt;
+    if (planet_pos_.y > kHeight + kPlanetMargin) {
+        // The next planet rises in from the top on the other side.
+        planet_ = (planet_ + 1) % kPlanetCount;
+        planet_pos_ = {planet_pos_.x > kWidth * 0.5f ? kWidth * 0.28f : kWidth * 0.72f, -kPlanetMargin};
     }
 
     for (auto& c : comets_) {

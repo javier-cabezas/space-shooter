@@ -1,0 +1,61 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "assets/atlas_manifest.hpp"
+#include "assets/atlas_packer.hpp"
+
+using namespace shooter;
+
+TEST_CASE("atlas manifest round-trips") {
+    AtlasManifest m;
+    m.scale = 2;
+    m.regions = {{"player_lance", 0, 0, 108, 124}, {"fx_orb", 110, 0, 24, 24}};
+    const auto parsed = parse_atlas_manifest(format_atlas_manifest(m));
+    REQUIRE(parsed);
+    CHECK(parsed->scale == 2);
+    REQUIRE(parsed->regions.size() == 2);
+    const AtlasRegion* orb = parsed->find("fx_orb");
+    REQUIRE(orb != nullptr);
+    CHECK(orb->x == 110);
+    CHECK(orb->w == 24);
+    CHECK(parsed->find("missing") == nullptr);
+}
+
+TEST_CASE("atlas manifest rejects bad input") {
+    CHECK_FALSE(parse_atlas_manifest("player 0 0 1 1\n"));          // no scale line
+    CHECK_FALSE(parse_atlas_manifest("scale 2\nplayer 0 0 1\n"));   // missing field
+    CHECK_FALSE(parse_atlas_manifest("scale 2\nplayer 0 0 0 4\n")); // empty region
+    CHECK_FALSE(parse_atlas_manifest("scale 2\na 0 0 1 1\na 2 2 1 1\n"));  // duplicate
+}
+
+TEST_CASE("pack_atlas places every image without overlap") {
+    std::vector<RgbaImage> images;
+    for (int i = 0; i < 12; ++i) {
+        RgbaImage img;
+        img.name = "img" + std::to_string(i);
+        img.width = 20 + i * 7;
+        img.height = 30 + (i % 3) * 11;
+        img.pixels.assign(static_cast<std::size_t>(img.width * img.height * 4), static_cast<std::uint8_t>(i + 1));
+        images.push_back(std::move(img));
+    }
+    const auto packed = pack_atlas(images, 2);
+    REQUIRE(packed);
+    const auto& regions = packed->manifest.regions;
+    REQUIRE(regions.size() == images.size());
+    for (std::size_t i = 0; i < regions.size(); ++i) {
+        CHECK(regions[i].name == images[i].name);
+        CHECK(regions[i].w == images[i].width);
+        CHECK(regions[i].x + regions[i].w <= packed->image.width);
+        for (std::size_t j = i + 1; j < regions.size(); ++j) {
+            const auto& a = regions[i];
+            const auto& b = regions[j];
+            const bool overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+            CHECK_FALSE(overlap);
+        }
+        // First pixel of each region carries that image's fill value.
+        const auto& r = regions[i];
+        const auto idx = (static_cast<std::size_t>(r.y) * static_cast<std::size_t>(packed->image.width) +
+                          static_cast<std::size_t>(r.x)) * 4U;
+        CHECK(packed->image.pixels[idx] == static_cast<std::uint8_t>(i + 1));
+    }
+    CHECK_FALSE(pack_atlas({}, 1));
+}

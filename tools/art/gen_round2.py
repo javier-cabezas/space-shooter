@@ -17,6 +17,7 @@ import importlib.util
 import math
 import os
 import random
+import zlib
 import sys
 
 _here = os.path.dirname(os.path.abspath(__file__))
@@ -101,7 +102,7 @@ def real_sprite(svg, name, fx=None):
     fx = fx or common_defs(svg)
     sp = SPRITES[name]
     pal = sp["palette"]
-    rng = random.Random(hash(name) & 0xFFFF)
+    rng = random.Random(zlib.crc32(name.encode()) & 0xFFFF)  # stable across runs, unlike hash()
     out = []
     for kind, g, role in sp["parts"]:
         base = pal[role]
@@ -723,10 +724,10 @@ def scene_foreground(hull="player_lance", special="RAIL LANCE"):
     return svg.doc(W, H)
 
 
-def scene_backdrop_file():
+def scene_backdrop_file(with_planet=True):
     W, H = 480, 720
     svg = Svg()
-    space_backdrop(svg, W, H, random.Random(3))
+    space_backdrop(svg, W, H, random.Random(3), with_planet=with_planet)
     return svg.doc(W, H)
 
 

@@ -1,0 +1,24 @@
+scale 2
+asteroid_a 586 2 128 128
+asteroid_b 666 234 80 80
+boss 2 2 420 288
+dart 586 134 76 100
+drone 426 146 92 92
+fighter 718 130 104 100
+fx_flame 254 294 24 52
+fx_flame_blue 282 294 24 52
+fx_laser 1002 2 20 56
+fx_orb 310 294 44 44
+fx_orb_big 606 238 56 56
+player_aegis 830 2 124 120
+player_lance 718 2 108 124
+player_wisp 830 126 116 108
+pu_bomb 522 238 80 80
+pu_heal 750 238 80 80
+pu_life 834 238 80 80
+pu_missile 918 238 80 80
+pu_rapid 426 242 80 80
+pu_shield 2 294 80 80
+pu_speed 86 294 80 80
+pu_weapon 170 294 80 80
+tank 426 2 156 140

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.28)
+cmake_minimum_required(VERSION 3.30)
 
 project(space_shooter
     VERSION 0.1.0
@@ -22,11 +22,13 @@ include(Warnings)
 # ---------------------------------------------------------------- core library (no SDL)
 add_library(shooter_core STATIC
     src/assets/atlas_manifest.cpp
+    src/assets/atlas_packer.cpp
     src/game/background.cpp
     src/game/player.cpp
     src/game/world.cpp
 )
 target_include_directories(shooter_core PUBLIC src)
+target_link_libraries(shooter_core PUBLIC stb::stb)
 shooter_set_warnings(shooter_core)
 
 # ---------------------------------------------------------------- game executable
@@ -51,9 +53,8 @@ add_custom_command(TARGET space_shooter POST_BUILD
     VERBATIM)
 
 # ---------------------------------------------------------------- tools
-add_executable(atlas_baker tools/atlas_baker/main.cpp src/assets/atlas_packer.cpp)
-target_include_directories(atlas_baker PRIVATE src)
-target_link_libraries(atlas_baker PRIVATE stb::stb)
+add_executable(atlas_baker tools/atlas_baker/main.cpp)
+target_link_libraries(atlas_baker PRIVATE shooter_core)
 shooter_set_warnings(atlas_baker)
 
 find_program(RESVG_EXECUTABLE resvg)

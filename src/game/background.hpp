@@ -40,15 +40,19 @@ public:
 
     void update(float dt);
 
-    /// Scroll offsets (game units, wrapped to the layer height) per layer:
+    /// Scroll offsets (game units, wrapped to twice the screen height) per layer:
     /// 0 = backdrop, 1 = far stars, 2 = near stars.
     [[nodiscard]] float scroll(int layer) const { return scroll_[static_cast<std::size_t>(layer)]; }
     [[nodiscard]] const std::vector<Comet>& comets() const { return comets_; }
     [[nodiscard]] const std::vector<Supernova>& supernovae() const { return supernovae_; }
     [[nodiscard]] const std::vector<Asteroid>& asteroids() const { return asteroids_; }
-    /// Which planet backdrop the current stage shows (0..4).
+    /// Which planet the backdrop shows (0..kPlanetCount-1) and where its centre is.
+    static constexpr int kPlanetCount = 5;
+    static constexpr float kPlanetSpeed = 4.0f;    // units/s, slower than every star layer
+    static constexpr float kPlanetMargin = 200.0f;  // how far off screen it starts and ends
     [[nodiscard]] int planet() const { return planet_; }
-    void set_planet(int planet) { planet_ = planet; }
+    [[nodiscard]] Vec2 planet_position() const { return planet_pos_; }
+    void set_planet(int planet) { planet_ = planet % kPlanetCount; }
 
 private:
     void spawn_comet();
@@ -64,6 +68,7 @@ private:
     float nova_timer_ = 0.0f;
     float asteroid_timer_ = 0.0f;
     int planet_ = 0;
+    Vec2 planet_pos_{kWidth * 0.72f, kHeight * 0.35f};
 };
 
 }  // namespace shooter

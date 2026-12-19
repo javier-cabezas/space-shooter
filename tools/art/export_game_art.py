@@ -60,7 +60,7 @@ def main():
     write(SPRITES_DIR, "asteroid_b", r2.asteroid_file(9, 40))
 
     # standalone background layers
-    write(BG_DIR, "backdrop", r2.scene_backdrop_file())
+    write(BG_DIR, "backdrop", r2.scene_backdrop_file(with_planet=False))
     write(BG_DIR, "stars_far", r2.star_tile(101, 140, (0.3, 0.8), (0.35, 0.8)))
     write(BG_DIR, "stars_near", r2.star_tile(202, 45, (0.7, 1.5), (0.6, 1.0)))
     write(BG_DIR, "comet", r2.comet_file())

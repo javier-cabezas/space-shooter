@@ -1,0 +1,79 @@
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
+#include <charconv>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string_view>
+
+#include "platform/app.hpp"
+
+namespace {
+
+template <typename T>
+std::optional<T> parse_number(std::string_view text) {
+    T value{};
+    const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (ec != std::errc{} || ptr != text.data() + text.size()) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+std::filesystem::path find_assets() {
+    // Next to the executable (installed or build tree), else the source tree when run from the repo root.
+    if (const char* base = SDL_GetBasePath()) {
+        const std::filesystem::path p = std::filesystem::path(base) / "assets" / "baked";
+        if (std::filesystem::exists(p / "atlas.txt")) {
+            return p;
+        }
+    }
+    return std::filesystem::path("assets") / "baked";
+}
+
+void usage() {
+    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]");
+}
+
+}  // namespace
+
+int main(int argc, char* argv[]) {
+    shooter::AppOptions options;
+    options.asset_dir = find_assets();
+    const std::span<char*> args(argv, static_cast<std::size_t>(argc));
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        const std::string_view arg = args[i];
+        const bool has_value = i + 1 < args.size();
+        if (arg == "--fullscreen") {
+            options.fullscreen = true;
+        } else if (arg == "--hull" && has_value) {
+            const auto hull = shooter::parse_hull(args[++i]);
+            if (!hull) {
+                usage();
+                return 2;
+            }
+            options.hull = *hull;
+        } else if (arg == "--seed" && has_value) {
+            const auto seed = parse_number<std::uint64_t>(args[++i]);
+            if (!seed) {
+                usage();
+                return 2;
+            }
+            options.seed = *seed;
+        } else if (arg == "--screenshot" && has_value) {
+            options.screenshot = args[++i];
+        } else if (arg == "--frames" && has_value) {
+            const auto frames = parse_number<int>(args[++i]);
+            if (!frames || *frames < 0) {
+                usage();
+                return 2;
+            }
+            options.max_frames = *frames;
+        } else {
+            usage();
+            return 2;
+        }
+    }
+    return shooter::run_app(options);
+}

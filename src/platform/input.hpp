@@ -1,0 +1,26 @@
+#pragma once
+
+#include <SDL3/SDL.h>
+
+#include "game/player.hpp"
+
+namespace shooter {
+
+/// Collects keyboard and gamepad state into a PlayerInput each frame.
+class Input {
+public:
+    Input();
+    ~Input();
+    Input(const Input&) = delete;
+    Input& operator=(const Input&) = delete;
+
+    /// Feed every SDL event through here (hot-plugging gamepads).
+    void handle_event(const SDL_Event& event);
+
+    [[nodiscard]] PlayerInput sample() const;
+
+private:
+    SDL_Gamepad* gamepad_ = nullptr;
+};
+
+}  // namespace shooter
