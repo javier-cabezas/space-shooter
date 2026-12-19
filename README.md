@@ -18,8 +18,8 @@ The concept art is generated from shared vector geometry, so a change to a ship'
 outline updates all three styles:
 
 ```sh
-python3 tools/concept_art/gen_round1.py
-python3 tools/concept_art/gen_round2.py
+python3 tools/art/gen_round1.py
+python3 tools/art/gen_round2.py
 ```
 
 Requires only Python 3 (no packages). Output goes to `docs/design/round1/` and `docs/design/round2/`.

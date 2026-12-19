@@ -11,7 +11,7 @@ circles, lines) and then rendered in three candidate art directions:
 Output: standalone SVG files under docs/design/round1/<style>/ plus one
 in-game scene mock-up per style. Pure Python 3, no dependencies.
 
-    python3 tools/concept_art/gen_round1.py [out_dir]
+    python3 tools/art/gen_round1.py [out_dir]
 """
 
 import colorsys
