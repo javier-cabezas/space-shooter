@@ -37,14 +37,19 @@ Rounds repeat until the art lock:
 - [ ] Palette, outline weight, light direction and sprite sizes in `docs/art/STYLE.md`
 - [ ] SVG sources for the locked cast under `assets/src/`
 
+Round 2 (current): the painted direction, pushed towards realism, with three selectable hulls
+that each have a special weapon (see [design/SHIPS.md](design/SHIPS.md)), a ship-select screen,
+detailed planets and an animated background (parallax stars, comets, supernovae, asteroids).
+
 Pipeline: SVG sources in the repo, rasterised into a texture atlas at build time by a small
-C++ tool (lunasvg).
+C++ tool using resvg (it renders the SVG filters the realistic look relies on). Planets and
+nebulae are baked once to large textures; animated background elements are separate sprites.
 
 ## Phases 1 to 6
 
 1. **Foundation:** CMake presets, SDL3, CI matrix, fixed-timestep loop, SVG-to-atlas tool, empty window on both OSes.
-2. **Core gameplay:** movement, firing, four enemy types, collisions, explosions, score.
-3. **Power-ups:** thrust (3 levels), weapon spread (5 levels), repair, shield, rapid fire, homing missiles, smart bombs, 1UP.
+2. **Core gameplay:** movement, firing, four enemy types, collisions, explosions, score, parallax background with comets, supernovae and asteroids.
+3. **Hulls and power-ups:** ship-select screen, three hulls with special weapons and a charge meter, thrust (3 levels), weapon spread (5 levels), repair, shield, rapid fire, homing missiles, smart bombs, 1UP.
 4. **Waves and bosses:** data-driven waves, difficulty curve, boss every fifth wave with three attack phases.
 5. **Audio and UI:** synthesised effects and music, menus, high scores, gamepad support.
 6. **Polish and release:** balancing, performance, packaging, tagged v1.0.
