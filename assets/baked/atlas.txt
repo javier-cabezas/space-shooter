@@ -7,8 +7,9 @@ drone 426 146 92 92
 fighter 718 130 104 100
 fx_flame 254 294 24 52
 fx_flame_blue 282 294 24 52
+fx_glow 310 294 48 48
 fx_laser 1002 2 20 56
-fx_orb 310 294 44 44
+fx_orb 362 294 44 44
 fx_orb_big 606 238 56 56
 player_aegis 830 2 124 120
 player_lance 718 2 108 124

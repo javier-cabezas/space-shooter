@@ -45,7 +45,7 @@ void BackgroundSim::update(float dt) {
     }
     std::erase_if(comets_, [](const Comet& c) { return off_screen(c.pos); });
     std::erase_if(supernovae_, [](const Supernova& n) { return n.age >= n.lifetime; });
-    std::erase_if(asteroids_, [](const Asteroid& a) { return off_screen(a.pos); });
+    std::erase_if(asteroids_, [](const Asteroid& a) { return a.hp <= 0.0f || off_screen(a.pos); });
 
     if ((comet_timer_ -= dt) <= 0.0f) {
         spawn_comet();
@@ -59,6 +59,10 @@ void BackgroundSim::update(float dt) {
         spawn_asteroid();
         asteroid_timer_ = rng_.range(2.5f, 6.0f);
     }
+}
+
+void BackgroundSim::remove_destroyed_asteroids() {
+    std::erase_if(asteroids_, [](const Asteroid& a) { return a.hp <= 0.0f; });
 }
 
 void BackgroundSim::spawn_comet() {
@@ -85,6 +89,7 @@ void BackgroundSim::spawn_asteroid() {
     a.spin = rng_.range(-1.2f, 1.2f);
     a.scale = rng_.range(0.5f, 1.1f);
     a.variant = rng_.unit() < 0.5f ? 0 : 1;
+    a.hp = (a.variant == 0 ? 8.0f : 4.0f) * a.scale;
     asteroids_.push_back(a);
 }
 

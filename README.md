@@ -3,9 +3,11 @@
 An original vertical space shoot 'em up written in C++26 for Windows and Linux.
 All artwork, music and sound are made for this project.
 
-**Status: Phase 1, foundation.** The art is locked ([style guide](docs/art/STYLE.md)). The
-current build opens a window and lets you fly any of the three hulls over the animated
-background. Enemies, weapons and power-ups come in later phases.
+**Status: Phase 2, core gameplay.** The art is locked ([style guide](docs/art/STYLE.md)).
+Fly one of the three hulls, each with its own primary weapon, against four enemy types:
+weaving drones, diving darts, strafing fighters and armoured tanks. Asteroids can be shot
+down for points. You have three lives, and a score. Ship select, specials and power-ups
+come in Phase 3.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in
@@ -74,8 +76,8 @@ ctest --preset windows-msvc-release
 space-shooter [--hull lance|aegis|wisp] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
 ```
 
-`--frames` quits after N frames with a fixed frame time, and `--screenshot` saves the last
-frame. CI uses both for a headless smoke run.
+`--demo` lets an autopilot fly. `--frames` quits after N frames with a fixed frame time, and
+`--screenshot` saves the last frame. CI combines all three for a headless smoke run.
 
 ### Packaging
 

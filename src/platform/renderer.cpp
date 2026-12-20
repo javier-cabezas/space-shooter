@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <numbers>
 #include <utility>
+#include <vector>
 
 #include "core/utf8_path.hpp"
 
@@ -71,6 +73,8 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
         }
     }
     SDL_SetTextureBlendMode(r.supernova_.get(), SDL_BLENDMODE_ADD);
+    SDL_SetRenderDrawBlendMode(sdl, SDL_BLENDMODE_BLEND);  // HUD rects use alpha
+    r.build_font();
     return r;
 }
 
@@ -131,6 +135,9 @@ void Renderer::draw_background(const BackgroundSim& bg, float time_seconds) {
         SDL_RenderTextureRotated(sdl_, comet_.get(), nullptr, &dst, angle, nullptr, SDL_FLIP_NONE);
     }
     for (const auto& a : bg.asteroids()) {
+        if (a.hp <= 0.0f) {
+            continue;  // shot down this tick; its explosion is drawn instead
+        }
         draw_sprite(a.variant == 0 ? "asteroid_a" : "asteroid_b", a.pos, a.scale,
                     a.angle * 180.0f / std::numbers::pi_v<float>);
     }
@@ -154,19 +161,189 @@ void Renderer::draw_sprite(std::string_view name, Vec2 centre, float scale, floa
     SDL_SetTextureBlendMode(atlas_.get(), SDL_BLENDMODE_BLEND);
 }
 
+namespace {
+
+// Original 5x7 bitmap glyphs for the HUD: each row is 5 bits, MSB on the left.
+struct Glyph {
+    char c;
+    std::array<std::uint8_t, 7> rows;
+};
+constexpr std::array<Glyph, 20> kGlyphs{{
+    {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}}, {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
+    {'2', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}}, {'3', {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}},
+    {'4', {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}}, {'5', {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}},
+    {'6', {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}}, {'7', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
+    {'8', {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}}, {'9', {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}},
+    {'A', {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}}, {'C', {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E}},
+    {'E', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}}, {'G', {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}},
+    {'M', {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}}, {'O', {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'R', {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11}}, {'S', {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}},
+    {'V', {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04}}, {' ', {0, 0, 0, 0, 0, 0, 0}},
+}};
+
+const Glyph* find_glyph(char c) {
+    for (const auto& g : kGlyphs) {
+        if (g.c == c) {
+            return &g;
+        }
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+void Renderer::build_font() {
+    // One 5x7 cell per glyph, side by side, white on transparent; scaled with
+    // nearest-neighbour sampling so the pixel look stays crisp at any window size.
+    constexpr int kCellW = 6;
+    constexpr int kCellH = 7;
+    const int width = kCellW * static_cast<int>(kGlyphs.size());
+    std::vector<std::uint32_t> pixels(static_cast<std::size_t>(width * kCellH), 0U);
+    for (std::size_t gi = 0; gi < kGlyphs.size(); ++gi) {
+        for (int row = 0; row < kCellH; ++row) {
+            for (int col = 0; col < 5; ++col) {
+                if ((kGlyphs[gi].rows[static_cast<std::size_t>(row)] >> (4 - col) & 1U) != 0) {
+                    const auto x = static_cast<int>(gi) * kCellW + col;
+                    pixels[static_cast<std::size_t>(row * width + x)] = 0xFFFFFFFFU;
+                }
+            }
+        }
+    }
+    font_.reset(SDL_CreateTexture(sdl_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, kCellH));
+    if (!font_) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "HUD font texture failed: %s", SDL_GetError());
+    } else if (!SDL_UpdateTexture(font_.get(), nullptr, pixels.data(), width * 4)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "HUD font upload failed: %s", SDL_GetError());
+        font_.reset();
+    } else {
+        SDL_SetTextureBlendMode(font_.get(), SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(font_.get(), SDL_SCALEMODE_NEAREST);
+    }
+}
+
+void Renderer::draw_text(std::string_view text, Vec2 top_left, float pixel, SDL_Color color) {
+    if (!font_) {
+        return;
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        // Soft shadow first so the text reads over bright planets.
+        const float shift = pass == 0 ? pixel * 0.6f : 0.0f;
+        if (pass == 0) {
+            SDL_SetTextureColorMod(font_.get(), 0, 0, 0);
+            SDL_SetTextureAlphaMod(font_.get(), 160);
+        } else {
+            SDL_SetTextureColorMod(font_.get(), color.r, color.g, color.b);
+            SDL_SetTextureAlphaMod(font_.get(), color.a);
+        }
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            const Glyph* g = find_glyph(text[i]);
+            if (g == nullptr) {
+                continue;
+            }
+            const auto index = static_cast<float>(g - kGlyphs.data());
+            const SDL_FRect src{index * 6.0f, 0.0f, 5.0f, 7.0f};
+            const SDL_FRect dst{top_left.x + static_cast<float>(i) * 6.0f * pixel + shift, top_left.y + shift,
+                                5.0f * pixel, 7.0f * pixel};
+            SDL_RenderTexture(sdl_, font_.get(), &src, &dst);
+        }
+    }
+}
+
+void Renderer::draw_hud(const World& world) {
+    const Player& p = world.player();
+    // Score, top left.
+    draw_text(std::format("{:07}", world.score()), {12.0f, 12.0f}, 3.0f, {235, 225, 205, 255});
+    // Hull points as pips, top right.
+    const float pip_w = 10.0f;
+    for (int i = 0; i < p.max_hp(); ++i) {
+        const SDL_FRect r{World::kWidth - 14.0f - static_cast<float>(p.max_hp() - i) * (pip_w + 3.0f), 14.0f, pip_w,
+                          8.0f};
+        if (i < p.hp()) {
+            SDL_SetRenderDrawColor(sdl_, 120, 220, 150, 230);
+        } else {
+            SDL_SetRenderDrawColor(sdl_, 60, 60, 70, 180);
+        }
+        SDL_RenderFillRect(sdl_, &r);
+    }
+    // Lives: small hull icons under the pips.
+    for (int i = 0; i < world.lives(); ++i) {
+        draw_sprite(p.spec().sprite, {World::kWidth - 22.0f - static_cast<float>(i) * 24.0f, 40.0f}, 0.32f);
+    }
+    if (world.game_over()) {
+        const float pixel = 6.0f;
+        const std::string_view text = "GAME OVER";
+        const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel;  // no gap after the last cell
+        draw_text(text, {(World::kWidth - w) * 0.5f, World::kHeight * 0.42f}, pixel, {255, 214, 160, 255});
+    }
+}
+
 void Renderer::draw(const World& world, float time_seconds) {
     SDL_SetRenderDrawColor(sdl_, 2, 3, 8, 255);
     SDL_RenderClear(sdl_);
     draw_background(world.background(), time_seconds);
 
+    for (const auto& e : world.enemies()) {
+        draw_sprite(e.spec().sprite, e.pos);
+        if (e.hit_flash > 0.0f) {
+            draw_sprite(e.spec().sprite, e.pos, 1.0f, 0.0f, 0.6f, SDL_BLENDMODE_ADD);
+        }
+    }
+
     const Player& p = world.player();
-    // Engine flame flickers and grows when thrusting forward.
-    const float thrust = std::clamp(-p.velocity().y / p.max_speed(), 0.0f, 1.0f);
-    const float flicker = 0.9f + 0.1f * std::sin(time_seconds * 40.0f);
-    const std::string_view flame = p.hull() == Hull::Wisp ? "fx_flame_blue" : "fx_flame";
-    draw_sprite(flame, p.position() + Vec2{0.0f, 26.0f}, (0.7f + 0.5f * thrust) * flicker, 0.0f, 0.9f,
-                SDL_BLENDMODE_ADD);
-    draw_sprite(p.spec().sprite, p.position(), 1.0f, p.bank() * 8.0f);
+    // Blink while invulnerable (8 Hz).
+    const bool visible = p.alive() && !world.game_over() &&
+                         (!p.invulnerable() || std::fmod(p.invulnerable_time() * 8.0f, 1.0f) < 0.6f);
+    if (visible) {
+        // Engine flame flickers and grows when thrusting forward.
+        const float thrust = std::clamp(-p.velocity().y / p.max_speed(), 0.0f, 1.0f);
+        const float flicker = 0.9f + 0.1f * std::sin(time_seconds * 40.0f);
+        const std::string_view flame = p.hull() == Hull::Wisp ? "fx_flame_blue" : "fx_flame";
+        draw_sprite(flame, p.position() + Vec2{0.0f, 26.0f}, (0.7f + 0.5f * thrust) * flicker, 0.0f, 0.9f,
+                    SDL_BLENDMODE_ADD);
+        draw_sprite(p.spec().sprite, p.position(), 1.0f, p.bank() * 8.0f);
+    }
+
+    for (const auto& b : world.bullets()) {
+        switch (b.kind) {
+            case BulletKind::Laser: {
+                const float angle = std::atan2(b.vel.x, -b.vel.y) * 180.0f / std::numbers::pi_v<float>;
+                draw_sprite("fx_laser", b.pos, 0.8f, angle, 1.0f, SDL_BLENDMODE_ADD);
+                break;
+            }
+            case BulletKind::Flak:
+                draw_tinted("fx_glow", b.pos, 0.55f, {1.0f, 0.78f, 0.3f});
+                break;
+            case BulletKind::Bolt:
+                draw_tinted("fx_glow", b.pos, 0.5f, {0.75f, 0.55f, 1.0f});
+                break;
+            case BulletKind::EnemyOrb:
+                draw_sprite("fx_orb", b.pos, 0.5f, 0.0f, 1.0f, SDL_BLENDMODE_ADD);
+                break;
+            case BulletKind::EnemyOrbBig:
+                draw_sprite("fx_orb_big", b.pos, 0.55f, 0.0f, 1.0f, SDL_BLENDMODE_ADD);
+                break;
+        }
+    }
+
+    for (const auto& x : world.explosions()) {
+        const float t = x.progress();
+        const float scale = x.size / 24.0f * (0.3f + 0.7f * std::sqrt(t));  // fx_glow is 24 units across
+        const float fade = 1.0f - t;
+        draw_tinted("fx_glow", x.pos, scale, {1.0f, 0.45f + 0.4f * fade, 0.15f * fade}, fade);
+        draw_tinted("fx_glow", x.pos, scale * 0.45f, {1.0f, 0.95f, 0.8f}, fade * fade);
+    }
+    for (const auto& s : world.sparks()) {
+        const float fade = 1.0f - s.age / s.lifetime;
+        draw_tinted("fx_glow", s.pos, 0.2f, {1.0f, 0.7f, 0.3f}, fade);
+    }
+
+    draw_hud(world);
+}
+
+void Renderer::draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha) {
+    SDL_SetTextureColorModFloat(atlas_.get(), tint.r, tint.g, tint.b);
+    draw_sprite(name, centre, scale, 0.0f, alpha, SDL_BLENDMODE_ADD);
+    SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
 }
 
 }  // namespace shooter

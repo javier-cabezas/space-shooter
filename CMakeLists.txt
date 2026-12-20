@@ -32,6 +32,7 @@ add_library(shooter_core STATIC
     src/game/background.cpp
     src/game/player.cpp
     src/game/world.cpp
+    src/game/demo_pilot.cpp
 )
 target_include_directories(shooter_core PUBLIC src)
 target_link_libraries(shooter_core PUBLIC stb::stb)
@@ -87,7 +88,7 @@ if(SPACE_SHOOTER_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
     add_test(NAME smoke_run
-             COMMAND space_shooter --frames 240 --seed 7)
+             COMMAND space_shooter --demo --frames 600 --seed 7)
     set_tests_properties(smoke_run PROPERTIES
         ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
 endif()

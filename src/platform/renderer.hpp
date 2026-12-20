@@ -29,10 +29,19 @@ private:
     void draw_sprite(std::string_view name, Vec2 centre, float scale = 1.0f, float angle_deg = 0.0f,
                      float alpha = 1.0f, SDL_BlendMode blend = SDL_BLENDMODE_BLEND);
     void draw_layer(SDL_Texture* tex, float scroll, float alpha = 1.0f, bool mirror = false);
+    struct Tint3 {
+        float r, g, b;
+    };
+    /// Additive, colour-modulated sprite (shots, explosions, sparks).
+    void draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha = 1.0f);
+    void draw_text(std::string_view text, Vec2 top_left, float pixel, SDL_Color color);
+    void draw_hud(const World& world);
+    void build_font();
 
     SDL_Renderer* sdl_ = nullptr;
     AtlasManifest manifest_;
     TexturePtr atlas_;
+    TexturePtr font_;
     TexturePtr backdrop_;
     TexturePtr stars_far_;
     TexturePtr stars_near_;

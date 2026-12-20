@@ -1,0 +1,52 @@
+#include "game/demo_pilot.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace shooter {
+
+PlayerInput demo_input(const World& world) {
+    PlayerInput in;
+    in.fire = true;
+    const Player& p = world.player();
+    if (!p.alive()) {
+        return in;
+    }
+    const Vec2 pos = p.position();
+
+    // Dodge: push away from enemy shots that are close and coming our way.
+    Vec2 dodge;
+    for (const auto& b : world.bullets()) {
+        if (b.from_player()) {
+            continue;
+        }
+        const Vec2 d = pos - b.pos;
+        const float dist = d.length();
+        const bool approaching = d.x * b.vel.x + d.y * b.vel.y > 0.0f;  // ignore shots already past us
+        if (dist < 70.0f && approaching) {
+            dodge += Vec2{d.x >= 0.0f ? 1.0f : -1.0f, 0.3f} * (1.0f - dist / 70.0f);
+        }
+    }
+    if (dodge.length() > 0.05f) {
+        in.move = dodge.clamped(1.0f);
+        return in;
+    }
+
+    // Otherwise line up under the closest enemy and hold a cruising height.
+    const Enemy* target = nullptr;
+    float best = 1e9f;
+    for (const auto& e : world.enemies()) {
+        const float d = std::abs(e.pos.x - pos.x) + std::abs(e.pos.y - pos.y) * 0.3f;
+        if (e.pos.y > 0.0f && e.pos.y < pos.y - 40.0f && d < best) {
+            best = d;
+            target = &e;
+        }
+    }
+    const float want_x = target != nullptr ? target->pos.x : World::kWidth * 0.5f;
+    const float want_y = World::kHeight - 140.0f;
+    in.move.x = std::clamp((want_x - pos.x) / 40.0f, -1.0f, 1.0f);
+    in.move.y = std::clamp((want_y - pos.y) / 60.0f, -1.0f, 1.0f);
+    return in;
+}
+
+}  // namespace shooter
