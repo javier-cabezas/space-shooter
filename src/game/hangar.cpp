@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 
 #include "game/key_value.hpp"
@@ -21,12 +23,19 @@ std::string lower(std::string_view s) {
     return out;
 }
 
-/// The whole of `text` as a number, or nothing.
-template <typename T>
-std::optional<T> read_number(std::string_view text) {
-    T value{};
+/// The whole of `text` as a number, or nothing. A number too large for 64 bits reads as the
+/// largest one of its sign, so it clamps like any other out-of-range value.
+std::optional<std::int64_t> read_number(std::string_view text) {
+    std::int64_t value{};
     const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (ec != std::errc{} || end != text.data() + text.size()) {
+    if (end != text.data() + text.size()) {
+        return std::nullopt;
+    }
+    if (ec == std::errc::result_out_of_range) {
+        return text.starts_with('-') ? std::numeric_limits<std::int64_t>::min()
+                                     : std::numeric_limits<std::int64_t>::max();
+    }
+    if (ec != std::errc{}) {
         return std::nullopt;
     }
     return value;
@@ -46,16 +55,10 @@ std::string_view stat_name(Stat s) {
     return "";
 }
 
-std::string paint_sprite(Hull h, int paint) {
-    const std::string_view base = hull_spec(h).sprite;
-    if (paint <= 0 || paint >= static_cast<int>(kPaints.size())) {
-        return std::string(base);
-    }
-    return std::format("{}_p{}", base, paint);
-}
-
-std::string_view trail_sprite(int trail) {
-    return kTrailSprites[static_cast<std::size_t>(std::clamp(trail, 0, static_cast<int>(kTrailSprites.size()) - 1))];
+void add_salvage(Profile& profile, std::int64_t delta) {
+    // Both terms are within [-kMaxSalvage, kMaxSalvage] once delta is clamped, so the sum can't overflow.
+    delta = std::clamp(delta, -kMaxSalvage, kMaxSalvage);
+    profile.salvage = std::clamp(profile.salvage + delta, std::int64_t{0}, kMaxSalvage);
 }
 
 bool buy_upgrade(Profile& profile, Hull hull, Stat stat) {
@@ -67,7 +70,7 @@ bool buy_upgrade(Profile& profile, Hull hull, Stat stat) {
     if (profile.salvage < cost) {
         return false;
     }
-    profile.salvage -= cost;
+    add_salvage(profile, -cost);
     ++level;
     return true;
 }
@@ -78,7 +81,7 @@ bool refund_upgrade(Profile& profile, Hull hull, Stat stat) {
         return false;
     }
     --level;
-    profile.salvage += upgrade_cost(level);
+    add_salvage(profile, upgrade_cost(level));
     return true;
 }
 
@@ -96,8 +99,8 @@ Profile parse_profile(std::string_view text) {
     Profile p;
     for_each_key_value(text, [&](std::string_view key, std::string_view value) {
         if (key == "salvage") {
-            if (const auto v = read_number<std::int64_t>(value)) {
-                p.salvage = std::max<std::int64_t>(*v, 0);
+            if (const auto v = read_number(value)) {
+                p.salvage = std::clamp(*v, std::int64_t{0}, kMaxSalvage);
             }
             return;
         }
@@ -107,20 +110,22 @@ Profile parse_profile(std::string_view text) {
             return;  // "version" and anything unknown
         }
         const auto hull = parse_hull(key.substr(0, dot));
-        const auto n = read_number<int>(value);
-        if (!hull || !n) {
+        const auto number = read_number(value);
+        if (!hull || !number) {
             return;
         }
+        // Every field is a small count: clamp in 64 bits so a huge value clamps like a small one.
+        const auto clamped = [&](int hi) { return static_cast<int>(std::clamp<std::int64_t>(*number, 0, hi)); };
         Outfit& o = p.outfit(*hull);
         const std::string_view field = key.substr(dot + 1);
         if (field == "paint") {
-            o.paint = std::clamp(*n, 0, static_cast<int>(kPaints.size()) - 1);
+            o.paint = clamped(static_cast<int>(kPaints.size()) - 1);
         } else if (field == "trail") {
-            o.trail = std::clamp(*n, 0, static_cast<int>(kTrails.size()) - 1);
+            o.trail = clamped(static_cast<int>(kTrails.size()) - 1);
         } else {
             for (const Stat s : kStats) {
                 if (field == lower(stat_name(s))) {
-                    o.upgrades.level(s) = std::clamp(*n, 0, max_level(*hull, s));
+                    o.upgrades.level(s) = clamped(max_level(*hull, s));
                 }
             }
         }

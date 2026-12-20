@@ -130,7 +130,7 @@ private:
     BackgroundSim menu_background_;
     PlayerInput prev_;
     float screen_time_ = 0.0f;
-    float repeat_x_ = 0.0f;  // ship select
+    float repeat_x_ = 0.0f;  // ship select and the hangar
     float repeat_y_ = 0.0f;  // menu lines
     int cursor_ = 0;
     std::uint64_t runs_ = 0;

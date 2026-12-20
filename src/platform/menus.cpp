@@ -521,8 +521,7 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
             case Row::Engine: {
                 const bool paint = row == Row::Paint;
                 draw_text(paint ? "PAINT" : "ENGINE", {kLabelX, y}, 2.5f, label_color);
-                const std::string_view value = paint ? kPaints[static_cast<std::size_t>(outfit.paint)]
-                                                     : kTrails[static_cast<std::size_t>(outfit.trail)];
+                const std::string_view value = paint ? paint_name(outfit.paint) : trail_name(outfit.trail);
                 const std::string shown = std::format("< {} >", value);
                 draw_text(shown, {kValueX, y}, 2.5f, on ? kHighlight : kText);
                 break;

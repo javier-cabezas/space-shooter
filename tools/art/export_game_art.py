@@ -95,12 +95,17 @@ def main():
             write(SPRITES_DIR, name, sprite_svg(name))
     # Hangar paint schemes: each player hull repainted, same parts and details
     # (player_<hull>_p1 .. _p3; paint 0 is the factory finish above).
+    # Clear the old ones first so a removed scheme leaves no stale sprite for bake.py's glob.
+    for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "player_*_p*.svg")):
+        os.remove(old)
     for name in ("player_lance", "player_aegis", "player_wisp"):
         factory = dict(r2.SPRITES[name]["palette"])
-        for i, scheme in enumerate(PAINTS, start=1):
-            r2.SPRITES[name]["palette"].update(scheme)
-            write(SPRITES_DIR, "%s_p%d" % (name, i), sprite_svg(name))
-            r2.SPRITES[name]["palette"] = dict(factory)
+        try:
+            for i, scheme in enumerate(PAINTS, start=1):
+                r2.SPRITES[name]["palette"] = dict(factory, **scheme)
+                write(SPRITES_DIR, "%s_p%d" % (name, i), sprite_svg(name))
+        finally:
+            r2.SPRITES[name]["palette"] = factory
     # Power-ups (style C, gyro core): FRAMES animation frames per kind, plus a static HUD icon.
     # Clear the old ones first so a change to FRAMES leaves no stale frames for bake.py's glob.
     for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "pu_*.svg")):

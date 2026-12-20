@@ -6,8 +6,8 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
-#include <string>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -16,6 +16,7 @@
 #include "core/window_fit.hpp"
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
+#include "game/hangar.hpp"
 #include "game/settings.hpp"
 #include "game/world.hpp"
 #include "platform/input.hpp"
@@ -92,48 +93,82 @@ bool save_screenshot(SDL_Renderer* renderer, const std::filesystem::path& path) 
     return true;
 }
 
-/// `name` in the per-user folder SDL picks for this game (created on first use).
-std::string pref_path(std::string_view name) {
+/// The per-user folder SDL picks for this game (created on first use), or "" if there is none.
+std::string pref_dir() {
     char* dir = SDL_GetPrefPath("SpaceShooter", "space-shooter");
     if (dir == nullptr) {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "no settings folder, settings and the hangar won't be kept: %s",
                     SDL_GetError());
         return {};
     }
-    std::string path = std::string(dir) + std::string(name);
+    std::string path(dir);
     SDL_free(dir);
     return path;
 }
 
-/// The file's text, or nothing (first run, or unreadable).
-std::optional<std::string> load_text(const std::string& path) {
-    std::size_t size = 0;
-    void* data = path.empty() ? nullptr : SDL_LoadFile(path.c_str(), &size);
-    if (data == nullptr) {
-        return std::nullopt;
+/// A file's text, or why there is none.
+struct Loaded {
+    std::optional<std::string> text;
+    bool unreadable = false;  // the file is there but could not be read
+};
+
+Loaded load_text(const std::string& path) {
+    if (path.empty()) {
+        return {};
     }
-    std::string text(static_cast<const char*>(data), size);
-    SDL_free(data);
-    return text;
+    std::size_t size = 0;
+    void* data = SDL_LoadFile(path.c_str(), &size);
+    if (data != nullptr) {
+        std::string text(static_cast<const char*>(data), size);
+        SDL_free(data);
+        return {std::move(text), false};
+    }
+    // Missing is a first run. Anything else (a lock held by a sync client or a virus scanner, a
+    // permissions or disk error) must not be mistaken for one.
+    if (SDL_GetPathInfo(path.c_str(), nullptr)) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot read %s: %s", path.c_str(), SDL_GetError());
+        return {std::nullopt, true};
+    }
+    return {};
 }
 
-void save_text(const std::string& path, const std::string& text) {
+/// Writes `text` to a temporary file beside `path` and then renames it over `path`, so a crash
+/// or a full disk part-way through leaves the previous file whole. False if it failed.
+bool save_text(const std::string& path, const std::string& text) {
     if (path.empty()) {
-        return;  // already reported by pref_path()
+        return false;  // already reported by pref_dir()
     }
-    if (!SDL_SaveFile(path.c_str(), text.data(), text.size())) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot save %s: %s", path.c_str(), SDL_GetError());
+    const std::string temp = path + ".tmp";
+    if (SDL_SaveFile(temp.c_str(), text.data(), text.size()) && SDL_RenamePath(temp.c_str(), path.c_str())) {
+        return true;
     }
+    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot save %s: %s", path.c_str(), SDL_GetError());
+    SDL_RemovePath(temp.c_str());
+    return false;
 }
 
 Settings load_settings(const std::string& path) {
-    const auto text = load_text(path);
-    return text ? parse_settings(*text) : Settings{};
+    const auto loaded = load_text(path);
+    return loaded.text ? parse_settings(*loaded.text) : Settings{};
 }
 
-Profile load_profile(const std::string& path) {
-    const auto text = load_text(path);
-    return text ? parse_profile(*text) : Profile{};
+/// The hangar, and whether it may be written back. If hangar.cfg is there but can't be read,
+/// this session plays with a fresh hangar and never saves it, so the real one is left alone.
+struct LoadedProfile {
+    Profile profile;
+    bool can_save = false;
+};
+
+LoadedProfile load_profile(const std::string& path) {
+    if (path.empty()) {
+        return {};
+    }
+    const auto loaded = load_text(path);
+    if (loaded.unreadable) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "hangar changes won't be saved this session");
+        return {};
+    }
+    return {loaded.text ? parse_profile(*loaded.text) : Profile{}, true};
 }
 
 /// The window's first size: the field scaled to fill most of the main display's usable area,
@@ -161,8 +196,9 @@ int run_app(const AppOptions& options) {
     // Smoke and demo runs never read or write the player's settings or hangar.
     const bool headless = options.max_frames.has_value();
     const bool keep_settings = !headless && !options.demo;
-    const std::string prefs = keep_settings ? pref_path("settings.cfg") : std::string{};
-    const std::string hangar_file = keep_settings ? pref_path("hangar.cfg") : std::string{};
+    const std::string dir = keep_settings ? pref_dir() : std::string{};
+    const std::string prefs = dir.empty() ? std::string{} : dir + "settings.cfg";
+    const std::string hangar_file = dir.empty() ? std::string{} : dir + "hangar.cfg";
     // What the file holds. --fullscreen applies to this session only and is never written back
     // unless the player changes fullscreen themselves.
     Settings saved = keep_settings ? load_settings(prefs) : Settings{};
@@ -209,16 +245,22 @@ int run_app(const AppOptions& options) {
     game_options.auto_restart = options.demo;
     game_options.start_wave = options.start_wave;
     game_options.settings = settings;
-    game_options.profile = keep_settings ? load_profile(hangar_file) : Profile{};
+    const LoadedProfile hangar = load_profile(hangar_file);
+    game_options.profile = hangar.profile;
     Game game(game_options);
     std::uint32_t settings_seen = game.settings_version();
+    // The hangar is written when it changes. A failed write is not retried every frame (that
+    // would only repeat the warning) but on the next change and again at exit.
     std::uint32_t profile_seen = game.profile_version();
-    auto save_profile_if_changed = [&] {
+    bool profile_dirty = false;
+    auto save_profile = [&](bool force) {
         if (game.profile_version() != profile_seen) {
             profile_seen = game.profile_version();
-            if (keep_settings) {
-                save_text(hangar_file, format_profile(game.profile()));
-            }
+            profile_dirty = true;
+            force = true;
+        }
+        if (force && profile_dirty && hangar.can_save) {
+            profile_dirty = !save_text(hangar_file, format_profile(game.profile()));
         }
     };
     bool applied_fullscreen = settings.fullscreen;
@@ -308,7 +350,7 @@ int run_app(const AppOptions& options) {
                 save_text(prefs, format_settings(saved));
             }
         }
-        save_profile_if_changed();
+        save_profile(false);
         // Pausing or leaving a run cuts a long rumble short.
         const bool playing = game.screen() == Game::Screen::Playing;
         if (was_playing && !playing) {
@@ -335,7 +377,7 @@ int run_app(const AppOptions& options) {
     }
     // Closing the window mid-run keeps what the run collected, as quitting to the title would.
     game.bank_salvage();
-    save_profile_if_changed();
+    save_profile(true);
     if (want_screenshot && !screenshot_saved) {
         exit_code = 1;  // failed, or the run was quit before the last frame
     }

@@ -107,7 +107,7 @@ void Game::bank_salvage() {
     banked_ = true;
     last_salvage_ = world_->salvage();
     if (last_salvage_ > 0) {
-        profile_.salvage += last_salvage_;
+        add_salvage(profile_, last_salvage_);
         ++profile_version_;
     }
 }
@@ -131,6 +131,7 @@ void Game::go(Screen screen, const PlayerInput& input, int cursor) {
     // direction still held waits a full repeat delay before it steps.
     armed_ = !input.fire;
     repeat_x_ = repeat_y_ = kRepeatDelay;
+    hangar_refused_ = 1e9f;  // a refusal's red flash never follows onto another screen or hull
 }
 
 bool Game::pause() {
@@ -160,8 +161,9 @@ std::optional<World::Rumble> Game::take_rumble() {
 bool Game::confirm_pressed(const PlayerInput& input) const {
     const bool fire = armed_ && (input.fire_pressed || (input.fire && !prev_.fire));
     // A gamepad's Start also confirms on the screens before and after a run.
-    const bool start = input.start_pressed && (screen_ == Screen::Title || screen_ == Screen::Select ||
-                                               screen_ == Screen::Hangar || screen_ == Screen::GameOver);
+    // (The hangar handles Start itself: it launches from any line.)
+    const bool start = input.start_pressed &&
+                       (screen_ == Screen::Title || screen_ == Screen::Select || screen_ == Screen::GameOver);
     return fire || start;
 }
 
@@ -186,10 +188,12 @@ void Game::confirm(Action action, const PlayerInput& input) {
             go(Screen::Title, input);
             break;
         case ChangeHull:
+            bank_salvage();  // already banked at game over; kept in case these reach the pause menu
             world_.reset();
             go(Screen::Select, input);
             break;
         case OpenHangar:
+            bank_salvage();
             world_.reset();
             go(Screen::Hangar, input, static_cast<int>(HangarRow::Launch));
             break;
@@ -251,16 +255,17 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
     const int dy = nav_step(tapped_y, sideways ? 0.0f : input.move.y, prev_.move.y, repeat_y_, dt);
     if (dy != 0) {
         cursor_ = (cursor_ + dy + kHangarRows) % kHangarRows;
+        repeat_x_ = kRepeatDelay;  // a held left or right waits a full delay on the new line
     }
     const int tapped_x = input.right_pressed ? 1 : (input.left_pressed ? -1 : 0);
     int dx = dy == 0 ? nav_step(tapped_x, sideways ? input.move.x : 0.0f, prev_.move.x, repeat_x_, dt) : 0;
-    const bool confirm = confirm_pressed(input);
+    const bool confirmed = confirm_pressed(input);
     const HangarRow row = hangar_row();
-    if (confirm && row == HangarRow::Launch) {
+    if (confirmed && row == HangarRow::Launch) {
         start_run(selected_, input);
         return;
     }
-    if (confirm) {
+    if (confirmed) {
         dx = 1;  // confirm buys, or steps to the next paint or engine colour
     }
     if (dx == 0) {
@@ -275,8 +280,8 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         case HangarRow::Special: {
             const auto stat = static_cast<Stat>(static_cast<int>(row) - static_cast<int>(HangarRow::Speed));
             changed = dx > 0 ? buy_upgrade(profile_, selected_, stat) : refund_upgrade(profile_, selected_, stat);
-            if (!changed) {
-                hangar_refused_ = 0.0f;
+            if (!changed && dx > 0) {
+                hangar_refused_ = 0.0f;  // flash the wallet: too dear, or already at the cap
             }
             break;
         }

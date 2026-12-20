@@ -350,7 +350,7 @@ void Renderer::draw_hud(const World& world) {
     // Wave number under the score.
     draw_text(std::format("WAVE {}", world.wave().number), {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
     // Lives: small hull icons, in the hull's paint.
-    const std::string ship = paint_sprite(p.hull(), world.outfit().paint);
+    const std::string_view ship = paint_sprite(p.hull(), world.outfit().paint);
     for (int i = 0; i < world.lives(); ++i) {
         draw_sprite(ship, {kUiWidth - 22.0f - static_cast<float>(i) * 24.0f, 46.0f}, 0.32f);
     }
@@ -710,6 +710,8 @@ void Renderer::draw_text_centered(std::string_view text, float y, float pixel, S
 }
 
 void Renderer::draw_stat_bar(Hull hull, Stat stat, int level, Vec2 at) {
+    static_assert(std::ranges::all_of(kStatCaps, [](const auto& caps) { return std::ranges::max(caps) <= kStatSegments; }),
+                  "a stat cap above kStatSegments would be cut off the bar");
     // A segment per rating point: as built in the hull's accent, upgrades in white, and the
     // room left to grow as empty slots up to the frame's cap.
     const int base = base_rating(hull, stat);

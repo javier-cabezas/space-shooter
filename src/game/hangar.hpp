@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -75,9 +76,39 @@ struct Outfit {
     return o;
 }
 
+/// Atlas sprites for each hull in each paint scheme, in Hull then paint order.
+inline constexpr std::array<std::array<std::string_view, 4>, 3> kPaintSprites{{
+    {"player_lance", "player_lance_p1", "player_lance_p2", "player_lance_p3"},
+    {"player_aegis", "player_aegis_p1", "player_aegis_p2", "player_aegis_p3"},
+    {"player_wisp", "player_wisp_p1", "player_wisp_p2", "player_wisp_p3"},
+}};
+static_assert([] {
+    for (std::size_t h = 0; h < kPaintSprites.size(); ++h) {
+        if (kPaintSprites[h][0] != hull_spec(static_cast<Hull>(h)).sprite) {
+            return false;
+        }
+    }
+    return true;
+}(), "paint 0 is each hull's factory sprite");
+
+/// Paint and trail indices clamped to the schemes there are, so a bad index never reads past them.
+[[nodiscard]] constexpr std::size_t paint_index(int paint) {
+    return static_cast<std::size_t>(std::clamp(paint, 0, static_cast<int>(kPaints.size()) - 1));
+}
+[[nodiscard]] constexpr std::size_t trail_index(int trail) {
+    return static_cast<std::size_t>(std::clamp(trail, 0, static_cast<int>(kTrails.size()) - 1));
+}
+
 /// The atlas sprite for a hull in a paint scheme.
-[[nodiscard]] std::string paint_sprite(Hull h, int paint);
-[[nodiscard]] std::string_view trail_sprite(int trail);
+[[nodiscard]] constexpr std::string_view paint_sprite(Hull h, int paint) {
+    return kPaintSprites[static_cast<std::size_t>(h)][paint_index(paint)];
+}
+[[nodiscard]] constexpr std::string_view trail_sprite(int trail) { return kTrailSprites[trail_index(trail)]; }
+[[nodiscard]] constexpr std::string_view paint_name(int paint) { return kPaints[paint_index(paint)]; }
+[[nodiscard]] constexpr std::string_view trail_name(int trail) { return kTrails[trail_index(trail)]; }
+
+/// The most salvage the wallet holds: far beyond what upgrades cost, and it fits the screen.
+inline constexpr std::int64_t kMaxSalvage = 999'999'999;
 
 /// Everything the hangar keeps between games.
 struct Profile {
@@ -90,6 +121,8 @@ struct Profile {
     bool operator==(const Profile&) const = default;
 };
 
+/// Adds (or with a negative `delta`, takes) salvage, kept within [0, kMaxSalvage].
+void add_salvage(Profile& profile, std::int64_t delta);
 /// Buys the next level of `stat` for `hull` if it is below the cap and affordable.
 bool buy_upgrade(Profile& profile, Hull hull, Stat stat);
 /// Sells the top level of `stat` back for what it cost, so a hull can be rebuilt freely.

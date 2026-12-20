@@ -90,7 +90,13 @@ design pass" doc.
   - [x] Hangar: after ship select, buy or refund Speed, Armour, Firepower and Special levels
     up to each hull's caps (`src/game/hangar.hpp`), and pick a paint scheme and engine colour.
     Salvage from kills and bosses is banked at the end of a run into one wallet for all hulls,
-    and everything is saved in `hangar.cfg`. Runs still start at wave 1.
+    and everything is saved in `hangar.cfg`. Runs start at wave 1 until the story sets where
+    they begin.
+  - [ ] Upgrades shown on the ship (extra art per level).
   - [ ] Modules, wear and repair, naming and save slots.
 - **A story.** A narrative that frames the campaign. The setting, characters, stakes and how
   story beats are told are settled in its design pass.
+- **More 3D hull movement.** The ship should feel less flat as it flies: banking and pitch
+  that read as a turn in depth, not only a sideways slide.
+- **Turning, not only scrolling up.** Let the ship turn left and right so the flight is no
+  longer only vertical, with a map of the area.

@@ -1,15 +1,18 @@
 // The hangar: saved hull upgrades and paint, salvage, and the hangar screen's flow.
 
-#include <cmath>
+#include <cstdint>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
+#include <tuple>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "assets/atlas_manifest.hpp"
 #include "core/utf8_path.hpp"
+#include "game/demo_pilot.hpp"
 #include "game/game.hpp"
 #include "game/hangar.hpp"
 #include "test_paths.hpp"
@@ -89,6 +92,45 @@ void kill(World& w, EnemyKind kind) {
     b.damage = 1000.0f;
     w.add_bullet(b);
     w.tick({});
+}
+
+/// Shoots the player until the world's run is over.
+void lose_world(World& w) {
+    for (int guard = 0; guard < 20000 && !w.game_over(); ++guard) {
+        if (w.player().alive() && !w.player().invulnerable()) {
+            Bullet b;
+            b.kind = BulletKind::EnemyOrb;
+            b.radius = 5.0f;
+            b.pos = w.player().position();
+            w.add_bullet(b);
+        }
+        w.tick({});
+    }
+    REQUIRE(w.game_over());
+}
+
+/// A world with only its wave-5 boss, in place and fighting.
+World boss_world() {
+    World w(Hull::Lance, 7);
+    w.set_spawning(false);
+    w.background().asteroids().clear();
+    w.start_wave(5);
+    w.spawn_boss();
+    for (int guard = 0; guard < 2000 && w.boss()->state == Boss::State::Entering; ++guard) {
+        w.tick({});
+    }
+    return w;
+}
+
+void pick(Game& game, Game::Action action) {
+    for (int i = 0; i < 240; ++i) {
+        game.tick({});  // past the game-over menu's delay (harmless elsewhere: no input)
+    }
+    for (int guard = 0; guard < 10 && game.menu()[static_cast<std::size_t>(game.cursor())] != action; ++guard) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    REQUIRE(game.menu()[static_cast<std::size_t>(game.cursor())] == action);
+    tap(game, fire());
 }
 
 }  // namespace
@@ -177,6 +219,61 @@ TEST_CASE("a missing, damaged or hand-edited hangar file never stops the game") 
     CHECK(parse_profile("salvage=-10\n").salvage == 0);
 }
 
+TEST_CASE("hangar file edge cases: repeats, huge numbers, CRLF and junk after a number") {
+    // The last good value of a repeated key wins; a bad one leaves the earlier value alone.
+    CHECK(parse_profile("lance.speed=1\nlance.speed=2\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) == 2);
+    CHECK(parse_profile("lance.speed=1\nlance.speed=x\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) == 1);
+    // Numbers too large for any integer clamp like small ones.
+    CHECK(parse_profile("salvage=99999999999999999999999\n").salvage == kMaxSalvage);
+    CHECK(parse_profile("salvage=9223372036854775807\n").salvage == kMaxSalvage);
+    CHECK(parse_profile("salvage=-99999999999999999999999\n").salvage == 0);
+    CHECK(parse_profile("lance.speed=99999999999\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) ==
+          max_level(Hull::Lance, Stat::Speed));
+    CHECK(parse_profile("lance.speed=-99999999999\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) == 0);
+    const Profile negative = parse_profile("aegis.paint=-1\naegis.trail=-3\n");
+    CHECK(negative.outfit(Hull::Aegis).paint == 0);
+    CHECK(negative.outfit(Hull::Aegis).trail == 0);
+    const Profile crlf = parse_profile("salvage=5\r\nlance.paint=2\r\nwisp.trail=3\r\n");
+    CHECK(crlf.salvage == 5);
+    CHECK(crlf.outfit(Hull::Lance).paint == 2);
+    CHECK(crlf.outfit(Hull::Wisp).trail == 3);
+    CHECK(parse_profile("salvage=50abc\n").salvage == 0);
+    CHECK(parse_profile("lance.paint=2x\n").outfit(Hull::Lance).paint == 0);
+}
+
+TEST_CASE("the wallet stays between zero and its ceiling") {
+    Profile p;
+    p.salvage = kMaxSalvage;
+    add_salvage(p, 1);
+    CHECK(p.salvage == kMaxSalvage);
+    add_salvage(p, std::numeric_limits<std::int64_t>::max());
+    CHECK(p.salvage == kMaxSalvage);
+    p.outfit(Hull::Lance).upgrades.level(Stat::Speed) = 1;
+    CHECK(refund_upgrade(p, Hull::Lance, Stat::Speed));
+    CHECK(p.salvage == kMaxSalvage);
+    add_salvage(p, std::numeric_limits<std::int64_t>::min());
+    CHECK(p.salvage == 0);
+
+    // Banking a run into a full wallet keeps it full.
+    Game game({.seed = 3, .start_hull = Hull::Lance, .profile = parse_profile("salvage=9223372036854775807\n")});
+    game.world().set_spawning(false);
+    kill(game.world(), EnemyKind::Tank);
+    REQUIRE(game.world().salvage() > 0);
+    lose_run(game);
+    CHECK(game.profile().salvage == kMaxSalvage);
+}
+
+TEST_CASE("paint and trail names and sprites never read past their tables") {
+    CHECK(paint_name(-5) == kPaints.front());
+    CHECK(paint_name(99) == kPaints.back());
+    CHECK(trail_name(-1) == kTrails.front());
+    CHECK(trail_name(42) == kTrails.back());
+    CHECK(paint_sprite(Hull::Aegis, 0) == hull_spec(Hull::Aegis).sprite);
+    CHECK(paint_sprite(Hull::Aegis, 2) == "player_aegis_p2");
+    CHECK(paint_sprite(Hull::Aegis, 99) == "player_aegis_p3");
+    CHECK(trail_sprite(-1) == kTrailSprites.front());
+}
+
 TEST_CASE("hulls leave the factory unupgraded, the Wisp burning blue") {
     const Profile p;
     for (const auto& spec : kHulls) {
@@ -198,7 +295,7 @@ TEST_CASE("every paint and engine colour is in the baked atlas") {
     REQUIRE(atlas);
     for (const auto& spec : kHulls) {
         for (int paint = 0; paint < static_cast<int>(kPaints.size()); ++paint) {
-            const std::string name = paint_sprite(spec.hull, paint);
+            const std::string name(paint_sprite(spec.hull, paint));
             INFO(name);
             const AtlasRegion* region = atlas->find(name);
             REQUIRE(region != nullptr);
@@ -266,6 +363,129 @@ TEST_CASE("kills and bosses give salvage") {
     CHECK(w.salvage() > 0);
 }
 
+TEST_CASE("a boss pays salvage, its escorts pay none") {
+    World w = boss_world();
+    w.boss()->phase = 1;
+    for (int guard = 0; guard < 2000 && w.enemies().empty(); ++guard) {
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.enemies().empty());
+    REQUIRE(w.enemies().front().minion);
+    const auto escorts = w.enemies().size();
+    Bullet b;
+    b.kind = BulletKind::Laser;
+    b.pos = w.enemies().front().pos;
+    b.damage = 100.0f;
+    w.add_bullet(b);
+    w.tick({});
+    REQUIRE(w.enemies().size() == escorts - 1);
+    CHECK(w.salvage() == 0);
+
+    const int loop = w.boss()->loop;
+    w.boss()->hp = 1.0f;
+    w.boss()->phase = 2;
+    b.pos = w.boss()->pos;
+    b.damage = 10.0f;
+    w.add_bullet(b);
+    w.tick({});
+    for (int guard = 0; guard < 2000 && w.boss().has_value(); ++guard) {
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.boss().has_value());
+    CHECK(w.salvage() == static_cast<std::int64_t>(World::kBossSalvage) * (loop + 1));
+}
+
+TEST_CASE("kills after game over pay no salvage") {
+    World w(Hull::Lance, 1);
+    w.set_spawning(false);
+    w.background().asteroids().clear();
+    lose_world(w);
+    const auto salvage = w.salvage();
+    kill(w, EnemyKind::Tank);
+    CHECK(w.salvage() == salvage);
+}
+
+TEST_CASE("upgrades apply once: not again on respawn or on the next run") {
+    Outfit o;
+    o.upgrades.level(Stat::Armour) = 2;
+    o.upgrades.level(Stat::Speed) = 1;
+    World w(Hull::Aegis, 1, 1, o);
+    w.set_spawning(false);
+    const int hp = w.player().max_hp();
+    const float speed = w.player().max_speed();
+    const int lives = w.lives();
+    for (int guard = 0; guard < 20000 && w.lives() == lives; ++guard) {
+        if (w.player().alive() && !w.player().invulnerable()) {
+            Bullet b;
+            b.kind = BulletKind::EnemyOrb;
+            b.radius = 5.0f;
+            b.pos = w.player().position();
+            w.add_bullet(b);
+        }
+        w.tick({});
+    }
+    REQUIRE(w.lives() == lives - 1);
+    for (int guard = 0; guard < 2000 && !w.player().alive(); ++guard) {
+        w.tick({});
+    }
+    REQUIRE(w.player().alive());
+    CHECK(w.player().max_hp() == hp);
+    CHECK(w.player().hp() == hp);
+    CHECK(w.player().max_speed() == speed);
+
+    // The next run starts from the same outfit, not from the last run's ship.
+    Game game({.seed = 3, .start_hull = Hull::Aegis, .profile = [&] {
+                   Profile p;
+                   p.outfit(Hull::Aegis) = o;
+                   return p;
+               }()});
+    lose_run(game);
+    pick(game, Game::Action::Retry);
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(game.world().player().max_hp() == hp);
+    CHECK(game.world().player().max_speed() == speed);
+}
+
+TEST_CASE("runs with the same seed and outfit play out the same") {
+    auto fly = [](World w) {
+        for (int i = 0; i < 2400; ++i) {
+            w.tick(demo_input(w));
+        }
+        return std::tuple{w.score(), w.salvage(), w.player().position().x, w.player().position().y, w.enemies().size()};
+    };
+    // No upgrades is exactly the stock ship.
+    const bool stock_same = fly(World(Hull::Wisp, 9)) == fly(World(Hull::Wisp, 9, 1, stock_outfit(Hull::Wisp)));
+    CHECK(stock_same);
+    Outfit o;
+    o.upgrades.level(Stat::Firepower) = 3;
+    o.upgrades.level(Stat::Speed) = 2;
+    o.paint = 2;
+    const bool built_same = fly(World(Hull::Lance, 4, 1, o)) == fly(World(Hull::Lance, 4, 1, o));
+    CHECK(built_same);
+}
+
+TEST_CASE("Special upgrades speed up the Wisp's graze charge too") {
+    Outfit o = stock_outfit(Hull::Wisp);
+    o.upgrades.level(Stat::Special) = 2;
+    for (const bool built : {false, true}) {
+        World w = built ? World(Hull::Wisp, 1, 1, o) : World(Hull::Wisp, 1);
+        w.set_spawning(false);
+        w.background().asteroids().clear();
+        const Vec2 p = w.player().position();
+        const float near = w.player().spec().hitbox_radius + 10.0f;  // inside the graze ring, outside the hitbox
+        Bullet b;
+        b.kind = BulletKind::EnemyOrb;
+        b.radius = 5.0f;
+        b.pos = {p.x + near + 5.0f, p.y};
+        w.add_bullet(b);
+        for (int i = 0; i < 5; ++i) {
+            w.tick({});
+        }
+        const float rate = built ? 1.0f + 2.0f * kSpecialPerUpgrade : 1.0f;
+        CHECK(w.loadout().special_charge == Catch::Approx(World::kGrazeCharge * rate));
+    }
+}
+
 // ---------------------------------------------------------------- the screen
 
 TEST_CASE("the hangar opens on Launch after ship select, and Back returns there") {
@@ -304,6 +524,53 @@ TEST_CASE("a purchase it can't afford is refused, and flagged") {
     CHECK(game.profile().outfit(Hull::Wisp).upgrades.level(Stat::Speed) == 0);
     CHECK(game.profile_version() == version);
     CHECK(game.hangar_refused() < 0.1f);
+}
+
+TEST_CASE("buying past the cap is refused and flagged; selling at zero is not flagged") {
+    Profile p;
+    p.salvage = 5000;
+    p.outfit(Hull::Lance).upgrades.level(Stat::Armour) = max_level(Hull::Lance, Stat::Armour);
+    Game game({.profile = p});
+    to_hangar(game, Hull::Lance);
+    to_row(game, Row::Armour);
+    tap(game, fire());
+    CHECK(game.profile().salvage == 5000);
+    CHECK(game.profile().outfit(Hull::Lance).upgrades.level(Stat::Armour) == max_level(Hull::Lance, Stat::Armour));
+    CHECK(game.hangar_refused() < 0.1f);
+    // Leaving clears the flash, so it never shows on another hull.
+    tap(game, key(&PlayerInput::back_pressed));
+    tap(game, fire());
+    REQUIRE(game.screen() == Screen::Hangar);
+    CHECK(game.hangar_refused() > 1.0f);
+
+    to_row(game, Row::Speed);
+    REQUIRE(game.profile().outfit(Hull::Lance).upgrades.level(Stat::Speed) == 0);
+    tap(game, key(&PlayerInput::left_pressed));
+    CHECK(game.profile().salvage == 5000);
+    CHECK(game.hangar_refused() > 1.0f);
+}
+
+TEST_CASE("a held left or right waits a full delay after moving to another line") {
+    Game game({});
+    to_hangar(game, Hull::Lance);
+    to_row(game, Row::Paint);
+    PlayerInput hold;
+    hold.move.x = 1.0f;
+    game.tick(hold);  // a fresh push steps at once
+    REQUIRE(game.profile().outfit(Hull::Lance).paint == 1);
+    for (int i = 0; i < 28; ++i) {
+        game.tick(hold);  // just short of the repeat
+    }
+    REQUIRE(game.profile().outfit(Hull::Lance).paint == 1);
+    PlayerInput down = hold;
+    down.down_pressed = true;
+    game.tick(down);
+    REQUIRE(game.hangar_row() == Row::Engine);
+    const int trail = game.profile().outfit(Hull::Lance).trail;
+    for (int i = 0; i < 20; ++i) {
+        game.tick(hold);
+    }
+    CHECK(game.profile().outfit(Hull::Lance).trail == trail);
 }
 
 TEST_CASE("paint and engine colour step both ways and wrap") {
@@ -376,4 +643,28 @@ TEST_CASE("leaving a run early keeps its salvage") {
         game.bank_salvage();  // as the window closing would: nothing twice
         CHECK(game.profile().salvage == earned);
     }
+}
+
+TEST_CASE("each run banks its own salvage, even when it earns none") {
+    Game game({.seed = 3, .start_hull = Hull::Lance});
+    game.world().set_spawning(false);
+    kill(game.world(), EnemyKind::Tank);
+    const std::int64_t earned = game.world().salvage();
+    REQUIRE(earned > 0);
+    tap(game, key(&PlayerInput::pause_pressed));
+    pick(game, Game::Action::Restart);
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(game.profile().salvage == earned);
+    CHECK(game.world().salvage() == 0);
+
+    lose_run(game);  // the second run earns nothing
+    CHECK(game.last_salvage() == 0);
+    CHECK(game.profile().salvage == earned);
+
+    pick(game, Game::Action::Retry);
+    game.world().set_spawning(false);
+    kill(game.world(), EnemyKind::Tank);
+    lose_run(game);
+    CHECK(game.last_salvage() == earned);
+    CHECK(game.profile().salvage == 2 * earned);
 }
