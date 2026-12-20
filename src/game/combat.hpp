@@ -126,6 +126,8 @@ struct Enemy {
     float anchor_x = 0.0f;  // weave centre / strafe centre
     float target_y = 0.0f;  // fighters stop here before strafing
     float hit_flash = 0.0f; // seconds of white flash after being hit
+    float fire_scale = 1.0f;  // multiplier on fire intervals (the wave's difficulty)
+    float shot_speed = 1.0f;  // multiplier on shot speed
     bool dead = false;
 
     [[nodiscard]] const EnemySpec& spec() const { return enemy_spec(kind); }

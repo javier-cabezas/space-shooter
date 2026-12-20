@@ -14,6 +14,7 @@ struct AppOptions {
     std::optional<int> max_frames;  // quit after N frames (smoke tests)
     bool fullscreen = false;
     bool demo = false;  // autopilot instead of keyboard/gamepad
+    int start_wave = 1;  // first wave of a run (--wave)
     std::filesystem::path screenshot;  // save the last frame as PNG (with max_frames)
     std::filesystem::path asset_dir;
 };

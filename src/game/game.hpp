@@ -17,6 +17,7 @@ public:
         std::uint64_t seed = 1;
         std::optional<Hull> start_hull;  // skip ship select and start straight away
         bool auto_restart = false;       // after game over, restart instead of returning to select
+        int start_wave = 1;              // first wave of each run (for trying out later waves and bosses)
     };
 
     explicit Game(const Options& options);

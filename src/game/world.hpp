@@ -6,8 +6,10 @@
 
 #include "core/rng.hpp"
 #include "game/background.hpp"
+#include "game/boss.hpp"
 #include "game/combat.hpp"
 #include "game/player.hpp"
+#include "game/waves.hpp"
 
 namespace shooter {
 
@@ -43,6 +45,27 @@ public:
     static constexpr float kDashSeconds = 0.3f;
     static constexpr float kBombDamage = 15.0f;
     static constexpr float kBombFlashSeconds = 0.6f;
+    static constexpr float kWaveIntroSeconds = 2.0f;    // "WAVE N" banner before the first group
+    static constexpr float kBossWarningSeconds = 3.0f;  // warning banner before the boss enters
+    static constexpr float kClearTimeout = 30.0f;       // the next wave comes even if stragglers remain
+    static constexpr int kBossScore = 5000;             // times the boss's loop number plus one
+
+    enum class WavePhase {
+        Intro,        // banner, nothing spawning yet
+        Spawning,     // formations entering on their schedule
+        Clearing,     // all in; the wave ends when the screen is clear
+        BossWarning,  // boss wave banner
+        Boss,         // the boss is in play
+    };
+
+    struct WaveState {
+        int number = 0;
+        WavePhase phase = WavePhase::Intro;
+        float timer = 0.0f;  // seconds left in Intro/BossWarning/Clearing, or until the next group
+        std::size_t next_group = 0;
+        WavePlan plan;
+        Difficulty difficulty;
+    };
 
     /// Everything the player has picked up or charged during the run.
     struct Loadout {
@@ -90,6 +113,11 @@ public:
     [[nodiscard]] Hull hull() const { return hull_; }
     /// Seconds left on the smart-bomb screen flash.
     [[nodiscard]] float bomb_flash() const { return bomb_flash_; }
+    [[nodiscard]] const WaveState& wave() const { return wave_; }
+    [[nodiscard]] const std::optional<Boss>& boss() const { return boss_; }
+    [[nodiscard]] std::optional<Boss>& boss() { return boss_; }
+    /// Jumps to wave `n`, starting with its banner (also used by --wave).
+    void start_wave(int n);
     /// When off, the run stays finished after game over instead of restarting (the game
     /// returns to ship select).
     void set_auto_restart(bool on) { auto_restart_ = on; }
@@ -114,6 +142,10 @@ public:
     void spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_phase = std::nullopt);
     void add_bullet(const Bullet& bullet) { bullets_.push_back(bullet); }
     void add_power_up(PowerUpKind kind, Vec2 pos);
+    /// Lays out a formation centred on `x`, just above the screen, scaled to the current wave.
+    void spawn_formation(Formation formation, float x);
+    /// Brings in the current wave's boss from above the screen.
+    void spawn_boss();
     /// Turns the automatic spawner off (tests use this to set up exact scenes).
     void set_spawning(bool on) { spawning_ = on; }
 
@@ -137,13 +169,23 @@ private:
     void enemy_fire(Enemy& e);
     void resolve_collisions();
     void update_effects(float dt);
-    void update_spawner(float dt);
-    void spawn_wave();
+    void update_waves(float dt);
+    void update_boss(float dt);
+    void move_boss(Boss& b, float dt);
+    void boss_attack(Boss& b, float dt);
+    /// Returns the damage actually dealt (none while invulnerable, capped at phase thresholds).
+    float damage_boss(float damage);
+    void defeat_boss();
+    void fire_orb(Vec2 pos, Vec2 vel, bool big);
+    void fire_ring(Vec2 pos, int count, float offset, float speed, bool big);
+    void fire_fan(Vec2 pos, int count, float spread_deg, float speed, bool big);
+    void clear_enemy_shots();
     void explode(Vec2 pos, float size, int sparks);
     void kill_enemy(Enemy& e);
     void player_destroyed();
     void start_run();
-    [[nodiscard]] const Enemy* nearest_enemy(Vec2 from) const;
+    /// Where a homing shot at `from` should steer: the nearest visible enemy or the boss ahead.
+    [[nodiscard]] std::optional<Vec2> nearest_target(Vec2 from) const;
     float random_weave_phase();
 
     Hull hull_;
@@ -165,7 +207,8 @@ private:
     std::uint64_t score_ = 0;
     int lives_ = kStartLives;
     std::uint64_t run_ticks_ = 0;
-    float spawn_timer_ = 2.0f;
+    WaveState wave_;
+    std::optional<Boss> boss_;
     float respawn_timer_ = 0.0f;
     float game_over_timer_ = 0.0f;
     bool spawning_ = true;

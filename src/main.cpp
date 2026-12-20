@@ -36,7 +36,7 @@ std::filesystem::path find_assets() {
 }
 
 void usage() {
-    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
+    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--wave N] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
 }
 
 }  // namespace
@@ -66,6 +66,13 @@ int main(int argc, char* argv[]) {
                 return 2;
             }
             options.seed = *seed;
+        } else if (arg == "--wave" && has_value) {
+            const auto wave = parse_number<int>(args[++i]);
+            if (!wave || *wave < 1 || *wave > 999) {
+                usage();
+                return 2;
+            }
+            options.start_wave = *wave;
         } else if (arg == "--screenshot" && has_value) {
             options.screenshot = shooter::path_from_utf8(args[++i]);  // SDL_main gives UTF-8 argv
         } else if (arg == "--frames" && has_value) {

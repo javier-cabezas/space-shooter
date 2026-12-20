@@ -20,7 +20,9 @@ bool outside_arena(Vec2 p, float margin) {
 }  // namespace
 
 World::World(Hull hull, std::uint64_t seed)
-    : hull_(hull), rng_(seed ^ 0x9e3779b97f4a7c15ULL), player_(hull, player_start()), background_(seed) {}
+    : hull_(hull), rng_(seed ^ 0x9e3779b97f4a7c15ULL), player_(hull, player_start()), background_(seed) {
+    start_wave(1);
+}
 
 void World::start_run() {
     player_ = Player(hull_, player_start());
@@ -37,8 +39,9 @@ void World::start_run() {
     score_ = 0;
     lives_ = kStartLives;
     run_ticks_ = 0;
-    spawn_timer_ = 2.0f;
     respawn_timer_ = 0.0f;
+    boss_.reset();
+    start_wave(1);
 }
 
 void World::tick(const PlayerInput& input) {
@@ -95,11 +98,12 @@ void World::tick(const PlayerInput& input) {
 
     update_bullets(dt);
     update_enemies(dt);
+    update_boss(dt);
     resolve_collisions();
     update_power_ups(dt);
     update_effects(dt);
     if (spawning_ && game_over_timer_ <= 0.0f) {
-        update_spawner(dt);
+        update_waves(dt);
     }
 
     std::erase_if(bullets_, [](const Bullet& b) { return b.dead; });
@@ -124,19 +128,27 @@ void World::fire_primary() {
     }
 }
 
-const Enemy* World::nearest_enemy(Vec2 from) const {
-    const Enemy* best = nullptr;
+std::optional<Vec2> World::nearest_target(Vec2 from) const {
+    std::optional<Vec2> best;
     float best_d2 = 0.0f;
-    for (const auto& e : enemies_) {
-        if (e.dead || !e.targetable() || e.pos.y > from.y) {
-            continue;  // only seek visible targets ahead of the bolt
+    auto consider = [&](Vec2 p) {
+        if (p.y > from.y) {
+            return;  // only seek visible targets ahead of the bolt
         }
-        const Vec2 d = e.pos - from;
+        const Vec2 d = p - from;
         const float d2 = d.x * d.x + d.y * d.y;
-        if (best == nullptr || d2 < best_d2) {
-            best = &e;
+        if (!best || d2 < best_d2) {
+            best = p;
             best_d2 = d2;
         }
+    };
+    for (const auto& e : enemies_) {
+        if (!e.dead && e.targetable()) {
+            consider(e.pos);
+        }
+    }
+    if (boss_ && boss_->targetable()) {
+        consider(boss_->pos + Boss::kEyeOffset);
     }
     return best;
 }
@@ -146,10 +158,10 @@ void World::update_bullets(float dt) {
         b.age += dt;
         if (b.homing) {
             const float kTurnRate = b.kind == BulletKind::Missile ? 4.5f : 7.0f;  // rad/s
-            if (const Enemy* target = nearest_enemy(b.pos)) {
+            if (const auto target = nearest_target(b.pos)) {
                 const float speed = b.vel.length();
                 const float current = std::atan2(b.vel.x, -b.vel.y);
-                const Vec2 to = target->pos - b.pos;
+                const Vec2 to = *target - b.pos;
                 if (to.x * to.x + to.y * to.y > 1.0f) {  // on top of the target: keep course
                     const float wanted = std::atan2(to.x, -to.y);
                     float diff = wanted - current;
@@ -173,7 +185,9 @@ void World::spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
     Enemy e;
     e.kind = kind;
     e.pos = pos;
-    e.hp = e.spec().hp;
+    e.hp = e.spec().hp * wave_.difficulty.enemy_hp;
+    e.fire_scale = wave_.difficulty.fire_interval;
+    e.shot_speed = wave_.difficulty.shot_speed;
     e.anchor_x = pos.x;
     e.phase = weave_phase ? *weave_phase : random_weave_phase();
     switch (kind) {
@@ -189,11 +203,11 @@ void World::spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
         case EnemyKind::Fighter:
             e.vel = {0.0f, 140.0f};
             e.target_y = rng_.range(110.0f, 260.0f);
-            e.fire_timer = rng_.range(0.8f, 1.6f);
+            e.fire_timer = rng_.range(0.8f, 1.6f) * e.fire_scale;
             break;
         case EnemyKind::Tank:
             e.vel = {0.0f, 32.0f};
-            e.fire_timer = 2.0f;
+            e.fire_timer = 2.0f * e.fire_scale;
             break;
     }
     enemies_.push_back(e);
@@ -211,7 +225,7 @@ void World::enemy_fire(Enemy& e) {
         Bullet b;
         b.kind = BulletKind::EnemyOrb;
         b.pos = e.pos + Vec2{0.0f, 18.0f};
-        b.vel = aim * 210.0f;
+        b.vel = aim * (210.0f * e.shot_speed);
         b.radius = 5.0f;
         bullets_.push_back(b);
     } else if (e.kind == EnemyKind::Tank) {
@@ -220,7 +234,7 @@ void World::enemy_fire(Enemy& e) {
             Bullet b;
             b.kind = BulletKind::EnemyOrbBig;
             b.pos = e.pos + Vec2{0.0f, 26.0f};
-            b.vel = from_angle(base + static_cast<float>(i) * 14.0f * kDegToRad, 150.0f);
+            b.vel = from_angle(base + static_cast<float>(i) * 14.0f * kDegToRad, 150.0f * e.shot_speed);
             b.radius = 7.0f;
             bullets_.push_back(b);
         }
@@ -269,7 +283,7 @@ void World::update_enemies(float dt) {
             e.age < 30.0f) {
             if ((e.fire_timer -= dt) <= 0.0f) {
                 enemy_fire(e);
-                e.fire_timer = e.kind == EnemyKind::Fighter ? 1.6f : 2.4f;
+                e.fire_timer = (e.kind == EnemyKind::Fighter ? 1.6f : 2.4f) * e.fire_scale;
             }
         }
         if (e.pos.y > kHeight + kOffscreenMargin || e.pos.x < -kOffscreenMargin * 2 ||
@@ -368,6 +382,18 @@ void World::resolve_collisions() {
             if (b.dead) {
                 continue;
             }
+            if (boss_ && boss_->state != Boss::State::Dying && boss_->overlaps(b.pos, b.radius)) {
+                b.dead = true;
+                if (boss_->vulnerable()) {
+                    const float dealt = damage_boss(b.damage);
+                    if (b.charges_special) {
+                        add_charge(dealt * kChargePerDamage);
+                    }
+                } else {
+                    sparks_.push_back({b.pos, {rng_.range(-60.0f, 60.0f), 60.0f}, 0.0f, 0.25f});  // armour deflects it
+                }
+                continue;
+            }
             for (auto& a : asteroids) {
                 if (a.hp > 0.0f && circles_overlap(b.pos, b.radius, a.pos, a.radius())) {
                     b.dead = true;
@@ -418,6 +444,13 @@ void World::resolve_collisions() {
             }
             return;
         }
+    }
+    // Flying into the boss hurts only the ship.
+    if (boss_ && boss_->state != Boss::State::Dying && boss_->overlaps(player_.position(), player_r)) {
+        if (damage_player(2)) {
+            player_destroyed();
+        }
+        return;
     }
     for (auto& a : asteroids) {
         if (a.hp > 0.0f && circles_overlap(a.pos, a.radius() * 0.85f, player_.position(), player_r)) {
@@ -503,6 +536,10 @@ void World::fire_rail_lance() {
             damage_enemy(e, kBeamDamage);
         }
     }
+    if (boss_ && boss_->targetable() && boss_->pos.y < p.y &&
+        std::abs(boss_->pos.x - p.x) < kBeamHalfWidth + Boss::kHalfWidth * 0.6f) {
+        damage_boss(kBeamDamage);
+    }
     for (auto& a : background_.asteroids()) {
         if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < p.y &&
             std::abs(a.pos.x - p.x) < kBeamHalfWidth + a.radius() * 0.6f) {
@@ -552,6 +589,9 @@ void World::use_bomb() {
         if (e.targetable() && e.pos.y < kHeight) {
             damage_enemy(e, kBombDamage);
         }
+    }
+    if (boss_ && boss_->targetable()) {
+        damage_boss(kBombDamage);
     }
     for (auto& a : background_.asteroids()) {
         if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < kHeight) {
@@ -645,40 +685,375 @@ void World::update_effects(float dt) {
     std::erase_if(sparks_, [](const Spark& s) { return s.age >= s.lifetime; });
 }
 
-// ---------------------------------------------------------------- spawner
 
-void World::update_spawner(float dt) {
-    if ((spawn_timer_ -= dt) > 0.0f) {
-        return;
-    }
-    spawn_wave();
-    // Waves come faster as the run goes on, down to one every 1.4 s.
-    spawn_timer_ = std::max(1.4f, 3.6f - run_time() * 0.02f) * rng_.range(0.85f, 1.15f);
+// ---------------------------------------------------------------- waves
+
+void World::start_wave(int n) {
+    wave_.number = std::max(n, 1);
+    wave_.plan = make_wave(wave_.number, rng_);
+    wave_.difficulty = difficulty(wave_.number);
+    wave_.next_group = 0;
+    wave_.phase = wave_.plan.boss ? WavePhase::BossWarning : WavePhase::Intro;
+    wave_.timer = wave_.plan.boss ? kBossWarningSeconds : kWaveIntroSeconds;
 }
 
-void World::spawn_wave() {
-    const float roll = rng_.unit();
-    const float t = run_time();
-    const bool tanks_unlocked = t > 30.0f;
-    const bool fighters_unlocked = t > 10.0f;
-    if (tanks_unlocked && roll < 0.12f) {
-        spawn_enemy(EnemyKind::Tank, {rng_.range(80.0f, kWidth - 80.0f), -50.0f});
-    } else if (fighters_unlocked && roll < 0.38f) {
-        const int count = t > 45.0f ? 2 : 1;
-        for (int i = 0; i < count; ++i) {
-            spawn_enemy(EnemyKind::Fighter, {rng_.range(70.0f, kWidth - 70.0f), -30.0f - 50.0f * static_cast<float>(i)});
+void World::update_waves(float dt) {
+    WaveState& w = wave_;
+    w.timer -= dt;
+    switch (w.phase) {
+        case WavePhase::Intro:
+            if (w.timer <= 0.0f) {
+                w.phase = WavePhase::Spawning;
+                w.timer = 0.0f;
+            }
+            break;
+        case WavePhase::Spawning: {
+            const auto& groups = w.plan.groups;
+            while (w.timer <= 0.0f && w.next_group < groups.size()) {
+                spawn_formation(groups[w.next_group].formation, groups[w.next_group].x);
+                ++w.next_group;
+                if (w.next_group < groups.size()) {
+                    w.timer += groups[w.next_group].delay;
+                }
+            }
+            if (w.next_group >= groups.size()) {
+                w.phase = WavePhase::Clearing;
+                w.timer = kClearTimeout;
+            }
+            break;
         }
-    } else if (roll < 0.62f) {
-        const float x = rng_.range(60.0f, kWidth - 60.0f);
-        spawn_enemy(EnemyKind::Dart, {x - 22.0f, -30.0f});
-        spawn_enemy(EnemyKind::Dart, {x + 22.0f, -60.0f});
-    } else {
-        // A column of drones weaving in step (shared phase).
-        const float x = rng_.range(90.0f, kWidth - 90.0f);
-        const float phase = random_weave_phase();
-        for (int i = 0; i < 5; ++i) {
-            spawn_enemy(EnemyKind::Drone, {x, -30.0f - 44.0f * static_cast<float>(i)}, phase);
+        case WavePhase::Clearing: {
+            const bool clear = std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead; });
+            if (clear || w.timer <= 0.0f) {
+                start_wave(w.number + 1);
+            }
+            break;
         }
+        case WavePhase::BossWarning:
+            if (w.timer <= 0.0f) {
+                spawn_boss();
+                w.phase = WavePhase::Boss;
+                w.timer = 0.0f;
+            }
+            break;
+        case WavePhase::Boss:
+            if (!boss_) {
+                start_wave(w.number + 1);
+            }
+            break;
+    }
+}
+
+void World::spawn_formation(Formation formation, float x) {
+    switch (formation) {
+        case Formation::DroneColumn: {
+            const float phase = random_weave_phase();  // shared, so the column weaves in step
+            for (int i = 0; i < 5; ++i) {
+                spawn_enemy(EnemyKind::Drone, {x, -30.0f - 44.0f * static_cast<float>(i)}, phase);
+            }
+            break;
+        }
+        case Formation::DroneVee: {
+            const float phase = random_weave_phase();
+            for (int i = -3; i <= 3; ++i) {
+                const auto k = static_cast<float>(i);
+                spawn_enemy(EnemyKind::Drone, {x + 32.0f * k, -30.0f - 30.0f * std::abs(k)}, phase);
+            }
+            break;
+        }
+        case Formation::DroneWall: {
+            const float phase = random_weave_phase();
+            for (int i = -3; i <= 3; ++i) {
+                spawn_enemy(EnemyKind::Drone, {x + 60.0f * static_cast<float>(i), -30.0f}, phase);
+            }
+            break;
+        }
+        case Formation::DartPair:
+            spawn_enemy(EnemyKind::Dart, {x - 22.0f, -30.0f});
+            spawn_enemy(EnemyKind::Dart, {x + 22.0f, -60.0f});
+            break;
+        case Formation::DartSweep: {
+            // Staggered upward, so they enter and dive one after another across the screen.
+            const bool left_first = rng_.unit() < 0.5f;
+            for (int i = 0; i < 6; ++i) {
+                const float k = static_cast<float>(left_first ? i : 5 - i) - 2.5f;
+                spawn_enemy(EnemyKind::Dart, {x + 64.0f * k, -30.0f - 45.0f * static_cast<float>(i)});
+            }
+            break;
+        }
+        case Formation::FighterPair: {
+            const float phase = random_weave_phase();
+            spawn_enemy(EnemyKind::Fighter, {x - 50.0f, -30.0f}, phase);
+            spawn_enemy(EnemyKind::Fighter, {x + 50.0f, -80.0f}, phase);
+            break;
+        }
+        case Formation::FighterTrio: {
+            const float phase = random_weave_phase();
+            spawn_enemy(EnemyKind::Fighter, {x - 90.0f, -30.0f}, phase);
+            spawn_enemy(EnemyKind::Fighter, {x, -75.0f}, phase);
+            spawn_enemy(EnemyKind::Fighter, {x + 90.0f, -30.0f}, phase);
+            break;
+        }
+        case Formation::TankEscort: {
+            spawn_enemy(EnemyKind::Tank, {x, -50.0f});
+            const float phase = random_weave_phase();
+            for (const float side : {-70.0f, 70.0f}) {
+                spawn_enemy(EnemyKind::Drone, {x + side, -30.0f}, phase);
+                spawn_enemy(EnemyKind::Drone, {x + side, -74.0f}, phase);
+            }
+            break;
+        }
+        case Formation::TankPair:
+            spawn_enemy(EnemyKind::Tank, {x - 90.0f, -50.0f});
+            spawn_enemy(EnemyKind::Tank, {x + 90.0f, -110.0f});
+            break;
+    }
+}
+
+// ---------------------------------------------------------------- boss
+
+void World::spawn_boss() {
+    Boss b;
+    b.pos = {kWidth * 0.5f, Boss::kEntryY};
+    b.max_hp = b.hp = wave_.difficulty.boss_hp;
+    b.loop = wave_.difficulty.loop;
+    b.fire_scale = std::max(0.7f, 1.0f - 0.1f * static_cast<float>(b.loop));
+    b.shot_speed = std::min(1.0f + 0.1f * static_cast<float>(b.loop), 1.4f);
+    boss_ = b;
+}
+
+void World::fire_orb(Vec2 pos, Vec2 vel, bool big) {
+    Bullet b;
+    b.kind = big ? BulletKind::EnemyOrbBig : BulletKind::EnemyOrb;
+    b.pos = pos;
+    b.vel = vel;
+    b.radius = big ? 7.0f : 5.0f;
+    bullets_.push_back(b);
+}
+
+void World::fire_ring(Vec2 pos, int count, float offset, float speed, bool big) {
+    const float step = 2.0f * std::numbers::pi_v<float> / static_cast<float>(count);
+    for (int i = 0; i < count; ++i) {
+        fire_orb(pos, from_angle(offset + step * static_cast<float>(i), speed), big);
+    }
+}
+
+void World::fire_fan(Vec2 pos, int count, float spread_deg, float speed, bool big) {
+    const Vec2 aim = player_.alive() ? aim_direction(pos, player_.position()) : Vec2{0.0f, 1.0f};
+    const float base = std::atan2(aim.x, -aim.y);
+    const float centre = static_cast<float>(count - 1) * 0.5f;
+    for (int i = 0; i < count; ++i) {
+        fire_orb(pos, from_angle(base + (static_cast<float>(i) - centre) * spread_deg * kDegToRad, speed), big);
+    }
+}
+
+void World::clear_enemy_shots() {
+    for (auto& b : bullets_) {
+        if (!b.from_player() && !b.dead) {
+            b.dead = true;
+            sparks_.push_back({b.pos, {0.0f, -40.0f}, 0.0f, 0.4f});
+        }
+    }
+}
+
+void World::update_boss(float dt) {
+    if (!boss_) {
+        return;
+    }
+    Boss& b = *boss_;
+    b.state_time += dt;
+    b.hit_flash = std::max(b.hit_flash - dt, 0.0f);
+    auto set_state = [&](Boss::State s) {
+        b.state = s;
+        b.state_time = 0.0f;
+    };
+    auto hull_explosion = [&](float size) {
+        const auto& c = Boss::kHitboxes[static_cast<std::size_t>(rng_.unit() * 4.0f) % Boss::kHitboxes.size()];
+        const Vec2 at = b.pos + c.offset + Vec2{rng_.range(-c.radius, c.radius), rng_.range(-c.radius, c.radius)} * 0.7f;
+        explode(at, size, 6);
+    };
+    switch (b.state) {
+        case Boss::State::Entering:
+            b.pos.y = std::min(b.pos.y + Boss::kEntrySpeed * dt, Boss::kStationY);
+            if (b.pos.y >= Boss::kStationY) {
+                set_state(Boss::State::Fighting);
+                b.fight_time = 0.0f;
+                b.timer_a = 1.0f;
+                b.timer_b = 2.5f;
+                b.timer_c = 3.0f;
+            }
+            break;
+        case Boss::State::Fighting:
+            b.fight_time += dt;
+            move_boss(b, dt);
+            if (game_over_timer_ <= 0.0f) {
+                boss_attack(b, dt);
+            }
+            break;
+        case Boss::State::Transition:
+            if ((b.explosion_timer -= dt) <= 0.0f) {
+                b.explosion_timer = 0.15f;
+                hull_explosion(rng_.range(30.0f, 55.0f));
+            }
+            if (b.state_time >= Boss::kTransitionSeconds) {
+                b.phase = std::min(b.phase + 1, Boss::kPhases - 1);
+                b.fight_time = 0.0f;
+                b.timer_a = 0.8f;
+                b.timer_b = 2.0f;
+                b.timer_c = 2.5f;
+                b.burst_left = 0;
+                set_state(Boss::State::Fighting);
+            }
+            break;
+        case Boss::State::Dying:
+            b.pos.y += 18.0f * dt;  // sinks as it breaks up
+            if ((b.explosion_timer -= dt) <= 0.0f) {
+                b.explosion_timer = 0.1f;
+                hull_explosion(rng_.range(40.0f, 80.0f));
+            }
+            if (b.state_time >= Boss::kDyingSeconds) {
+                defeat_boss();
+            }
+            break;
+    }
+}
+
+void World::move_boss(Boss& b, float dt) {
+    // Each phase has its own path; the boss eases towards it so phase changes don't jump.
+    Vec2 target;
+    float speed = 120.0f;
+    switch (b.phase) {
+        case 0:
+            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.55f) * 110.0f,
+                      Boss::kStationY + std::sin(b.fight_time * 1.1f) * 8.0f};
+            break;
+        case 1:
+            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.8f) * 140.0f,
+                      Boss::kStationY + std::sin(b.fight_time * 1.4f) * 12.0f};
+            speed = 160.0f;
+            break;
+        default: {
+            // Enraged: shadows the player across the screen.
+            const float px = player_.alive() ? player_.position().x : kWidth * 0.5f;
+            target = {std::clamp(px, Boss::kHalfWidth + 10.0f, kWidth - Boss::kHalfWidth - 10.0f),
+                      Boss::kStationY + 10.0f + std::sin(b.fight_time * 2.0f) * 14.0f};
+            speed = 85.0f;
+            break;
+        }
+    }
+    const Vec2 to = target - b.pos;
+    const float dist = to.length();
+    const float step = speed * dt;
+    b.pos = dist <= step ? target : b.pos + to * (step / dist);
+}
+
+void World::boss_attack(Boss& b, float dt) {
+    const float k = b.fire_scale;
+    const float v = b.shot_speed;
+    const Vec2 eye = b.pos + Boss::kEyeOffset;
+    const Vec2 port = b.pos + Boss::kPortCannon;
+    const Vec2 starboard = b.pos + Boss::kStarboardCannon;
+    b.timer_a -= dt;
+    b.timer_b -= dt;
+    b.timer_c -= dt;
+    switch (b.phase) {
+        case 0:
+            // Aimed fans from alternating wing cannons, and a slow ring from the eye.
+            if (b.timer_a <= 0.0f) {
+                b.timer_a = 1.1f * k;
+                fire_fan(b.port_next ? port : starboard, 3, 12.0f, 200.0f * v, false);
+                b.port_next = !b.port_next;
+            }
+            if (b.timer_b <= 0.0f) {
+                b.timer_b = 3.6f * k;
+                b.spiral_angle += 0.5f;
+                fire_ring(eye, 16, b.spiral_angle, 120.0f * v, true);
+            }
+            break;
+        case 1:
+            // A double spiral in bursts, drones launched from the wings, aimed shots between.
+            if (std::fmod(b.fight_time, 3.8f) < 2.4f && b.timer_a <= 0.0f) {
+                b.timer_a = 0.1f * k;
+                b.spiral_angle += 0.33f;
+                fire_orb(eye, from_angle(b.spiral_angle, 150.0f * v), false);
+                fire_orb(eye, from_angle(b.spiral_angle + std::numbers::pi_v<float>, 150.0f * v), false);
+            }
+            if (b.timer_b <= 0.0f) {
+                b.timer_b = 6.5f * k;
+                const auto alive = std::ranges::count_if(enemies_, [](const Enemy& e) { return !e.dead; });
+                if (alive < 6) {
+                    spawn_enemy(EnemyKind::Drone, port + Vec2{0.0f, 10.0f});
+                    spawn_enemy(EnemyKind::Drone, starboard + Vec2{0.0f, 10.0f});
+                }
+            }
+            if (b.timer_c <= 0.0f) {
+                b.timer_c = 1.8f * k;
+                fire_fan(port, 1, 0.0f, 190.0f * v, true);
+                fire_fan(starboard, 1, 0.0f, 190.0f * v, true);
+            }
+            break;
+        default:
+            // Enraged: wide aimed fans, alternating rings, and cannon bursts straight down.
+            if (b.timer_a <= 0.0f) {
+                b.timer_a = 0.9f * k;
+                fire_fan(eye, 5, 11.0f, 230.0f * v, false);
+            }
+            if (b.timer_b <= 0.0f) {
+                b.timer_b = 2.4f * k;
+                b.spiral_angle += std::numbers::pi_v<float> / 20.0f;
+                fire_ring(eye, 20, b.spiral_angle, 140.0f * v, true);
+            }
+            if (b.timer_c <= 0.0f) {
+                if (b.burst_left == 0) {
+                    b.burst_left = 6;
+                }
+                fire_orb(port, {0.0f, 260.0f * v}, false);
+                fire_orb(starboard, {0.0f, 260.0f * v}, false);
+                b.timer_c = --b.burst_left > 0 ? 0.12f : 3.2f * k;
+            }
+            break;
+    }
+}
+
+float World::damage_boss(float damage) {
+    if (!boss_ || !boss_->vulnerable()) {
+        return 0.0f;
+    }
+    Boss& b = *boss_;
+    // A hit can't carry past the next phase threshold, so every phase gets fought.
+    const float floor = b.phase_floor();
+    const float before = b.hp;
+    b.hp = std::max(b.hp - damage, floor);
+    b.hit_flash = 0.05f;
+    if (b.hp <= 0.0f) {
+        b.state = Boss::State::Dying;
+        b.state_time = 0.0f;
+        b.explosion_timer = 0.0f;
+        clear_enemy_shots();
+    } else if (b.hp <= floor) {
+        b.state = Boss::State::Transition;
+        b.state_time = 0.0f;
+        b.explosion_timer = 0.0f;
+        clear_enemy_shots();  // a breather between phases
+    }
+    return before - b.hp;
+}
+
+void World::defeat_boss() {
+    const Boss b = *boss_;
+    boss_.reset();
+    if (game_over_timer_ <= 0.0f) {
+        score_ += static_cast<std::uint64_t>(kBossScore) * static_cast<std::uint64_t>(b.loop + 1);
+    }
+    explode(b.pos, 220.0f, 40);
+    explode(b.pos + Vec2{-70.0f, 0.0f}, 120.0f, 16);
+    explode(b.pos + Vec2{70.0f, 0.0f}, 120.0f, 16);
+    clear_enemy_shots();
+    // A reward: a weapon level, repairs and one more from the table.
+    if (game_over_timer_ <= 0.0f) {
+        add_power_up(PowerUpKind::Weapon, {b.pos.x - 50.0f, b.pos.y});
+        add_power_up(PowerUpKind::Heal, {b.pos.x + 50.0f, b.pos.y});
+        add_power_up(roll_power_up(rng_), {b.pos.x, b.pos.y + 20.0f});
     }
 }
 
