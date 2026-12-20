@@ -3,11 +3,15 @@
 An original vertical space shoot 'em up written in C++26 for Windows and Linux.
 All artwork, music and sound are made for this project.
 
-**Status: Phase 2, core gameplay.** The art is locked ([style guide](docs/art/STYLE.md)).
-Fly one of the three hulls, each with its own primary weapon, against four enemy types:
-weaving drones, diving darts, strafing fighters and armoured tanks. Asteroids can be shot
-down for points. You have three lives, and a score. Ship select, specials and power-ups
-come in Phase 3.
+**Status: Phase 3, hulls and power-ups.** The art is locked ([style guide](docs/art/STYLE.md)).
+Pick a hull on the select screen. Each one has its own primary weapon and special:
+- Lance: Rail Lance, hold then release for a piercing beam
+- Aegis: Bulwark, a dome that reflects shots
+- Wisp: Phase Drift, a blink dash, and grazing shots charges it
+
+Damage you deal fills the special meter. Fight four enemy types and collect eight
+power-ups: weapon spread, thrust, repair, shield, rapid fire, homing missiles, smart bombs
+and 1UP. Waves and bosses come in Phase 4.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in
@@ -65,15 +69,16 @@ ctest --preset windows-msvc-release
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Move | WASD or arrow keys | Left stick or D-pad |
-| Fire | Space, J or Z | A or right trigger |
+| Fire / confirm | Space, J, Z or Enter | A or right trigger |
 | Special | Left Shift, K or X | B or left trigger |
+| Smart bomb | Left Ctrl, L or C | Y or right shoulder |
 | Fullscreen | F11 | |
 | Quit | Esc | |
 
 ### Command line
 
 ```
-space-shooter [--hull lance|aegis|wisp] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
+space-shooter [--hull lance|aegis|wisp (skips ship select)] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
 ```
 
 `--demo` lets an autopilot fly. `--frames` quits after N frames with a fixed frame time, and

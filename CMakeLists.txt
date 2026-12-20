@@ -32,6 +32,8 @@ add_library(shooter_core STATIC
     src/game/background.cpp
     src/game/player.cpp
     src/game/world.cpp
+    src/game/combat.cpp
+    src/game/game.cpp
     src/game/demo_pilot.cpp
 )
 target_include_directories(shooter_core PUBLIC src)

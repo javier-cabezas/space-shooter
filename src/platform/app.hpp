@@ -9,7 +9,7 @@
 namespace shooter {
 
 struct AppOptions {
-    Hull hull = Hull::Lance;
+    std::optional<Hull> hull;  // set: skip ship select and start with this hull
     std::uint64_t seed = 1;
     std::optional<int> max_frames;  // quit after N frames (smoke tests)
     bool fullscreen = false;
