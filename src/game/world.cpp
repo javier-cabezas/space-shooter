@@ -618,7 +618,8 @@ void World::add_power_up(PowerUpKind kind, Vec2 pos) {
 
 void World::maybe_drop(Vec2 pos, float chance) {
     if (game_over_timer_ <= 0.0f && rng_.unit() < chance) {
-        add_power_up(roll_power_up(rng_), {std::clamp(pos.x, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin), pos.y});
+        const float x = std::clamp(pos.x, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin);
+        add_power_up(roll_power_up(rng_), {x, pos.y});
     }
 }
 
