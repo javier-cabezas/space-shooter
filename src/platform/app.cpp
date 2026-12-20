@@ -3,15 +3,18 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "core/fixed_step.hpp"
 #include "core/utf8_path.hpp"
@@ -19,6 +22,7 @@
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
 #include "game/hangar.hpp"
+#include "game/pilot.hpp"
 #include "game/settings.hpp"
 #include "game/world.hpp"
 #include "platform/input.hpp"
@@ -175,23 +179,83 @@ LoadedSettings load_settings(const std::string& path) {
     return {loaded.text ? parse_settings(*loaded.text) : Settings{}, !loaded.unreadable};
 }
 
-/// The hangar, and whether it may be written back. If hangar.cfg is there but can't be read,
-/// this session plays with a fresh hangar and never saves it, so the real one is left alone.
-struct LoadedProfile {
-    Profile profile;
-    bool can_save = false;
+/// The pilots' save slots, pilots/slot1.cfg to slot6.cfg in the per-user folder, and which of
+/// them may be written. A slot whose file couldn't be read, or isn't a pilot, is locked: the
+/// game shows it but never saves over it.
+struct LoadedRoster {
+    Roster roster;
+    std::array<std::string, kPilotSlots> paths;
+    std::array<bool, kPilotSlots> can_save{};
 };
 
-LoadedProfile load_profile(const std::string& path) {
-    if (path.empty()) {
-        return {};
+/// Turns a hangar.cfg from before pilots into pilot files, once: only when no slot holds a
+/// file yet. hangar.cfg is renamed to hangar.cfg.old once every pilot is written; if a write
+/// fails, what was written is removed (so the next start tries again) and this session plays
+/// the pilots without saving them.
+void migrate_hangar(LoadedRoster& loaded, const std::string& hangar_file) {
+    const auto old = load_text(hangar_file);
+    if (!old.text) {
+        return;  // nothing to migrate, or unreadable (and then left alone)
     }
-    const auto loaded = load_text(path);
-    if (loaded.unreadable) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "hangar changes won't be saved this session");
-        return {};
+    const std::vector<Pilot> pilots = migrate_profile(parse_profile(*old.text));
+    if (pilots.empty()) {
+        return;
     }
-    return {loaded.text ? parse_profile(*loaded.text) : Profile{}, true};
+    bool written = true;
+    for (std::size_t i = 0; i < pilots.size() && written; ++i) {
+        written = save_text(loaded.paths[i], format_pilot(pilots[i]));
+    }
+    for (std::size_t i = 0; i < pilots.size(); ++i) {
+        loaded.roster.pilots[i] = pilots[i];
+        if (!written) {
+            SDL_RemovePath(loaded.paths[i].c_str());
+            loaded.can_save[i] = false;
+        }
+    }
+    if (!written) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "the hangar couldn't be turned into pilots; trying again next time");
+        return;
+    }
+    const std::string kept = hangar_file + ".old";
+    if (!SDL_RenamePath(hangar_file.c_str(), kept.c_str())) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot rename %s: %s", hangar_file.c_str(), SDL_GetError());
+    }
+    SDL_Log("the hangar became %zu pilot(s)", pilots.size());
+}
+
+LoadedRoster load_roster(const std::string& dir) {
+    LoadedRoster loaded;
+    if (dir.empty()) {
+        return loaded;  // no folder: nothing is read or saved
+    }
+    const std::string folder = dir + "pilots";
+    if (!SDL_CreateDirectory(folder.c_str())) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot make %s, pilots won't be kept: %s", folder.c_str(),
+                    SDL_GetError());
+        return loaded;
+    }
+    bool any_file = false;
+    for (std::size_t i = 0; i < kPilotSlots; ++i) {
+        loaded.paths[i] = std::format("{}/slot{}.cfg", folder, i + 1);
+        const auto file = load_text(loaded.paths[i]);
+        if (file.unreadable) {
+            loaded.roster.locked[i] = true;
+            any_file = true;
+        } else if (file.text) {
+            any_file = true;
+            loaded.roster.pilots[i] = parse_pilot(*file.text);
+            if (!loaded.roster.pilots[i]) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s isn't a pilot; it is left as it is",
+                            loaded.paths[i].c_str());
+                loaded.roster.locked[i] = true;
+            }
+        }
+        loaded.can_save[i] = !loaded.roster.locked[i];
+    }
+    if (!any_file) {
+        migrate_hangar(loaded, dir + "hangar.cfg");
+    }
+    return loaded;
 }
 
 /// The window's first size: the field scaled to fill most of the main display's usable area,
@@ -221,7 +285,6 @@ int run_app(const AppOptions& options) {
     const bool keep_settings = !headless && !options.demo;
     const std::string dir = keep_settings ? pref_dir() : std::string{};
     const std::string prefs = dir.empty() ? std::string{} : dir + "settings.cfg";
-    const std::string hangar_file = dir.empty() ? std::string{} : dir + "hangar.cfg";
     // What the file holds. --fullscreen applies to this session only and is never written back
     // unless the player changes fullscreen themselves.
     const LoadedSettings loaded_settings = load_settings(prefs);
@@ -269,22 +332,38 @@ int run_app(const AppOptions& options) {
     game_options.auto_restart = options.demo;
     game_options.start_wave = options.start_wave;
     game_options.settings = settings;
-    const LoadedProfile hangar = load_profile(hangar_file);
-    game_options.profile = hangar.profile;
+    const LoadedRoster pilots = load_roster(dir);
+    game_options.roster = pilots.roster;
     Game game(game_options);
     std::uint32_t settings_seen = game.settings_version();
-    // The hangar is written when it changes. A failed write is not retried every frame (that
-    // would only repeat the warning) but on the next change and again at exit.
-    std::uint32_t profile_seen = game.profile_version();
-    bool profile_dirty = false;
-    auto save_profile = [&](bool force) {
-        if (game.profile_version() != profile_seen) {
-            profile_seen = game.profile_version();
-            profile_dirty = true;
-            force = true;
-        }
-        if (force && profile_dirty && hangar.can_save) {
-            profile_dirty = !save_text(hangar_file, format_profile(game.profile()));
+    // Each pilot's file is written when that pilot changes, and removed when the pilot is
+    // deleted. A failed write is not retried every frame (that would only repeat the warning)
+    // but on the pilot's next change and again at exit.
+    std::array<std::uint32_t, kPilotSlots> pilots_seen{};
+    std::array<bool, kPilotSlots> pilots_dirty{};
+    for (int i = 0; i < kPilotSlots; ++i) {
+        pilots_seen.at(static_cast<std::size_t>(i)) = game.pilot_version(i);
+    }
+    auto save_pilots = [&](bool force) {
+        for (int i = 0; i < kPilotSlots; ++i) {
+            const auto slot = static_cast<std::size_t>(i);
+            bool now = force;
+            if (game.pilot_version(i) != pilots_seen[slot]) {
+                pilots_seen[slot] = game.pilot_version(i);
+                pilots_dirty[slot] = true;
+                now = true;
+            }
+            if (!now || !pilots_dirty[slot] || !pilots.can_save[slot]) {
+                continue;
+            }
+            const auto& pilot = game.roster().pilots[slot];
+            const bool done = pilot ? save_text(pilots.paths[slot], format_pilot(*pilot))
+                                    : SDL_RemovePath(pilots.paths[slot].c_str());
+            if (!done && !pilot) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot remove %s: %s", pilots.paths[slot].c_str(),
+                            SDL_GetError());
+            }
+            pilots_dirty[slot] = !done;
         }
     };
     bool applied_fullscreen = settings.fullscreen;
@@ -374,7 +453,7 @@ int run_app(const AppOptions& options) {
                 save_text(prefs, format_settings(saved));
             }
         }
-        save_profile(false);
+        save_pilots(false);
         // Pausing or leaving a run cuts a long rumble short.
         const bool playing = game.screen() == Game::Screen::Playing;
         if (was_playing && !playing) {
@@ -401,7 +480,7 @@ int run_app(const AppOptions& options) {
     }
     // Closing the window mid-run keeps what the run collected, as quitting to the title would.
     game.bank_salvage();
-    save_profile(true);
+    save_pilots(true);
     if (want_screenshot && !screenshot_saved) {
         exit_code = 1;  // failed, or the run was quit before the last frame
     }

@@ -180,7 +180,7 @@ struct Glyph {
     char c;
     std::array<std::uint8_t, 7> rows;
 };
-constexpr std::array<Glyph, 46> kGlyphs{{
+constexpr std::array<Glyph, 47> kGlyphs{{
     {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}},
     {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
     {'2', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}},
@@ -227,6 +227,7 @@ constexpr std::array<Glyph, 46> kGlyphs{{
     {'!', {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04}},
     {'+', {0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00}},
     {'%', {0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03}},
+    {'?', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04}},
 }};
 
 const Glyph* find_glyph(char c) {
@@ -238,6 +239,8 @@ const Glyph* find_glyph(char c) {
     return nullptr;
 }
 
+}  // namespace
+
 std::string_view special_blurb(Hull hull) {
     switch (hull) {
         case Hull::Lance: return "PIERCING BEAM. HOLD THEN RELEASE";
@@ -246,8 +249,6 @@ std::string_view special_blurb(Hull hull) {
     }
     return "";
 }
-
-}  // namespace
 
 std::string upper(std::string_view text) {
     std::string out(text);
@@ -735,43 +736,6 @@ void Renderer::draw_stat_bar(Hull hull, Stat stat, int level, Vec2 at) {
             SDL_RenderFillRect(sdl_, &r);
         }
     }
-}
-
-void Renderer::draw_select(const Game& game, float time_seconds, const Prompts& prompts) {
-    const SDL_Color text_color{235, 225, 205, 255};
-    draw_text_centered("SELECT HULL", 64.0f, 4.0f, text_color);
-
-    const Hull selected = game.selected();
-    const float xs[3] = {kUiWidth * 0.5f - 144.0f, kUiWidth * 0.5f, kUiWidth * 0.5f + 144.0f};
-    for (const auto& spec : kHulls) {
-        const auto i = static_cast<std::size_t>(spec.hull);
-        const bool on = spec.hull == selected;
-        const Vec2 at{xs[i], 220.0f + (on ? std::sin(time_seconds * 2.0f) * 4.0f : 0.0f)};
-        if (on) {
-            draw_tinted("fx_glow", at + Vec2{0.0f, 6.0f}, 6.5f, hull_accent(spec.hull), 0.35f);
-        }
-        draw_sprite(paint_sprite(spec.hull, game.profile().outfit(spec.hull).paint), at, on ? 1.45f : 0.9f, 0.0f,
-                    on ? 1.0f : 0.45f);
-    }
-    const float blink = std::fmod(time_seconds, 1.0f) < 0.5f ? 1.0f : 0.6f;
-    const Uint8 arrow_alpha = to_byte(blink);
-    draw_text("<", {kUiLeft + 14.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
-    draw_text(">", {kUiLeft + 446.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
-
-    const HullSpec& spec = hull_spec(selected);
-    const Tint3 accent = hull_accent(selected);
-    draw_text_centered(upper(spec.name), 318.0f, 5.0f, to_color(accent));
-
-    const Outfit& outfit = game.profile().outfit(selected);
-    for (int row = 0; row < kStatCount; ++row) {
-        const auto stat = static_cast<Stat>(row);
-        const float y = 392.0f + static_cast<float>(row) * 32.0f;
-        draw_text(stat_name(stat), {kUiLeft + 50.0f, y}, 2.5f, text_color);
-        draw_stat_bar(selected, stat, outfit.upgrades.level(stat), {kUiLeft + 236.0f, y});
-    }
-    draw_text_centered(upper(std::string("SPECIAL: ") + std::string(spec.special)), 538.0f, 2.5f, to_color(accent));
-    draw_text_centered(special_blurb(selected), 566.0f, 2.0f, {200, 195, 185, 255});
-    draw_prompt_row({{PromptButton::Confirm, "HANGAR"}, {PromptButton::Back, "BACK"}}, 650.0f, prompts);
 }
 
 void Renderer::draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha) {

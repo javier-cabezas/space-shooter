@@ -43,15 +43,33 @@ void tap(Game& game, const PlayerInput& in) {
     game.tick({});
 }
 
-/// From the title to the hangar with `hull`, the cursor on Launch.
+/// From the title to the hangar of the first pilot of `hull`'s class, creating one in the
+/// first free slot if there is none. The cursor ends on Launch.
 void to_hangar(Game& game, Hull hull) {
     tap(game, fire());
-    REQUIRE(game.screen() == Screen::Select);
-    while (game.selected() != hull) {
-        tap(game, key(&PlayerInput::right_pressed));
+    REQUIRE(game.screen() == Screen::Pilots);
+    const Roster& roster = game.roster();
+    int target = -1;
+    for (int i = 0; i < kPilotSlots && target < 0; ++i) {
+        const auto& p = roster.pilots[static_cast<std::size_t>(i)];
+        target = p && p->hull == hull ? i : -1;
+    }
+    for (int i = 0; i < kPilotSlots && target < 0; ++i) {
+        target = roster.pilots[static_cast<std::size_t>(i)] ? -1 : i;
+    }
+    REQUIRE(target >= 0);
+    while (game.cursor() != target) {
+        tap(game, key(&PlayerInput::down_pressed));
     }
     tap(game, fire());
+    if (game.screen() == Screen::Create) {
+        while (game.draft().hull != hull) {
+            tap(game, key(&PlayerInput::right_pressed));
+        }
+        tap(game, key(&PlayerInput::start_pressed));
+    }
     REQUIRE(game.screen() == Screen::Hangar);
+    REQUIRE(game.pilot()->hull == hull);
 }
 
 void to_row(Game& game, Row row) {
@@ -61,10 +79,32 @@ void to_row(Game& game, Row row) {
     REQUIRE(game.hangar_row() == row);
 }
 
+/// A game whose roster has a pilot of each class, in class order, each with `salvage`.
 Game with_salvage(std::int64_t salvage) {
     Game::Options options;
-    options.profile.salvage = salvage;
+    for (const auto& spec : kHulls) {
+        Pilot p = new_pilot(spec.hull, spec.name);
+        p.salvage = salvage;
+        options.roster.pilots[static_cast<std::size_t>(spec.hull)] = p;
+    }
     return Game(options);
+}
+
+/// A run flown by a pilot of `hull` (slot 1) with `outfit` and `salvage`, from its hangar.
+Game flying(Hull hull, std::uint64_t seed = 3, const Outfit& outfit = {}, std::int64_t salvage = 0) {
+    Game::Options options;
+    options.seed = seed;
+    Pilot p = new_pilot(hull, "TEST");
+    if (outfit != Outfit{}) {
+        p.outfit = outfit;
+    }
+    p.salvage = salvage;
+    options.roster.pilots[0] = p;
+    Game game(options);
+    to_hangar(game, hull);
+    tap(game, key(&PlayerInput::start_pressed));
+    REQUIRE(game.screen() == Screen::Playing);
+    return game;
 }
 
 void lose_run(Game& game) {
@@ -152,52 +192,40 @@ TEST_CASE("every hull can grow each stat to its frame's cap, and no further") {
 }
 
 TEST_CASE("upgrades cost salvage, rise in price, stop at the cap and refund in full") {
-    Profile p;
-    p.salvage = 1000;
-    CHECK(buy_upgrade(p, Hull::Lance, Stat::Armour));
-    CHECK(p.salvage == 1000 - kUpgradeCosts[0]);
-    CHECK(buy_upgrade(p, Hull::Lance, Stat::Armour));
-    CHECK(p.salvage == 1000 - kUpgradeCosts[0] - kUpgradeCosts[1]);
+    Outfit o;
+    std::int64_t wallet = 1000;
+    CHECK(buy_upgrade(o, wallet, Hull::Lance, Stat::Armour));
+    CHECK(wallet == 1000 - kUpgradeCosts[0]);
+    CHECK(buy_upgrade(o, wallet, Hull::Lance, Stat::Armour));
+    CHECK(wallet == 1000 - kUpgradeCosts[0] - kUpgradeCosts[1]);
     REQUIRE(max_level(Hull::Lance, Stat::Armour) == 2);
-    CHECK_FALSE(buy_upgrade(p, Hull::Lance, Stat::Armour));  // at the cap
-    CHECK(p.outfit(Hull::Lance).upgrades.level(Stat::Armour) == 2);
-    CHECK(invested(p.outfit(Hull::Lance)) == kUpgradeCosts[0] + kUpgradeCosts[1]);
+    CHECK_FALSE(buy_upgrade(o, wallet, Hull::Lance, Stat::Armour));  // at the cap
+    CHECK(o.upgrades.level(Stat::Armour) == 2);
+    CHECK(invested(o) == kUpgradeCosts[0] + kUpgradeCosts[1]);
 
-    CHECK(refund_upgrade(p, Hull::Lance, Stat::Armour));
-    CHECK(refund_upgrade(p, Hull::Lance, Stat::Armour));
-    CHECK_FALSE(refund_upgrade(p, Hull::Lance, Stat::Armour));  // nothing left to sell
-    CHECK(p.salvage == 1000);
+    CHECK(refund_upgrade(o, wallet, Stat::Armour));
+    CHECK(refund_upgrade(o, wallet, Stat::Armour));
+    CHECK_FALSE(refund_upgrade(o, wallet, Stat::Armour));  // nothing left to sell
+    CHECK(wallet == 1000);
 
-    p.salvage = kUpgradeCosts[0] - 1;
-    CHECK_FALSE(buy_upgrade(p, Hull::Wisp, Stat::Speed));  // can't afford it
-    CHECK(p.salvage == kUpgradeCosts[0] - 1);
-    CHECK(p.outfit(Hull::Wisp).upgrades.level(Stat::Speed) == 0);
+    Outfit wisp;
+    wallet = kUpgradeCosts[0] - 1;
+    CHECK_FALSE(buy_upgrade(wisp, wallet, Hull::Wisp, Stat::Speed));  // can't afford it
+    CHECK(wallet == kUpgradeCosts[0] - 1);
+    CHECK(wisp.upgrades.level(Stat::Speed) == 0);
 }
 
-TEST_CASE("each hull keeps its own upgrades from one wallet") {
-    Profile p;
-    p.salvage = 300;
-    REQUIRE(buy_upgrade(p, Hull::Aegis, Stat::Firepower));
-    REQUIRE(buy_upgrade(p, Hull::Wisp, Stat::Special));
-    CHECK(p.outfit(Hull::Aegis).upgrades.level(Stat::Firepower) == 1);
-    CHECK(p.outfit(Hull::Wisp).upgrades.level(Stat::Special) == 1);
-    CHECK(p.outfit(Hull::Lance).upgrades == Upgrades{});
-    CHECK(p.salvage == 300 - 2 * kUpgradeCosts[0]);
-}
+// ---------------------------------------------------------------- the old hangar file
 
-// ---------------------------------------------------------------- saving
-
-TEST_CASE("the hangar file round-trips") {
-    Profile p;
-    p.salvage = 4321;
-    p.outfit(Hull::Lance).upgrades.level(Stat::Speed) = 3;
-    p.outfit(Hull::Lance).paint = 2;
-    p.outfit(Hull::Aegis).upgrades.level(Stat::Armour) = 1;
-    p.outfit(Hull::Aegis).trail = 3;
-    p.outfit(Hull::Wisp).upgrades.level(Stat::Special) = 2;
-    const std::string text = format_profile(p);
-    CHECK(text.find("version=1") != std::string::npos);
-    CHECK(parse_profile(text) == p);
+TEST_CASE("a hangar file from before pilots still reads") {
+    const Profile p = parse_profile("version=1\nsalvage=4321\nlance.speed=3\nlance.paint=2\naegis.armour=1\n"
+                                    "aegis.trail=3\nwisp.special=2\n");
+    CHECK(p.salvage == 4321);
+    CHECK(p.outfit(Hull::Lance).upgrades.level(Stat::Speed) == 3);
+    CHECK(p.outfit(Hull::Lance).paint == 2);
+    CHECK(p.outfit(Hull::Aegis).upgrades.level(Stat::Armour) == 1);
+    CHECK(p.outfit(Hull::Aegis).trail == 3);
+    CHECK(p.outfit(Hull::Wisp).upgrades.level(Stat::Special) == 2);
 }
 
 TEST_CASE("a missing, damaged or hand-edited hangar file never stops the game") {
@@ -244,32 +272,32 @@ TEST_CASE("hangar file edge cases: repeats, huge numbers, CRLF and junk after a 
 }
 
 TEST_CASE("the wallet stays between zero and its ceiling") {
-    Profile p;
-    p.salvage = kMaxSalvage;
-    add_salvage(p, 1);
-    CHECK(p.salvage == kMaxSalvage);
-    add_salvage(p, std::numeric_limits<std::int64_t>::max());
-    CHECK(p.salvage == kMaxSalvage);
-    p.outfit(Hull::Lance).upgrades.level(Stat::Speed) = 1;
-    CHECK(refund_upgrade(p, Hull::Lance, Stat::Speed));
-    CHECK(p.salvage == kMaxSalvage);
-    add_salvage(p, std::numeric_limits<std::int64_t>::min());
-    CHECK(p.salvage == 0);
-    // Even a profile built with a wallet out of range comes back into it, without overflowing.
-    p.salvage = std::numeric_limits<std::int64_t>::max();
-    add_salvage(p, 1);
-    CHECK(p.salvage == kMaxSalvage);
-    p.salvage = std::numeric_limits<std::int64_t>::min();
-    add_salvage(p, -1);
-    CHECK(p.salvage == 0);
+    std::int64_t wallet = kMaxSalvage;
+    add_salvage(wallet, 1);
+    CHECK(wallet == kMaxSalvage);
+    add_salvage(wallet, std::numeric_limits<std::int64_t>::max());
+    CHECK(wallet == kMaxSalvage);
+    Outfit o;
+    o.upgrades.level(Stat::Speed) = 1;
+    CHECK(refund_upgrade(o, wallet, Stat::Speed));
+    CHECK(wallet == kMaxSalvage);
+    add_salvage(wallet, std::numeric_limits<std::int64_t>::min());
+    CHECK(wallet == 0);
+    // Even a wallet out of range comes back into it, without overflowing.
+    wallet = std::numeric_limits<std::int64_t>::max();
+    add_salvage(wallet, 1);
+    CHECK(wallet == kMaxSalvage);
+    wallet = std::numeric_limits<std::int64_t>::min();
+    add_salvage(wallet, -1);
+    CHECK(wallet == 0);
 
     // Banking a run into a full wallet keeps it full.
-    Game game({.seed = 3, .start_hull = Hull::Lance, .profile = parse_profile("salvage=9223372036854775807\n")});
+    Game game = flying(Hull::Lance, 3, {}, std::numeric_limits<std::int64_t>::max());
     game.world().set_spawning(false);
     kill(game.world(), EnemyKind::Tank);
     REQUIRE(game.world().salvage() > 0);
     lose_run(game);
-    CHECK(game.profile().salvage == kMaxSalvage);
+    CHECK(game.pilot()->salvage == kMaxSalvage);
 }
 
 TEST_CASE("paint and trail names and sprites never read past their tables") {
@@ -460,11 +488,7 @@ TEST_CASE("upgrades apply once: not again on respawn or on the next run") {
     CHECK(w.player().max_speed() == speed);
 
     // The next run starts from the same outfit, not from the last run's ship.
-    Game game({.seed = 3, .start_hull = Hull::Aegis, .profile = [&] {
-                   Profile p;
-                   p.outfit(Hull::Aegis) = o;
-                   return p;
-               }()});
+    Game game = flying(Hull::Aegis, 3, o);
     lose_run(game);
     pick(game, Game::Action::Retry);
     REQUIRE(game.screen() == Screen::Playing);
@@ -514,66 +538,68 @@ TEST_CASE("Special upgrades speed up the Wisp's graze charge too") {
 
 // ---------------------------------------------------------------- the screen
 
-TEST_CASE("the hangar opens on Launch after ship select, and Back returns there") {
-    Game game({});
+TEST_CASE("the hangar opens on Launch after picking a pilot, and Back returns to the pilots") {
+    Game game = with_salvage(0);
     to_hangar(game, Hull::Aegis);
     CHECK(game.hangar_row() == Row::Launch);
-    CHECK(game.selected() == Hull::Aegis);
+    CHECK(game.pilot()->hull == Hull::Aegis);
     tap(game, key(&PlayerInput::back_pressed));
-    CHECK(game.screen() == Screen::Select);
-    CHECK(game.selected() == Hull::Aegis);
+    CHECK(game.screen() == Screen::Pilots);
+    CHECK(game.cursor() == static_cast<int>(Hull::Aegis));  // on the pilot just left
 }
 
 TEST_CASE("fire buys an upgrade, left refunds it, and both are saved") {
     Game game = with_salvage(1000);
     to_hangar(game, Hull::Lance);
     to_row(game, Row::Firepower);
-    const auto version = game.profile_version();
+    const auto version = game.pilot_version(*game.pilot_slot());
     tap(game, fire());
-    CHECK(game.profile().outfit(Hull::Lance).upgrades.level(Stat::Firepower) == 1);
-    CHECK(game.profile().salvage == 1000 - kUpgradeCosts[0]);
-    CHECK(game.profile_version() != version);
+    CHECK(game.pilot()->outfit.upgrades.level(Stat::Firepower) == 1);
+    CHECK(game.pilot()->salvage == 1000 - kUpgradeCosts[0]);
+    CHECK(game.pilot_version(*game.pilot_slot()) != version);
     tap(game, key(&PlayerInput::right_pressed));
-    CHECK(game.profile().outfit(Hull::Lance).upgrades.level(Stat::Firepower) == 2);
+    CHECK(game.pilot()->outfit.upgrades.level(Stat::Firepower) == 2);
     tap(game, key(&PlayerInput::left_pressed));
     tap(game, key(&PlayerInput::left_pressed));
-    CHECK(game.profile().outfit(Hull::Lance).upgrades.level(Stat::Firepower) == 0);
-    CHECK(game.profile().salvage == 1000);
+    CHECK(game.pilot()->outfit.upgrades.level(Stat::Firepower) == 0);
+    CHECK(game.pilot()->salvage == 1000);
 }
 
 TEST_CASE("a purchase it can't afford is refused, and flagged") {
     Game game = with_salvage(10);
     to_hangar(game, Hull::Wisp);
     to_row(game, Row::Speed);
-    const auto version = game.profile_version();
+    const auto version = game.pilot_version(*game.pilot_slot());
     tap(game, fire());
-    CHECK(game.profile().outfit(Hull::Wisp).upgrades.level(Stat::Speed) == 0);
-    CHECK(game.profile_version() == version);
-    CHECK(game.hangar_refused() < 0.1f);
+    CHECK(game.pilot()->outfit.upgrades.level(Stat::Speed) == 0);
+    CHECK(game.pilot_version(*game.pilot_slot()) == version);
+    CHECK(game.refused() < 0.1f);
 }
 
 TEST_CASE("buying past the cap is refused and flagged; selling at zero is not flagged") {
-    Profile p;
+    Game::Options options;
+    Pilot p = new_pilot(Hull::Lance, "MAXED");
     p.salvage = 5000;
-    p.outfit(Hull::Lance).upgrades.level(Stat::Armour) = max_level(Hull::Lance, Stat::Armour);
-    Game game({.profile = p});
+    p.outfit.upgrades.level(Stat::Armour) = max_level(Hull::Lance, Stat::Armour);
+    options.roster.pilots[0] = p;
+    Game game(options);
     to_hangar(game, Hull::Lance);
     to_row(game, Row::Armour);
     tap(game, fire());
-    CHECK(game.profile().salvage == 5000);
-    CHECK(game.profile().outfit(Hull::Lance).upgrades.level(Stat::Armour) == max_level(Hull::Lance, Stat::Armour));
-    CHECK(game.hangar_refused() < 0.1f);
+    CHECK(game.pilot()->salvage == 5000);
+    CHECK(game.pilot()->outfit.upgrades.level(Stat::Armour) == max_level(Hull::Lance, Stat::Armour));
+    CHECK(game.refused() < 0.1f);
     // Leaving clears the flash, so it never shows on another hull.
     tap(game, key(&PlayerInput::back_pressed));
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Hangar);
-    CHECK(game.hangar_refused() > 1.0f);
+    CHECK(game.refused() > 1.0f);
 
     to_row(game, Row::Speed);
-    REQUIRE(game.profile().outfit(Hull::Lance).upgrades.level(Stat::Speed) == 0);
+    REQUIRE(game.pilot()->outfit.upgrades.level(Stat::Speed) == 0);
     tap(game, key(&PlayerInput::left_pressed));
-    CHECK(game.profile().salvage == 5000);
-    CHECK(game.hangar_refused() > 1.0f);
+    CHECK(game.pilot()->salvage == 5000);
+    CHECK(game.refused() > 1.0f);
 }
 
 TEST_CASE("a held left or right waits a full delay after moving to another line") {
@@ -583,20 +609,20 @@ TEST_CASE("a held left or right waits a full delay after moving to another line"
     PlayerInput hold;
     hold.move.x = 1.0f;
     game.tick(hold);  // a fresh push steps at once
-    REQUIRE(game.profile().outfit(Hull::Lance).paint == 1);
+    REQUIRE(game.pilot()->outfit.paint == 1);
     for (int i = 0; i < 28; ++i) {
         game.tick(hold);  // just short of the repeat
     }
-    REQUIRE(game.profile().outfit(Hull::Lance).paint == 1);
+    REQUIRE(game.pilot()->outfit.paint == 1);
     PlayerInput down = hold;
     down.down_pressed = true;
     game.tick(down);
     REQUIRE(game.hangar_row() == Row::Engine);
-    const int trail = game.profile().outfit(Hull::Lance).trail;
+    const int trail = game.pilot()->outfit.trail;
     for (int i = 0; i < 20; ++i) {
         game.tick(hold);
     }
-    CHECK(game.profile().outfit(Hull::Lance).trail == trail);
+    CHECK(game.pilot()->outfit.trail == trail);
 }
 
 TEST_CASE("paint and engine colour step both ways and wrap") {
@@ -604,14 +630,14 @@ TEST_CASE("paint and engine colour step both ways and wrap") {
     to_hangar(game, Hull::Lance);
     to_row(game, Row::Paint);
     tap(game, key(&PlayerInput::right_pressed));
-    CHECK(game.profile().outfit(Hull::Lance).paint == 1);
+    CHECK(game.pilot()->outfit.paint == 1);
     tap(game, key(&PlayerInput::left_pressed));
     tap(game, key(&PlayerInput::left_pressed));
-    CHECK(game.profile().outfit(Hull::Lance).paint == static_cast<int>(kPaints.size()) - 1);
+    CHECK(game.pilot()->outfit.paint == static_cast<int>(kPaints.size()) - 1);
     tap(game, key(&PlayerInput::down_pressed));
     REQUIRE(game.hangar_row() == Row::Engine);
     tap(game, fire());  // fire steps forward too
-    CHECK(game.profile().outfit(Hull::Lance).trail == 1);
+    CHECK(game.pilot()->outfit.trail == 1);
 }
 
 TEST_CASE("the run flies the hull as built in the hangar") {
@@ -623,24 +649,23 @@ TEST_CASE("the run flies the hull as built in the hangar") {
     tap(game, fire());
     tap(game, key(&PlayerInput::start_pressed));  // Start launches from any line
     REQUIRE(game.screen() == Screen::Playing);
-    CHECK(game.world().outfit() == game.profile().outfit(Hull::Aegis));
+    CHECK(game.world().outfit() == game.pilot()->outfit);
     CHECK(game.world().player().max_hp() == 2 + hull_spec(Hull::Aegis).armour + 1);
 }
 
 TEST_CASE("a run's salvage is banked once when it ends, and the hangar is a step away") {
-    Game game({.seed = 3, .start_hull = Hull::Lance});
-    REQUIRE(game.screen() == Screen::Playing);
+    Game game = flying(Hull::Lance);
     game.world().set_spawning(false);
     kill(game.world(), EnemyKind::Tank);
     const std::int64_t earned = game.world().salvage();
     REQUIRE(earned > 0);
     lose_run(game);
-    CHECK(game.profile().salvage == earned);
+    CHECK(game.pilot()->salvage == earned);
     CHECK(game.last_salvage() == earned);
     for (int i = 0; i < 200; ++i) {
         game.tick({});  // lingering on the game-over screen banks nothing more
     }
-    CHECK(game.profile().salvage == earned);
+    CHECK(game.pilot()->salvage == earned);
 
     for (int guard = 0; guard < 10 && game.menu()[static_cast<std::size_t>(game.cursor())] != Game::Action::OpenHangar;
          ++guard) {
@@ -648,14 +673,14 @@ TEST_CASE("a run's salvage is banked once when it ends, and the hangar is a step
     }
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Hangar);
-    CHECK(game.selected() == Hull::Lance);
+    CHECK(game.pilot()->hull == Hull::Lance);
     CHECK_FALSE(game.has_world());
-    CHECK(game.profile().salvage == earned);
+    CHECK(game.pilot()->salvage == earned);
 }
 
 TEST_CASE("leaving a run early keeps its salvage") {
     for (const auto leave : {Game::Action::Restart, Game::Action::QuitToTitle}) {
-        Game game({.seed = 3, .start_hull = Hull::Lance});
+        Game game = flying(Hull::Lance);
         game.world().set_spawning(false);
         kill(game.world(), EnemyKind::Tank);
         const std::int64_t earned = game.world().salvage();
@@ -665,14 +690,14 @@ TEST_CASE("leaving a run early keeps its salvage") {
             tap(game, key(&PlayerInput::down_pressed));
         }
         tap(game, fire());
-        CHECK(game.profile().salvage == earned);
+        CHECK(game.pilot()->salvage == earned);
         game.bank_salvage();  // as the window closing would: nothing twice
-        CHECK(game.profile().salvage == earned);
+        CHECK(game.pilot()->salvage == earned);
     }
 }
 
 TEST_CASE("each run banks its own salvage, even when it earns none") {
-    Game game({.seed = 3, .start_hull = Hull::Lance});
+    Game game = flying(Hull::Lance);
     game.world().set_spawning(false);
     kill(game.world(), EnemyKind::Tank);
     const std::int64_t earned = game.world().salvage();
@@ -680,17 +705,17 @@ TEST_CASE("each run banks its own salvage, even when it earns none") {
     tap(game, key(&PlayerInput::pause_pressed));
     pick(game, Game::Action::Restart);
     REQUIRE(game.screen() == Screen::Playing);
-    CHECK(game.profile().salvage == earned);
+    CHECK(game.pilot()->salvage == earned);
     CHECK(game.world().salvage() == 0);
 
     lose_run(game);  // the second run earns nothing
     CHECK(game.last_salvage() == 0);
-    CHECK(game.profile().salvage == earned);
+    CHECK(game.pilot()->salvage == earned);
 
     pick(game, Game::Action::Retry);
     game.world().set_spawning(false);
     kill(game.world(), EnemyKind::Tank);
     lose_run(game);
     CHECK(game.last_salvage() == earned);
-    CHECK(game.profile().salvage == 2 * earned);
+    CHECK(game.pilot()->salvage == 2 * earned);
 }

@@ -14,6 +14,8 @@ namespace shooter {
 [[nodiscard]] std::string upper(std::string_view text);
 [[nodiscard]] Uint8 to_byte(float v);
 [[nodiscard]] SDL_Color to_color(Renderer::Tint3 t, Uint8 alpha = 255);
+/// One line on what a hull's special does.
+[[nodiscard]] std::string_view special_blurb(Hull hull);
 
 /// Draws in UI card units (Renderer::kUiScale) while it is alive, then restores the scale before it.
 class UiScale {

@@ -106,14 +106,14 @@ void lose_run(Game& game, const PlayerInput& in) {
 
 // ---------------------------------------------------------------- title
 
-TEST_CASE("the game opens on the title menu, and Start goes to ship select") {
+TEST_CASE("the game opens on the title menu, and Start goes to the pilots") {
     Game game({});
     REQUIRE(game.screen() == Screen::Title);
     CHECK_FALSE(game.has_world());
     CHECK(game.menu().size() == 4);
     CHECK(game.cursor() == 0);
     tap_fire(game);
-    CHECK(game.screen() == Screen::Select);
+    CHECK(game.screen() == Screen::Pilots);
     game.tick(back());
     CHECK(game.screen() == Screen::Title);
 }
@@ -151,10 +151,13 @@ TEST_CASE("Back on the title moves to Quit, and Quit asks to close the game") {
     CHECK(game.quit_requested());
 }
 
-TEST_CASE("a gamepad's Start confirms on the title and on ship select") {
+TEST_CASE("a gamepad's Start confirms on the title and the pilots, creates a pilot and launches") {
     Game game({});
     game.tick(start_button());
-    REQUIRE(game.screen() == Screen::Select);
+    REQUIRE(game.screen() == Screen::Pilots);
+    game.tick({});
+    game.tick(start_button());
+    REQUIRE(game.screen() == Screen::Create);
     game.tick({});
     game.tick(start_button());
     REQUIRE(game.screen() == Screen::Hangar);
@@ -163,55 +166,72 @@ TEST_CASE("a gamepad's Start confirms on the title and on ship select") {
     CHECK(game.screen() == Screen::Playing);
 }
 
-// ---------------------------------------------------------------- ship select
+// ---------------------------------------------------------------- a new pilot
 
-TEST_CASE("ship select: move to choose, fire to start") {
+TEST_CASE("a new pilot: pick the class, create it and fly it") {
     Game game({});
     tap_fire(game);
-    REQUIRE(game.screen() == Screen::Select);
-    CHECK(game.selected() == Hull::Lance);
+    REQUIRE(game.screen() == Screen::Pilots);
+    tap_fire(game);  // the first slot is empty: a new pilot
+    REQUIRE(game.screen() == Screen::Create);
+    CHECK(game.create_row() == Game::CreateRow::Class);
+    CHECK(game.draft().hull == Hull::Lance);
 
     PlayerInput right;
     right.move = {1.0f, 0.0f};
     game.tick(right);
-    CHECK(game.selected() == Hull::Aegis);
+    CHECK(game.draft().hull == Hull::Aegis);
     game.tick({});
     game.tick(right);
     game.tick({});
-    CHECK(game.selected() == Hull::Wisp);
+    CHECK(game.draft().hull == Hull::Wisp);
     game.tick(right);  // wraps around
     game.tick({});
-    CHECK(game.selected() == Hull::Lance);
+    CHECK(game.draft().hull == Hull::Lance);
     PlayerInput tap;
     tap.left_pressed = true;
     game.tick(tap);
     game.tick({});
-    CHECK(game.selected() == Hull::Wisp);
+    CHECK(game.draft().hull == Hull::Wisp);
 
+    for (int guard = 0; guard < Game::kCreateRows && game.create_row() != Game::CreateRow::Create; ++guard) {
+        game.tick(down());
+        game.tick({});
+    }
     game.tick(fire());
-    REQUIRE(game.screen() == Screen::Hangar);  // the hangar, on Launch
+    REQUIRE(game.screen() == Screen::Hangar);  // the new pilot's hangar, on Launch
     CHECK(game.hangar_row() == Game::HangarRow::Launch);
+    REQUIRE(game.pilot() != nullptr);
+    CHECK(game.pilot()->hull == Hull::Wisp);
     game.tick({});
     game.tick(fire());
     REQUIRE(game.screen() == Screen::Playing);
     CHECK(game.world().hull() == Hull::Wisp);
 }
 
-TEST_CASE("fire held from the title must be released before it launches a ship") {
+TEST_CASE("fire held from the title must be released before each step towards a launch") {
     Game game({});
     PlayerInput held;
     held.fire = true;
     game.tick(fire());
-    REQUIRE(game.screen() == Screen::Select);
+    REQUIRE(game.screen() == Screen::Pilots);
     for (int i = 0; i < 10; ++i) {
         game.tick(held);
     }
-    CHECK(game.screen() == Screen::Select);
+    CHECK(game.screen() == Screen::Pilots);
     game.tick({});
     game.tick(held);
+    REQUIRE(game.screen() == Screen::Create);
+    for (int i = 0; i < 10; ++i) {
+        game.tick(held);  // nor does it step the class over and over
+    }
+    CHECK(game.draft().hull == Hull::Lance);
+    PlayerInput start_held = start_button();
+    start_held.fire = true;  // still held through the Start that creates the pilot
+    game.tick(start_held);
     REQUIRE(game.screen() == Screen::Hangar);
     for (int i = 0; i < 10; ++i) {
-        game.tick(held);  // nor from ship select into a launch
+        game.tick(held);
     }
     CHECK(game.screen() == Screen::Hangar);
     game.tick({});
@@ -219,15 +239,16 @@ TEST_CASE("fire held from the title must be released before it launches a ship")
     CHECK(game.screen() == Screen::Playing);
 }
 
-TEST_CASE("buttons held through the ship confirm don't shoot, bomb or use the special") {
+TEST_CASE("buttons held through the launch don't shoot, bomb or use the special") {
     Game game({.seed = 5});
     tap_fire(game);
-    game.tick({});
+    tap_fire(game);  // a new pilot
     PlayerInput right;
     right.right_pressed = true;
     game.tick(right);  // Aegis: its special goes off on a press
     game.tick({});
-    tap_fire(game);  // to the hangar
+    game.tick(start_button());  // created: to the hangar
+    game.tick({});
     REQUIRE(game.screen() == Screen::Hangar);
     PlayerInput in;
     in.fire = true;
@@ -613,8 +634,8 @@ TEST_CASE("after game over the run stays behind a menu: retry, change hull or ti
     lose_run(game, {});
     REQUIRE(game.screen() == Screen::GameOver);
     wait_for_game_over_menu(game);
-    choose(game, Action::ChangeHull);
-    CHECK(game.screen() == Screen::Select);
+    choose(game, Action::ChangePilot);
+    CHECK(game.screen() == Screen::Pilots);
     CHECK_FALSE(game.has_world());
 }
 
