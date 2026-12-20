@@ -7,23 +7,27 @@
 #include <cmath>
 #include <format>
 #include <numbers>
+#include <utility>
+
+#include "core/utf8_path.hpp"
 
 namespace shooter {
 
 namespace {
 
 std::expected<std::string, std::string> read_text(const std::filesystem::path& path) {
+    const std::string name = path_to_utf8(path);
     std::size_t size = 0;
-    void* data = SDL_LoadFile(path.string().c_str(), &size);
+    void* data = SDL_LoadFile(name.c_str(), &size);
     if (data == nullptr) {
-        return std::unexpected(std::format("cannot read {}: {}", path.string(), SDL_GetError()));
+        return std::unexpected(std::format("cannot read {}: {}", name, SDL_GetError()));
     }
     std::string text(static_cast<const char*>(data), size);
     SDL_free(data);
     return text;
 }
 
-constexpr std::array<std::string_view, 5> kPlanets{"planet_gas", "planet_terran", "planet_ice", "planet_volcanic",
+constexpr std::array<std::string_view, BackgroundSim::kPlanetCount> kPlanets{"planet_gas", "planet_terran", "planet_ice", "planet_volcanic",
                                                    "planet_moon"};
 
 }  // namespace
@@ -118,10 +122,11 @@ void Renderer::draw_background(const BackgroundSim& bg, float time_seconds) {
         float w = 0.0f;
         float h = 0.0f;
         SDL_GetTextureSize(comet_.get(), &w, &h);
-        // Comet art points its head down-right at 0 degrees; rotate to the travel direction.
-        const float angle = std::atan2(c.vel.y, c.vel.x) * 180.0f / std::numbers::pi_v<float> - 45.0f;
-        const float sw = w * 0.5f * c.scale;
-        const float sh = h * 0.5f * c.scale;
+        // Comet art has its head on the right (pointing along +x); rotate to the travel direction.
+        const float angle = std::atan2(c.vel.y, c.vel.x) * 180.0f / std::numbers::pi_v<float>;
+        const auto atlas_scale = static_cast<float>(manifest_.scale);
+        const float sw = w / atlas_scale * c.scale;
+        const float sh = h / atlas_scale * c.scale;
         const SDL_FRect dst{c.pos.x - sw * 0.5f, c.pos.y - sh * 0.5f, sw, sh};
         SDL_RenderTextureRotated(sdl_, comet_.get(), nullptr, &dst, angle, nullptr, SDL_FLIP_NONE);
     }

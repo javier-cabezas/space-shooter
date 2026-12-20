@@ -51,3 +51,11 @@ TEST_CASE("planets drift down and cycle through every kind") {
         previous = bg.planet();
     }
 }
+
+TEST_CASE("set_planet wraps negative and large indices") {
+    BackgroundSim bg(1);
+    bg.set_planet(-1);
+    CHECK(bg.planet() == BackgroundSim::kPlanetCount - 1);
+    bg.set_planet(BackgroundSim::kPlanetCount + 2);
+    CHECK(bg.planet() == 2);
+}

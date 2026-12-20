@@ -26,6 +26,9 @@ struct Vec2 {
 
     /// Scales the vector down so its length is at most `max_len`.
     [[nodiscard]] Vec2 clamped(float max_len) const {
+        if (!(max_len > 0.0f)) {
+            return {};
+        }
         const float len = length();
         return len > max_len && len > 0.0f ? *this * (max_len / len) : *this;
     }
@@ -46,8 +49,11 @@ struct Rect {
 
 /// Wraps `v` into [0, period).
 [[nodiscard]] inline float wrap(float v, float period) {
-    const float m = std::fmod(v, period);
-    return m < 0.0f ? m + period : m;
+    float m = std::fmod(v, period);
+    if (m < 0.0f) {
+        m += period;  // can round up to exactly `period` for tiny negative v
+    }
+    return m >= period ? 0.0f : m + 0.0f;  // + 0.0f turns -0 into +0
 }
 
 }  // namespace shooter

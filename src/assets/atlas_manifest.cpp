@@ -25,11 +25,15 @@ bool parse_int(std::string_view s, int& out) {
 
 std::vector<std::string_view> fields(std::string_view line) {
     std::vector<std::string_view> out;
-    for (auto part : std::views::split(line, ' ')) {
-        std::string_view f(part.begin(), part.end());
-        if (!f.empty()) {
-            out.push_back(f);
+    std::size_t pos = 0;
+    while (pos < line.size()) {
+        const auto start = line.find_first_not_of(" \t", pos);
+        if (start == std::string_view::npos) {
+            break;
         }
+        const auto end = std::min(line.find_first_of(" \t", start), line.size());
+        out.push_back(line.substr(start, end - start));
+        pos = end;
     }
     return out;
 }

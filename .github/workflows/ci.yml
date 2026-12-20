@@ -31,13 +31,8 @@ jobs:
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
             libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev wayland-protocols \
             libegl1-mesa-dev libgl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
-          pip install --user "cmake>=3.30"
+          cmake --version   # the runner image ships CMake 3.31+; presets need 3.30
 
-      - name: Cache fetched dependencies
-        uses: actions/cache@v4
-        with:
-          path: build/${{ matrix.preset }}/_deps
-          key: deps-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/Dependencies.cmake') }}
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DSPACE_SHOOTER_WERROR=ON
@@ -63,11 +58,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Cache fetched dependencies
-        uses: actions/cache@v4
-        with:
-          path: build/${{ matrix.preset }}/_deps
-          key: deps-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('cmake/Dependencies.cmake') }}
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DSPACE_SHOOTER_WERROR=ON

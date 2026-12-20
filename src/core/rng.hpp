@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 namespace shooter {
@@ -28,7 +29,10 @@ public:
     constexpr float unit() { return static_cast<float>(next_u32() >> 8) * (1.0f / 16777216.0f); }
 
     /// Uniform float in [lo, hi).
-    constexpr float range(float lo, float hi) { return lo + (hi - lo) * unit(); }
+    float range(float lo, float hi) {
+        const float v = lo + (hi - lo) * unit();
+        return v < hi ? v : std::nextafter(hi, lo);  // rounding can otherwise reach hi
+    }
 
 private:
     std::uint64_t state_ = 0;

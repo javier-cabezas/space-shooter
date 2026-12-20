@@ -59,3 +59,20 @@ TEST_CASE("pack_atlas places every image without overlap") {
     }
     CHECK_FALSE(pack_atlas({}, 1));
 }
+
+TEST_CASE("atlas manifest accepts tab-separated fields") {
+    const auto parsed = parse_atlas_manifest("scale\t2\nship\t1\t2\t3\t4\n");
+    REQUIRE(parsed);
+    CHECK(parsed->find("ship")->h == 4);
+}
+
+TEST_CASE("pack_atlas rejects invalid images") {
+    RgbaImage ok{"ok", 2, 2, std::vector<std::uint8_t>(16, 255)};
+    CHECK_FALSE(pack_atlas({ok}, 0));
+    CHECK_FALSE(pack_atlas({ok}, 1, -1));
+    CHECK_FALSE(pack_atlas({ok, ok}, 1));  // duplicate name
+    RgbaImage short_buffer{"short", 2, 2, std::vector<std::uint8_t>(15, 255)};
+    CHECK_FALSE(pack_atlas({short_buffer}, 1));
+    RgbaImage spaced{"has space", 2, 2, std::vector<std::uint8_t>(16, 255)};
+    CHECK_FALSE(pack_atlas({spaced}, 1));
+}

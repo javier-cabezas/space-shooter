@@ -12,6 +12,27 @@ std::expected<PackedAtlas, std::string> pack_atlas(const std::vector<RgbaImage>&
     if (images.empty()) {
         return std::unexpected(std::string("no images to pack"));
     }
+    if (scale <= 0 || padding < 0) {
+        return std::unexpected(std::format("invalid scale {} or padding {}", scale, padding));
+    }
+    for (std::size_t i = 0; i < images.size(); ++i) {
+        const auto& img = images[i];
+        if (img.name.empty() || img.name.find_first_of(" \t\r\n") != std::string::npos) {
+            return std::unexpected(std::format("image {} has an empty name or one with whitespace", i));
+        }
+        if (img.width <= 0 || img.height <= 0 || img.width > 8192 || img.height > 8192) {
+            return std::unexpected(std::format("{}: bad size {}x{}", img.name, img.width, img.height));
+        }
+        if (img.pixels.size() != static_cast<std::size_t>(img.width) * static_cast<std::size_t>(img.height) * 4U) {
+            return std::unexpected(std::format("{}: pixel buffer does not match {}x{} RGBA", img.name, img.width,
+                                               img.height));
+        }
+        for (std::size_t j = 0; j < i; ++j) {
+            if (images[j].name == img.name) {
+                return std::unexpected(std::format("duplicate image name {}", img.name));
+            }
+        }
+    }
     std::vector<stbrp_rect> rects(images.size());
     for (std::size_t i = 0; i < images.size(); ++i) {
         rects[i].id = static_cast<int>(i);
@@ -40,8 +61,8 @@ std::expected<PackedAtlas, std::string> pack_atlas(const std::vector<RgbaImage>&
             const int x0 = r.x + padding;
             const int y0 = r.y + padding;
             for (int y = 0; y < img.height; ++y) {
-                const auto* src = img.pixels.data() + static_cast<std::size_t>(y * img.width) * 4U;
-                auto* dst = out.image.pixels.data() + (static_cast<std::size_t>(y0 + y) * size + x0) * 4U;
+                const auto* src = img.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(img.width) * 4U;
+                auto* dst = out.image.pixels.data() + (static_cast<std::size_t>(y0 + y) * static_cast<std::size_t>(size) + static_cast<std::size_t>(x0)) * 4U;
                 std::memcpy(dst, src, static_cast<std::size_t>(img.width) * 4U);
             }
         }

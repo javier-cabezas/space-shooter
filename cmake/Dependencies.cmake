@@ -13,7 +13,8 @@ else()
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
         GIT_TAG        release-3.4.22
         GIT_SHALLOW    TRUE
-        SYSTEM)
+        SYSTEM
+        EXCLUDE_FROM_ALL)
     FetchContent_MakeAvailable(SDL3)
 endif()
 
@@ -33,6 +34,8 @@ if(SPACE_SHOOTER_BUILD_TESTS)
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git
         GIT_TAG        v3.16.1
         GIT_SHALLOW    TRUE
-        SYSTEM)
+        SYSTEM
+        EXCLUDE_FROM_ALL)  # keep Catch2's install rules out of the package
     FetchContent_MakeAvailable(Catch2)
+    list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")  # for include(Catch)
 endif()

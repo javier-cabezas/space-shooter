@@ -1,6 +1,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+
 #include "core/fixed_step.hpp"
 
 using shooter::FixedStep;
@@ -20,4 +22,12 @@ TEST_CASE("FixedStep drops the backlog after a long stall") {
     int ticks = 0;
     CHECK(clock.advance(1.0, [&](double) { ++ticks; }) == 4);
     CHECK(clock.alpha() == 0.0);
+}
+
+TEST_CASE("FixedStep ignores negative and NaN frame times") {
+    FixedStep clock(0.01);
+    int ticks = 0;
+    CHECK(clock.advance(-1.0, [&](double) { ++ticks; }) == 0);
+    CHECK(clock.advance(std::nan(""), [&](double) { ++ticks; }) == 0);
+    CHECK(clock.advance(0.01, [&](double) { ++ticks; }) == 1);
 }

@@ -52,7 +52,7 @@ public:
     static constexpr float kPlanetMargin = 200.0f;  // how far off screen it starts and ends
     [[nodiscard]] int planet() const { return planet_; }
     [[nodiscard]] Vec2 planet_position() const { return planet_pos_; }
-    void set_planet(int planet) { planet_ = planet % kPlanetCount; }
+    void set_planet(int planet) { planet_ = ((planet % kPlanetCount) + kPlanetCount) % kPlanetCount; }
 
 private:
     void spawn_comet();

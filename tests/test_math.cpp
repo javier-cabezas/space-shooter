@@ -1,6 +1,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+
 #include "core/math.hpp"
 #include "core/rng.hpp"
 
@@ -38,4 +40,15 @@ TEST_CASE("Rng is deterministic and in range") {
     }
     Rng c(43);
     CHECK(Rng(42).next_u32() != c.next_u32());
+}
+
+TEST_CASE("wrap never returns the period or negative zero") {
+    CHECK(wrap(-1e-9f, 720.0f) < 720.0f);
+    CHECK(wrap(-1e-9f, 720.0f) >= 0.0f);
+    CHECK_FALSE(std::signbit(wrap(-0.0f, 720.0f)));
+}
+
+TEST_CASE("clamped with a non-positive length gives zero") {
+    CHECK(Vec2{1.0f, 1.0f}.clamped(-1.0f) == Vec2{});
+    CHECK(Vec2{1.0f, 1.0f}.clamped(0.0f) == Vec2{});
 }

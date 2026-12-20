@@ -38,7 +38,7 @@ sudo apt install ninja-build g++-14 clang-20 \
   libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev \
   libxtst-dev libwayland-dev libxkbcommon-dev wayland-protocols libegl1-mesa-dev \
   libgl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
-pip install --user "cmake>=3.30"   # if your distribution's CMake is older
+pipx install cmake   # only if your distribution's CMake is older than 3.30
 
 cmake --preset linux-gcc-release      # or linux-clang-release
 cmake --build --preset linux-gcc-release

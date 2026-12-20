@@ -1,6 +1,6 @@
 function(shooter_set_warnings target)
     if(MSVC)
-        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus)
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus /external:W0)
         if(SPACE_SHOOTER_WERROR)
             target_compile_options(${target} PRIVATE /WX)
         endif()

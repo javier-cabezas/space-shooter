@@ -45,12 +45,15 @@ set_target_properties(space_shooter PROPERTIES
     OUTPUT_NAME "space-shooter"
     WIN32_EXECUTABLE TRUE)
 
-# Copy baked assets next to the executable so it runs from the build tree.
-add_custom_command(TARGET space_shooter POST_BUILD
+# Mirror baked assets next to the executable so it runs from the build tree.
+# Runs on every build (cheap) and drops files that were removed from the source.
+add_custom_target(copy_assets
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:space_shooter>/assets/baked"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/assets/baked"
             "$<TARGET_FILE_DIR:space_shooter>/assets/baked"
     VERBATIM)
+add_dependencies(space_shooter copy_assets)
 
 # ---------------------------------------------------------------- tools
 add_executable(atlas_baker tools/atlas_baker/main.cpp)
