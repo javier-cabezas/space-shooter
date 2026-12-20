@@ -17,7 +17,14 @@ PlayerInput demo_input(const World& world) {
     // then lets go (the release fires it).
     in.special = world.loadout().special_charge >= 1.0f && world.specials().lance_hold < World::kLanceChargeSeconds;
     // Bomb out of trouble on the last hull point (the edge only fires once per press).
-    in.bomb = p.hp() == 1 && world.loadout().bombs > 0 && !p.invulnerable();
+    bool threat = false;
+    for (const auto& b : world.bullets()) {
+        threat = threat || (!b.from_player() && (b.pos - pos).length() < 90.0f);
+    }
+    for (const auto& e : world.enemies()) {
+        threat = threat || (e.pos - pos).length() < 80.0f;
+    }
+    in.bomb = p.hp() == 1 && world.loadout().bombs > 0 && !p.invulnerable() && threat;
 
     // Grab power-ups that are close and reachable.
     for (const auto& pu : world.power_ups()) {

@@ -7,6 +7,18 @@ namespace shooter {
 namespace {
 constexpr float kDeadZone = 0.2f;
 
+bool is_fire_key(SDL_Scancode k) {
+    return k == SDL_SCANCODE_SPACE || k == SDL_SCANCODE_J || k == SDL_SCANCODE_Z || k == SDL_SCANCODE_RETURN;
+}
+bool is_special_key(SDL_Scancode k) {
+    return k == SDL_SCANCODE_LSHIFT || k == SDL_SCANCODE_K || k == SDL_SCANCODE_X;
+}
+bool is_bomb_key(SDL_Scancode k) {
+    return k == SDL_SCANCODE_LCTRL || k == SDL_SCANCODE_L || k == SDL_SCANCODE_C;
+}
+bool is_left_key(SDL_Scancode k) { return k == SDL_SCANCODE_LEFT || k == SDL_SCANCODE_A; }
+bool is_right_key(SDL_Scancode k) { return k == SDL_SCANCODE_RIGHT || k == SDL_SCANCODE_D; }
+
 float axis(SDL_Gamepad* pad, SDL_GamepadAxis a) {
     const float v = static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f;
     return std::abs(v) < kDeadZone ? 0.0f : v;
@@ -37,7 +49,34 @@ void Input::handle_event(const SDL_Event& event) {
         SDL_CloseGamepad(gamepad_);
         gamepad_ = nullptr;
     }
+
+    // Latch edges so a tap that starts and ends between two ticks still counts.
+    if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+        const SDL_Scancode k = event.key.scancode;
+        edges_.fire_pressed = edges_.fire_pressed || is_fire_key(k);
+        edges_.special_pressed = edges_.special_pressed || is_special_key(k);
+        edges_.bomb_pressed = edges_.bomb_pressed || is_bomb_key(k);
+        edges_.left_pressed = edges_.left_pressed || is_left_key(k);
+        edges_.right_pressed = edges_.right_pressed || is_right_key(k);
+    } else if (event.type == SDL_EVENT_KEY_UP) {
+        edges_.special_released = edges_.special_released || is_special_key(event.key.scancode);
+    } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        switch (static_cast<SDL_GamepadButton>(event.gbutton.button)) {
+        case SDL_GAMEPAD_BUTTON_SOUTH: edges_.fire_pressed = true; break;
+        case SDL_GAMEPAD_BUTTON_EAST: edges_.special_pressed = true; break;
+        case SDL_GAMEPAD_BUTTON_NORTH:
+        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: edges_.bomb_pressed = true; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: edges_.left_pressed = true; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: edges_.right_pressed = true; break;
+        default: break;
+        }
+    } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
+               static_cast<SDL_GamepadButton>(event.gbutton.button) == SDL_GAMEPAD_BUTTON_EAST) {
+        edges_.special_released = true;
+    }
 }
+
+void Input::consume_edges() { edges_ = PlayerInput{}; }
 
 PlayerInput Input::sample() const {
     const bool* keys = SDL_GetKeyboardState(nullptr);
@@ -67,6 +106,12 @@ PlayerInput Input::sample() const {
                      axis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 0.5f;
     }
     in.move = in.move.clamped(1.0f);
+    in.fire_pressed = edges_.fire_pressed;
+    in.special_pressed = edges_.special_pressed;
+    in.special_released = edges_.special_released;
+    in.bomb_pressed = edges_.bomb_pressed;
+    in.left_pressed = edges_.left_pressed;
+    in.right_pressed = edges_.right_pressed;
     return in;
 }
 

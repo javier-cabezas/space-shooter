@@ -17,10 +17,15 @@ public:
     /// Feed every SDL event through here (hot-plugging gamepads).
     void handle_event(const SDL_Event& event);
 
+    /// Held state plus every edge latched since the last consume_edges().
     [[nodiscard]] PlayerInput sample() const;
+
+    /// Forget the latched edges once a simulation tick has seen them.
+    void consume_edges();
 
 private:
     SDL_Gamepad* gamepad_ = nullptr;
+    PlayerInput edges_;  // only the *_pressed / *_released fields are used
 };
 
 }  // namespace shooter

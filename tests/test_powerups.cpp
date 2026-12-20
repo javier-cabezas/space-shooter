@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdlib>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -76,6 +78,15 @@ TEST_CASE("volleys are symmetric") {
             }
             CHECK(sum_x == Catch::Approx(0.0f).margin(1e-4));
             CHECK(sum_angle == Catch::Approx(0.0f).margin(1e-4));
+            // Every muzzle has a mirror twin (or sits on the centre line), so the
+            // pattern is truly symmetric, not just balanced on average.
+            const auto volley = primary_volley(spec.hull, level);
+            for (const auto& m : volley) {
+                const bool mirrored = std::ranges::any_of(volley, [&](const Muzzle& o) {
+                    return std::abs(o.offset_x + m.offset_x) < 1e-4f && std::abs(o.angle_deg + m.angle_deg) < 1e-4f;
+                });
+                CHECK(mirrored);
+            }
         }
     }
 }
@@ -155,9 +166,10 @@ TEST_CASE("rapid fire shortens the cooldown, then wears off") {
         const auto tick = static_cast<float>(World::kTickSeconds);
         for (int i = 0; i < 120; ++i) {
             w.tick(fire);
-            count += std::ranges::any_of(w.bullets(), [&](const Bullet& b) {
+            const bool fresh = std::ranges::any_of(w.bullets(), [&](const Bullet& b) {
                 return b.from_player() && b.kind != BulletKind::Missile && b.age <= tick * 1.5f;
             });
+            count += fresh ? 1 : 0;
         }
         return count;
     };
@@ -167,6 +179,9 @@ TEST_CASE("rapid fire shortens the cooldown, then wears off") {
     CHECK(volleys(rapid) > volleys(base) + 3);
     run(rapid, static_cast<int>(World::kRapidSeconds * 120.0f));
     CHECK(rapid.loadout().rapid_timer == 0.0f);
+    // Once it wears off the fire rate is back to normal.
+    World fresh = quiet_world(Hull::Aegis);
+    CHECK(std::abs(volleys(rapid) - volleys(fresh)) <= 1);
 }
 
 TEST_CASE("missiles launch while the pod lasts") {
@@ -311,21 +326,74 @@ TEST_CASE("Rail Lance needs a full meter") {
     CHECK(w.specials().beam_timer == 0.0f);
 }
 
-TEST_CASE("Bulwark reflects enemy shots from the front as flak") {
+TEST_CASE("Bulwark reflects enemy shots from any side as flak") {
     World w = quiet_world(Hull::Aegis);
     w.loadout().special_charge = 1.0f;
     w.tick(special(true));
     REQUIRE(w.specials().dome_timer > 0.0f);
     CHECK(w.loadout().special_charge == 0.0f);
     const Vec2 p = w.player().position();
-    w.add_bullet(enemy_orb({p.x, p.y - 40.0f}, {0.0f, 150.0f}));
+    w.add_bullet(enemy_orb({p.x, p.y - 40.0f}, {0.0f, 150.0f}));  // from the front
     w.tick({});
     REQUIRE(w.bullets().size() == 1);
+    CHECK(w.bullets().front().kind == BulletKind::Flak);
     CHECK(w.bullets().front().from_player());
     CHECK(w.bullets().front().vel.y < 0.0f);
+    CHECK_FALSE(w.bullets().front().charges_special);  // reflections don't refill the meter
     CHECK(w.player().hp() == w.player().max_hp());
+
+    run(w, 60);  // let the first reflection fly off
+    w.add_bullet(enemy_orb({p.x, p.y + 40.0f}, {0.0f, -150.0f}));  // from behind
+    w.tick({});
+    const auto flak = std::ranges::count_if(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Flak; });
+    CHECK(flak >= 1);
+    CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return !b.from_player(); }));
+    CHECK(w.player().hp() == w.player().max_hp());
+
     run(w, static_cast<int>(World::kDomeSeconds * 120.0f));
     CHECK(w.specials().dome_timer == 0.0f);
+}
+
+TEST_CASE("Bulwark can't be retriggered while the dome is up") {
+    World w = quiet_world(Hull::Aegis);
+    w.loadout().special_charge = 1.0f;
+    w.tick(special(true));
+    w.tick(special(false));
+    REQUIRE(w.specials().dome_timer > 0.0f);
+    run(w, 60);
+    const float left = w.specials().dome_timer;
+    w.loadout().special_charge = 1.0f;
+    w.tick(special(true));
+    CHECK(w.loadout().special_charge == 1.0f);  // the full meter is kept
+    CHECK(w.specials().dome_timer < left);      // and the dome isn't extended
+}
+
+TEST_CASE("specials don't recharge themselves") {
+    // Phase Drift's seeking bolts hit a tank without adding to the meter.
+    World w = quiet_world(Hull::Wisp);
+    const Vec2 p = w.player().position();
+    w.spawn_enemy(EnemyKind::Tank, {p.x, p.y - 140.0f});
+    w.loadout().special_charge = 1.0f;
+    w.tick(special(true));
+    REQUIRE(w.loadout().special_charge == 0.0f);
+    const float hp_before = w.enemies().front().hp;
+    run(w, 60);
+    REQUIRE(!w.enemies().empty());
+    CHECK(w.enemies().front().hp < hp_before);
+    CHECK(w.loadout().special_charge == 0.0f);
+}
+
+TEST_CASE("overkill only charges for the damage actually dealt") {
+    World w = quiet_world();
+    w.spawn_enemy(EnemyKind::Dart, {240.0f, 300.0f});
+    Bullet b;
+    b.kind = BulletKind::Laser;
+    b.radius = 3.0f;
+    b.damage = 50.0f;
+    b.pos = {240.0f, 300.0f};
+    w.add_bullet(b);
+    w.tick({});
+    CHECK(w.loadout().special_charge == Catch::Approx(enemy_spec(EnemyKind::Dart).hp * World::kChargePerDamage));
 }
 
 TEST_CASE("Phase Drift blinks the Wisp, leaves afterimages that fire, and makes it untouchable") {
@@ -360,6 +428,43 @@ TEST_CASE("the Wisp charges by grazing shots; other hulls don't") {
     }
 }
 
+TEST_CASE("no graze charge while invulnerable") {
+    World w = quiet_world(Hull::Wisp);
+    w.player().make_invulnerable(1.0f);
+    const Vec2 p = w.player().position();
+    const float near = w.player().spec().hitbox_radius + 10.0f;
+    w.add_bullet(enemy_orb({p.x + near + 5.0f, p.y}, {0.0f, 0.0f}));
+    run(w, 5);
+    CHECK(w.loadout().special_charge == 0.0f);
+}
+
+TEST_CASE("latched edges trigger actions even without a held state") {
+    // A bomb tapped between two ticks: only the edge reaches the world.
+    World w = quiet_world();
+    const int bombs = w.loadout().bombs;
+    PlayerInput tap;
+    tap.bomb_pressed = true;
+    w.tick(tap);
+    CHECK(w.loadout().bombs == bombs - 1);
+    w.tick({});
+    CHECK(w.loadout().bombs == bombs - 1);  // edges don't repeat
+
+    // A held bomb fires once, not every tick.
+    PlayerInput hold;
+    hold.bomb = true;
+    run(w, 30, hold);
+    CHECK(w.loadout().bombs == bombs - 2);
+
+    // The Rail Lance fires on a release edge even if the held flag still reads true.
+    World l = quiet_world(Hull::Lance);
+    l.loadout().special_charge = 1.0f;
+    run(l, static_cast<int>(World::kLanceChargeSeconds * 120.0f) + 2, special(true));
+    PlayerInput release = special(true);
+    release.special_released = true;
+    l.tick(release);
+    CHECK(l.specials().beam_timer > 0.0f);
+}
+
 // ---------------------------------------------------------------- game flow
 
 TEST_CASE("ship select: move to choose, fire to start, back to select after game over") {
@@ -391,8 +496,7 @@ TEST_CASE("ship select: move to choose, fire to start, back to select after game
     CHECK(game.world().hull() == Hull::Wisp);
 
     // Lose every life, then the game returns to select.
-    World& w = game.world();
-    w.set_spawning(false);
+    game.world().set_spawning(false);
     for (int guard = 0; guard < 20000 && game.screen() == Game::Screen::Playing; ++guard) {
         if (game.has_world() && game.world().player().alive() && !game.world().player().invulnerable()) {
             Bullet b;
@@ -431,6 +535,46 @@ TEST_CASE("holding a direction steps through hulls with a repeat delay") {
     CHECK(changes >= 4);
     CHECK(changes <= 5);
     CHECK(game.screen() == Game::Screen::Select);
+}
+
+TEST_CASE("the fire press that confirms a ship doesn't also use a bomb or special") {
+    Game game({.seed = 5, .start_hull = std::nullopt, .auto_restart = false});
+    PlayerInput in;
+    in.fire = true;
+    in.bomb = true;  // held through the confirm
+    game.tick({});
+    game.tick(in);
+    REQUIRE(game.screen() == Game::Screen::Playing);
+    const int bombs = game.world().loadout().bombs;
+    for (int i = 0; i < 10; ++i) {
+        game.tick(in);
+    }
+    CHECK(game.world().loadout().bombs == bombs);
+}
+
+TEST_CASE("a tapped direction steps once on the select screen") {
+    Game game({});
+    PlayerInput tap;
+    tap.right_pressed = true;
+    game.tick(tap);
+    CHECK(game.selected() == Hull::Aegis);
+    game.tick({});
+    CHECK(game.selected() == Hull::Aegis);
+}
+
+TEST_CASE("game over stays reported once the run has finished") {
+    World w = quiet_world();
+    w.set_auto_restart(false);
+    for (int guard = 0; guard < 20000 && !w.run_finished(); ++guard) {
+        if (w.player().alive() && !w.player().invulnerable()) {
+            w.add_bullet(enemy_orb(w.player().position()));
+        }
+        w.tick({});
+    }
+    REQUIRE(w.run_finished());
+    run(w, 500);
+    CHECK(w.game_over());
+    CHECK(w.run_finished());
 }
 
 TEST_CASE("a start hull skips the select screen") {

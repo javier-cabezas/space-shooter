@@ -42,6 +42,7 @@ public:
     static constexpr float kDashDistance = 120.0f;
     static constexpr float kDashSeconds = 0.3f;
     static constexpr float kBombDamage = 15.0f;
+    static constexpr float kBombFlashSeconds = 0.6f;
 
     /// Everything the player has picked up or charged during the run.
     struct Loadout {
@@ -67,7 +68,6 @@ public:
         float beam_x = 0.0f;
         float beam_bottom = 0.0f;
         float dome_timer = 0.0f;   // Bulwark active
-        float dash_timer = 0.0f;   // Phase Drift in progress
         std::vector<Afterimage> afterimages;
     };
 
@@ -93,11 +93,14 @@ public:
     /// When off, the run stays finished after game over instead of restarting (the game
     /// returns to ship select).
     void set_auto_restart(bool on) { auto_restart_ = on; }
+    /// Seeds press/release detection, so a button already held when the run starts
+    /// (for example the one that confirmed the ship) doesn't count as a fresh press.
+    void set_previous_input(const PlayerInput& input) { prev_input_ = input.without_edges(); }
     [[nodiscard]] bool run_finished() const { return run_finished_; }
     [[nodiscard]] std::uint64_t ticks() const { return ticks_; }
     [[nodiscard]] std::uint64_t score() const { return score_; }
     [[nodiscard]] int lives() const { return lives_; }
-    [[nodiscard]] bool game_over() const { return game_over_timer_ > 0.0f; }
+    [[nodiscard]] bool game_over() const { return game_over_timer_ > 0.0f || run_finished_; }
     /// Seconds since this run started (resets after game over).
     [[nodiscard]] float run_time() const { return static_cast<float>(run_ticks_) * static_cast<float>(kTickSeconds); }
 

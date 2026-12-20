@@ -58,10 +58,15 @@ void World::tick(const PlayerInput& input) {
                 start_run();
             } else {
                 run_finished_ = true;
+                return;  // nothing more happens in a finished run
             }
         }
     } else {
         ++run_ticks_;
+        // Respawn first, so the respawn tick also handles this tick's input.
+        if (!player_.alive() && (respawn_timer_ -= dt) <= 0.0f) {
+            player_.respawn(player_start());
+        }
         if (player_.alive()) {
             player_.update(input, dt, play_bounds());
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);
@@ -72,19 +77,16 @@ void World::tick(const PlayerInput& input) {
             }
             fire_missiles(dt);
             update_specials(input, dt);
-            if (input.bomb && !prev_input_.bomb) {
+            if (input.bomb_pressed || (input.bomb && !prev_input_.bomb)) {
                 use_bomb();
             }
-        } else if ((respawn_timer_ -= dt) <= 0.0f) {
-            player_.respawn(player_start());
         }
     }
-    prev_input_ = input;
+    prev_input_ = input.without_edges();
 
     // Special timers run down even while the ship is dead, so effects finish cleanly.
     specials_.beam_timer = std::max(specials_.beam_timer - dt, 0.0f);
     specials_.dome_timer = std::max(specials_.dome_timer - dt, 0.0f);
-    specials_.dash_timer = std::max(specials_.dash_timer - dt, 0.0f);
     for (auto& a : specials_.afterimages) {
         a.age += dt;
     }
@@ -327,6 +329,7 @@ void World::player_destroyed() {
     loadout_.weapon_level = std::max(loadout_.weapon_level - 1, 1);
     loadout_.rapid_timer = 0.0f;
     loadout_.missile_timer = 0.0f;
+    loadout_.missile_cooldown = 0.0f;
     loadout_.shield_hits = 0;
     player_.lose_thrust_level();
     specials_.lance_hold = 0.0f;
@@ -354,7 +357,10 @@ void World::resolve_collisions() {
             for (auto& e : enemies_) {
                 if (!e.dead && e.targetable() && circles_overlap(b.pos, b.radius, e.pos, e.spec().radius)) {
                     b.dead = true;
-                    add_charge(b.damage * kChargePerDamage);
+                    if (b.charges_special) {
+                        // Only damage actually dealt counts: overkill on a 1-hp drone doesn't.
+                        add_charge(std::min(b.damage, e.hp) * kChargePerDamage);
+                    }
                     damage_enemy(e, b.damage);
                     break;
                 }
@@ -375,13 +381,14 @@ void World::resolve_collisions() {
         } else {
             const Vec2 p = player_.position();
             // Bulwark: enemy shots meeting the front of the dome come back as flak.
-            if (specials_.dome_timer > 0.0f && player_.alive() && b.pos.y <= p.y + 8.0f &&
-                circles_overlap(b.pos, b.radius, p, kDomeRadius)) {
+            if (specials_.dome_timer > 0.0f && player_.alive() && circles_overlap(b.pos, b.radius, p, kDomeRadius)) {
                 b.kind = BulletKind::Flak;
                 b.vel = {b.vel.x * 0.5f, -(std::abs(b.vel.y) + 220.0f)};
                 b.damage = 2.0f;
                 b.radius = 5.0f;
                 b.homing = false;
+                b.age = 0.0f;
+                b.charges_special = false;
                 continue;
             }
             if (player_hittable() && circles_overlap(b.pos, b.radius, p, player_r)) {
@@ -389,8 +396,9 @@ void World::resolve_collisions() {
                 if (damage_player(1)) {
                     player_destroyed();
                 }
-            } else if (hull_ == Hull::Wisp && !b.grazed && player_.alive() && game_over_timer_ <= 0.0f &&
+            } else if (hull_ == Hull::Wisp && !b.grazed && player_hittable() &&
                        circles_overlap(b.pos, b.radius, p, player_r + kGrazeDistance)) {
+                // Only a real near miss counts: not shots passing through while invulnerable.
                 b.grazed = true;  // a near miss charges Phase Drift
                 add_charge(kGrazeCharge);
             }
@@ -431,6 +439,7 @@ void World::add_charge(float amount) {
 
 void World::fire_missiles(float dt) {
     if (loadout_.missile_timer <= 0.0f) {
+        loadout_.missile_cooldown = 0.0f;  // the next pod fires at once
         return;
     }
     loadout_.missile_timer = std::max(loadout_.missile_timer - dt, 0.0f);
@@ -452,21 +461,22 @@ void World::fire_missiles(float dt) {
 
 void World::update_specials(const PlayerInput& input, float dt) {
     const bool full = loadout_.special_charge >= 1.0f;
-    const bool pressed = input.special && !prev_input_.special;
+    const bool pressed = input.special_pressed || (input.special && !prev_input_.special);
+    const bool released = input.special_released || (!input.special && prev_input_.special);
     switch (hull_) {
         case Hull::Lance:
             // Hold to charge for a second, release to fire. Letting go early cancels.
-            if (input.special && full) {
+            if (released && specials_.lance_hold >= kLanceChargeSeconds) {
+                fire_rail_lance();
+            }
+            if (input.special && full && !released) {
                 specials_.lance_hold += dt;
             } else {
-                if (!input.special && specials_.lance_hold >= kLanceChargeSeconds) {
-                    fire_rail_lance();
-                }
                 specials_.lance_hold = 0.0f;
             }
             break;
         case Hull::Aegis:
-            if (pressed && full) {
+            if (pressed && full && specials_.dome_timer <= 0.0f) {  // no wasting a running dome
                 loadout_.special_charge = 0.0f;
                 specials_.dome_timer = kDomeSeconds;
             }
@@ -494,7 +504,8 @@ void World::fire_rail_lance() {
         }
     }
     for (auto& a : background_.asteroids()) {
-        if (a.hp > 0.0f && a.pos.y < p.y && std::abs(a.pos.x - p.x) < kBeamHalfWidth + a.radius() * 0.6f) {
+        if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < p.y &&
+            std::abs(a.pos.x - p.x) < kBeamHalfWidth + a.radius() * 0.6f) {
             destroy_asteroid(a);
         }
     }
@@ -516,12 +527,12 @@ void World::phase_drift(Vec2 move) {
             b.radius = 4.0f;
             b.damage = 1.5f;
             b.homing = true;
+            b.charges_special = false;
             bullets_.push_back(b);
         }
     }
     player_.teleport(to, play_bounds());
     player_.make_invulnerable(kDashSeconds);  // untouchable mid-dash
-    specials_.dash_timer = kDashSeconds;
 }
 
 void World::use_bomb() {
@@ -529,7 +540,7 @@ void World::use_bomb() {
         return;
     }
     --loadout_.bombs;
-    bomb_flash_ = 0.6f;
+    bomb_flash_ = kBombFlashSeconds;
     player_.make_invulnerable(1.0f);
     for (auto& b : bullets_) {
         if (!b.from_player() && !b.dead) {

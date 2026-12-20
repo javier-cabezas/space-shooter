@@ -35,7 +35,8 @@ public:
     [[nodiscard]] float screen_time() const { return screen_time_; }
 
 private:
-    void start_run(Hull hull);
+    /// `held` is the input on the confirming tick; buttons held then aren't fresh presses.
+    void start_run(Hull hull, const PlayerInput& held);
 
     Options options_;
     Screen screen_ = Screen::Select;

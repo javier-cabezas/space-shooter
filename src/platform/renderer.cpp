@@ -248,8 +248,10 @@ std::string upper(std::string_view text) {
     return out;
 }
 
+Uint8 to_byte(float v) { return static_cast<Uint8>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); }
+
 SDL_Color to_color(Renderer::Tint3 t, Uint8 alpha = 255) {
-    return {static_cast<Uint8>(t.r * 255.0f), static_cast<Uint8>(t.g * 255.0f), static_cast<Uint8>(t.b * 255.0f), alpha};
+    return {to_byte(t.r), to_byte(t.g), to_byte(t.b), alpha};
 }
 
 }  // namespace
@@ -424,7 +426,8 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         if (sp.dome_timer > 0.0f) {
             const float fade = std::min(sp.dome_timer / 0.4f, 1.0f);  // fade out over the last 0.4 s
             const float pulse = 0.85f + 0.15f * std::sin(time_seconds * 14.0f);
-            draw_tinted("fx_glow", p.position() + Vec2{0.0f, -10.0f}, World::kDomeRadius * 2.0f / 24.0f * pulse,
+            // fx_glow is 24 units across; the dome is a full circle of kDomeRadius on the ship.
+            draw_tinted("fx_glow", p.position(), World::kDomeRadius * 2.0f / 24.0f * pulse,
                         {1.0f, 0.72f, 0.3f}, 0.45f * fade);
         }
         if (sp.lance_hold > 0.0f) {
@@ -493,8 +496,8 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                               {1.0f, 1.0f, 1.0f}, fade);
     }
     if (world.bomb_flash() > 0.0f) {
-        const float a = world.bomb_flash() / 0.6f;
-        SDL_SetRenderDrawColor(sdl_, 255, 240, 220, static_cast<Uint8>(180.0f * a * a));
+        const float a = std::clamp(world.bomb_flash() / World::kBombFlashSeconds, 0.0f, 1.0f);
+        SDL_SetRenderDrawColor(sdl_, 255, 240, 220, to_byte(0.7f * a * a));
         const SDL_FRect full{0.0f, 0.0f, World::kWidth, World::kHeight};
         SDL_RenderFillRect(sdl_, &full);
     }

@@ -40,6 +40,23 @@ struct PlayerInput {
     bool fire = false;
     bool special = false;
     bool bomb = false;
+
+    // Edges latched from input events since the last simulation tick, so a tap shorter
+    // than a frame (or on a frame that runs no tick) is never lost. Held state above is
+    // also compared tick to tick, so either source triggers an action.
+    bool fire_pressed = false;
+    bool special_pressed = false;
+    bool special_released = false;
+    bool bomb_pressed = false;
+    bool left_pressed = false;
+    bool right_pressed = false;
+
+    [[nodiscard]] PlayerInput without_edges() const {
+        PlayerInput held = *this;
+        held.fire_pressed = held.special_pressed = held.special_released = false;
+        held.bomb_pressed = held.left_pressed = held.right_pressed = false;
+        return held;
+    }
 };
 
 class Player {

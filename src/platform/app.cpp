@@ -156,10 +156,13 @@ int run_app(const AppOptions& options) {
         const double frame_dt = headless ? 1.0 / 60.0 : static_cast<double>(now - last) * 1e-9;
         last = now;
         elapsed += frame_dt;
-        const PlayerInput sampled = input.sample();
+        // Edges go to the first tick that runs, then are dropped, so a tap fires once.
+        PlayerInput sampled = input.sample();
         clock.advance(frame_dt, [&](double) {
             const bool autopilot = options.demo && game.has_world();
             game.tick(autopilot ? demo_input(game.world()) : sampled);
+            sampled = sampled.without_edges();
+            input.consume_edges();
         });
         renderer->draw(game, static_cast<float>(elapsed));
         if (want_screenshot && frame + 1 == frame_limit) {
@@ -171,7 +174,7 @@ int run_app(const AppOptions& options) {
         exit_code = 1;  // failed, or the run was quit before the last frame
     }
     if (headless) {
-        const unsigned long long ticks = game.has_world() ? game.world().ticks() : 0ULL;
+        const auto ticks = static_cast<unsigned long long>(game.has_world() ? game.world().ticks() : std::uint64_t{0});
         SDL_Log("smoke run finished: %llu ticks", ticks);
     }
     return exit_code;
