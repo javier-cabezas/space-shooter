@@ -26,6 +26,10 @@ public:
 private:
     SDL_Gamepad* gamepad_ = nullptr;
     PlayerInput edges_;  // only the *_pressed / *_released fields are used
+    bool left_trigger_down_ = false;   // analog triggers count as buttons past half travel
+    bool right_trigger_down_ = false;
+
+    [[nodiscard]] bool from_active_pad(SDL_JoystickID which) const;
 };
 
 }  // namespace shooter

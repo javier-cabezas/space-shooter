@@ -72,7 +72,7 @@ void World::tick(const PlayerInput& input) {
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);
             const float cooldown =
                 primary_weapon(hull_).cooldown * (loadout_.rapid_timer > 0.0f ? kRapidCooldownScale : 1.0f);
-            if (player_.tick_weapon(input.fire, cooldown, dt)) {
+            if (player_.tick_weapon(input.fire || input.fire_pressed, cooldown, dt)) {
                 fire_primary();
             }
             fire_missiles(dt);
@@ -380,7 +380,7 @@ void World::resolve_collisions() {
             }
         } else {
             const Vec2 p = player_.position();
-            // Bulwark: enemy shots meeting the front of the dome come back as flak.
+            // Bulwark: enemy shots meeting the dome, from any side, come back as flak.
             if (specials_.dome_timer > 0.0f && player_.alive() && circles_overlap(b.pos, b.radius, p, kDomeRadius)) {
                 b.kind = BulletKind::Flak;
                 b.vel = {b.vel.x * 0.5f, -(std::abs(b.vel.y) + 220.0f)};

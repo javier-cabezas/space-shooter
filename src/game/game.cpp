@@ -41,7 +41,8 @@ void Game::tick(const PlayerInput& input) {
                 repeat_timer_ = kRepeatDelay;  // held: repeat
                 selected_ = static_cast<Hull>((static_cast<int>(selected_) + step + 3) % 3);
             }
-            if (!input.fire) {
+            // A latched press is always fresh (key repeats aren't latched), so it arms too.
+            if (!input.fire || input.fire_pressed) {
                 armed_ = true;
             }
             if (armed_ && (input.fire_pressed || (input.fire && !prev_.fire))) {

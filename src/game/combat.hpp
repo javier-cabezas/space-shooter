@@ -72,7 +72,7 @@ struct PrimaryWeapon {
 
 inline constexpr std::array<PrimaryWeapon, 3> kPrimaryWeapons{{
     // Lance: twin pulse lasers, fastest fire rate
-    {0.09f, 2, 0.0f, 16.0f, 760.0f, 1.0f, 3.0f, BulletKind::Laser, false},
+    {0.09f, 2, 0.0f, 9.0f, 760.0f, 1.0f, 3.0f, BulletKind::Laser, false},
     // Aegis: wide flak spread, heavy hits
     {0.17f, 3, 13.0f, 6.0f, 520.0f, 1.4f, 5.0f, BulletKind::Flak, false},
     // Wisp: seeking arc bolts

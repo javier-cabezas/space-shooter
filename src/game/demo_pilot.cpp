@@ -14,8 +14,10 @@ PlayerInput demo_input(const World& world) {
     }
     const Vec2 pos = p.position();
     // Specials: press when the meter is full. The Lance holds until its beam has charged,
-    // then lets go (the release fires it).
-    in.special = world.loadout().special_charge >= 1.0f && world.specials().lance_hold < World::kLanceChargeSeconds;
+    // then lets go (the release fires it). The Aegis waits for its dome to drop, or the
+    // press would be refused and stay held, so no fresh press would ever follow.
+    in.special = world.loadout().special_charge >= 1.0f && world.specials().lance_hold < World::kLanceChargeSeconds &&
+                 world.specials().dome_timer <= 0.0f;
     // Bomb out of trouble on the last hull point (the edge only fires once per press).
     bool threat = false;
     for (const auto& b : world.bullets()) {

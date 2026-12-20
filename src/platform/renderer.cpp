@@ -225,10 +225,6 @@ const Glyph* find_glyph(char c) {
     return nullptr;
 }
 
-}  // namespace
-
-namespace {
-
 std::string_view special_blurb(Hull hull) {
     switch (hull) {
         case Hull::Lance: return "PIERCING BEAM. HOLD THEN RELEASE";
@@ -559,7 +555,7 @@ void Renderer::draw_select(const Game& game, float time_seconds) {
         draw_sprite(spec.sprite, at, on ? 1.45f : 0.9f, 0.0f, on ? 1.0f : 0.45f);
     }
     const float blink = std::fmod(time_seconds, 1.0f) < 0.5f ? 1.0f : 0.6f;
-    const auto arrow_alpha = static_cast<Uint8>(255.0f * blink);
+    const Uint8 arrow_alpha = to_byte(blink);
     draw_text("<", {14.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
     draw_text(">", {World::kWidth - 34.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
 

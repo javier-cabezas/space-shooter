@@ -6,12 +6,13 @@ std::vector<Muzzle> primary_volley(Hull hull, int level) {
     level = std::clamp(level, 1, kMaxWeaponLevel);
     std::vector<Muzzle> out;
     out.reserve(8);
+    const PrimaryWeapon& w = primary_weapon(hull);
     switch (hull) {
         case Hull::Lance: {
-            // Parallel lasers first (9 units apart, tighter than the level-1 twin guns' 16 so
-            // four still fit the nose), then angled outer pairs outside the parallel ones.
+            // Parallel lasers first (offset_x apart, so four still fit the nose), then angled
+            // outer pairs outside the parallel ones.
             const int parallel = level >= 4 ? 4 : (level >= 2 ? 3 : 2);
-            const float gap = 9.0f;
+            const float gap = w.offset_x;
             const float centre = static_cast<float>(parallel - 1) * 0.5f;
             for (int i = 0; i < parallel; ++i) {
                 out.push_back({(static_cast<float>(i) - centre) * gap, 0.0f});
@@ -29,7 +30,6 @@ std::vector<Muzzle> primary_volley(Hull hull, int level) {
         case Hull::Aegis:
         case Hull::Wisp: {
             // One more shot per level, fanned at the hull's spread.
-            const PrimaryWeapon& w = primary_weapon(hull);
             const int shots = w.shots + level - 1;
             const float centre = static_cast<float>(shots - 1) * 0.5f;
             for (int i = 0; i < shots; ++i) {

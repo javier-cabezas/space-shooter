@@ -42,6 +42,9 @@ Input::~Input() {
 }
 
 void Input::handle_event(const SDL_Event& event) {
+    if (event.type == SDL_EVENT_GAMEPAD_REMOVED && from_active_pad(event.gdevice.which)) {
+        left_trigger_down_ = right_trigger_down_ = false;
+    }
     if (event.type == SDL_EVENT_GAMEPAD_ADDED && gamepad_ == nullptr) {
         gamepad_ = SDL_OpenGamepad(event.gdevice.which);
     } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED && gamepad_ != nullptr &&
@@ -60,7 +63,7 @@ void Input::handle_event(const SDL_Event& event) {
         edges_.right_pressed = edges_.right_pressed || is_right_key(k);
     } else if (event.type == SDL_EVENT_KEY_UP) {
         edges_.special_released = edges_.special_released || is_special_key(event.key.scancode);
-    } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+    } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && from_active_pad(event.gbutton.which)) {
         switch (static_cast<SDL_GamepadButton>(event.gbutton.button)) {
         case SDL_GAMEPAD_BUTTON_SOUTH: edges_.fire_pressed = true; break;
         case SDL_GAMEPAD_BUTTON_EAST: edges_.special_pressed = true; break;
@@ -70,10 +73,24 @@ void Input::handle_event(const SDL_Event& event) {
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: edges_.right_pressed = true; break;
         default: break;
         }
-    } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
+    } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP && from_active_pad(event.gbutton.which) &&
                static_cast<SDL_GamepadButton>(event.gbutton.button) == SDL_GAMEPAD_BUTTON_EAST) {
         edges_.special_released = true;
+    } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && from_active_pad(event.gaxis.which)) {
+        const bool down = static_cast<float>(event.gaxis.value) / 32767.0f > 0.5f;
+        if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
+            edges_.fire_pressed = edges_.fire_pressed || (down && !right_trigger_down_);
+            right_trigger_down_ = down;
+        } else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) {
+            edges_.special_pressed = edges_.special_pressed || (down && !left_trigger_down_);
+            edges_.special_released = edges_.special_released || (!down && left_trigger_down_);
+            left_trigger_down_ = down;
+        }
     }
+}
+
+bool Input::from_active_pad(SDL_JoystickID which) const {
+    return gamepad_ != nullptr && SDL_GetGamepadID(gamepad_) == which;
 }
 
 void Input::consume_edges() { edges_ = PlayerInput{}; }

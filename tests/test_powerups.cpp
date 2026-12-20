@@ -6,6 +6,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "game/demo_pilot.hpp"
 #include "game/game.hpp"
 #include "game/world.hpp"
 
@@ -38,6 +39,18 @@ Bullet enemy_orb(Vec2 pos, Vec2 vel = {0.0f, 0.0f}) {
     b.pos = pos;
     b.vel = vel;
     return b;
+}
+
+// Ticks the game with `in` until the run ends and it is back on ship select.
+void lose_run(Game& game, const PlayerInput& in) {
+    game.world().set_spawning(false);
+    for (int guard = 0; guard < 20000 && game.screen() == Game::Screen::Playing; ++guard) {
+        World& w = game.world();  // fetched each tick: the world goes away when the run ends
+        if (w.player().alive() && !w.player().invulnerable()) {
+            w.add_bullet(enemy_orb(w.player().position()));
+        }
+        game.tick(in);
+    }
 }
 
 PlayerInput special(bool held) {
@@ -194,6 +207,18 @@ TEST_CASE("missiles launch while the pod lasts") {
     CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Missile; }));
 }
 
+TEST_CASE("a new missile pod fires at once, even right after the last one ran out") {
+    World w = quiet_world();
+    collect(w, PowerUpKind::Missile);
+    run(w, static_cast<int>(World::kMissileSeconds * 120.0f) + 2);
+    REQUIRE(w.loadout().missile_timer == 0.0f);
+    run(w, 600);  // clear the old missiles
+    REQUIRE(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Missile; }));
+    collect(w, PowerUpKind::Missile);
+    w.tick({});  // the pickup lands after this tick's launch check, so the next tick fires
+    CHECK(std::ranges::count_if(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Missile; }) > 0);
+}
+
 TEST_CASE("the shield absorbs hits before the hull") {
     World w = quiet_world(Hull::Lance);
     collect(w, PowerUpKind::Shield);
@@ -318,6 +343,22 @@ TEST_CASE("Rail Lance: hold a second, release, and everything in the column take
     }
 }
 
+TEST_CASE("Rail Lance leaves asteroids above the screen alone") {
+    World w = quiet_world(Hull::Lance);
+    const Vec2 p = w.player().position();
+    BackgroundSim::Asteroid rock;
+    rock.pos = {p.x, -40.0f};
+    w.background().asteroids().push_back(rock);
+    w.loadout().special_charge = 1.0f;
+    run(w, static_cast<int>(World::kLanceChargeSeconds * 120.0f) + 2, special(true));
+    PlayerInput release;
+    release.special_released = true;
+    w.tick(release);
+    REQUIRE(w.specials().beam_timer > 0.0f);
+    REQUIRE(w.background().asteroids().size() == 1);
+    CHECK(w.background().asteroids().front().hp > 0.0f);
+}
+
 TEST_CASE("Rail Lance needs a full meter") {
     World w = quiet_world(Hull::Lance);
     w.loadout().special_charge = 0.9f;
@@ -342,11 +383,15 @@ TEST_CASE("Bulwark reflects enemy shots from any side as flak") {
     CHECK_FALSE(w.bullets().front().charges_special);  // reflections don't refill the meter
     CHECK(w.player().hp() == w.player().max_hp());
 
-    run(w, 60);  // let the first reflection fly off
-    w.add_bullet(enemy_orb({p.x, p.y + 40.0f}, {0.0f, -150.0f}));  // from behind
+    run(w, 240);  // the first reflection leaves the screen
+    REQUIRE(w.bullets().empty());
+    Bullet old = enemy_orb({p.x, p.y + 40.0f}, {0.0f, -150.0f});  // from behind, nearly expired
+    old.age = Bullet::kMaxLifetime - 0.05f;
+    w.add_bullet(old);
     w.tick({});
-    const auto flak = std::ranges::count_if(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Flak; });
-    CHECK(flak >= 1);
+    REQUIRE(w.bullets().size() == 1);
+    CHECK(w.bullets().front().kind == BulletKind::Flak);
+    CHECK(w.bullets().front().age < 0.1f);  // a reflection gets a full lifetime
     CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return !b.from_player(); }));
     CHECK(w.player().hp() == w.player().max_hp());
 
@@ -575,6 +620,80 @@ TEST_CASE("game over stays reported once the run has finished") {
     run(w, 500);
     CHECK(w.game_over());
     CHECK(w.run_finished());
+}
+
+TEST_CASE("a bomb pressed on the respawn tick goes off") {
+    World w = quiet_world();
+    w.add_bullet(enemy_orb(w.player().position()));
+    for (int guard = 0; guard < 2000 && w.player().alive(); ++guard) {
+        w.tick({});
+        if (w.player().alive() && !w.player().invulnerable()) {
+            w.add_bullet(enemy_orb(w.player().position()));
+        }
+    }
+    REQUIRE_FALSE(w.player().alive());
+    const int bombs = w.loadout().bombs;
+    PlayerInput tap;
+    tap.bomb_pressed = true;
+    for (int guard = 0; guard < 2000 && !w.player().alive(); ++guard) {
+        w.tick(tap);  // ignored while dead; used on the tick the ship comes back
+    }
+    REQUIRE(w.player().alive());
+    CHECK(w.loadout().bombs == bombs - 1);
+}
+
+TEST_CASE("after game over, a released fire button confirms at once") {
+    Game game({.seed = 4, .start_hull = Hull::Lance, .auto_restart = false});
+    lose_run(game, {});
+    REQUIRE(game.screen() == Game::Screen::Select);
+    PlayerInput fire;
+    fire.fire = true;
+    game.tick(fire);
+    CHECK(game.screen() == Game::Screen::Playing);
+}
+
+TEST_CASE("after game over, a direction held from the run waits before stepping") {
+    Game game({.seed = 4, .start_hull = Hull::Lance, .auto_restart = false});
+    PlayerInput right;
+    right.move = {1.0f, 0.0f};
+    lose_run(game, right);
+    REQUIRE(game.screen() == Game::Screen::Select);
+    const Hull before = game.selected();
+    for (int i = 0; i < 20; ++i) {  // under the 0.25 s repeat delay
+        game.tick(right);
+    }
+    CHECK(game.selected() == before);
+    for (int i = 0; i < 20; ++i) {
+        game.tick(right);
+    }
+    CHECK(game.selected() != before);
+}
+
+TEST_CASE("demo pilot: the Aegis fires Bulwark again after a refill during the dome") {
+    World w = quiet_world(Hull::Aegis);
+    w.loadout().special_charge = 1.0f;
+    w.tick(demo_input(w));
+    REQUIRE(w.specials().dome_timer > 0.0f);
+    w.loadout().special_charge = 1.0f;  // refilled while the dome is still up
+    bool second_dome = false;
+    for (int i = 0; i < static_cast<int>(World::kDomeSeconds * 120.0f) + 20; ++i) {
+        const float before = w.specials().dome_timer;
+        w.tick(demo_input(w));
+        second_dome = second_dome || (before <= 0.0f && w.specials().dome_timer > 0.0f);
+    }
+    CHECK(second_dome);
+}
+
+TEST_CASE("demo pilot bombs on its last hull point only with a threat nearby") {
+    World w = quiet_world(Hull::Lance);
+    run(w, 600);  // spawn protection wears off
+    w.player().take_hit(w.player().hp() - 1);
+    run(w, 600);  // and the hit's
+    REQUIRE(w.player().hp() == 1);
+    REQUIRE_FALSE(w.player().invulnerable());
+    CHECK_FALSE(demo_input(w).bomb);
+    w.add_bullet(enemy_orb(w.player().position() + Vec2{0.0f, -60.0f}));
+    CHECK(demo_input(w).bomb);
 }
 
 TEST_CASE("a start hull skips the select screen") {
