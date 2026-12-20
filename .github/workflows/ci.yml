@@ -20,14 +20,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [linux-gcc-release, linux-clang-release]
+        include:
+          - preset: linux-gcc-release
+            compiler: g++-14
+          - preset: linux-clang-release
+            compiler: clang-20  # in Ubuntu 24.04's own noble-updates archive
     steps:
       - uses: actions/checkout@v4
 
       - name: Install toolchain and SDL build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build g++-14 clang-20 \
+          sudo apt-get install -y ninja-build ${{ matrix.compiler }} \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
             libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev wayland-protocols \
             libegl1-mesa-dev libgl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev

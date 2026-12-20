@@ -12,13 +12,13 @@ std::expected<PackedAtlas, std::string> pack_atlas(const std::vector<RgbaImage>&
     if (images.empty()) {
         return std::unexpected(std::string("no images to pack"));
     }
-    if (scale <= 0 || padding < 0) {
+    if (scale <= 0 || padding < 0 || padding > 64) {
         return std::unexpected(std::format("invalid scale {} or padding {}", scale, padding));
     }
     for (std::size_t i = 0; i < images.size(); ++i) {
         const auto& img = images[i];
-        if (img.name.empty() || img.name.find_first_of(" \t\r\n") != std::string::npos) {
-            return std::unexpected(std::format("image {} has an empty name or one with whitespace", i));
+        if (img.name.empty() || img.name.front() == '#' || img.name.find_first_of(" \t\r\n") != std::string::npos) {
+            return std::unexpected(std::format("image {} has an empty name, a leading # or whitespace", i));
         }
         if (img.width <= 0 || img.height <= 0 || img.width > 8192 || img.height > 8192) {
             return std::unexpected(std::format("{}: bad size {}x{}", img.name, img.width, img.height));

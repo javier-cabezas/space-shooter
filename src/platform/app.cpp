@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -40,8 +41,18 @@ struct SurfaceDeleter {
     void operator()(SDL_Surface* s) const { SDL_DestroySurface(s); }
 };
 
+struct IoSink {
+    SDL_IOStream* io;
+    bool ok = true;
+};
+
 void write_to_io(void* context, void* data, int size) {
-    SDL_WriteIO(static_cast<SDL_IOStream*>(context), data, static_cast<std::size_t>(size));
+    auto* sink = static_cast<IoSink*>(context);
+    if (size <= 0 || !sink->ok) {
+        return;
+    }
+    const auto wanted = static_cast<std::size_t>(size);
+    sink->ok = SDL_WriteIO(sink->io, data, wanted) == wanted;  // short write: disk full etc.
 }
 
 bool save_screenshot(SDL_Renderer* renderer, const std::filesystem::path& path) {
@@ -62,10 +73,11 @@ bool save_screenshot(SDL_Renderer* renderer, const std::filesystem::path& path) 
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "cannot open %s: %s", name.c_str(), SDL_GetError());
         return false;
     }
+    IoSink sink{io};
     const bool encoded =
-        stbi_write_png_to_func(write_to_io, io, rgba->w, rgba->h, 4, rgba->pixels, rgba->pitch) != 0;
+        stbi_write_png_to_func(write_to_io, &sink, rgba->w, rgba->h, 4, rgba->pixels, rgba->pitch) != 0;
     const bool closed = SDL_CloseIO(io);
-    if (!encoded || !closed) {
+    if (!encoded || !sink.ok || !closed) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "cannot write %s", name.c_str());
         return false;
     }
@@ -110,7 +122,9 @@ int run_app(const AppOptions& options) {
     FixedStep clock(World::kTickSeconds);
     // Smoke runs use a fixed frame time so they are deterministic and fast.
     const bool headless = options.max_frames.has_value();
-    const auto frame_limit = static_cast<std::uint64_t>(options.max_frames.value_or(0));
+    const auto frame_limit = static_cast<std::uint64_t>(std::max(options.max_frames.value_or(0), 0));
+    const bool want_screenshot = headless && !options.screenshot.empty();
+    bool screenshot_saved = false;
     std::uint64_t last = SDL_GetTicksNS();
     double elapsed = 0.0;
     int exit_code = 0;
@@ -137,11 +151,13 @@ int run_app(const AppOptions& options) {
         const PlayerInput in = input.sample();
         clock.advance(frame_dt, [&](double) { world.tick(in); });
         renderer->draw(world, static_cast<float>(elapsed));
-        if (!options.screenshot.empty() && headless && frame + 1 == frame_limit &&
-            !save_screenshot(sdl_renderer.get(), options.screenshot)) {
-            exit_code = 1;
+        if (want_screenshot && frame + 1 == frame_limit) {
+            screenshot_saved = save_screenshot(sdl_renderer.get(), options.screenshot);
         }
         SDL_RenderPresent(sdl_renderer.get());
+    }
+    if (want_screenshot && !screenshot_saved) {
+        exit_code = 1;  // failed, or the run was quit before the last frame
     }
     if (headless) {
         SDL_Log("smoke run finished: %llu ticks", static_cast<unsigned long long>(world.ticks()));

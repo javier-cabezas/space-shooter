@@ -43,7 +43,7 @@ target_link_libraries(space_shooter PRIVATE shooter_core SDL3::SDL3 stb::stb)
 shooter_set_warnings(space_shooter)
 set_target_properties(space_shooter PROPERTIES
     OUTPUT_NAME "space-shooter"
-    WIN32_EXECUTABLE TRUE)
+    WIN32_EXECUTABLE TRUE)  # no console window for the game; errors go to SDL_Log/debugger
 
 # Mirror baked assets next to the executable so it runs from the build tree.
 # Runs on every build (cheap) and drops files that were removed from the source.
@@ -57,6 +57,9 @@ add_dependencies(space_shooter copy_assets)
 
 # ---------------------------------------------------------------- tools
 add_executable(atlas_baker tools/atlas_baker/main.cpp)
+if(WIN32)
+    target_sources(atlas_baker PRIVATE tools/atlas_baker/utf8.manifest)  # UTF-8 argv
+endif()
 target_link_libraries(atlas_baker PRIVATE shooter_core)
 shooter_set_warnings(atlas_baker)
 

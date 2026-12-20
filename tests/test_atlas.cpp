@@ -63,7 +63,9 @@ TEST_CASE("pack_atlas places every image without overlap") {
 TEST_CASE("atlas manifest accepts tab-separated fields") {
     const auto parsed = parse_atlas_manifest("scale\t2\nship\t1\t2\t3\t4\n");
     REQUIRE(parsed);
-    CHECK(parsed->find("ship")->h == 4);
+    const AtlasRegion* ship = parsed->find("ship");
+    REQUIRE(ship != nullptr);
+    CHECK(ship->h == 4);
 }
 
 TEST_CASE("pack_atlas rejects invalid images") {
@@ -75,4 +77,7 @@ TEST_CASE("pack_atlas rejects invalid images") {
     CHECK_FALSE(pack_atlas({short_buffer}, 1));
     RgbaImage spaced{"has space", 2, 2, std::vector<std::uint8_t>(16, 255)};
     CHECK_FALSE(pack_atlas({spaced}, 1));
+    RgbaImage comment{"#hidden", 2, 2, std::vector<std::uint8_t>(16, 255)};
+    CHECK_FALSE(pack_atlas({comment}, 1));  // the manifest parser would skip it as a comment
+    CHECK_FALSE(pack_atlas({ok}, 1, 1 << 30));  // padding large enough to overflow
 }
