@@ -32,12 +32,12 @@ heavy, boss, eight power-up icons) plus an in-game scene with HUD:
 
 Rounds repeat until the art lock:
 
-- [ ] Direction chosen (or a written mix)
-- [ ] Player hull chosen
-- [ ] Palette, outline weight, light direction and sprite sizes in `docs/art/STYLE.md`
-- [ ] SVG sources for the locked cast under `assets/src/`
+- [x] Direction chosen (or a written mix)
+- [x] Player hulls chosen
+- [x] Palette, outline weight, light direction and sprite sizes in `docs/art/STYLE.md`
+- [x] SVG sources for the locked cast under `assets/src/`
 
-Round 2 (current): the painted direction, pushed towards realism, with three selectable hulls
+Round 2 (locked): the painted direction, pushed towards realism, with three selectable hulls
 that each have a special weapon (see [design/SHIPS.md](design/SHIPS.md)), a ship-select screen,
 detailed planets and an animated background (parallax stars, comets, supernovae, asteroids).
 
@@ -47,13 +47,13 @@ nebulae are baked once to large textures; animated background elements are separ
 
 ## Phases 1 to 6
 
-Phases 0 to 4 are merged (PRs 1 to 4). Phase 5 is next.
+Phases 0 to 4 are merged (PR 1 covered phases 0 and 1; PRs 2 to 4 covered phases 2 to 4). Phase 5 is next.
 
 1. **Foundation:** CMake presets, SDL3, CI matrix, fixed-timestep loop, SVG-to-atlas tool, empty window on both OSes.
 2. **Core gameplay:** movement, firing, four enemy types, collisions, explosions, score, parallax background with comets, supernovae and asteroids.
 3. **Hulls and power-ups:** ship-select screen, three hulls with special weapons and a charge meter, thrust (3 levels), weapon spread (5 levels), repair, shield, rapid fire, homing missiles, smart bombs, 1UP.
 4. **Waves and bosses:** data-driven waves, difficulty curve, boss every fifth wave with three attack phases.
-5. **Audio and UI:** synthesised effects and music, menus, high scores, gamepad support.
+5. **Audio and UI:** synthesised effects and music, menus, high scores, gamepad polish (basic gamepad support is already in).
 6. **Polish and release:** balancing, performance, packaging, tagged v1.0.
 
 Each phase ends with a downloadable Windows and Linux build and a review.
@@ -63,15 +63,15 @@ Each phase ends with a downloadable Windows and Linux build and a review.
 Ideas from play-testing Phase 4, not yet scheduled into a phase. Each one gets a short
 design pass before it is built.
 
-- **Longer waves.** Raise the per-wave budget (and maybe add a second spawning pass per wave)
-  so waves last a bit longer before the next banner.
+- **Longer waves.** Make waves last a bit longer before the next wave banner (for example by
+  raising the per-wave budget or adding a second spawning pass).
 - **More enemy types.** Add new enemies with their own movement and attack patterns, new
   sprites in the locked painted style, and new formations for them in the wave table.
 - **A larger window with more playable area.** Grow the logical play field beyond 480 x 720,
   so a bigger window shows more of the arena rather than the same view scaled up. This touches
   layout, spawn positions, backgrounds and the HUD.
 - **RPG progression.** The hull becomes a character that you create or pick at the start of a
-  game, then upgrade, repair and customise between runs or stages. Its stats, loadout and
-  appearance persist and grow.
-- **A story.** A narrative that frames the campaign: who the pilot is, why the Dreadnoughts
-  come, with story beats between stages and around boss fights.
+  game, then upgrade, repair and customise between runs or stages, with stats, loadout and
+  appearance that carry over.
+- **A story.** A narrative that frames the campaign. The setting, characters, stakes and how
+  story beats are told are settled in its design pass.
