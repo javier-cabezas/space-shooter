@@ -560,6 +560,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         const float fade = 1.0f - s.age / s.lifetime;
         draw_tinted("fx_glow", s.pos, 0.2f, {1.0f, 0.7f, 0.3f}, fade);
     }
+    draw_pickup_flashes(world);  // over the ship, which sits where the pickup was collected
 
     // Rail Lance: a full-height beam above the ship, narrowing as it fades.
     if (sp.beam_timer > 0.0f) {
@@ -580,24 +581,32 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     draw_hud(world);
 }
 
+namespace {
+
+Renderer::Tint3 power_up_tint(PowerUpKind kind) {
+    const auto& c = power_up_spec(kind).color;
+    return {static_cast<float>(c[0]) / 255.0f, static_cast<float>(c[1]) / 255.0f, static_cast<float>(c[2]) / 255.0f};
+}
+
+}  // namespace
+
 void Renderer::draw_power_ups(const World& world) {
-    constexpr float kScale = 0.8f;      // the 56-unit frame: about 44 units across with the rings
+    constexpr float kScale = 0.8f;       // the 56-unit frame: about 44 units across with the rings
     constexpr float kPopSeconds = 0.3f;  // grow in when dropped
-    auto tint_of = [](PowerUpKind kind) {
-        const auto& c = power_up_spec(kind).color;
-        return Tint3{c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f};
-    };
+    constexpr float kTau = 2.0f * std::numbers::pi_v<float>;
     for (const auto& pu : world.power_ups()) {
-        // Each pickup gets its own phase so a group does not spin and bob in step.
+        // Each pickup gets its own phase (in turns) so a group does not spin and bob in step.
         const float phase = wrap(pu.anchor_x * 0.0731f, 1.0f);
-        const float t = std::min(pu.age / kPopSeconds, 1.0f);
+        const float t = std::clamp(pu.age / kPopSeconds, 0.0f, 1.0f);
         const float u = t - 1.0f;
         const float pop = 1.0f + 2.7f * u * u * u + 1.7f * u * u;  // ease out with a small overshoot
-        const Vec2 at = pu.pos + Vec2{0.0f, std::sin((pu.age + phase) * 3.2f) * 3.0f};
-        const float pulse = 0.8f + 0.2f * std::sin((pu.age + phase) * 6.0f);
-        draw_tinted("fx_glow", at, 2.6f * pulse * pop, tint_of(pu.kind), 0.3f);
+        const Vec2 at = pu.pos + Vec2{0.0f, std::sin(pu.age * 3.2f + phase * kTau) * 3.0f};
+        const float pulse = 0.8f + 0.2f * std::sin(pu.age * 6.0f + phase * kTau);
+        draw_tinted("fx_glow", at, 2.6f * pulse * pop, power_up_tint(pu.kind), 0.3f);
         const auto k = static_cast<std::size_t>(pu.kind);
-        const int frame = static_cast<int>((pu.age / kPowerUpSpinSeconds + phase) * kPowerUpFrames) % kPowerUpFrames;
+        const float turn = wrap(pu.age / kPowerUpSpinSeconds + phase, 1.0f);
+        const int frame =
+            std::clamp(static_cast<int>(turn * static_cast<float>(kPowerUpFrames)), 0, kPowerUpFrames - 1);
         if (const int idx = pu_frames_[k][static_cast<std::size_t>(frame)]; idx >= 0) {
             draw_region(manifest_.regions[static_cast<std::size_t>(idx)], at, kScale * pop, 0.0f, 1.0f,
                         SDL_BLENDMODE_BLEND);
@@ -605,11 +614,14 @@ void Renderer::draw_power_ups(const World& world) {
             draw_sprite(power_up_spec(pu.kind).sprite, at, kScale * pop);
         }
     }
-    // Collected: a coloured shock ring and the symbol swelling as it fades.
+}
+
+void Renderer::draw_pickup_flashes(const World& world) {
+    // Collected: a coloured glow that spreads out and the symbol swelling as it fades.
     for (const auto& f : world.pickup_flashes()) {
-        const float p = f.progress();
+        const float p = std::clamp(f.progress(), 0.0f, 1.0f);
         const float fade = 1.0f - p;
-        draw_tinted("fx_glow", f.pos, 1.5f + 4.5f * std::sqrt(p), tint_of(f.kind), 0.7f * fade);
+        draw_tinted("fx_glow", f.pos, 1.5f + 4.5f * std::sqrt(p), power_up_tint(f.kind), 0.7f * fade);
         draw_sprite(power_up_spec(f.kind).sprite, f.pos, 1.0f + 0.8f * p, 0.0f, fade * fade, SDL_BLENDMODE_ADD);
     }
 }

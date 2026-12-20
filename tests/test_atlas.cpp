@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstddef>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -7,7 +9,9 @@
 
 #include "assets/atlas_manifest.hpp"
 #include "assets/atlas_packer.hpp"
+#include "core/utf8_path.hpp"
 #include "game/combat.hpp"
+#include "test_paths.hpp"
 
 using namespace shooter;
 
@@ -88,19 +92,31 @@ TEST_CASE("pack_atlas rejects invalid images") {
     CHECK_FALSE(pack_atlas({ok}, 1, 1 << 30));  // padding large enough to overflow
 }
 
-TEST_CASE("the baked atlas has every power-up icon and animation frame") {
-    std::ifstream in(SHOOTER_SOURCE_DIR "/assets/baked/atlas.txt");
+TEST_CASE("the baked atlas has every power-up icon and animation frame, and no others") {
+    std::ifstream in(path_from_utf8(test::kSourceDir) / "assets" / "baked" / "atlas.txt");
     REQUIRE(in);
     std::stringstream text;
     text << in.rdbuf();
     const auto atlas = parse_atlas_manifest(text.str());
     REQUIRE(atlas);
+    constexpr int kIconUnits = 30;   // the still HUD icon
+    constexpr int kFrameUnits = 56;  // one animation frame
     for (const auto& spec : kPowerUps) {
-        CHECK(atlas->find(spec.sprite) != nullptr);
+        const AtlasRegion* icon = atlas->find(spec.sprite);
+        INFO(spec.sprite);
+        REQUIRE(icon != nullptr);
+        CHECK(icon->w == kIconUnits * atlas->scale);
+        CHECK(icon->h == kIconUnits * atlas->scale);
         for (int f = 0; f < kPowerUpFrames; ++f) {
             const std::string frame = std::format("{}_{:02}", spec.sprite, f);
             INFO(frame);
-            CHECK(atlas->find(frame) != nullptr);
+            const AtlasRegion* region = atlas->find(frame);
+            REQUIRE(region != nullptr);
+            CHECK(region->w == kFrameUnits * atlas->scale);
+            CHECK(region->h == kFrameUnits * atlas->scale);
         }
     }
+    const auto power_up_regions = std::ranges::count_if(
+        atlas->regions, [](const AtlasRegion& r) { return r.name.starts_with("pu_"); });
+    CHECK(power_up_regions == static_cast<std::ptrdiff_t>(kPowerUps.size() * (kPowerUpFrames + 1)));
 }

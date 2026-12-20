@@ -8,6 +8,7 @@ bake.py then rasterises these with resvg and packs the atlas.
     python3 tools/art/export_game_art.py
 """
 
+import glob
 import importlib.util
 import os
 import random
@@ -58,13 +59,16 @@ def main():
     os.makedirs(BG_DIR, exist_ok=True)
 
     def write(d, name, text):
-        with open(os.path.join(d, name + ".svg"), "w") as f:
+        with open(os.path.join(d, name + ".svg"), "w", encoding="utf-8") as f:
             f.write(text)
 
     for name in r2.SPRITES:
         if not name.startswith("pu_"):  # power-ups come from the gyro style below
             write(SPRITES_DIR, name, sprite_svg(name))
     # Power-ups (style C, gyro core): FRAMES animation frames per kind, plus a static HUD icon.
+    # Clear the old ones first so a change to FRAMES leaves no stale frames for bake.py's glob.
+    for old in glob.glob(os.path.join(SPRITES_DIR, "pu_*.svg")):
+        os.remove(old)
     for kind, col in pu.KINDS:
         write(SPRITES_DIR, "pu_" + kind, pu.frame_gyro(kind, col, 0, icon=True))
         for f in range(pu.FRAMES):

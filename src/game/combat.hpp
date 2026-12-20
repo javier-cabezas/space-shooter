@@ -157,7 +157,15 @@ inline constexpr std::array<PowerUpSpec, 8> kPowerUps{{
     {PowerUpKind::Missile, "pu_missile", 10, {200, 110, 255}},
     {PowerUpKind::Bomb, "pu_bomb", 10, {255, 70, 70}},
     {PowerUpKind::Life, "pu_life", 4, {255, 120, 200}},
-}};
+}};  // colours match KINDS in tools/art/gen_powerup_options.py
+static_assert([] {
+    for (std::size_t i = 0; i < kPowerUps.size(); ++i) {
+        if (kPowerUps[i].kind != static_cast<PowerUpKind>(i)) {
+            return false;
+        }
+    }
+    return true;
+}(), "kPowerUps must list the kinds in enum order: it is indexed by kind");
 inline constexpr int kPowerUpFrames = 16;          // animation frames per pickup in the atlas
 inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimbal rings
 
@@ -188,7 +196,11 @@ struct PowerUp {
     bool taken = false;
     static constexpr float kRadius = 20.0f;
     static constexpr float kFallSpeed = 55.0f;
+    static constexpr float kSway = 10.0f;  // side-to-side drift either side of anchor_x
+    /// Drops stay this far from the sides, so the rings (about 22 out) and the sway stay on screen.
+    static constexpr float kEdgeMargin = 32.0f;
 };
+static_assert(PowerUp::kEdgeMargin >= PowerUp::kSway + 22.0f, "pickup rings would sway off screen");
 
 /// The burst left behind when a power-up is collected.
 struct PickupFlash {
@@ -196,7 +208,7 @@ struct PickupFlash {
     PowerUpKind kind = PowerUpKind::Weapon;
     float age = 0.0f;
     static constexpr float kLifetime = 0.4f;
-    [[nodiscard]] float progress() const { return age / kLifetime; }
+    [[nodiscard]] constexpr float progress() const { return age / kLifetime; }
 };
 
 // ---------------------------------------------------------------- effects

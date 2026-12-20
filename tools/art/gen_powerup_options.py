@@ -38,7 +38,7 @@ def mix(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
 
-def glyph(kind, fill="#ffffff", extra=""):
+def glyph(kind, fill="#ffffff", extra="", spark="#ffdc78"):
     """The power-up symbols on a 30-unit grid centred on (15, 15)."""
     c = 15
     s = []
@@ -59,7 +59,7 @@ def glyph(kind, fill="#ffffff", extra=""):
     elif kind == "bomb":
         s.append('<circle cx="14" cy="17" r="6.5" fill="%s"/>' % fill)
         s.append('<line x1="18" y1="12" x2="21" y2="8" stroke="%s" stroke-width="2" stroke-linecap="round"/>' % fill)
-        s.append('<circle cx="22" cy="7" r="2" fill="#ffdc78"/>')
+        s.append('<circle cx="22" cy="7" r="2" fill="%s"/>' % spark)
     elif kind == "life":
         s.append('<path d="M15 23L7.6 14.6A4 4 0 1 1 15 10.2A4 4 0 1 1 22.4 14.6z" fill="%s"/>' % fill)
     return '<g %s>%s</g>' % (extra, "".join(s))
@@ -157,7 +157,6 @@ def frame_medallion(kind, col, f):
             half = r * math.sqrt(max(0.0, 1 - ((yy - C) / r) ** 2))
             if half < 2:
                 continue
-            x0 = min(bx, C) + (rx * (1 - half / r) if False else 0)
             lines.append('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#000" stroke-opacity="0.25" stroke-width="0.5"/>'
                          % (min(bx, C), yy, max(bx, C), yy))
         d.body.append("".join(lines))
@@ -170,8 +169,7 @@ def frame_medallion(kind, col, f):
     gr = d.grain(f + 3)
     inner = []
     inner.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (C, C, r, ring))
-    inner.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (C, C, r, "#000"))  # grain base below
-    inner[-1] = '<circle cx="%g" cy="%g" r="%g" fill="none"/>' % (C, C, r)
+    inner.append('<circle cx="%g" cy="%g" r="%g" fill="none"/>' % (C, C, r))
     inner.append('<circle cx="%g" cy="%g" r="%g" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="0.7"/>' % (C, C, r - 0.4))
     inner.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (C, C, r - 4.2, core))
     inner.append('<circle cx="%g" cy="%g" r="%g" fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="0.6"/>' % (C, C, r - 4.2))
@@ -273,7 +271,7 @@ def frame_crystal(kind, col, f):
     lines = "".join('<rect x="0" y="%g" width="30" height="0.7" fill="#000" fill-opacity="0.35"/>' % (y + (f % 3) * 0.5)
                     for y in range(6, 25, 2))
     mk = d.uid("m")
-    d.defs.append('<mask id="%s"><rect width="30" height="30" fill="#fff"/>%s</mask>' % (mk, lines.replace("#000", "#000")))
+    d.defs.append('<mask id="%s"><rect width="30" height="30" fill="#fff"/>%s</mask>' % (mk, lines))
     d.body.append('<g transform="translate(%g %g) scale(%g)" opacity="%g"><g mask="url(#%s)">%s</g></g>'
                   % (gx, gy, s, flick, mk, glyph(kind, "#f4fbff")))
     glint(d, C - 6 + 4 * math.sin(th * 3), C - 15, 7, max(0.0, math.cos(th * 3 * 2)) ** 6)
@@ -303,7 +301,7 @@ def frame_gyro(kind, col, f, icon=False):
             pts.append((C + x, C + y, z))
         return pts
 
-    rings = [ring_points(21.5, math.radians(-25), ph), ring_points(18.5, math.radians(55), -ph + 0.9)]
+    rings = [] if icon else [ring_points(21.5, math.radians(-25), ph), ring_points(18.5, math.radians(55), -ph + 0.9)]
     metal = (200, 196, 188)
 
     def ring_segments(pts, front):
@@ -311,7 +309,9 @@ def frame_gyro(kind, col, f, icon=False):
         runs, cur = [], []
         for k in range(len(pts) - 1):
             p, q = pts[k], pts[k + 1]
-            if ((p[2] + q[2]) / 2 <= 0) == front:
+            # Within 1e-6 of the core's plane counts as front, so the face-on frames (0 and 8,
+            # where sin(pi) is 1.2e-16 rather than 0) light the whole ring the same way.
+            if ((p[2] + q[2]) / 2 <= 1e-6) == front:
                 if not cur:
                     cur.append(p)
                 cur.append(q)
@@ -323,7 +323,6 @@ def frame_gyro(kind, col, f, icon=False):
         out = []
         for run in runs:
             dpath = "M" + "L".join("%g %g" % (x, y) for x, y, _ in run)
-            zf = sum(z for _, _, z in run) / len(run)
             lit = 1.0 if front else 0.55
             out.append('<path d="%s" fill="none" stroke="%s" stroke-width="3.2" stroke-linecap="round" '
                        'stroke-linejoin="round"/>' % (dpath, hexc(metal, 0.32 * lit)))
@@ -357,7 +356,7 @@ def frame_gyro(kind, col, f, icon=False):
     # White glyph with a soft dark shadow, so it reads on every colour.
     s = 0.92
     d.body.append('<g transform="translate(%g %g) scale(%g)" filter="%s" opacity="0.75">%s</g>'
-                  % (C - 15 * s + 0.4, C - 15 * s + 0.6, s, d.blur(1.1), glyph(kind, "#000000")))
+                  % (C - 15 * s + 0.4, C - 15 * s + 0.6, s, d.blur(1.1), glyph(kind, "#000000", spark="#000000")))
     d.body.append('<g transform="translate(%g %g) scale(%g)">%s</g>' % (C - 15 * s, C - 15 * s, s, glyph(kind)))
     if icon:
         h = ICON_UNITS / 2
@@ -394,7 +393,8 @@ def main():
                     with open(src, "w") as fh:
                         fh.write(fn(kind, col, f))
                     subprocess.run([args.resvg, "--zoom", str(SCALE), src, dst], check=True)
-                    sheet.paste(Image.open(dst).convert("RGBA"), (f * px, row * px))
+                    with Image.open(dst) as im:
+                        sheet.paste(im.convert("RGBA"), (f * px, row * px))
             sheet.save(os.path.join(args.out, style + ".png"))
             print("wrote", style)
 

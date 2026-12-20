@@ -146,28 +146,40 @@ TEST_CASE("each power-up does what it says") {
     CHECK(w.power_ups().empty());
 }
 
-TEST_CASE("collecting a power-up leaves a burst in its colour that fades") {
+TEST_CASE("collecting a power-up leaves a burst that fades over its lifetime") {
     World w = quiet_world();
+    const Vec2 at = w.player().position();
     collect(w, PowerUpKind::Shield);
     REQUIRE(w.pickup_flashes().size() == 1);
-    CHECK(w.pickup_flashes().front().kind == PowerUpKind::Shield);
-    CHECK(std::abs(w.pickup_flashes().front().pos.y - w.player().position().y) < 2.0f);
-    run(w, static_cast<int>(PickupFlash::kLifetime * 120.0f) + 2);
+    const PickupFlash& flash = w.pickup_flashes().front();
+    CHECK(flash.kind == PowerUpKind::Shield);
+    CHECK(std::abs(flash.pos.x - at.x) < 1.0f);
+    CHECK(std::abs(flash.pos.y - at.y) < 1.0f);
+
+    const int lifetime_ticks = static_cast<int>(PickupFlash::kLifetime * 120.0f);
+    REQUIRE(lifetime_ticks >= 24);  // long enough to see: at least 0.2 s
+    run(w, lifetime_ticks / 2);
+    REQUIRE(w.pickup_flashes().size() == 1);
+    CHECK(w.pickup_flashes().front().progress() > 0.3f);
+    CHECK(w.pickup_flashes().front().progress() < 0.7f);
+    run(w, lifetime_ticks / 2 + 2);
     CHECK(w.pickup_flashes().empty());
 }
 
-TEST_CASE("the larger pickups are collected from a little further away") {
+TEST_CASE("the larger pickups are collected from further away than before") {
+    constexpr float kOldRadius = 16.0f;
     World w = quiet_world();
     const Vec2 at = w.player().position();
-    const float reach = PowerUp::kRadius + w.player().spec().hitbox_radius + 6.0f;
-    w.add_power_up(PowerUpKind::Weapon, at + Vec2{reach + 3.0f, 0.0f});
-    w.tick({});
-    CHECK(w.power_ups().size() == 1);  // just out of reach
-    w = quiet_world();
-    w.add_power_up(PowerUpKind::Weapon, at + Vec2{reach - 2.0f, 0.0f});
+    const float pad = w.player().spec().hitbox_radius + 6.0f;
+    // Out of reach of the old 16-unit pickup, inside the new one.
+    w.add_power_up(PowerUpKind::Weapon, at + Vec2{kOldRadius + pad + 2.0f, 0.0f});
     w.tick({});
     CHECK(w.power_ups().empty());
     CHECK(w.loadout().weapon_level == 2);
+    // Still not from anywhere: just beyond the new reach stays on screen.
+    w.add_power_up(PowerUpKind::Weapon, at + Vec2{PowerUp::kRadius + pad + 3.0f, 0.0f});
+    w.tick({});
+    CHECK(w.power_ups().size() == 1);
 }
 
 TEST_CASE("power-up counts are capped") {
