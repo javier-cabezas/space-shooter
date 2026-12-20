@@ -291,10 +291,14 @@ TEST_CASE("a bomb held while resuming isn't a fresh press") {
 TEST_CASE("restart from the pause menu begins a fresh run with the same hull") {
     Game game = playing(Hull::Wisp);
     game.world().start_wave(3);
-    for (int i = 0; i < 300; ++i) {
-        game.tick({});
+    PlayerInput shoot;
+    shoot.fire = true;
+    for (int i = 0; i < 1200 && game.world().score() == 0; ++i) {
+        game.tick(shoot);
     }
     REQUIRE(game.world().wave().number == 3);
+    REQUIRE(game.world().score() > 0);
+    game.tick({});
     game.tick(escape());
     game.tick({});
     choose(game, Action::Restart);  // the confirm tick starts the run, the release tick runs it once
@@ -518,6 +522,32 @@ TEST_CASE("a mostly sideways stick flips an option instead of moving the cursor"
     game.tick(tilt);
     CHECK(game.cursor() == 0);
     CHECK(game.settings().fullscreen);
+}
+
+TEST_CASE("a stick held near 45 degrees doesn't spin the cursor") {
+    Game game({});
+    choose(game, Action::OpenOptions);
+    REQUIRE(game.cursor() == 0);
+    PlayerInput a;
+    a.move = {0.72f, 0.70f};
+    PlayerInput b;
+    b.move = {0.70f, 0.72f};
+    for (int i = 0; i < 28; ++i) {  // under the repeat delay, jittering across the diagonal
+        game.tick(i % 2 == 0 ? a : b);
+    }
+    CHECK(game.cursor() <= 1);  // at most the one step of a fresh push
+
+    // Letting go of a sideways tilt doesn't move the cursor on the way back to centre.
+    Game other({});
+    choose(other, Action::OpenOptions);
+    PlayerInput tilt;
+    tilt.move = {0.85f, 0.52f};
+    other.tick(tilt);
+    PlayerInput easing;
+    easing.move = {0.50f, 0.52f};
+    other.tick(easing);
+    other.tick({});
+    CHECK(other.cursor() == 0);
 }
 
 TEST_CASE("a step and a confirm in the same tick confirm the line stepped to") {

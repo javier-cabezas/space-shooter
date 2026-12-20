@@ -359,7 +359,7 @@ PlayerInput World::unheld(const PlayerInput& input) {
     if (special_held_over_) {
         if (!input.special || input.special_pressed) {
             special_held_over_ = false;
-            if (!input.special_pressed) {
+            if (!input.special_pressed || input.special) {
                 in.special_released = false;  // letting go of the held-over button is no release
             }
         } else {

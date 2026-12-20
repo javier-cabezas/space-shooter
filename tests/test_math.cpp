@@ -57,6 +57,7 @@ TEST_CASE("round stick dead zone: zero inside, rescaled outside, capped at full 
     constexpr float dz = 0.2f;
     CHECK(apply_round_dead_zone({0.1f, 0.1f}, dz).length() == 0.0f);
     CHECK(apply_round_dead_zone({0.0f, 0.0f}, dz).length() == 0.0f);
+    CHECK(apply_round_dead_zone({1.0f, 0.0f}, 1.0f).length() == 0.0f);  // a zone of 1 or more: nothing gets out
     // Just past the edge starts near zero, not at 0.2.
     CHECK(apply_round_dead_zone({0.21f, 0.0f}, dz).x == Approx(0.0125f).margin(1e-4));
     // Full tilt reaches 1, and a corner reading (length above 1) is capped, keeping its direction.

@@ -225,6 +225,7 @@ int run_app(const AppOptions& options) {
                     // doesn't hold them as left over from the player's confirm.
                     in.fire_pressed = in.fire;
                     in.special_pressed = in.special;
+                    in.bomb_pressed = in.bomb;
                 }
                 in.pause_pressed = sampled.pause_pressed;
                 game.tick(in);

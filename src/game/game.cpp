@@ -230,8 +230,7 @@ void Game::tick_menu(const PlayerInput& input, float dt) {
     // A mostly sideways stick is a left/right push, not a step up or down the list.
     const bool sideways = std::abs(input.move.x) > std::abs(input.move.y);
     const float stick_y = sideways ? 0.0f : input.move.y;
-    const float prev_y = std::abs(prev_.move.x) > std::abs(prev_.move.y) ? 0.0f : prev_.move.y;
-    const int dir = nav_step(tapped, stick_y, prev_y, repeat_y_, dt);
+    const int dir = nav_step(tapped, stick_y, prev_.move.y, repeat_y_, dt);
     if (dir != 0) {
         cursor_ = (cursor_ + dir + count) % count;
     }
