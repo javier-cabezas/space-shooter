@@ -346,11 +346,13 @@ TEST_CASE("Rail Lance: hold a second, release, and everything in the column take
 TEST_CASE("Rail Lance leaves asteroids above the screen alone") {
     World w = quiet_world(Hull::Lance);
     const Vec2 p = w.player().position();
+    w.loadout().special_charge = 1.0f;
+    run(w, static_cast<int>(World::kLanceChargeSeconds * 120.0f) + 2, special(true));
+    // Placed after charging, so no randomly spawned rock can join it.
+    w.background().asteroids().clear();
     BackgroundSim::Asteroid rock;
     rock.pos = {p.x, -40.0f};
     w.background().asteroids().push_back(rock);
-    w.loadout().special_charge = 1.0f;
-    run(w, static_cast<int>(World::kLanceChargeSeconds * 120.0f) + 2, special(true));
     PlayerInput release;
     release.special_released = true;
     w.tick(release);
@@ -493,6 +495,13 @@ TEST_CASE("latched edges trigger actions even without a held state") {
     CHECK(w.loadout().bombs == bombs - 1);
     w.tick({});
     CHECK(w.loadout().bombs == bombs - 1);  // edges don't repeat
+
+    // A fire tap between ticks still fires a volley.
+    REQUIRE(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return b.from_player(); }));
+    PlayerInput fire_tap;
+    fire_tap.fire_pressed = true;
+    w.tick(fire_tap);
+    CHECK(std::ranges::any_of(w.bullets(), [](const Bullet& b) { return b.from_player(); }));
 
     // A held bomb fires once, not every tick.
     PlayerInput hold;
@@ -649,6 +658,20 @@ TEST_CASE("after game over, a released fire button confirms at once") {
     PlayerInput fire;
     fire.fire = true;
     game.tick(fire);
+    CHECK(game.screen() == Game::Screen::Playing);
+}
+
+TEST_CASE("after game over with fire held, a fresh press confirms even if never released between ticks") {
+    Game game({.seed = 4, .start_hull = Hull::Lance, .auto_restart = false});
+    PlayerInput fire;
+    fire.fire = true;
+    lose_run(game, fire);
+    REQUIRE(game.screen() == Game::Screen::Select);
+    game.tick(fire);
+    REQUIRE(game.screen() == Game::Screen::Select);  // still the held press from the run
+    PlayerInput again = fire;
+    again.fire_pressed = true;  // released and pressed again within one frame
+    game.tick(again);
     CHECK(game.screen() == Game::Screen::Playing);
 }
 

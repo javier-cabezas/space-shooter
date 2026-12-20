@@ -29,10 +29,17 @@ Input::Input() {
     int count = 0;
     if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
         if (count > 0) {
-            gamepad_ = SDL_OpenGamepad(ids[0]);
+            open_pad(ids[0]);
         }
         SDL_free(ids);
     }
+}
+
+void Input::open_pad(SDL_JoystickID id) {
+    gamepad_ = SDL_OpenGamepad(id);
+    // A trigger already held when the pad appears isn't a fresh press.
+    left_trigger_down_ = gamepad_ != nullptr && axis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 0.5f;
+    right_trigger_down_ = gamepad_ != nullptr && axis(gamepad_, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 0.5f;
 }
 
 Input::~Input() {
@@ -42,15 +49,12 @@ Input::~Input() {
 }
 
 void Input::handle_event(const SDL_Event& event) {
-    if (event.type == SDL_EVENT_GAMEPAD_REMOVED && from_active_pad(event.gdevice.which)) {
-        left_trigger_down_ = right_trigger_down_ = false;
-    }
     if (event.type == SDL_EVENT_GAMEPAD_ADDED && gamepad_ == nullptr) {
-        gamepad_ = SDL_OpenGamepad(event.gdevice.which);
-    } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED && gamepad_ != nullptr &&
-               SDL_GetGamepadID(gamepad_) == event.gdevice.which) {
+        open_pad(event.gdevice.which);
+    } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED && from_active_pad(event.gdevice.which)) {
         SDL_CloseGamepad(gamepad_);
         gamepad_ = nullptr;
+        left_trigger_down_ = right_trigger_down_ = false;
     }
 
     // Latch edges so a tap that starts and ends between two ticks still counts.

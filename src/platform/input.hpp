@@ -29,6 +29,7 @@ private:
     bool left_trigger_down_ = false;   // analog triggers count as buttons past half travel
     bool right_trigger_down_ = false;
 
+    void open_pad(SDL_JoystickID id);
     [[nodiscard]] bool from_active_pad(SDL_JoystickID which) const;
 };
 
