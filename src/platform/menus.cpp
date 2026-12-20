@@ -371,7 +371,7 @@ void Renderer::draw_title(const Game& game, float time_seconds, const Prompts& p
         const float bob = std::sin(time_seconds * 1.6f + base.x * 0.05f) * 3.0f;
         const Vec2 at = base + Vec2{0.0f, bob};
         const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + base.x);
-        const Outfit& outfit = game.profile().outfit(hull);  // as the player has painted them
+        const Outfit outfit = stock_outfit(hull);
         draw_sprite(trail_sprite(outfit.trail), at + Vec2{0.0f, 26.0f}, 0.9f * flicker, 0.0f, 0.9f, SDL_BLENDMODE_ADD);
         draw_sprite(paint_sprite(hull, outfit.paint), at, 0.8f);
     }
@@ -399,8 +399,10 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
     draw_text_centered(std::format("SCORE {:07}", w.score()), banner + 70.0f, 3.0f, {kText.r, kText.g, kText.b, alpha});
     draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), banner + 104.0f, 2.0f,
                        {kDimText.r, kDimText.g, kDimText.b, alpha});
-    draw_text_centered(std::format("SALVAGE +{}", game.last_salvage()), banner + 132.0f, 2.0f,
-                       {kHighlight.r, kHighlight.g, kHighlight.b, alpha});
+    if (game.pilot() != nullptr) {  // a run with no pilot (--hull) banks nothing
+        draw_text_centered(std::format("SALVAGE +{}", game.last_salvage()), banner + 132.0f, 2.0f,
+                           {kHighlight.r, kHighlight.g, kHighlight.b, alpha});
+    }
     if (game.screen_time() >= Game::kGameOverMenuDelay) {  // the menu takes input from then on too
         draw_menu_list(game, banner + 170.0f, 40.0f);
         draw_prompt_row({{PB::Confirm, "SELECT"}}, banner + 348.0f, prompts);
@@ -465,28 +467,42 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
     draw_prompt_row({{PB::Back, "BACK"}}, 568.0f, prompts);
 }
 
-void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& prompts) {
-    using Row = Game::HangarRow;
-    const Hull hull = game.selected();
-    const HullSpec& spec = hull_spec(hull);
-    const Outfit& outfit = game.profile().outfit(hull);
-    const Tint3 accent = hull_accent(hull);
-    draw_text_centered("HANGAR", 40.0f, 4.0f, kTitle);
-    draw_text_centered(upper(spec.name), 82.0f, 3.0f, to_color(accent));
-
-    // The ship as it will fly: its paint, its engine colour, gently bobbing.
-    const Vec2 ship{kUiWidth * 0.5f, 172.0f + std::sin(time_seconds * 1.6f) * 3.0f};
-    const float scale = 1.9f;
-    draw_tinted("fx_glow", ship + Vec2{0.0f, 6.0f}, 7.0f, accent, 0.28f);
+void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds) {
+    const Vec2 ship = at + Vec2{0.0f, std::sin(time_seconds * 1.6f) * 3.0f};
+    draw_tinted("fx_glow", ship + Vec2{0.0f, 6.0f}, 7.0f * scale / 1.9f, hull_accent(hull), 0.28f);
     const float flicker = 0.88f + 0.12f * std::sin(time_seconds * 37.0f);
     draw_sprite(trail_sprite(outfit.trail), ship + Vec2{0.0f, 26.0f * scale}, scale * flicker, 0.0f, 0.95f,
                 SDL_BLENDMODE_ADD);
     draw_sprite(paint_sprite(hull, outfit.paint), ship, scale);
+}
+
+namespace {
+
+/// The red of a refused press, blinking for a moment after it.
+bool flashing(float since) { return since < 0.4f && std::fmod(since * 10.0f, 1.0f) < 0.6f; }
+constexpr SDL_Color kRefused{255, 90, 70, 255};
+
+}  // namespace
+
+void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& prompts) {
+    using Row = Game::HangarRow;
+    const Pilot* pilot = game.pilot();
+    if (pilot == nullptr) {
+        return;  // the game leaves the hangar on its next tick
+    }
+    const Hull hull = pilot->hull;
+    const Outfit& outfit = pilot->outfit;
+    const Tint3 accent = hull_accent(hull);
+    draw_text_centered("HANGAR", 32.0f, 4.0f, kTitle);
+    draw_text_centered(pilot->name, 72.0f, 3.0f, to_color(accent));
+    draw_text_centered(std::format("{} - {}", class_name(hull), upper(hull_spec(hull).name)), 102.0f, 2.0f, kDimText);
+
+    // The ship as it will fly: its paint, its engine colour.
+    draw_showcase(hull, outfit, {kUiWidth * 0.5f, 178.0f}, 1.7f, time_seconds);
 
     // Salvage, flashing red for a moment when a purchase is refused.
-    const bool refused = game.hangar_refused() < 0.4f && std::fmod(game.hangar_refused() * 10.0f, 1.0f) < 0.6f;
-    draw_text_centered(std::format("SALVAGE {}", game.profile().salvage), 262.0f, 2.5f,
-                       refused ? SDL_Color{255, 90, 70, 255} : kHighlight);
+    draw_text_centered(std::format("SALVAGE {}", pilot->salvage), 262.0f, 2.5f,
+                       flashing(game.refused()) ? kRefused : kHighlight);
 
     constexpr float kTop = 304.0f;
     constexpr float kSpacing = 42.0f;
@@ -513,7 +529,7 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
                 draw_stat_bar(hull, stat, level, {kValueX, y});
                 const bool maxed = level >= max_level(hull, stat);
                 const std::string cost = maxed ? "MAX" : std::format("{}", upgrade_cost(level));
-                const bool afford = maxed || game.profile().salvage >= upgrade_cost(level);
+                const bool afford = maxed || pilot->salvage >= upgrade_cost(level);
                 draw_text(cost, {kValueX + 198.0f, y + 1.0f}, 2.0f, afford ? kDimText : SDL_Color{200, 90, 80, 255});
                 break;
             }
@@ -554,13 +570,183 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
     }
 }
 
+// ---------------------------------------------------------------- pilots
+
+void Renderer::draw_pilots(const Game& game, float time_seconds, const Prompts& prompts) {
+    draw_text_centered("PILOTS", 36.0f, 4.0f, kTitle);
+    constexpr float kTop = 96.0f;
+    constexpr float kRow = 82.0f;
+    constexpr float kHeight = 68.0f;
+    const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
+    const Roster& roster = game.roster();
+    for (int i = 0; i < kPilotSlots; ++i) {
+        const auto slot = static_cast<std::size_t>(i);
+        const float y0 = kTop + static_cast<float>(i) * kRow;
+        const bool on = i == game.cursor();
+        if (on) {
+            draw_highlight(y0, y0 + kHeight, pulse);
+        }
+        SDL_SetRenderDrawColor(sdl_, 255, 196, 128, static_cast<Uint8>(on ? 150 : 50));
+        const SDL_FRect frame{kUiLeft + 24.0f, y0, 432.0f, kHeight};
+        SDL_RenderRect(sdl_, &frame);
+        const float text_x = kUiLeft + 118.0f;
+        if (roster.locked[slot]) {
+            const SDL_Color red = on && flashing(game.refused()) ? kRefused : SDL_Color{200, 90, 80, 255};
+            draw_text("SAVE UNREADABLE", {text_x, y0 + 16.0f}, 2.5f, red);
+            draw_text("THE FILE IS KEPT AS IT IS", {text_x, y0 + 42.0f}, 2.0f, kDimText);
+        } else if (const auto& pilot = roster.pilots[slot]) {
+            const Outfit& o = pilot->outfit;
+            const Vec2 ship{kUiLeft + 66.0f, y0 + kHeight * 0.5f - 4.0f};
+            const float flicker = 0.88f + 0.12f * std::sin(time_seconds * 37.0f + static_cast<float>(i));
+            draw_sprite(trail_sprite(o.trail), ship + Vec2{0.0f, 18.0f}, 0.65f * flicker, 0.0f, 0.9f, SDL_BLENDMODE_ADD);
+            draw_sprite(paint_sprite(pilot->hull, o.paint), ship, 0.65f);
+            draw_text(pilot->name, {text_x, y0 + 12.0f}, 3.0f, on ? kHighlight : kText);
+            draw_text(class_name(pilot->hull), {text_x, y0 + 42.0f}, 2.0f, to_color(hull_accent(pilot->hull)));
+            draw_text(std::format("SALVAGE {}", pilot->salvage), {text_x + 132.0f, y0 + 42.0f}, 2.0f, kDimText);
+        } else {
+            draw_text("+ NEW PILOT", {text_x, y0 + 24.0f}, 3.0f, on ? kHighlight : kDimText);
+        }
+    }
+
+    const auto here = static_cast<std::size_t>(game.cursor());
+    if (game.deleting()) {
+        dim(0.6f);
+        draw_panel({kUiLeft + 40.0f, 250.0f, 400.0f, 200.0f});
+        draw_text_centered("DELETE PILOT?", 282.0f, 4.0f, kTitle);
+        const auto& pilot = game.roster().pilots[here];
+        draw_text_centered(pilot ? pilot->name : std::string{}, 338.0f, 3.0f, kHighlight);
+        draw_text_centered("THIS CANNOT BE UNDONE", 380.0f, 2.0f, kDimText);
+        draw_prompt_row({{PB::Confirm, "DELETE"}, {PB::Back, "KEEP"}}, 422.0f, prompts);
+        return;
+    }
+    if (game.roster().locked[here]) {
+        draw_prompt_row({{PB::Back, "BACK"}}, 672.0f, prompts);
+    } else if (game.roster().pilots[here]) {
+        draw_prompt_row({{PB::Confirm, "HANGAR"}, {PB::Bomb, "DELETE"}, {PB::Back, "BACK"}}, 672.0f, prompts);
+    } else {
+        draw_prompt_row({{PB::Confirm, "CREATE"}, {PB::Back, "BACK"}}, 672.0f, prompts);
+    }
+}
+
+void Renderer::draw_create(const Game& game, float time_seconds, const Prompts& prompts) {
+    using Row = Game::CreateRow;
+    const Pilot& draft = game.draft();
+    const Hull hull = draft.hull;
+    const Tint3 accent = hull_accent(hull);
+    draw_text_centered("NEW PILOT", 32.0f, 4.0f, kTitle);
+    draw_showcase(hull, draft.outfit, {kUiWidth * 0.5f, 150.0f}, 1.7f, time_seconds);
+
+    constexpr float kTop = 238.0f;
+    constexpr float kSpacing = 40.0f;
+    constexpr float kLabelX = kUiLeft + 40.0f;
+    constexpr float kValueX = kUiLeft + 176.0f;
+    const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
+    for (int i = 0; i < Game::kCreateRows; ++i) {
+        const auto row = static_cast<Row>(i);
+        const bool on = row == game.create_row() && !game.naming();
+        const float y = kTop + static_cast<float>(i) * kSpacing + (row == Row::Create ? 12.0f : 0.0f);
+        if (on) {
+            draw_highlight(y - 8.0f, y + 24.0f, pulse);
+        }
+        const SDL_Color label = on ? kHighlight : kText;
+        const SDL_Color value = on ? kHighlight : kText;
+        switch (row) {
+            case Row::Class:
+                draw_text("CLASS", {kLabelX, y}, 2.5f, label);
+                draw_text(std::format("< {} >", class_name(hull)), {kValueX, y}, 2.5f, to_color(accent));
+                break;
+            case Row::Name: draw_text("NAME", {kLabelX, y}, 2.5f, label); draw_text(draft.name, {kValueX, y}, 2.5f, value); break;
+            case Row::Paint:
+                draw_text("PAINT", {kLabelX, y}, 2.5f, label);
+                draw_text(std::format("< {} >", paint_name(draft.outfit.paint)), {kValueX, y}, 2.5f, value);
+                break;
+            case Row::Engine:
+                draw_text("ENGINE", {kLabelX, y}, 2.5f, label);
+                draw_text(std::format("< {} >", trail_name(draft.outfit.trail)), {kValueX, y}, 2.5f, value);
+                break;
+            case Row::Create: draw_text_centered("CREATE", y - 2.0f, kMenuPixel, on ? kHighlight : kText); break;
+        }
+    }
+
+    // What the class flies: its frame, its stats and its special.
+    const HullSpec& spec = hull_spec(hull);
+    draw_text_centered(std::format("{} FRAME", upper(spec.name)), 456.0f, 2.0f, kDimText);
+    for (int s = 0; s < kStatCount; ++s) {
+        const auto stat = static_cast<Stat>(s);
+        const float y = 484.0f + static_cast<float>(s) * 25.0f;
+        draw_text(stat_name(stat), {kLabelX, y}, 2.0f, kDimText);
+        draw_stat_bar(hull, stat, 0, {kValueX, y - 2.0f});
+    }
+    draw_text_centered(upper(std::string("SPECIAL: ") + std::string(spec.special)), 592.0f, 2.0f, to_color(accent));
+    draw_text_centered(special_blurb(hull), 616.0f, 2.0f, kDimText);
+
+    if (game.naming()) {
+        draw_name_keyboard(game, prompts);
+        return;
+    }
+    switch (game.create_row()) {
+        case Row::Name: draw_prompt_row({{PB::Confirm, "EDIT"}, {PB::Back, "BACK"}}, 672.0f, prompts); break;
+        case Row::Create: draw_prompt_row({{PB::Confirm, "CREATE"}, {PB::Back, "BACK"}}, 672.0f, prompts); break;
+        case Row::Class:
+        case Row::Paint:
+        case Row::Engine:
+            draw_prompt_row({{PB::Confirm, "NEXT"}, {PB::Move, "CHANGE"}, {PB::Back, "BACK"}}, 672.0f, prompts);
+            break;
+    }
+}
+
+void Renderer::draw_name_keyboard(const Game& game, const Prompts& prompts) {
+    dim(0.6f);
+    constexpr float kCell = 40.0f;
+    constexpr float kLeft = kUiLeft + 40.0f;
+    constexpr float kTop = 330.0f;
+    draw_panel({kUiLeft + 24.0f, 214.0f, 432.0f, 332.0f});
+    draw_text_centered("PILOT NAME", 234.0f, 3.0f, kTitle);
+    // The name so far, with a blinking cursor while there is room.
+    const std::string& name = game.draft().name;
+    const bool room = name.size() < kMaxNameLength;
+    const bool blink = std::fmod(game.screen_time(), 0.8f) < 0.4f;
+    const std::string shown = name + (room && blink ? "_" : " ");
+    draw_text_centered(shown, 276.0f, 4.0f, flashing(game.refused()) ? kRefused : kHighlight);
+    for (int k = 0; k < Game::kKeyCount; ++k) {
+        const float x = kLeft + static_cast<float>(k % Game::kKeyColumns) * kCell;
+        const float y = kTop + static_cast<float>(k / Game::kKeyColumns) * kCell;
+        const bool on = k == game.key();
+        if (on) {
+            SDL_SetRenderDrawColor(sdl_, 255, 170, 90, 70);
+            const SDL_FRect cell{x + 2.0f, y + 2.0f, kCell - 4.0f, kCell - 4.0f};
+            SDL_RenderFillRect(sdl_, &cell);
+            SDL_SetRenderDrawColor(sdl_, 255, 196, 128, 220);
+            SDL_RenderRect(sdl_, &cell);
+        }
+        std::string label;
+        float pixel = 3.0f;
+        if (k == Game::kKeyDelete) {
+            label = "DEL";
+            pixel = 1.8f;
+        } else if (k == Game::kKeyDone) {
+            label = "OK";
+            pixel = 2.5f;
+        } else if (kNameChars[static_cast<std::size_t>(k)] == ' ') {
+            label = "SP";
+            pixel = 2.0f;
+        } else {
+            label = std::string(1, kNameChars[static_cast<std::size_t>(k)]);
+        }
+        const float w = text_width(label, pixel);
+        draw_text(label, {x + (kCell - w) * 0.5f, y + (kCell - 7.0f * pixel) * 0.5f}, pixel, on ? kHighlight : kText);
+    }
+    draw_prompt_row({{PB::Confirm, "TYPE"}, {PB::Back, "RUB OUT"}}, 516.0f, prompts);
+}
+
 void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts) {
     using S = Game::Screen;
     if (game.over_run()) {
         draw_world(game.world(), time_seconds);
     } else {
-        // No planet behind the hull cards or the hangar.
-        draw_menu_backdrop(game, time_seconds, game.screen() != S::Select && game.screen() != S::Hangar);
+        // No planet behind the pilot screens or the hangar.
+        const bool pilot_screen = game.screen() == S::Pilots || game.screen() == S::Create || game.screen() == S::Hangar;
+        draw_menu_backdrop(game, time_seconds, !pilot_screen);
     }
     if (game.screen() == S::Playing) {
         return;  // the world already drew its HUD
@@ -568,7 +754,8 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
     const UiScale ui(sdl_);
     switch (game.screen()) {
         case S::Title: draw_title(game, time_seconds, prompts); break;
-        case S::Select: draw_select(game, time_seconds, prompts); break;
+        case S::Pilots: draw_pilots(game, time_seconds, prompts); break;
+        case S::Create: draw_create(game, time_seconds, prompts); break;
         case S::Hangar: draw_hangar(game, time_seconds, prompts); break;
         case S::Playing: break;
         case S::Paused: draw_pause(game, prompts); break;

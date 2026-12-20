@@ -1,39 +1,54 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/background.hpp"
 #include "game/hangar.hpp"
+#include "game/pilot.hpp"
 #include "game/settings.hpp"
 #include "game/world.hpp"
 
 namespace shooter {
 
-/// Top-level flow: title menu, ship select, the run, pause, game over, options and controls.
-/// Everything here is plain logic driven by PlayerInput, so it is tested without SDL.
+/// Top-level flow: title menu, pilots, creating a pilot, the hangar, the run, pause, game
+/// over, options and controls. Everything here is plain logic driven by PlayerInput, so it is
+/// tested without SDL.
 class Game {
 public:
-    enum class Screen { Title, Select, Hangar, Playing, Paused, GameOver, Options, Controls };
+    enum class Screen { Title, Pilots, Create, Hangar, Playing, Paused, GameOver, Options, Controls };
 
     /// The lines of the hangar screen, top to bottom.
     enum class HangarRow { Speed, Armour, Firepower, Special, Paint, Engine, Launch };
     static constexpr int kHangarRows = 7;
 
+    /// The lines of the new-pilot screen, top to bottom.
+    enum class CreateRow { Class, Name, Paint, Engine, Create };
+    static constexpr int kCreateRows = 5;
+
+    /// The name keyboard: the letters of kNameChars, then Delete and Done, in rows of kKeyColumns.
+    static constexpr int kKeyColumns = 10;
+    static constexpr int kKeyDelete = static_cast<int>(kNameChars.size());
+    static constexpr int kKeyDone = kKeyDelete + 1;
+    static constexpr int kKeyCount = kKeyDone + 1;
+    static_assert(kKeyCount % kKeyColumns == 0, "the name keyboard is a full grid");
+
     /// What a menu line does when confirmed.
     enum class Action {
-        Start,        // title: to ship select
+        Start,        // title: to the pilots
         OpenOptions,   // title, pause
         OpenControls,  // title, pause
         Quit,         // title: leave the game
         Resume,       // pause
-        Restart,      // pause: a new run with the same hull
+        Restart,      // pause: a new run with the same pilot
         QuitToTitle,  // pause, game over
-        Retry,        // game over: a new run with the same hull
-        ChangeHull,   // game over: to ship select
-        OpenHangar,   // game over: to the hangar with the same hull
+        Retry,        // game over: a new run with the same pilot
+        ChangePilot,  // game over: to the pilots
+        OpenHangar,   // game over: to the same pilot's hangar
         Fullscreen,   // options: toggle
         Rumble,       // options: toggle
         Back,         // options, controls
@@ -41,11 +56,11 @@ public:
 
     struct Options {
         std::uint64_t seed = 1;
-        std::optional<Hull> start_hull{};  // skip the menus and start straight away
+        std::optional<Hull> start_hull{};  // skip the menus and fly a stock ship, with no pilot
         bool auto_restart = false;       // after game over, restart instead of showing the game-over menu
         int start_wave = 1;              // first wave of each run (for trying out later waves and bosses)
         Settings settings{};
-        Profile profile{};  // the hangar as saved; menu-driven runs fly the selected hull's outfit
+        Roster roster{};  // the pilots as saved
     };
 
     explicit Game(const Options& options);
@@ -61,7 +76,6 @@ public:
     static constexpr float kGameOverMenuDelay = 0.5f;
 
     [[nodiscard]] Screen screen() const { return screen_; }
-    [[nodiscard]] Hull selected() const { return selected_; }
     /// The current run. Valid while playing, paused, on game over, and on options or controls
     /// opened from the pause menu.
     [[nodiscard]] const World& world() const { return *world_; }
@@ -74,20 +88,35 @@ public:
     /// Seconds on the current screen, for menu animation.
     [[nodiscard]] float screen_time() const { return screen_time_; }
 
-    /// The menu lines of the current screen (empty on Select and Playing) and the highlighted one.
+    /// The menu lines of the current screen (empty on the pilot screens and in play) and the
+    /// highlighted one. On the pilots screen the cursor is the highlighted slot.
     [[nodiscard]] std::span<const Action> menu() const;
     [[nodiscard]] int cursor() const { return cursor_; }
 
+    [[nodiscard]] const Roster& roster() const { return roster_; }
+    /// Bumped whenever a slot's pilot changes (created, deleted, upgraded, repainted, salvage
+    /// banked), so the platform layer knows to save that slot.
+    [[nodiscard]] std::uint32_t pilot_version(int slot) const { return pilot_versions_.at(static_cast<std::size_t>(slot)); }
+    /// The pilot in the hangar or flying, if any (a --hull run has none).
+    [[nodiscard]] const Pilot* pilot() const;
+    [[nodiscard]] std::optional<int> pilot_slot() const { return slot_; }
+    /// On the pilots screen: asking whether to delete the highlighted pilot.
+    [[nodiscard]] bool deleting() const { return deleting_; }
+
+    /// The pilot being made on the new-pilot screen, its highlighted line, whether the name
+    /// keyboard is open and its highlighted key.
+    [[nodiscard]] const Pilot& draft() const { return draft_; }
+    [[nodiscard]] CreateRow create_row() const { return static_cast<CreateRow>(cursor_); }
+    [[nodiscard]] bool naming() const { return naming_; }
+    [[nodiscard]] int key() const { return key_; }
+
     /// The highlighted hangar line (on the hangar screen).
     [[nodiscard]] HangarRow hangar_row() const { return static_cast<HangarRow>(cursor_); }
-    [[nodiscard]] const Profile& profile() const { return profile_; }
-    /// Bumped on every hangar change (an upgrade, paint, salvage banked), so the platform layer
-    /// knows to save it.
-    [[nodiscard]] std::uint32_t profile_version() const { return profile_version_; }
     /// Salvage the last run banked, for the game-over screen.
     [[nodiscard]] std::int64_t last_salvage() const { return last_salvage_; }
-    /// Seconds since the hangar last refused a purchase (no salvage, or at the cap), for a flash.
-    [[nodiscard]] float hangar_refused() const { return hangar_refused_; }
+    /// Seconds since the screen last refused a press (a purchase with no salvage or at the cap,
+    /// a locked save slot, a full name), for a flash.
+    [[nodiscard]] float refused() const { return refused_; }
 
     [[nodiscard]] const Settings& settings() const { return settings_; }
     /// Bumped on every settings change, so the platform layer knows to apply and save them.
@@ -97,8 +126,8 @@ public:
 
     [[nodiscard]] bool quit_requested() const { return quit_; }
 
-    /// Moves the current run's salvage into the profile, once per run. The game does this when
-    /// a run ends or is left; the platform layer also calls it when the window closes mid-run.
+    /// Moves the current run's salvage to its pilot, once per run. The game does this when a
+    /// run ends or is left; the platform layer also calls it when the window closes mid-run.
     void bank_salvage();
 
     /// The strongest rumble the run asked for since the last call, if rumble is on.
@@ -106,32 +135,53 @@ public:
 
 private:
     /// `held` is the input on the confirming tick; buttons held then aren't fresh presses.
-    void start_run(Hull hull, const PlayerInput& held);
+    void start_run(const PlayerInput& held);
     void go(Screen screen, const PlayerInput& input, int cursor = 0);
     void confirm(Action action, const PlayerInput& input);
     void back(const PlayerInput& input);
-    void tick_select(const PlayerInput& input, float dt);
+    void tick_pilots(const PlayerInput& input, float dt);
+    void begin_create(int slot, const PlayerInput& input);
+    void tick_create(const PlayerInput& input, float dt);
+    void finish_create(const PlayerInput& input);
+    void tick_naming(const PlayerInput& input, float dt);
+    void close_naming();
     void tick_hangar(const PlayerInput& input, float dt);
+    Pilot* current();
+    /// A panel opened or closed, or a fresh screen: held directions wait a full repeat delay
+    /// and no refusal flash carries over.
+    void fresh_panel();
+    void touch(int slot) { ++pilot_versions_.at(static_cast<std::size_t>(slot)); }
+    /// Up/down and left/right steps this tick (a tap, or a held stick or key that repeats).
+    /// Left/right waits while up/down steps, and a step up or down restarts its repeat.
+    [[nodiscard]] std::pair<int, int> nav(const PlayerInput& input, float dt);
     void tick_menu(const PlayerInput& input, float dt);
     [[nodiscard]] bool confirm_pressed(const PlayerInput& input) const;
 
     Options options_;
     Settings settings_;
     std::uint32_t settings_version_ = 0;
-    Profile profile_;
-    std::uint32_t profile_version_ = 0;
+    Roster roster_;
+    std::array<std::uint32_t, kPilotSlots> pilot_versions_{};
+    std::optional<int> slot_;  // the pilot in the hangar or flying
+    Hull run_hull_ = Hull::Lance;  // a run with no pilot (--hull)
+    bool deleting_ = false;
+    Pilot draft_;
+    int create_slot_ = 0;
+    bool trail_chosen_ = false;  // the engine colour was picked, so a class change keeps it
+    bool naming_ = false;
+    int key_ = 0;
+    std::uint64_t names_offered_ = 0;
     std::int64_t last_salvage_ = 0;
-    bool banked_ = true;  // the current run's salvage is in the profile (or there is no run)
-    float hangar_refused_ = 1e9f;
+    bool banked_ = true;  // the current run's salvage is with its pilot (or there is no run)
+    float refused_ = 1e9f;
     Screen screen_ = Screen::Title;
     Screen return_to_ = Screen::Title;  // where Back leaves options and controls
-    Hull selected_ = Hull::Lance;
     std::optional<World> world_;
     BackgroundSim menu_background_;
     PlayerInput prev_;
     float screen_time_ = 0.0f;
-    float repeat_x_ = 0.0f;  // ship select and the hangar
-    float repeat_y_ = 0.0f;  // menu lines
+    float repeat_x_ = 0.0f;  // left and right
+    float repeat_y_ = 0.0f;  // up and down
     int cursor_ = 0;
     std::uint64_t runs_ = 0;
     bool armed_ = false;  // fire must be released once on a screen before it can confirm

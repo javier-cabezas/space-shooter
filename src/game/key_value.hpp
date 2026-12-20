@@ -1,7 +1,12 @@
 #pragma once
 
+#include <charconv>
+#include <cstdint>
+#include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 namespace shooter {
 
@@ -35,6 +40,35 @@ void for_each_key_value(std::string_view text, Fn&& fn) {
         }
         fn(std::string_view(key), trim(line.substr(eq + 1)));
     }
+}
+
+/// The whole of `text` as a number, or nothing. A number too large for 64 bits reads as the
+/// largest one of its sign, so it clamps like any other out-of-range value.
+[[nodiscard]] inline std::optional<std::int64_t> read_number(std::string_view text) {
+    std::int64_t value{};
+    const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (end != text.data() + text.size()) {
+        return std::nullopt;
+    }
+    if (ec == std::errc::result_out_of_range) {
+        return text.starts_with('-') ? std::numeric_limits<std::int64_t>::min()
+                                     : std::numeric_limits<std::int64_t>::max();
+    }
+    if (ec != std::errc{}) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+/// `text` in lower case (ASCII), for keys and names in files.
+[[nodiscard]] inline std::string lower_ascii(std::string_view text) {
+    std::string out(text);
+    for (char& c : out) {
+        if (c >= 'A' && c <= 'Z') {
+            c = static_cast<char>(c - 'A' + 'a');
+        }
+    }
+    return out;
 }
 
 }  // namespace shooter

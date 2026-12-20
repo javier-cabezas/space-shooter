@@ -6,12 +6,16 @@ All artwork, music and sound are made for this project.
 **Status: Phase 5, menus and gamepad polish done; sound, music and high scores next.** The art
 is locked ([style guide](docs/art/STYLE.md)).
 
-The game opens on a title menu (start, options, controls, quit). Pick a hull on the select screen. Each one has its own primary weapon and special:
-- Lance: Rail Lance, hold then release for a piercing beam
-- Aegis: Bulwark, a dome that reflects shots
-- Wisp: Phase Drift, a blink dash, and grazing shots charges it
+The game opens on a title menu (start, options, controls, quit). Start goes to your pilots:
+up to six characters, each kept in a save slot of their own. A new pilot gets a class, a name
+(typed on an on-screen keyboard, or the callsign offered), a paint scheme and an engine colour.
+Each class flies its own hull frame, with its own primary weapon and special:
+- Striker (Lance frame): Rail Lance, hold then release for a piercing beam
+- Vanguard (Aegis frame): Bulwark, a dome that reflects shots
+- Phantom (Wisp frame): Phase Drift, a blink dash, and grazing shots charges it
 
-After the select screen comes the hangar, where you fit out the hull before launching:
+A pilot can be deleted from the pilots screen (bomb button, then confirm). Picking a pilot
+opens their hangar, where you fit out the ship before launching:
 
 - Upgrades: Speed (+6% top speed a level), Armour (+1 hull point), Firepower (+10% weapon
   damage) and Special (+15% special charge). Each hull has its own cap per stat, shown as the
@@ -20,9 +24,15 @@ After the select screen comes the hangar, where you fit out the hull before laun
 - Paint (Factory, Graphite, Sand or Ivory) and engine trail colour (amber, blue, green or
   violet).
 
-Every kill and every boss pays salvage, which is banked when the run ends and shared by all
-three hulls. Upgrades, paint and salvage are kept between games in `hangar.cfg`, next to
-`settings.cfg`. Demo and test runs never read or write it.
+Every kill and every boss pays salvage, which is banked to the pilot when the run ends. Each
+pilot is saved in `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder, next to
+`settings.cfg`. A file there that can't be read, isn't a pilot, or comes from a newer version of
+the game is shown as unreadable and never overwritten. The first time the game starts with no
+`pilots` folder, a `hangar.cfg` from before pilots is turned into a pilot for each hull it
+upgraded or repainted. The new files are written to `pilots.tmp` and only renamed to `pilots`
+once all of them are written, so an interrupted start changes nothing and is tried again
+(`hangar.cfg` is then renamed `hangar.cfg.old`). Demo and test runs never read or write any of
+these.
 
 Damage you deal fills the special meter. Fight eight enemy types and collect eight
 power-ups: weapon spread, thrust, repair, shield, rapid fire, homing missiles, smart bombs
@@ -123,7 +133,7 @@ rumble and fullscreen can be changed in Options and are saved in the per-user se
 ### Command line
 
 ```
-space-shooter [--hull lance|aegis|wisp (skips ship select)] [--wave N] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
+space-shooter [--hull lance|aegis|wisp (skips the menus, flies a stock ship with no pilot)] [--wave N] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
 ```
 
 `--wave N` starts each run at wave N (`--wave 5` goes straight to the first boss). `--demo` lets an autopilot fly. `--frames` quits after N frames with a fixed frame time, and

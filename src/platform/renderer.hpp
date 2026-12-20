@@ -65,8 +65,9 @@ private:
     void draw_boss_bar(const World& world);
     void draw_banners(const World& world);
     void draw_world(const World& world, float time_seconds);
-    void draw_select(const Game& game, float time_seconds, const Prompts& prompts);
     void draw_hangar(const Game& game, float time_seconds, const Prompts& prompts);
+    /// A ship as it will fly, its engine lit, gently bobbing, for the hangar and new-pilot screens.
+    void draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds);
     /// One stat as rating segments with its upgrades and the room left to its cap.
     void draw_stat_bar(Hull hull, Stat stat, int level, Vec2 at);
     static constexpr int kStatSegments = 8;  // the highest cap any hull has
@@ -76,6 +77,9 @@ private:
     // ---- menus (menus.cpp)
     void draw_menu_backdrop(const Game& game, float time_seconds, bool show_planet);
     void draw_title(const Game& game, float time_seconds, const Prompts& prompts);
+    void draw_pilots(const Game& game, float time_seconds, const Prompts& prompts);
+    void draw_create(const Game& game, float time_seconds, const Prompts& prompts);
+    void draw_name_keyboard(const Game& game, const Prompts& prompts);
     void draw_pause(const Game& game, const Prompts& prompts);
     void draw_game_over(const Game& game, const Prompts& prompts);
     void draw_options(const Game& game, const Prompts& prompts);

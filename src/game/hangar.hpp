@@ -110,9 +110,9 @@ static_assert([] {
 /// The most salvage the wallet holds: far beyond what upgrades cost, and it fits the screen.
 inline constexpr std::int64_t kMaxSalvage = 999'999'999;
 
-/// Everything the hangar keeps between games.
+/// The hangar as PR 11 saved it (hangar.cfg): one wallet and one outfit per hull. Read only to
+/// turn it into pilots (see migrate_profile in pilot.hpp).
 struct Profile {
-    static constexpr int kVersion = 1;
     std::int64_t salvage = 0;  // one wallet for all three hulls
     std::array<Outfit, 3> hulls{stock_outfit(Hull::Lance), stock_outfit(Hull::Aegis), stock_outfit(Hull::Wisp)};
 
@@ -121,19 +121,23 @@ struct Profile {
     bool operator==(const Profile&) const = default;
 };
 
-/// Adds (or with a negative `delta`, takes) salvage, kept within [0, kMaxSalvage].
-void add_salvage(Profile& profile, std::int64_t delta);
-/// Buys the next level of `stat` for `hull` if it is below the cap and affordable.
-bool buy_upgrade(Profile& profile, Hull hull, Stat stat);
-/// Sells the top level of `stat` back for what it cost, so a hull can be rebuilt freely.
-bool refund_upgrade(Profile& profile, Hull hull, Stat stat);
+/// Adds (or with a negative `delta`, takes) salvage, keeping `wallet` within [0, kMaxSalvage].
+void add_salvage(std::int64_t& wallet, std::int64_t delta);
+/// Buys the next level of `stat` on a `hull` ship if it is below the cap and `wallet` can pay.
+bool buy_upgrade(Outfit& outfit, std::int64_t& wallet, Hull hull, Stat stat);
+/// Sells the top level of `stat` back for what it cost, so a ship can be rebuilt freely.
+bool refund_upgrade(Outfit& outfit, std::int64_t& wallet, Stat stat);
 /// Salvage spent on a hull's upgrades so far.
 [[nodiscard]] std::int64_t invested(const Outfit& outfit);
 
-/// Reads `key=value` lines like the settings file. Unknown keys and bad lines are skipped and
-/// out-of-range values are clamped, so a damaged or hand-edited file never stops the game.
+/// Reads a hangar.cfg. Unknown keys and bad lines are skipped and out-of-range values are
+/// clamped, so a damaged or hand-edited file never stops the game.
 [[nodiscard]] Profile parse_profile(std::string_view text);
-[[nodiscard]] std::string format_profile(const Profile& profile);
+/// Reads one outfit field (`speed`, `armour`, `firepower`, `special`, `paint`, `trail`) into
+/// `outfit`, clamped for `hull`. False if `field` is none of them.
+bool read_outfit_field(Outfit& outfit, Hull hull, std::string_view field, std::int64_t value);
+/// The outfit as `<prefix><field>=<value>` lines, one per field.
+[[nodiscard]] std::string format_outfit(const Outfit& outfit, std::string_view prefix);
 
 [[nodiscard]] std::string_view stat_name(Stat s);
 

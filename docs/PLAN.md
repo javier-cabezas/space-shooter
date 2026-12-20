@@ -84,16 +84,26 @@ design pass" doc.
   game units (`src/game/field.hpp`), so the window shows more of the arena instead of the same
   view scaled up. The HUD and menus keep their 480 x 720 layout on a UI card scaled to fit, the
   background layers are drawn at the field size, and the window opens sized to the display.
-- [ ] **RPG progression.** The hull becomes a character that you create or pick at the start of a
-  game, then upgrade, repair and customise between runs or stages, with stats, loadout and
-  appearance that carry over.
-  - [x] Hangar: after ship select, buy or refund Speed, Armour, Firepower and Special levels
-    up to each hull's caps (`src/game/hangar.hpp`), and pick a paint scheme and engine colour.
-    Salvage from kills and bosses is banked at the end of a run into one wallet for all hulls,
-    and everything is saved in `hangar.cfg`. Runs start at wave 1 until the story sets where
+- [ ] **RPG progression.** Pilots are characters built on a hull frame (a class), upgraded
+  through ship parts, carried artifacts and pilot skills, in the spirit of Diablo's classes and
+  loot. The design, in build order, is the "Space Shooter RPG design: pilots, ship parts and
+  items" doc.
+  - [x] Hangar: buy or refund Speed, Armour, Firepower and Special levels up to each frame's
+    caps (`src/game/hangar.hpp`), and pick a paint scheme and engine colour. Salvage from kills
+    and bosses is banked at the end of a run. Runs start at wave 1 until the story sets where
     they begin.
-  - [ ] Upgrades shown on the ship (extra art per level).
-  - [ ] Modules, wear and repair, naming and save slots.
+  - [x] Pilots and saves (`src/game/pilot.hpp`): up to six pilots, each with a class (Striker,
+    Vanguard, Phantom), a name, a look, upgrades and salvage of their own, one save file each.
+    The pilots screen creates, opens and deletes them; an old `hangar.cfg` becomes pilots.
+  - [ ] Ship parts and the loadout screen (six part slots and two module slots replace the
+    stat levels).
+  - [ ] Loot: item crates in flight, rarities and affixes, the cargo hold, dismantling.
+  - [ ] Pilot experience, levels and a skill tree per class.
+  - [ ] Relics, fleet sets, artifacts, the stash and the trader.
+  - [ ] Art: part icons, crates, and visual tiers per part slot on each ship.
+  - [ ] A fourth class, the Smuggler: a new hull frame and a cloak special.
+  - [ ] Moving items and salvage between pilots.
+  - [ ] Difficulty tiers after level 30.
 - **A story.** A narrative that frames the campaign. The setting, characters, stakes and how
   story beats are told are settled in its design pass.
 - **More 3D hull movement.** The ship should feel less flat as it flies: banking and pitch
