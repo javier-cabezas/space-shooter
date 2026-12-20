@@ -20,9 +20,9 @@ Enemies come in waves built from a formation table (`src/game/waves.hpp`): each 
 growing budget on the formations unlocked by then, and enemies get tougher, shoot faster and
 fire quicker shots as the waves go on. A wave comes in two halves: once the first half is
 cleared there is a short breather with a free pickup, then the second half opens with the
-wave's signature formation. From wave 4 two formations can enter side by side. Every fifth wave the Dreadnought arrives and fights in
-three phases, one per third of its hull, with a breather between them. It comes back
-stronger each time round.
+wave's signature formation. From wave 4 two formations can enter side by side. Every fifth
+wave the Dreadnought arrives and fights in three phases, one per third of its hull, with a
+breather between them. It comes back stronger each time round.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in

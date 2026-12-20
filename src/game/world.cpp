@@ -800,13 +800,13 @@ void World::update_waves(float dt) {
             if (!w.calm) {
                 const bool clear = std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead; });
                 if (clear || w.timer <= 0.0f) {
-                    // A guaranteed pickup drifts in while the second half lines up.
+                    // A guaranteed pickup drifts in while the second half lines up. The two
+                    // draws are separate statements so every compiler makes them in this order.
                     w.calm = true;
                     w.timer = kBreatherSeconds;
-                    if (game_over_timer_ <= 0.0f) {
-                        add_power_up(roll_power_up(rng_),
-                                     {rng_.range(kWidth * 0.3f, kWidth * 0.7f), PowerUp::kEdgeMargin});
-                    }
+                    const PowerUpKind kind = roll_power_up(rng_);
+                    const float x = rng_.range(kWidth * 0.3f, kWidth * 0.7f);
+                    add_power_up(kind, {x, kBreatherPickupY});
                 }
             } else if (w.timer <= 0.0f) {
                 w.breather_done = true;

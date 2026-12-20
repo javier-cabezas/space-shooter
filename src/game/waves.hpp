@@ -79,8 +79,9 @@ struct WavePlan {
 /// weight until half the budget is spent. The second half opens, after a breather, with the
 /// wave's signature formation (its latest unlock that is affordable, the costliest on a tie)
 /// and draws again until nothing affordable is left. From wave kPairFromWave a formation may
-/// enter alongside the previous one, on the other side of the field. The same generator state
-/// always gives the same wave.
+/// enter alongside the previous one, on the other side of the field: never more than two at
+/// once, never beside the signature formation, and never two tank formations together. The
+/// same generator state always gives the same wave.
 [[nodiscard]] WavePlan make_wave(int number, Rng& rng);
 
 /// The formation that opens the second half of wave `number` with `budget` left, if any fits.

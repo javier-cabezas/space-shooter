@@ -50,8 +50,9 @@ public:
     // The next wave comes even if stragglers remain, and enemies stop firing at this age. It was
     // 30 s on the 720-unit field and grows with the field, so a tank can still cross unshot.
     static constexpr float kClearTimeout = 30.0f * kHeight / 720.0f;
-    static constexpr float kBreatherWait = 12.0f;    // most the breather waits for the first half to clear
+    static constexpr float kBreatherWait = 16.0f;    // most the breather waits for the first half to clear
     static constexpr float kBreatherSeconds = 3.0f;  // the calm before the second half
+    static constexpr float kBreatherPickupY = 40.0f;  // where the breather's guaranteed pickup appears
     static constexpr int kBossScore = 5000;             // times the boss's loop number plus one
 
     enum class WavePhase {
@@ -66,7 +67,7 @@ public:
     struct WaveState {
         int number = 0;
         WavePhase phase = WavePhase::Intro;
-        float timer = 0.0f;  // seconds left in Intro/BossWarning/Clearing, or until the next group
+        float timer = 0.0f;  // seconds left in Intro/BossWarning/Clearing/Breather, or until the next group
         std::size_t next_group = 0;
         bool calm = false;           // in the breather: the first half is cleared, the calm is running
         bool breather_done = false;  // the second half has started
