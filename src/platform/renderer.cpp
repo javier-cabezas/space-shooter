@@ -5,9 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <numbers>
-#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -212,8 +212,10 @@ void Renderer::build_font() {
     font_.reset(SDL_CreateTexture(sdl_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, kCellH));
     if (!font_) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "HUD font texture failed: %s", SDL_GetError());
+    } else if (!SDL_UpdateTexture(font_.get(), nullptr, pixels.data(), width * 4)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "HUD font upload failed: %s", SDL_GetError());
+        font_.reset();
     } else {
-        SDL_UpdateTexture(font_.get(), nullptr, pixels.data(), width * 4);
         SDL_SetTextureBlendMode(font_.get(), SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(font_.get(), SDL_SCALEMODE_NEAREST);
     }

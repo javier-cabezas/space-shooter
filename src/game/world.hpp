@@ -67,6 +67,7 @@ private:
     void player_destroyed();
     void start_run();
     [[nodiscard]] const Enemy* nearest_enemy(Vec2 from) const;
+    float random_weave_phase();
 
     Hull hull_;
     Rng rng_;

@@ -142,7 +142,7 @@ void World::spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
     e.pos = pos;
     e.hp = e.spec().hp;
     e.anchor_x = pos.x;
-    e.phase = weave_phase ? *weave_phase : rng_.range(0.0f, 2.0f * std::numbers::pi_v<float>);
+    e.phase = weave_phase ? *weave_phase : random_weave_phase();
     switch (kind) {
         case EnemyKind::Drone:
             e.vel = {0.0f, 85.0f};
@@ -166,14 +166,14 @@ void World::spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
     enemies_.push_back(e);
 }
 
+float World::random_weave_phase() {
+    // 0 or pi: sin(phase) == 0, so the weave stays centred on the spawn x (within the
+    // +-amplitude the spawn ranges allow for) while the first swing goes left or right at random.
+    return rng_.unit() < 0.5f ? 0.0f : std::numbers::pi_v<float>;
+}
+
 void World::enemy_fire(Enemy& e) {
-    Vec2 aim{0.0f, 1.0f};
-    if (player_.alive()) {
-        const Vec2 to = player_.position() - e.pos;
-        if (to.length() > 1.0f) {  // normalising a zero vector would give a bullet that never moves
-            aim = to.normalized();
-        }
-    }
+    const Vec2 aim = player_.alive() ? aim_direction(e.pos, player_.position()) : Vec2{0.0f, 1.0f};
     if (e.kind == EnemyKind::Fighter) {
         Bullet b;
         b.kind = BulletKind::EnemyOrb;
@@ -393,10 +393,9 @@ void World::spawn_wave() {
         spawn_enemy(EnemyKind::Dart, {x - 22.0f, -30.0f});
         spawn_enemy(EnemyKind::Dart, {x + 22.0f, -60.0f});
     } else {
-        // A staggered column of weaving drones.
         // A column of drones weaving in step (shared phase).
         const float x = rng_.range(90.0f, kWidth - 90.0f);
-        const float phase = rng_.range(0.0f, 2.0f * std::numbers::pi_v<float>);
+        const float phase = random_weave_phase();
         for (int i = 0; i < 5; ++i) {
             spawn_enemy(EnemyKind::Drone, {x, -30.0f - 44.0f * static_cast<float>(i)}, phase);
         }

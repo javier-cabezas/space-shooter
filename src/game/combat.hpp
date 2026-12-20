@@ -14,6 +14,13 @@ namespace shooter {
     return d.x * d.x + d.y * d.y < r * r;
 }
 
+/// Unit vector from `from` toward `to`, or straight down when the points (nearly) coincide:
+/// normalising a zero vector would give a shot that never moves.
+[[nodiscard]] inline Vec2 aim_direction(Vec2 from, Vec2 to) {
+    const Vec2 d = to - from;
+    return d.length() > 1.0f ? d.normalized() : Vec2{0.0f, 1.0f};
+}
+
 // ---------------------------------------------------------------- bullets
 
 enum class BulletKind { Laser, Flak, Bolt, EnemyOrb, EnemyOrbBig };

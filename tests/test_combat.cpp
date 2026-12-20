@@ -248,16 +248,28 @@ TEST_CASE("two shots on the same tick cost one hull point; the second passes thr
     CHECK(w.bullets().size() == 1);
 }
 
+TEST_CASE("aim_direction falls back to straight down for coincident points") {
+    CHECK(aim_direction({10.0f, 10.0f}, {10.0f, 10.0f}) == Vec2{0.0f, 1.0f});
+    CHECK(aim_direction({10.0f, 10.0f}, {10.5f, 10.0f}) == Vec2{0.0f, 1.0f});
+    const Vec2 d = aim_direction({0.0f, 0.0f}, {30.0f, 40.0f});
+    CHECK(d.x == Catch::Approx(0.6f));
+    CHECK(d.y == Catch::Approx(0.8f));
+}
+
 TEST_CASE("a fighter right on top of the player still fires a moving shot") {
     World w = quiet_world(Hull::Aegis);
-    w.player().respawn(World::player_start());  // invulnerable, so the overlap itself is harmless
-    w.spawn_enemy(EnemyKind::Fighter, w.player().position());
-    run(w, 240);
+    // y = 300 is below every fighter's patrol line, so it only strafes (under 1 unit per tick).
+    w.spawn_enemy(EnemyKind::Fighter, {240.0f, 300.0f});
     bool any_enemy_shot = false;
-    for (const auto& b : w.bullets()) {
-        if (!b.from_player()) {
-            any_enemy_shot = true;
-            CHECK(b.vel.length() > 100.0f);
+    for (int i = 0; i < 240; ++i) {
+        // Keep the (invulnerable) player exactly on the fighter, so its aim vector is ~zero.
+        w.player().respawn(w.enemies().front().pos);
+        w.tick({});
+        for (const auto& b : w.bullets()) {
+            if (!b.from_player()) {
+                any_enemy_shot = true;
+                CHECK(b.vel.length() > 100.0f);
+            }
         }
     }
     CHECK(any_enemy_shot);
@@ -274,6 +286,24 @@ TEST_CASE("enemies above the screen cannot be shot") {
     w.tick({});
     REQUIRE(w.enemies().size() == 1);
     CHECK(w.enemies().front().hp == Catch::Approx(enemy_spec(EnemyKind::Drone).hp));
+}
+
+TEST_CASE("default weave phases keep enemies centred on their spawn x") {
+    World w = quiet_world();
+    for (int i = 0; i < 8; ++i) {
+        w.spawn_enemy(EnemyKind::Drone, {240.0f, 100.0f + 10.0f * static_cast<float>(i)});
+    }
+    float lo = 1e9f;
+    float hi = -1e9f;
+    for (int t = 0; t < 600; ++t) {
+        w.tick({});
+        for (const auto& e : w.enemies()) {
+            lo = std::min(lo, e.pos.x);
+            hi = std::max(hi, e.pos.x);
+        }
+    }
+    CHECK(lo > 240.0f - 47.0f);
+    CHECK(hi < 240.0f + 47.0f);
 }
 
 TEST_CASE("enemies start their weave at their spawn point") {
