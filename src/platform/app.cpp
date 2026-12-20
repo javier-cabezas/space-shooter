@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "core/fixed_step.hpp"
+#include "core/window_fit.hpp"
 #include "core/utf8_path.hpp"
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
@@ -129,11 +130,9 @@ void save_settings(const std::string& path, const Settings& settings) {
 std::pair<int, int> initial_window_size(bool headless) {
     float scale = 1.0f;
     SDL_Rect usable{};
-    if (!headless && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable) && usable.w > 0 && usable.h > 0) {
-        constexpr float kFill = 0.9f;  // leave room for the title bar and window frame
-        scale = std::min(kFill * static_cast<float>(usable.w) / World::kWidth,
-                         kFill * static_cast<float>(usable.h) / World::kHeight);
-        scale = std::clamp(scale, 0.5f, 2.0f);
+    if (!headless && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable)) {
+        scale = window_fit_scale(static_cast<float>(usable.w), static_cast<float>(usable.h), World::kWidth,
+                                 World::kHeight);
     }
     return {static_cast<int>(std::lround(World::kWidth * scale)), static_cast<int>(std::lround(World::kHeight * scale))};
 }
@@ -155,9 +154,14 @@ int run_app(const AppOptions& options) {
     // unless the player changes fullscreen themselves.
     Settings saved = keep_settings ? load_settings(prefs) : Settings{};
     Settings settings = saved;
-    settings.fullscreen = settings.fullscreen || options.fullscreen;
+    // Headless runs stay windowed at one pixel per game unit, so screenshots are always the
+    // field's size whatever the display.
+    settings.fullscreen = (settings.fullscreen || options.fullscreen) && !headless;
+    if (headless && options.fullscreen) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "--fullscreen is ignored with --frames");
+    }
 
-    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    SDL_WindowFlags flags = headless ? SDL_WindowFlags{0} : SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (settings.fullscreen) {
         flags |= SDL_WINDOW_FULLSCREEN;
     }

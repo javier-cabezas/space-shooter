@@ -30,8 +30,9 @@ public:
     static constexpr float kUiScale = std::min(World::kWidth / 480.0f, World::kHeight / 720.0f);
     static constexpr float kUiWidth = World::kWidth / kUiScale;
     static constexpr float kUiHeight = World::kHeight / kUiScale;
-    static constexpr float kUiLeft = (kUiWidth - 480.0f) * 0.5f;  // left edge of the 480-wide design area
-    static_assert(kUiWidth >= 480.0f && kUiHeight >= 720.0f, "the UI card must hold the 480x720 design");
+    static_assert(World::kWidth >= 480.0f && World::kHeight >= 720.0f, "the field must hold the 480x720 UI design");
+    // Left edge of the 480-wide design area (rounding can leave the card a hair under 480).
+    static constexpr float kUiLeft = std::max((kUiWidth - 480.0f) * 0.5f, 0.0f);
 
     static std::expected<Renderer, std::string> create(SDL_Renderer* sdl, const std::filesystem::path& asset_dir);
 

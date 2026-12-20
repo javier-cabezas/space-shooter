@@ -5,6 +5,7 @@
 
 #include "core/math.hpp"
 #include "core/rng.hpp"
+#include "core/window_fit.hpp"
 
 using namespace shooter;
 using Catch::Approx;
@@ -69,4 +70,25 @@ TEST_CASE("round stick dead zone: zero inside, rescaled outside, capped at full 
     const Vec2 diag = apply_round_dead_zone({0.15f, 0.15f}, dz);
     CHECK(diag.x > 0.0f);
     CHECK(diag.y > 0.0f);
+}
+
+TEST_CASE("the window fits the display at any size and density") {
+    using Catch::Approx;
+    constexpr float kW = 600.0f;
+    constexpr float kH = 900.0f;
+    auto fits = [&](float uw, float uh) {
+        const float s = window_fit_scale(uw, uh, kW, kH);
+        CHECK(kW * s <= uw);
+        CHECK(kH * s <= uh);
+        return s;
+    };
+    CHECK(fits(1920.0f, 1032.0f) == Approx(0.85f * 1032.0f / 900.0f));  // 1080p with a taskbar
+    CHECK(fits(1366.0f, 728.0f) == Approx(0.85f * 728.0f / 900.0f));    // small laptop
+    CHECK(fits(3840.0f, 2112.0f) == Approx(0.85f * 2112.0f / 900.0f));  // 4K in pixels: no upper cap
+    CHECK(fits(1080.0f, 1880.0f) == Approx(0.85f * 1080.0f / 600.0f));  // portrait: width limits it
+    CHECK(fits(3440.0f, 1400.0f) == Approx(0.85f * 1400.0f / 900.0f));  // ultrawide
+    CHECK(fits(160.0f, 240.0f) == Approx(0.25f));                       // tiny: at least 0.25 if it fits
+    CHECK(fits(120.0f, 160.0f) == Approx(160.0f / 900.0f));             // tinier still: never bigger than usable
+    CHECK(window_fit_scale(0.0f, 0.0f, kW, kH) == 1.0f);                // unknown display
+    CHECK(window_fit_scale(-5.0f, 900.0f, kW, kH) == 1.0f);
 }

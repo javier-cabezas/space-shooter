@@ -211,7 +211,7 @@ void World::spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
         }
         case EnemyKind::Fighter:
             e.vel = {0.0f, 140.0f};
-            e.target_y = rng_.range(110.0f, 260.0f);
+            e.target_y = rng_.range(130.0f, 280.0f);  // below the HUD
             e.fire_timer = rng_.range(0.8f, 1.6f) * e.fire_scale;
             break;
         case EnemyKind::Tank:
@@ -290,7 +290,7 @@ void World::update_enemies(float dt) {
                 break;
         }
         if ((e.kind == EnemyKind::Fighter || e.kind == EnemyKind::Tank) && e.pos.y > 0.0f && e.pos.y < kHeight &&
-            e.age < 30.0f) {
+            e.age < kClearTimeout) {
             if ((e.fire_timer -= dt) <= 0.0f) {
                 enemy_fire(e);
                 e.fire_timer = (e.kind == EnemyKind::Fighter ? 1.6f : 2.4f) * e.fire_scale;

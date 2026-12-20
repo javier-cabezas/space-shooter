@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "game/background.hpp"
+#include "game/field.hpp"
 
 namespace shooter {
 
@@ -65,7 +65,7 @@ WavePlan make_wave(int number, Rng& rng) {
                 WaveGroup g;
                 g.formation = f.formation;
                 g.delay = plan.groups.empty() ? 0.0f : d.group_gap * rng.range(0.85f, 1.15f);
-                g.x = rng.range(half + 20.0f, BackgroundSim::kWidth - half - 20.0f);
+                g.x = rng.range(half + 20.0f, kFieldWidth - half - 20.0f);
                 plan.groups.push_back(g);
                 budget -= f.cost;
                 break;

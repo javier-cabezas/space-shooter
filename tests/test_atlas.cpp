@@ -136,7 +136,9 @@ std::pair<std::uint32_t, std::uint32_t> png_size(const std::filesystem::path& pa
         return {0, 0};
     }
     constexpr std::array<unsigned char, 8> kSignature{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
-    if (!std::equal(kSignature.begin(), kSignature.end(), head.begin())) {
+    constexpr std::array<unsigned char, 4> kIhdr{'I', 'H', 'D', 'R'};
+    if (!std::equal(kSignature.begin(), kSignature.end(), head.begin()) ||
+        !std::equal(kIhdr.begin(), kIhdr.end(), head.begin() + 12)) {
         return {0, 0};
     }
     auto be32 = [&](std::size_t at) {

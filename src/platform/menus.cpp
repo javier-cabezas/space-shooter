@@ -155,7 +155,9 @@ void Renderer::dim(float alpha) {
     // Covers the whole field in game units or UI units, whichever is being drawn in.
     float sx = 1.0f;
     float sy = 1.0f;
-    SDL_GetRenderScale(sdl_, &sx, &sy);
+    if (!SDL_GetRenderScale(sdl_, &sx, &sy) || sx <= 0.0f || sy <= 0.0f) {
+        sx = sy = 1.0f;
+    }
     SDL_SetRenderDrawColor(sdl_, 0, 0, 0, to_byte(alpha));
     const SDL_FRect full{0.0f, 0.0f, World::kWidth / sx, World::kHeight / sy};
     SDL_RenderFillRect(sdl_, &full);
@@ -388,10 +390,11 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
     // Fade in over the GAME OVER banner the run already shows.
     const float a = std::clamp(game.screen_time() / Game::kGameOverMenuDelay, 0.0f, 1.0f);
     dim(0.5f * a);
-    draw_text_centered("GAME OVER", kUiHeight * 0.42f, 6.0f, kTitle);  // the run's banner, above the dim
+    const float banner = kUiHeight * 0.42f;  // where the run's own GAME OVER banner is
+    draw_text_centered("GAME OVER", banner, 6.0f, kTitle);  // redrawn above the dim
     const auto alpha = to_byte(a);
-    draw_text_centered(std::format("SCORE {:07}", w.score()), 372.0f, 3.0f, {kText.r, kText.g, kText.b, alpha});
-    draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), 406.0f, 2.0f,
+    draw_text_centered(std::format("SCORE {:07}", w.score()), banner + 70.0f, 3.0f, {kText.r, kText.g, kText.b, alpha});
+    draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), banner + 104.0f, 2.0f,
                        {kDimText.r, kDimText.g, kDimText.b, alpha});
     if (game.screen_time() >= Game::kGameOverMenuDelay) {  // the menu takes input from then on too
         draw_menu_list(game, 470.0f, 42.0f);
@@ -463,6 +466,9 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
         draw_world(game.world(), time_seconds);
     } else {
         draw_menu_backdrop(game, time_seconds, game.screen() != S::Select);  // no planet behind the hull cards
+    }
+    if (game.screen() == S::Playing) {
+        return;  // the world already drew its HUD
     }
     const UiScale ui(sdl_);
     switch (game.screen()) {

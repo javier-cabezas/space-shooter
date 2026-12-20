@@ -33,7 +33,7 @@ struct Boss {
     static constexpr Vec2 kStarboardCannon{73.0f, 40.0f};
     static constexpr float kHalfWidth = 100.0f;  // half the hull's width, for keeping it on screen
     static constexpr float kEntryY = -90.0f;
-    static constexpr float kStationY = 175.0f;
+    static constexpr float kStationY = 200.0f;  // clear of the boss bar, which the UI scale moves down
     static constexpr float kEntrySpeed = 75.0f;
     static constexpr float kTransitionSeconds = 1.6f;
     static constexpr float kDyingSeconds = 2.4f;

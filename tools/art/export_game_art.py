@@ -32,7 +32,7 @@ def field_size():
     """The playfield size in game units, read from src/game/field.hpp so the art matches the game."""
     with open(os.path.join(ROOT, "src", "game", "field.hpp"), encoding="utf-8") as f:
         text = f.read()
-    size = [re.search(r"kField%s\s*=\s*([0-9.]+)f" % axis, text) for axis in ("Width", "Height")]
+    size = [re.search(r"constexpr\s+float\s+kField%s\s*=\s*([0-9.]+)[fF]?" % axis, text) for axis in ("Width", "Height")]
     if not all(size):
         raise SystemExit("cannot find kFieldWidth and kFieldHeight in src/game/field.hpp")
     return tuple(round(float(m.group(1))) for m in size)
