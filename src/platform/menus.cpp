@@ -322,6 +322,20 @@ void Renderer::draw_menu_backdrop(const Game& game, float time_seconds, bool sho
     dim(0.43f);  // so text and cards read clearly
 }
 
+void Renderer::draw_highlight(float y0, float y1, float pulse) {
+    // Brightest in the middle, fading out to both sides.
+    const float half = 175.0f;
+    const float cx = kUiWidth * 0.5f;
+    const SDL_FColor edge = fcolor(255, 170, 90, 0.0f);
+    const SDL_FColor mid = fcolor(255, 170, 90, 0.2f + 0.06f * pulse);
+    const std::array<SDL_Vertex, 6> v{{
+        {{cx - half, y0}, edge, {0.0f, 0.0f}}, {{cx, y0}, mid, {0.0f, 0.0f}}, {{cx + half, y0}, edge, {0.0f, 0.0f}},
+        {{cx - half, y1}, edge, {0.0f, 0.0f}}, {{cx, y1}, mid, {0.0f, 0.0f}}, {{cx + half, y1}, edge, {0.0f, 0.0f}},
+    }};
+    constexpr std::array<int, 12> idx{0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4};
+    SDL_RenderGeometry(sdl_, nullptr, v.data(), 6, idx.data(), 12);
+}
+
 void Renderer::draw_menu_list(const Game& game, float top, float spacing) {
     const auto items = game.menu();
     for (std::size_t i = 0; i < items.size(); ++i) {
@@ -329,20 +343,9 @@ void Renderer::draw_menu_list(const Game& game, float top, float spacing) {
         const float y = top + static_cast<float>(i) * spacing;
         const bool on = static_cast<int>(i) == game.cursor();
         if (on) {
-            // A soft bar behind the line, brightest in the middle, and chevrons that breathe.
+            // A soft bar behind the line and chevrons that breathe.
             const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
-            const float half = 175.0f;
-            const float cx = kUiWidth * 0.5f;
-            const float y0 = y - 6.0f;
-            const float y1 = y + 7.0f * kMenuPixel + 6.0f;
-            const SDL_FColor edge = fcolor(255, 170, 90, 0.0f);
-            const SDL_FColor mid = fcolor(255, 170, 90, 0.2f + 0.06f * pulse);
-            const std::array<SDL_Vertex, 6> v{{
-                {{cx - half, y0}, edge, {0.0f, 0.0f}}, {{cx, y0}, mid, {0.0f, 0.0f}}, {{cx + half, y0}, edge, {0.0f, 0.0f}},
-                {{cx - half, y1}, edge, {0.0f, 0.0f}}, {{cx, y1}, mid, {0.0f, 0.0f}}, {{cx + half, y1}, edge, {0.0f, 0.0f}},
-            }};
-            constexpr std::array<int, 12> idx{0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4};
-            SDL_RenderGeometry(sdl_, nullptr, v.data(), 6, idx.data(), 12);
+            draw_highlight(y - 6.0f, y + 7.0f * kMenuPixel + 6.0f, pulse);
             const float w = text_width(label, kMenuPixel);
             const float off = 14.0f + 3.0f * pulse;
             draw_text(">", {kUiWidth * 0.5f - w * 0.5f - off - 5.0f * kMenuPixel, y}, kMenuPixel, kHighlight);
@@ -368,9 +371,9 @@ void Renderer::draw_title(const Game& game, float time_seconds, const Prompts& p
         const float bob = std::sin(time_seconds * 1.6f + base.x * 0.05f) * 3.0f;
         const Vec2 at = base + Vec2{0.0f, bob};
         const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + base.x);
-        draw_sprite(hull == Hull::Wisp ? "fx_flame_blue" : "fx_flame", at + Vec2{0.0f, 26.0f}, 0.9f * flicker, 0.0f,
-                    0.9f, SDL_BLENDMODE_ADD);
-        draw_sprite(hull_spec(hull).sprite, at, 0.8f);
+        const Outfit& outfit = game.profile().outfit(hull);  // as the player has painted them
+        draw_sprite(trail_sprite(outfit.trail), at + Vec2{0.0f, 26.0f}, 0.9f * flicker, 0.0f, 0.9f, SDL_BLENDMODE_ADD);
+        draw_sprite(paint_sprite(hull, outfit.paint), at, 0.8f);
     }
 
     draw_menu_list(game, 440.0f, 44.0f);
@@ -396,9 +399,11 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
     draw_text_centered(std::format("SCORE {:07}", w.score()), banner + 70.0f, 3.0f, {kText.r, kText.g, kText.b, alpha});
     draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), banner + 104.0f, 2.0f,
                        {kDimText.r, kDimText.g, kDimText.b, alpha});
+    draw_text_centered(std::format("SALVAGE +{}", game.last_salvage()), banner + 132.0f, 2.0f,
+                       {kHighlight.r, kHighlight.g, kHighlight.b, alpha});
     if (game.screen_time() >= Game::kGameOverMenuDelay) {  // the menu takes input from then on too
-        draw_menu_list(game, banner + 168.0f, 42.0f);
-        draw_prompt_row({{PB::Confirm, "SELECT"}}, banner + 308.0f, prompts);
+        draw_menu_list(game, banner + 170.0f, 40.0f);
+        draw_prompt_row({{PB::Confirm, "SELECT"}}, banner + 348.0f, prompts);
     }
 }
 
@@ -460,12 +465,102 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
     draw_prompt_row({{PB::Back, "BACK"}}, 568.0f, prompts);
 }
 
+void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& prompts) {
+    using Row = Game::HangarRow;
+    const Hull hull = game.selected();
+    const HullSpec& spec = hull_spec(hull);
+    const Outfit& outfit = game.profile().outfit(hull);
+    const Tint3 accent = hull_accent(hull);
+    draw_text_centered("HANGAR", 40.0f, 4.0f, kTitle);
+    draw_text_centered(upper(spec.name), 82.0f, 3.0f, to_color(accent));
+
+    // The ship as it will fly: its paint, its engine colour, gently bobbing.
+    const Vec2 ship{kUiWidth * 0.5f, 172.0f + std::sin(time_seconds * 1.6f) * 3.0f};
+    const float scale = 1.9f;
+    draw_tinted("fx_glow", ship + Vec2{0.0f, 6.0f}, 7.0f, accent, 0.28f);
+    const float flicker = 0.88f + 0.12f * std::sin(time_seconds * 37.0f);
+    draw_sprite(trail_sprite(outfit.trail), ship + Vec2{0.0f, 26.0f * scale}, scale * flicker, 0.0f, 0.95f,
+                SDL_BLENDMODE_ADD);
+    draw_sprite(paint_sprite(hull, outfit.paint), ship, scale);
+
+    // Salvage, flashing red for a moment when a purchase is refused.
+    const bool refused = game.hangar_refused() < 0.4f && std::fmod(game.hangar_refused() * 10.0f, 1.0f) < 0.6f;
+    draw_text_centered(std::format("SALVAGE {}", game.profile().salvage), 262.0f, 2.5f,
+                       refused ? SDL_Color{255, 90, 70, 255} : kHighlight);
+
+    constexpr float kTop = 304.0f;
+    constexpr float kSpacing = 42.0f;
+    constexpr float kLabelX = kUiLeft + 36.0f;
+    constexpr float kValueX = kUiLeft + 186.0f;
+    const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
+    for (int i = 0; i < Game::kHangarRows; ++i) {
+        const auto row = static_cast<Row>(i);
+        const bool on = row == game.hangar_row();
+        const float y = row == Row::Launch ? kTop + static_cast<float>(i) * kSpacing + 12.0f
+                                           : kTop + static_cast<float>(i) * kSpacing;
+        if (on) {
+            draw_highlight(y - 8.0f, y + 24.0f, pulse);
+        }
+        const SDL_Color label_color = on ? kHighlight : kText;
+        switch (row) {
+            case Row::Speed:
+            case Row::Armour:
+            case Row::Firepower:
+            case Row::Special: {
+                const auto stat = static_cast<Stat>(i);
+                const int level = outfit.upgrades.level(stat);
+                draw_text(stat_name(stat), {kLabelX, y}, 2.5f, label_color);
+                draw_stat_bar(hull, stat, level, {kValueX, y});
+                const bool maxed = level >= max_level(hull, stat);
+                const std::string cost = maxed ? "MAX" : std::format("{}", upgrade_cost(level));
+                const bool afford = maxed || game.profile().salvage >= upgrade_cost(level);
+                draw_text(cost, {kValueX + 198.0f, y + 1.0f}, 2.0f, afford ? kDimText : SDL_Color{200, 90, 80, 255});
+                break;
+            }
+            case Row::Paint:
+            case Row::Engine: {
+                const bool paint = row == Row::Paint;
+                draw_text(paint ? "PAINT" : "ENGINE", {kLabelX, y}, 2.5f, label_color);
+                const std::string_view value = paint ? paint_name(outfit.paint) : trail_name(outfit.trail);
+                const std::string shown = std::format("< {} >", value);
+                draw_text(shown, {kValueX, y}, 2.5f, on ? kHighlight : kText);
+                break;
+            }
+            case Row::Launch:
+                draw_text_centered("LAUNCH", y - 2.0f, kMenuPixel, on ? kHighlight : kText);
+                break;
+        }
+    }
+
+    // What the highlighted line does.
+    std::string_view hint;
+    switch (game.hangar_row()) {
+        case Row::Speed: hint = "+6% TOP SPEED PER LEVEL"; break;
+        case Row::Armour: hint = "+1 HULL POINT PER LEVEL"; break;
+        case Row::Firepower: hint = "+10% WEAPON DAMAGE PER LEVEL"; break;
+        case Row::Special: hint = "+15% SPECIAL CHARGE PER LEVEL"; break;
+        case Row::Paint: hint = "PAINT SCHEME"; break;
+        case Row::Engine: hint = "ENGINE TRAIL COLOUR"; break;
+        case Row::Launch: hint = "SALVAGE COMES FROM EVERY KILL"; break;
+    }
+    draw_text_centered(hint, 624.0f, 2.0f, kDimText);
+    const bool stat_row = static_cast<int>(game.hangar_row()) < kStatCount;
+    if (game.hangar_row() == Row::Launch) {
+        draw_prompt_row({{PB::Confirm, "LAUNCH"}, {PB::Back, "BACK"}}, 672.0f, prompts);
+    } else if (stat_row) {
+        draw_prompt_row({{PB::Confirm, "BUY"}, {PB::Move, "BUY/SELL"}, {PB::Back, "BACK"}}, 672.0f, prompts);
+    } else {
+        draw_prompt_row({{PB::Confirm, "NEXT"}, {PB::Move, "CHANGE"}, {PB::Back, "BACK"}}, 672.0f, prompts);
+    }
+}
+
 void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts) {
     using S = Game::Screen;
     if (game.over_run()) {
         draw_world(game.world(), time_seconds);
     } else {
-        draw_menu_backdrop(game, time_seconds, game.screen() != S::Select);  // no planet behind the hull cards
+        // No planet behind the hull cards or the hangar.
+        draw_menu_backdrop(game, time_seconds, game.screen() != S::Select && game.screen() != S::Hangar);
     }
     if (game.screen() == S::Playing) {
         return;  // the world already drew its HUD
@@ -474,6 +569,7 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
     switch (game.screen()) {
         case S::Title: draw_title(game, time_seconds, prompts); break;
         case S::Select: draw_select(game, time_seconds, prompts); break;
+        case S::Hangar: draw_hangar(game, time_seconds, prompts); break;
         case S::Playing: break;
         case S::Paused: draw_pause(game, prompts); break;
         case S::GameOver: draw_game_over(game, prompts); break;

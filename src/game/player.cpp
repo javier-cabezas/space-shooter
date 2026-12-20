@@ -20,7 +20,8 @@ std::optional<Hull> parse_hull(std::string_view text) {
     return std::nullopt;
 }
 
-Player::Player(Hull hull, Vec2 start) : hull_(hull), pos_(start), hp_(max_hp()) {}
+Player::Player(Hull hull, Vec2 start, const Upgrades& upgrades)
+    : hull_(hull), upgrades_(upgrades), pos_(start), hp_(max_hp()) {}
 
 bool Player::take_hit(int damage) {
     if (!alive() || invulnerable() || damage <= 0) {
@@ -60,9 +61,11 @@ bool Player::tick_weapon(bool fire_held, float cooldown, float dt) {
 }
 
 float Player::max_speed() const {
-    // Speed rating 1..5 maps to 180..340 units/s; each thrust level adds 12%.
+    // Speed rating 1..5 maps to 180..340 units/s; each thrust level adds 12%, and each
+    // speed upgrade from the hangar 6%.
     const float base = 140.0f + 40.0f * static_cast<float>(spec().speed);
-    return base * (1.0f + 0.12f * static_cast<float>(thrust_level_));
+    return base * (1.0f + 0.12f * static_cast<float>(thrust_level_)) *
+           (1.0f + kSpeedPerUpgrade * static_cast<float>(upgrades_.level(Stat::Speed)));
 }
 
 void Player::update(const PlayerInput& input, float dt, const Rect& bounds) {

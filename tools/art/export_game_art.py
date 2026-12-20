@@ -42,6 +42,16 @@ def field_size():
     return tuple(round(float(m.group(1))) for m in size)
 
 
+# Hangar paint schemes, in order after the factory finish (src/game/hangar.hpp kPaints):
+# graphite, sand and ivory. Hull and panel tones plus the accent stripe; glass, metal and
+# engines keep the hull's own colours, so each frame stays recognisable.
+PAINTS = [
+    dict(hull=(78, 82, 92), hull2=(48, 50, 58), accent=(206, 66, 54)),     # graphite
+    dict(hull=(170, 152, 118), hull2=(116, 102, 76), accent=(44, 140, 128)),  # sand
+    dict(hull=(226, 220, 204), hull2=(162, 154, 136), accent=(196, 148, 44)),  # ivory
+]
+
+
 # Padding (in design units) around each sprite so glows are not clipped.
 PAD = {"boss": 10, "tank": 6}
 
@@ -83,6 +93,19 @@ def main():
     for name in r2.SPRITES:
         if not name.startswith("pu_"):  # power-ups come from the gyro style below
             write(SPRITES_DIR, name, sprite_svg(name))
+    # Hangar paint schemes: each player hull repainted, same parts and details
+    # (player_<hull>_p1 .. _p3; paint 0 is the factory finish above).
+    # Clear the old ones first so a removed scheme leaves no stale sprite for bake.py's glob.
+    for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "player_*_p*.svg")):
+        os.remove(old)
+    for name in ("player_lance", "player_aegis", "player_wisp"):
+        factory = dict(r2.SPRITES[name]["palette"])
+        try:
+            for i, scheme in enumerate(PAINTS, start=1):
+                r2.SPRITES[name]["palette"] = dict(factory, **scheme)
+                write(SPRITES_DIR, "%s_p%d" % (name, i), sprite_svg(name))
+        finally:
+            r2.SPRITES[name]["palette"] = factory
     # Power-ups (style C, gyro core): FRAMES animation frames per kind, plus a static HUD icon.
     # Clear the old ones first so a change to FRAMES leaves no stale frames for bake.py's glob.
     for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "pu_*.svg")):
@@ -106,6 +129,9 @@ def main():
     write(SPRITES_DIR, "fx_glow", GLOW_SVG)
     write(SPRITES_DIR, "fx_flame", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1)))
     write(SPRITES_DIR, "fx_flame_blue", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1, col=(110, 170, 255))))
+    # More engine trail colours for the hangar.
+    write(SPRITES_DIR, "fx_flame_green", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1, col=(110, 235, 130))))
+    write(SPRITES_DIR, "fx_flame_violet", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1, col=(190, 120, 255))))
     write(SPRITES_DIR, "asteroid_a", r2.asteroid_file(4, 64))
     write(SPRITES_DIR, "asteroid_b", r2.asteroid_file(9, 40))
 

@@ -180,7 +180,7 @@ struct Glyph {
     char c;
     std::array<std::uint8_t, 7> rows;
 };
-constexpr std::array<Glyph, 45> kGlyphs{{
+constexpr std::array<Glyph, 46> kGlyphs{{
     {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}},
     {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
     {'2', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}},
@@ -226,6 +226,7 @@ constexpr std::array<Glyph, 45> kGlyphs{{
     {'/', {0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10}},
     {'!', {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04}},
     {'+', {0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00}},
+    {'%', {0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03}},
 }};
 
 const Glyph* find_glyph(char c) {
@@ -348,9 +349,10 @@ void Renderer::draw_hud(const World& world) {
     }
     // Wave number under the score.
     draw_text(std::format("WAVE {}", world.wave().number), {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
-    // Lives: small hull icons.
+    // Lives: small hull icons, in the hull's paint.
+    const std::string_view ship = paint_sprite(p.hull(), world.outfit().paint);
     for (int i = 0; i < world.lives(); ++i) {
-        draw_sprite(p.spec().sprite, {kUiWidth - 22.0f - static_cast<float>(i) * 24.0f, 46.0f}, 0.32f);
+        draw_sprite(ship, {kUiWidth - 22.0f - static_cast<float>(i) * 24.0f, 46.0f}, 0.32f);
     }
 
     // Special meter, bottom left, with the special's name above it.
@@ -509,10 +511,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         // Engine flame flickers and grows when thrusting forward.
         const float thrust = std::clamp(-p.velocity().y / p.max_speed(), 0.0f, 1.0f);
         const float flicker = 0.9f + 0.1f * std::sin(time_seconds * 40.0f);
-        const std::string_view flame = p.hull() == Hull::Wisp ? "fx_flame_blue" : "fx_flame";
-        draw_sprite(flame, p.position() + Vec2{0.0f, 26.0f}, (0.7f + 0.5f * thrust) * flicker, 0.0f, 0.9f,
-                    SDL_BLENDMODE_ADD);
-        draw_sprite(p.spec().sprite, p.position(), 1.0f, p.bank() * 8.0f);
+        draw_sprite(trail_sprite(world.outfit().trail), p.position() + Vec2{0.0f, 26.0f},
+                    (0.7f + 0.5f * thrust) * flicker, 0.0f, 0.9f, SDL_BLENDMODE_ADD);
+        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), p.position(), 1.0f, p.bank() * 8.0f);
     }
     if (p.alive() && !world.game_over()) {
         const Tint3 accent = hull_accent(p.hull());
@@ -537,7 +538,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     for (const auto& a : sp.afterimages) {
         const float fade = 1.0f - a.age / World::Afterimage::kLifetime;
         SDL_SetTextureColorModFloat(atlas_.get(), 0.75f, 0.55f, 1.0f);
-        draw_sprite(p.spec().sprite, a.pos, 1.0f, 0.0f, 0.6f * fade, SDL_BLENDMODE_ADD);
+        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), a.pos, 1.0f, 0.0f, 0.6f * fade, SDL_BLENDMODE_ADD);
         SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
     }
 
@@ -708,6 +709,34 @@ void Renderer::draw_text_centered(std::string_view text, float y, float pixel, S
     draw_text(text, {(kUiWidth - w) * 0.5f, y}, pixel, color);
 }
 
+void Renderer::draw_stat_bar(Hull hull, Stat stat, int level, Vec2 at) {
+    static_assert(std::ranges::all_of(kStatCaps, [](const auto& caps) { return std::ranges::max(caps) <= kStatSegments; }),
+                  "a stat cap above kStatSegments would be cut off the bar");
+    // A segment per rating point: as built in the hull's accent, upgrades in white, and the
+    // room left to grow as empty slots up to the frame's cap.
+    const int base = base_rating(hull, stat);
+    const int cap = stat_cap(hull, stat);
+    const SDL_Color accent = to_color(hull_accent(hull), 230);
+    for (int seg = 0; seg < kStatSegments; ++seg) {
+        const SDL_FRect r{at.x + static_cast<float>(seg) * 24.0f, at.y, 20.0f, 16.0f};
+        if (seg < base) {
+            SDL_SetRenderDrawColor(sdl_, accent.r, accent.g, accent.b, accent.a);
+            SDL_RenderFillRect(sdl_, &r);
+        } else if (seg < base + level) {
+            SDL_SetRenderDrawColor(sdl_, 244, 238, 222, 240);
+            SDL_RenderFillRect(sdl_, &r);
+        } else if (seg < cap) {
+            SDL_SetRenderDrawColor(sdl_, 40, 40, 52, 220);
+            SDL_RenderFillRect(sdl_, &r);
+            SDL_SetRenderDrawColor(sdl_, 130, 124, 112, 200);
+            SDL_RenderRect(sdl_, &r);
+        } else {
+            SDL_SetRenderDrawColor(sdl_, 24, 24, 32, 110);
+            SDL_RenderFillRect(sdl_, &r);
+        }
+    }
+}
+
 void Renderer::draw_select(const Game& game, float time_seconds, const Prompts& prompts) {
     const SDL_Color text_color{235, 225, 205, 255};
     draw_text_centered("SELECT HULL", 64.0f, 4.0f, text_color);
@@ -721,7 +750,8 @@ void Renderer::draw_select(const Game& game, float time_seconds, const Prompts& 
         if (on) {
             draw_tinted("fx_glow", at + Vec2{0.0f, 6.0f}, 6.5f, hull_accent(spec.hull), 0.35f);
         }
-        draw_sprite(spec.sprite, at, on ? 1.45f : 0.9f, 0.0f, on ? 1.0f : 0.45f);
+        draw_sprite(paint_sprite(spec.hull, game.profile().outfit(spec.hull).paint), at, on ? 1.45f : 0.9f, 0.0f,
+                    on ? 1.0f : 0.45f);
     }
     const float blink = std::fmod(time_seconds, 1.0f) < 0.5f ? 1.0f : 0.6f;
     const Uint8 arrow_alpha = to_byte(blink);
@@ -732,25 +762,16 @@ void Renderer::draw_select(const Game& game, float time_seconds, const Prompts& 
     const Tint3 accent = hull_accent(selected);
     draw_text_centered(upper(spec.name), 318.0f, 5.0f, to_color(accent));
 
-    const std::pair<std::string_view, int> stats[4] = {
-        {"SPEED", spec.speed}, {"ARMOUR", spec.armour}, {"FIREPOWER", spec.firepower}, {"SPECIAL", spec.special_rating}};
-    for (int row = 0; row < 4; ++row) {
+    const Outfit& outfit = game.profile().outfit(selected);
+    for (int row = 0; row < kStatCount; ++row) {
+        const auto stat = static_cast<Stat>(row);
         const float y = 392.0f + static_cast<float>(row) * 32.0f;
-        draw_text(stats[row].first, {kUiLeft + 70.0f, y}, 2.5f, text_color);
-        for (int seg = 0; seg < 5; ++seg) {
-            const SDL_FRect r{kUiLeft + 250.0f + static_cast<float>(seg) * 32.0f, y, 28.0f, 16.0f};
-            if (seg < stats[row].second) {
-                const SDL_Color c = to_color(accent, 230);
-                SDL_SetRenderDrawColor(sdl_, c.r, c.g, c.b, c.a);
-            } else {
-                SDL_SetRenderDrawColor(sdl_, 60, 60, 72, 200);
-            }
-            SDL_RenderFillRect(sdl_, &r);
-        }
+        draw_text(stat_name(stat), {kUiLeft + 50.0f, y}, 2.5f, text_color);
+        draw_stat_bar(selected, stat, outfit.upgrades.level(stat), {kUiLeft + 236.0f, y});
     }
     draw_text_centered(upper(std::string("SPECIAL: ") + std::string(spec.special)), 538.0f, 2.5f, to_color(accent));
     draw_text_centered(special_blurb(selected), 566.0f, 2.0f, {200, 195, 185, 255});
-    draw_prompt_row({{PromptButton::Confirm, "LAUNCH"}, {PromptButton::Back, "BACK"}}, 650.0f, prompts);
+    draw_prompt_row({{PromptButton::Confirm, "HANGAR"}, {PromptButton::Back, "BACK"}}, 650.0f, prompts);
 }
 
 void Renderer::draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha) {

@@ -13,7 +13,7 @@ constexpr float kStickThreshold = 0.5f;
 using enum Game::Action;
 constexpr std::array kTitleMenu{Start, OpenOptions, OpenControls, Quit};
 constexpr std::array kPauseMenu{Resume, Restart, OpenOptions, OpenControls, QuitToTitle};
-constexpr std::array kGameOverMenu{Retry, ChangeHull, QuitToTitle};
+constexpr std::array kGameOverMenu{Retry, OpenHangar, ChangeHull, QuitToTitle};
 constexpr std::array kOptionsMenu{Fullscreen, Rumble, Back};
 constexpr std::array kControlsMenu{Back};
 
@@ -56,6 +56,7 @@ std::string_view action_label(Game::Action action, const Settings& settings) {
         case QuitToTitle: return "QUIT TO TITLE";
         case Retry: return "RETRY";
         case ChangeHull: return "CHANGE HULL";
+        case OpenHangar: return "HANGAR";
         case Fullscreen: return settings.fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF";
         case Rumble: return settings.rumble ? "RUMBLE: ON" : "RUMBLE: OFF";
         case Back: return "BACK";
@@ -64,7 +65,7 @@ std::string_view action_label(Game::Action action, const Settings& settings) {
 }
 
 Game::Game(const Options& options)
-    : options_(options), settings_(options.settings), menu_background_(options.seed) {
+    : options_(options), settings_(options.settings), profile_(options.profile), menu_background_(options.seed) {
     if (options_.start_hull) {
         selected_ = *options_.start_hull;
         start_run(selected_, {});
@@ -79,6 +80,7 @@ std::span<const Game::Action> Game::menu() const {
         case Screen::Options: return kOptionsMenu;
         case Screen::Controls: return kControlsMenu;
         case Screen::Select:
+        case Screen::Hangar:
         case Screen::Playing: break;
     }
     return {};
@@ -92,14 +94,29 @@ bool Game::over_run() const {
         case Screen::Options:
         case Screen::Controls: return return_to_ == Screen::Paused && has_world();
         case Screen::Title:
-        case Screen::Select: break;
+        case Screen::Select:
+        case Screen::Hangar: break;
     }
     return false;
 }
 
+void Game::bank_salvage() {
+    if (banked_ || !world_) {
+        return;
+    }
+    banked_ = true;
+    last_salvage_ = world_->salvage();
+    if (last_salvage_ > 0) {
+        add_salvage(profile_, last_salvage_);
+        ++profile_version_;
+    }
+}
+
 void Game::start_run(Hull hull, const PlayerInput& held) {
+    bank_salvage();  // a restart keeps what the abandoned run collected
     // Each run gets its own seed so consecutive runs differ, but the sequence is reproducible.
-    world_.emplace(hull, options_.seed + runs_ * 7919U, options_.start_wave);
+    world_.emplace(hull, options_.seed + runs_ * 7919U, options_.start_wave, profile_.outfit(hull));
+    banked_ = false;
     world_->set_auto_restart(options_.auto_restart);
     world_->hold_buttons(held);  // the confirming press must not also shoot, bomb or use the special
     ++runs_;
@@ -114,6 +131,7 @@ void Game::go(Screen screen, const PlayerInput& input, int cursor) {
     // direction still held waits a full repeat delay before it steps.
     armed_ = !input.fire;
     repeat_x_ = repeat_y_ = kRepeatDelay;
+    hangar_refused_ = 1e9f;  // a refusal's red flash never follows onto another screen or hull
 }
 
 bool Game::pause() {
@@ -143,6 +161,7 @@ std::optional<World::Rumble> Game::take_rumble() {
 bool Game::confirm_pressed(const PlayerInput& input) const {
     const bool fire = armed_ && (input.fire_pressed || (input.fire && !prev_.fire));
     // A gamepad's Start also confirms on the screens before and after a run.
+    // (The hangar handles Start itself: it launches from any line.)
     const bool start = input.start_pressed &&
                        (screen_ == Screen::Title || screen_ == Screen::Select || screen_ == Screen::GameOver);
     return fire || start;
@@ -164,12 +183,19 @@ void Game::confirm(Action action, const PlayerInput& input) {
         case Restart:
         case Retry: start_run(selected_, input); break;
         case QuitToTitle:
+            bank_salvage();  // quitting mid-run keeps what was collected
             world_.reset();
             go(Screen::Title, input);
             break;
         case ChangeHull:
+            bank_salvage();  // already banked at game over; kept in case these reach the pause menu
             world_.reset();
             go(Screen::Select, input);
+            break;
+        case OpenHangar:
+            bank_salvage();
+            world_.reset();
+            go(Screen::Hangar, input, static_cast<int>(HangarRow::Launch));
             break;
         case Fullscreen:
             settings_.fullscreen = !settings_.fullscreen;
@@ -187,6 +213,7 @@ void Game::back(const PlayerInput& input) {
     switch (screen_) {
         case Screen::Title: cursor_ = index_of(kTitleMenu, Quit); break;  // confirm then quits
         case Screen::Select: go(Screen::Title, input); break;
+        case Screen::Hangar: go(Screen::Select, input); break;
         case Screen::Paused: confirm(Resume, input); break;
         case Screen::GameOver: cursor_ = index_of(kGameOverMenu, QuitToTitle); break;
         case Screen::Options:
@@ -208,7 +235,72 @@ void Game::tick_select(const PlayerInput& input, float dt) {
     if (input.back_pressed) {
         back(input);
     } else if (confirm_pressed(input)) {
+        go(Screen::Hangar, input, static_cast<int>(HangarRow::Launch));  // launch is one more press
+    }
+}
+
+void Game::tick_hangar(const PlayerInput& input, float dt) {
+    hangar_refused_ += dt;
+    if (input.back_pressed) {
+        back(input);
+        return;
+    }
+    if (input.start_pressed) {
+        start_run(selected_, input);  // Start launches from any line
+        return;
+    }
+    // Up and down pick a line; left and right change it, repeating while held.
+    const bool sideways = std::abs(input.move.x) > std::abs(input.move.y);
+    const int tapped_y = input.down_pressed ? 1 : (input.up_pressed ? -1 : 0);
+    const int dy = nav_step(tapped_y, sideways ? 0.0f : input.move.y, prev_.move.y, repeat_y_, dt);
+    if (dy != 0) {
+        cursor_ = (cursor_ + dy + kHangarRows) % kHangarRows;
+        repeat_x_ = kRepeatDelay;  // a held left or right waits a full delay on the new line
+    }
+    const int tapped_x = input.right_pressed ? 1 : (input.left_pressed ? -1 : 0);
+    int dx = dy == 0 ? nav_step(tapped_x, sideways ? input.move.x : 0.0f, prev_.move.x, repeat_x_, dt) : 0;
+    const bool confirmed = confirm_pressed(input);
+    const HangarRow row = hangar_row();
+    if (confirmed && row == HangarRow::Launch) {
         start_run(selected_, input);
+        return;
+    }
+    if (confirmed) {
+        dx = 1;  // confirm buys, or steps to the next paint or engine colour
+    }
+    if (dx == 0) {
+        return;
+    }
+    Outfit& outfit = profile_.outfit(selected_);
+    bool changed = false;
+    switch (row) {
+        case HangarRow::Speed:
+        case HangarRow::Armour:
+        case HangarRow::Firepower:
+        case HangarRow::Special: {
+            const auto stat = static_cast<Stat>(static_cast<int>(row) - static_cast<int>(HangarRow::Speed));
+            changed = dx > 0 ? buy_upgrade(profile_, selected_, stat) : refund_upgrade(profile_, selected_, stat);
+            if (!changed && dx > 0) {
+                hangar_refused_ = 0.0f;  // flash the wallet: too dear, or already at the cap
+            }
+            break;
+        }
+        case HangarRow::Paint: {
+            const int n = static_cast<int>(kPaints.size());
+            outfit.paint = (outfit.paint + dx + n) % n;
+            changed = true;
+            break;
+        }
+        case HangarRow::Engine: {
+            const int n = static_cast<int>(kTrails.size());
+            outfit.trail = (outfit.trail + dx + n) % n;
+            changed = true;
+            break;
+        }
+        case HangarRow::Launch: break;  // left and right do nothing here
+    }
+    if (changed) {
+        ++profile_version_;
     }
 }
 
@@ -260,6 +352,7 @@ void Game::tick(const PlayerInput& input) {
     }
     switch (screen_) {
         case Screen::Select: tick_select(input, dt); break;
+        case Screen::Hangar: tick_hangar(input, dt); break;
         case Screen::Playing:
             if (input.pause_pressed && !world_->game_over()) {
                 go(Screen::Paused, input);
@@ -267,6 +360,7 @@ void Game::tick(const PlayerInput& input) {
             }
             world_->tick(input);
             if (world_->run_finished()) {
+                bank_salvage();
                 go(Screen::GameOver, input);
             }
             break;

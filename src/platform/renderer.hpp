@@ -66,6 +66,12 @@ private:
     void draw_banners(const World& world);
     void draw_world(const World& world, float time_seconds);
     void draw_select(const Game& game, float time_seconds, const Prompts& prompts);
+    void draw_hangar(const Game& game, float time_seconds, const Prompts& prompts);
+    /// One stat as rating segments with its upgrades and the room left to its cap.
+    void draw_stat_bar(Hull hull, Stat stat, int level, Vec2 at);
+    static constexpr int kStatSegments = 8;  // the highest cap any hull has
+    /// The soft bar behind the highlighted line of a menu, from `y0` to `y1`.
+    void draw_highlight(float y0, float y1, float pulse);
 
     // ---- menus (menus.cpp)
     void draw_menu_backdrop(const Game& game, float time_seconds, bool show_planet);

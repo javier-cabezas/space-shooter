@@ -84,8 +84,19 @@ design pass" doc.
   game units (`src/game/field.hpp`), so the window shows more of the arena instead of the same
   view scaled up. The HUD and menus keep their 480 x 720 layout on a UI card scaled to fit, the
   background layers are drawn at the field size, and the window opens sized to the display.
-- **RPG progression.** The hull becomes a character that you create or pick at the start of a
+- [ ] **RPG progression.** The hull becomes a character that you create or pick at the start of a
   game, then upgrade, repair and customise between runs or stages, with stats, loadout and
   appearance that carry over.
+  - [x] Hangar: after ship select, buy or refund Speed, Armour, Firepower and Special levels
+    up to each hull's caps (`src/game/hangar.hpp`), and pick a paint scheme and engine colour.
+    Salvage from kills and bosses is banked at the end of a run into one wallet for all hulls,
+    and everything is saved in `hangar.cfg`. Runs start at wave 1 until the story sets where
+    they begin.
+  - [ ] Upgrades shown on the ship (extra art per level).
+  - [ ] Modules, wear and repair, naming and save slots.
 - **A story.** A narrative that frames the campaign. The setting, characters, stakes and how
   story beats are told are settled in its design pass.
+- **More 3D hull movement.** The ship should feel less flat as it flies: banking and pitch
+  that read as a turn in depth, not only a sideways slide.
+- **Turning, not only scrolling up.** Let the ship turn left and right so the flight is no
+  longer only vertical, with a map of the area.

@@ -31,6 +31,31 @@ inline constexpr std::array<HullSpec, 3> kHulls{{
 
 [[nodiscard]] constexpr const HullSpec& hull_spec(Hull h) { return kHulls[static_cast<std::size_t>(h)]; }
 
+/// The four ratings a hull is built with, and which the hangar can raise.
+enum class Stat { Speed, Armour, Firepower, Special };
+inline constexpr int kStatCount = 4;
+
+/// Levels bought in the hangar, per stat (0: as built). What a level does is in hangar.hpp.
+struct Upgrades {
+    std::array<int, kStatCount> levels{};
+
+    [[nodiscard]] constexpr int level(Stat s) const { return levels[static_cast<std::size_t>(s)]; }
+    constexpr int& level(Stat s) { return levels[static_cast<std::size_t>(s)]; }
+    bool operator==(const Upgrades&) const = default;
+};
+
+/// The rating a hull is built with for `stat` (1..5, as on the select screen).
+[[nodiscard]] constexpr int base_rating(Hull h, Stat stat) {
+    const HullSpec& s = hull_spec(h);
+    switch (stat) {
+        case Stat::Speed: return s.speed;
+        case Stat::Armour: return s.armour;
+        case Stat::Firepower: return s.firepower;
+        case Stat::Special: return s.special_rating;
+    }
+    return 0;
+}
+
 /// Parses "lance", "aegis" or "wisp" (any case).
 [[nodiscard]] std::optional<Hull> parse_hull(std::string_view text);
 
@@ -69,7 +94,7 @@ struct PlayerInput {
 
 class Player {
 public:
-    explicit Player(Hull hull, Vec2 start);
+    explicit Player(Hull hull, Vec2 start, const Upgrades& upgrades = {});
 
     void update(const PlayerInput& input, float dt, const Rect& bounds);
 
@@ -83,6 +108,7 @@ public:
     [[nodiscard]] float max_speed() const;
 
     static constexpr int kMaxThrust = 3;
+    static constexpr float kSpeedPerUpgrade = 0.06f;
     void add_thrust_level() { if (thrust_level_ < kMaxThrust) { ++thrust_level_; } }
     void lose_thrust_level() { if (thrust_level_ > 0) { --thrust_level_; } }
     [[nodiscard]] int thrust_level() const { return thrust_level_; }
@@ -91,8 +117,9 @@ public:
     static constexpr float kHitInvulnerability = 1.5f;  // seconds after taking a hit
     static constexpr float kSpawnInvulnerability = 3.0f;
 
-    /// Hull points: 2 + armour rating (Lance 4, Wisp 5, Aegis 7).
-    [[nodiscard]] int max_hp() const { return 2 + spec().armour; }
+    /// Hull points: 2 + armour rating (Lance 4, Wisp 5, Aegis 7), plus one per armour upgrade.
+    [[nodiscard]] int max_hp() const { return 2 + spec().armour + upgrades_.level(Stat::Armour); }
+    [[nodiscard]] const Upgrades& upgrades() const { return upgrades_; }
     [[nodiscard]] int hp() const { return hp_; }
     [[nodiscard]] bool alive() const { return hp_ > 0; }
     [[nodiscard]] bool invulnerable() const { return invulnerable_ > 0.0f; }
@@ -114,6 +141,7 @@ public:
 
 private:
     Hull hull_;
+    Upgrades upgrades_;
     Vec2 pos_;
     Vec2 vel_;
     float bank_ = 0.0f;
