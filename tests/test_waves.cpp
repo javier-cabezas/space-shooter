@@ -643,3 +643,52 @@ TEST_CASE("damage past a phase threshold doesn't charge the meter") {
     CHECK(w.boss()->state == Boss::State::Transition);
     CHECK(w.loadout().special_charge == Catch::Approx(2.0f * World::kChargePerDamage));
 }
+
+TEST_CASE("the boss stays on screen and clear of its health bar in every phase") {
+    // The boss bar's bottom edge, 84 UI units down, in game units (the UI is scaled to the field).
+    constexpr float kBarBottom = 84.0f * std::min(World::kWidth / 480.0f, World::kHeight / 720.0f);
+    constexpr float kHullTop = 72.0f;  // from the boss's centre to the top of its sprite, glow included
+    for (int phase = 0; phase < Boss::kPhases; ++phase) {
+        for (const float player_x : {40.0f, World::kWidth - 40.0f}) {  // phase 3 shadows the player
+            INFO("phase " << phase << ", player at " << player_x);
+            World w = boss_world();
+            w.boss()->phase = phase;
+            w.boss()->state = Boss::State::Fighting;
+            w.boss()->state_time = 0.0f;
+            w.boss()->fight_time = 0.0f;
+            w.player().teleport({player_x, World::kHeight - 100.0f}, World::play_bounds());
+            float min_x = World::kWidth;
+            float max_x = 0.0f;
+            float min_y = World::kHeight;
+            for (int i = 0; i < 120 * 30; ++i) {
+                w.player().make_invulnerable(1.0f);
+                w.tick({});
+                min_x = std::min(min_x, w.boss()->pos.x);
+                max_x = std::max(max_x, w.boss()->pos.x);
+                min_y = std::min(min_y, w.boss()->pos.y);
+            }
+            CHECK(min_x >= Boss::kHalfWidth);
+            CHECK(max_x <= World::kWidth - Boss::kHalfWidth);
+            CHECK(min_y - kHullTop > kBarBottom);
+        }
+    }
+}
+
+TEST_CASE("an unshot tank pair crosses, firing, before the wave times out") {
+    World w(Hull::Aegis, 1);
+    w.set_spawning(false);
+    w.background().asteroids().clear();
+    w.start_wave(9);  // where tank pairs first come
+    w.spawn_formation(Formation::TankPair, World::kWidth * 0.5f);
+    int ticks = 0;
+    bool fired_late = false;  // still firing past the old 30 s cutoff, while on screen
+    for (; ticks < 120 * 60 && !w.enemies().empty(); ++ticks) {
+        w.player().make_invulnerable(1.0f);
+        const std::size_t before = enemy_shots(w);
+        w.tick({});
+        fired_late = fired_late || (ticks >= 120 * 30 && enemy_shots(w) > before);
+    }
+    CHECK(w.enemies().empty());
+    CHECK(static_cast<float>(ticks) / 120.0f < World::kClearTimeout);
+    CHECK(fired_late);
+}

@@ -23,7 +23,8 @@ space backdrop. Concept sheets are in [docs/design/round2](../design/round2).
 
 ## Sizes
 
-- The game runs at 480x720 logical units.
+- The game runs at 600x900 logical units (`src/game/field.hpp`); the background layers are
+  exported at that size. The HUD and menus are laid out at 480x720 and scaled up 1.25x.
 - Art is baked at 2x (`SCALE = 2` in `tools/art/bake.py`), so a 54-unit-wide hull is 108 px
   wide in the atlas.
 - Player hulls are about 50 units across, small enemies 30 to 40, and the boss 210.

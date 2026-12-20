@@ -3,13 +3,16 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "core/fixed_step.hpp"
 #include "core/utf8_path.hpp"
+#include "core/window_fit.hpp"
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
 #include "game/settings.hpp"
@@ -121,6 +124,19 @@ void save_settings(const std::string& path, const Settings& settings) {
     }
 }
 
+/// The window's first size: the field scaled to fill most of the main display's usable area,
+/// so the bigger field isn't shrunk on a large monitor or cut off on a small one. Headless runs
+/// use the field size, so their screenshots are one pixel per game unit.
+std::pair<int, int> initial_window_size(bool headless) {
+    float scale = 1.0f;
+    SDL_Rect usable{};
+    if (!headless && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable)) {
+        scale = window_fit_scale(static_cast<float>(usable.w), static_cast<float>(usable.h), World::kWidth,
+                                 World::kHeight);
+    }
+    return {static_cast<int>(std::lround(World::kWidth * scale)), static_cast<int>(std::lround(World::kHeight * scale))};
+}
+
 }  // namespace
 
 int run_app(const AppOptions& options) {
@@ -138,13 +154,20 @@ int run_app(const AppOptions& options) {
     // unless the player changes fullscreen themselves.
     Settings saved = keep_settings ? load_settings(prefs) : Settings{};
     Settings settings = saved;
-    settings.fullscreen = settings.fullscreen || options.fullscreen;
+    // Headless runs stay windowed at one pixel per game unit, so screenshots are always the
+    // field's size whatever the display.
+    settings.fullscreen = (settings.fullscreen || options.fullscreen) && !headless;
+    if (headless && options.fullscreen) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "--fullscreen is ignored with --frames");
+    }
 
-    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    SDL_WindowFlags flags = headless ? SDL_WindowFlags{0} : SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (settings.fullscreen) {
         flags |= SDL_WINDOW_FULLSCREEN;
     }
-    const std::unique_ptr<SDL_Window, WindowDeleter> window(SDL_CreateWindow("Space Shooter", 600, 900, flags));
+    const auto [window_w, window_h] = initial_window_size(headless);
+    const std::unique_ptr<SDL_Window, WindowDeleter> window(
+        SDL_CreateWindow("Space Shooter", window_w, window_h, flags));
     if (!window) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_CreateWindow failed: %s", SDL_GetError());
         return 1;

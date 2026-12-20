@@ -67,16 +67,18 @@ Each phase ends with a downloadable Windows and Linux build and a review.
 
 ## Roadmap notes
 
-Ideas from play-testing Phase 4, not yet scheduled into a phase. Each one gets a short
-design pass before it is built.
+Ideas from play-testing Phase 4. Each one gets a short design pass before it is built; the
+design pass for all five, with the order they are built in, is the "Space Shooter roadmap:
+design pass" doc.
 
 - **Longer waves.** Make waves last a bit longer before the next wave banner (for example by
   raising the per-wave budget or adding a second spawning pass).
 - **More enemy types.** Add new enemies with their own movement and attack patterns, new
   sprites in the locked painted style, and new formations for them in the wave table.
-- **A larger window with more playable area.** Grow the logical play field beyond 480 x 720,
-  so a bigger window shows more of the arena rather than the same view scaled up. This touches
-  layout, spawn positions, backgrounds and the HUD.
+- [x] **A larger window with more playable area.** The field grew from 480 x 720 to 600 x 900
+  game units (`src/game/field.hpp`), so the window shows more of the arena instead of the same
+  view scaled up. The HUD and menus keep their 480 x 720 layout on a UI card scaled to fit, the
+  background layers are drawn at the field size, and the window opens sized to the display.
 - **RPG progression.** The hull becomes a character that you create or pick at the start of a
   game, then upgrade, repair and customise between runs or stages, with stats, loadout and
   appearance that carry over.

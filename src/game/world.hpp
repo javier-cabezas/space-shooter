@@ -47,7 +47,9 @@ public:
     static constexpr float kBombFlashSeconds = 0.6f;
     static constexpr float kWaveIntroSeconds = 2.0f;    // "WAVE N" banner before the first group
     static constexpr float kBossWarningSeconds = 3.0f;  // warning banner before the boss enters
-    static constexpr float kClearTimeout = 30.0f;       // the next wave comes even if stragglers remain
+    // The next wave comes even if stragglers remain, and enemies stop firing at this age. It was
+    // 30 s on the 720-unit field and grows with the field, so a tank can still cross unshot.
+    static constexpr float kClearTimeout = 30.0f * kHeight / 720.0f;
     static constexpr int kBossScore = 5000;             // times the boss's loop number plus one
 
     enum class WavePhase {

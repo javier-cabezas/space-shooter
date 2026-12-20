@@ -152,8 +152,14 @@ void Renderer::thick_line(Vec2 a, Vec2 b, float width, SDL_FColor color) {
 }
 
 void Renderer::dim(float alpha) {
+    // Covers the whole field in game units or UI units, whichever is being drawn in.
+    float sx = 1.0f;
+    float sy = 1.0f;
+    if (!SDL_GetRenderScale(sdl_, &sx, &sy) || sx <= 0.0f || sy <= 0.0f) {
+        sx = sy = 1.0f;
+    }
     SDL_SetRenderDrawColor(sdl_, 0, 0, 0, to_byte(alpha));
-    const SDL_FRect full{0.0f, 0.0f, World::kWidth, World::kHeight};
+    const SDL_FRect full{0.0f, 0.0f, World::kWidth / sx, World::kHeight / sy};
     SDL_RenderFillRect(sdl_, &full);
 }
 
@@ -299,7 +305,7 @@ void Renderer::draw_prompt_row(std::initializer_list<Prompt> items, float y, con
         total += button_width(button, prompts) + kGap + text_width(label, kPromptPixel) + kSpace;
     }
     total -= kSpace;
-    float x = (World::kWidth - total) * 0.5f;
+    float x = (kUiWidth - total) * 0.5f;
     for (const auto& [button, label] : items) {
         x += draw_button(button, x, y, prompts) + kGap;
         draw_text(label, {x, y - 7.0f}, kPromptPixel, kDimText);
@@ -326,7 +332,7 @@ void Renderer::draw_menu_list(const Game& game, float top, float spacing) {
             // A soft bar behind the line, brightest in the middle, and chevrons that breathe.
             const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
             const float half = 175.0f;
-            const float cx = World::kWidth * 0.5f;
+            const float cx = kUiWidth * 0.5f;
             const float y0 = y - 6.0f;
             const float y1 = y + 7.0f * kMenuPixel + 6.0f;
             const SDL_FColor edge = fcolor(255, 170, 90, 0.0f);
@@ -339,8 +345,8 @@ void Renderer::draw_menu_list(const Game& game, float top, float spacing) {
             SDL_RenderGeometry(sdl_, nullptr, v.data(), 6, idx.data(), 12);
             const float w = text_width(label, kMenuPixel);
             const float off = 14.0f + 3.0f * pulse;
-            draw_text(">", {World::kWidth * 0.5f - w * 0.5f - off - 5.0f * kMenuPixel, y}, kMenuPixel, kHighlight);
-            draw_text("<", {World::kWidth * 0.5f + w * 0.5f + off, y}, kMenuPixel, kHighlight);
+            draw_text(">", {kUiWidth * 0.5f - w * 0.5f - off - 5.0f * kMenuPixel, y}, kMenuPixel, kHighlight);
+            draw_text("<", {kUiWidth * 0.5f + w * 0.5f + off, y}, kMenuPixel, kHighlight);
         }
         draw_text_centered(label, y, kMenuPixel, on ? kHighlight : kDimText);
     }
@@ -348,13 +354,16 @@ void Renderer::draw_menu_list(const Game& game, float top, float spacing) {
 
 void Renderer::draw_title(const Game& game, float time_seconds, const Prompts& prompts) {
     // The name, with a warm glow behind it.
-    draw_tinted("fx_glow", {World::kWidth * 0.5f, 168.0f}, 16.0f, {1.0f, 0.55f, 0.25f}, 0.22f);
+    draw_tinted("fx_glow", {kUiWidth * 0.5f, 168.0f}, 16.0f, {1.0f, 0.55f, 0.25f}, 0.22f);
     draw_text_centered("SPACE", 110.0f, 9.0f, kTitle);
     draw_text_centered("SHOOTER", 186.0f, 9.0f, kTitle);
 
     // The three hulls flying in formation, engines lit.
     const std::array<std::pair<Hull, Vec2>, 3> formation{{
-        {Hull::Aegis, {150.0f, 352.0f}}, {Hull::Lance, {240.0f, 326.0f}}, {Hull::Wisp, {330.0f, 352.0f}}}};
+        {Hull::Aegis, {kUiWidth * 0.5f - 90.0f, 352.0f}},
+        {Hull::Lance, {kUiWidth * 0.5f, 326.0f}},
+        {Hull::Wisp, {kUiWidth * 0.5f + 90.0f, 352.0f}},
+    }};
     for (const auto& [hull, base] : formation) {
         const float bob = std::sin(time_seconds * 1.6f + base.x * 0.05f) * 3.0f;
         const Vec2 at = base + Vec2{0.0f, bob};
@@ -370,7 +379,7 @@ void Renderer::draw_title(const Game& game, float time_seconds, const Prompts& p
 
 void Renderer::draw_pause(const Game& game, const Prompts& prompts) {
     dim(0.55f);
-    draw_panel({60.0f, 196.0f, World::kWidth - 120.0f, 372.0f});
+    draw_panel({kUiLeft + 60.0f, 196.0f, 360.0f, 372.0f});
     draw_text_centered("PAUSED", 228.0f, 6.0f, kTitle);
     draw_menu_list(game, 314.0f, 40.0f);
     draw_prompt_row({{PB::Confirm, "SELECT"}, {PB::Pause, "RESUME"}}, 536.0f, prompts);
@@ -381,14 +390,15 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
     // Fade in over the GAME OVER banner the run already shows.
     const float a = std::clamp(game.screen_time() / Game::kGameOverMenuDelay, 0.0f, 1.0f);
     dim(0.5f * a);
-    draw_text_centered("GAME OVER", World::kHeight * 0.42f, 6.0f, kTitle);  // the run's banner, above the dim
+    const float banner = kUiHeight * 0.42f;  // where the run's own GAME OVER banner is
+    draw_text_centered("GAME OVER", banner, 6.0f, kTitle);  // redrawn above the dim
     const auto alpha = to_byte(a);
-    draw_text_centered(std::format("SCORE {:07}", w.score()), 372.0f, 3.0f, {kText.r, kText.g, kText.b, alpha});
-    draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), 406.0f, 2.0f,
+    draw_text_centered(std::format("SCORE {:07}", w.score()), banner + 70.0f, 3.0f, {kText.r, kText.g, kText.b, alpha});
+    draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), banner + 104.0f, 2.0f,
                        {kDimText.r, kDimText.g, kDimText.b, alpha});
     if (game.screen_time() >= Game::kGameOverMenuDelay) {  // the menu takes input from then on too
-        draw_menu_list(game, 470.0f, 42.0f);
-        draw_prompt_row({{PB::Confirm, "SELECT"}}, 610.0f, prompts);
+        draw_menu_list(game, banner + 168.0f, 42.0f);
+        draw_prompt_row({{PB::Confirm, "SELECT"}}, banner + 308.0f, prompts);
     }
 }
 
@@ -396,7 +406,7 @@ void Renderer::draw_options(const Game& game, const Prompts& prompts) {
     if (game.over_run()) {
         dim(0.55f);
     }
-    draw_panel({60.0f, 196.0f, World::kWidth - 120.0f, 312.0f});
+    draw_panel({kUiLeft + 60.0f, 196.0f, 360.0f, 312.0f});
     draw_text_centered("OPTIONS", 228.0f, 6.0f, kTitle);
     draw_menu_list(game, 314.0f, 46.0f);
     draw_prompt_row({{PB::Confirm, "CHANGE"}, {PB::Back, "BACK"}}, 476.0f, prompts);
@@ -406,7 +416,7 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
     if (game.over_run()) {
         dim(0.55f);
     }
-    draw_panel({24.0f, 110.0f, World::kWidth - 48.0f, 488.0f});
+    draw_panel({kUiLeft + 24.0f, 110.0f, 432.0f, 488.0f});
     draw_text_centered("CONTROLS", 138.0f, 6.0f, kTitle);
 
     // Both columns always show, so either device can be read up; the one in use is brighter.
@@ -415,9 +425,9 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
     keys.device = Prompts::Device::Keyboard;
     Prompts pads = prompts;
     pads.device = Prompts::Device::Gamepad;
-    constexpr float kActionX = 44.0f;
-    constexpr float kKeyX = 190.0f;
-    constexpr float kPadX = 318.0f;
+    constexpr float kActionX = kUiLeft + 44.0f;
+    constexpr float kKeyX = kUiLeft + 190.0f;
+    constexpr float kPadX = kUiLeft + 318.0f;
     draw_text("KEYBOARD", {kKeyX, 206.0f}, 2.0f, pad ? kDimText : kHighlight);
     draw_text("GAMEPAD", {kPadX, 206.0f}, 2.0f, pad ? kHighlight : kDimText);
 
@@ -457,6 +467,10 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
     } else {
         draw_menu_backdrop(game, time_seconds, game.screen() != S::Select);  // no planet behind the hull cards
     }
+    if (game.screen() == S::Playing) {
+        return;  // the world already drew its HUD
+    }
+    const UiScale ui(sdl_);
     switch (game.screen()) {
         case S::Title: draw_title(game, time_seconds, prompts); break;
         case S::Select: draw_select(game, time_seconds, prompts); break;

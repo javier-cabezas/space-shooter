@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <expected>
 #include <filesystem>
@@ -18,10 +19,21 @@
 
 namespace shooter {
 
-/// Draws a World with the baked art. Coordinates are game units (480x720);
-/// SDL's logical presentation letterboxes them into the window.
+/// Draws a World with the baked art. The world is drawn in game units (the field, see
+/// field.hpp); SDL's logical presentation letterboxes it into the window. The HUD and menus are
+/// drawn on a UI card instead (see kUiScale).
 class Renderer {
 public:
+    /// The HUD and menus were designed on a 480x720 screen. They are laid out on a card at least
+    /// that size and scaled up to fill the field, so a bigger field gives the world more room
+    /// while the text and menus keep the size and layout they were designed at.
+    static constexpr float kUiScale = std::min(World::kWidth / 480.0f, World::kHeight / 720.0f);
+    static constexpr float kUiWidth = World::kWidth / kUiScale;
+    static constexpr float kUiHeight = World::kHeight / kUiScale;
+    static_assert(World::kWidth >= 480.0f && World::kHeight >= 720.0f, "the field must hold the 480x720 UI design");
+    // Left edge of the 480-wide design area (rounding can leave the card a hair under 480).
+    static constexpr float kUiLeft = std::max((kUiWidth - 480.0f) * 0.5f, 0.0f);
+
     static std::expected<Renderer, std::string> create(SDL_Renderer* sdl, const std::filesystem::path& asset_dir);
 
     void draw(const Game& game, float time_seconds, const Prompts& prompts);

@@ -211,7 +211,7 @@ void World::spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
         }
         case EnemyKind::Fighter:
             e.vel = {0.0f, 140.0f};
-            e.target_y = rng_.range(110.0f, 260.0f);
+            e.target_y = rng_.range(130.0f, 280.0f);  // below the HUD
             e.fire_timer = rng_.range(0.8f, 1.6f) * e.fire_scale;
             break;
         case EnemyKind::Tank:
@@ -290,7 +290,7 @@ void World::update_enemies(float dt) {
                 break;
         }
         if ((e.kind == EnemyKind::Fighter || e.kind == EnemyKind::Tank) && e.pos.y > 0.0f && e.pos.y < kHeight &&
-            e.age < 30.0f) {
+            e.age < kClearTimeout) {
             if ((e.fire_timer -= dt) <= 0.0f) {
                 enemy_fire(e);
                 e.fire_timer = (e.kind == EnemyKind::Fighter ? 1.6f : 2.4f) * e.fire_scale;
@@ -993,15 +993,18 @@ void World::update_boss(float dt) {
 
 void World::move_boss(Boss& b, float dt) {
     // Each phase has its own path; the boss eases towards it so phase changes don't jump.
+    // The side-to-side sweeps were tuned on a 480-wide field and widen with the field.
+    constexpr float kSweep = kWidth / 480.0f;
+    static_assert(kWidth * 0.5f + 125.0f * kSweep + Boss::kHalfWidth <= kWidth, "the boss would sweep off screen");
     Vec2 target;
     float speed = 120.0f;
     switch (b.phase) {
         case 0:
-            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.55f) * 110.0f,
+            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.55f) * 110.0f * kSweep,
                       Boss::kStationY + std::sin(b.fight_time * 1.1f) * 8.0f};
             break;
         case 1:
-            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.8f) * 125.0f,
+            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.8f) * 125.0f * kSweep,
                       Boss::kStationY + std::sin(b.fight_time * 1.4f) * 12.0f};
             speed = 160.0f;
             break;
