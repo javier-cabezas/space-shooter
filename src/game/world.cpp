@@ -36,6 +36,7 @@ void World::start_run() {
     enemies_.clear();
     explosions_.clear();
     sparks_.clear();
+    pickup_flashes_.clear();
     power_ups_.clear();
     loadout_ = {};
     specials_ = {};
@@ -617,7 +618,8 @@ void World::add_power_up(PowerUpKind kind, Vec2 pos) {
 
 void World::maybe_drop(Vec2 pos, float chance) {
     if (game_over_timer_ <= 0.0f && rng_.unit() < chance) {
-        add_power_up(roll_power_up(rng_), {std::clamp(pos.x, 20.0f, kWidth - 20.0f), pos.y});
+        const float x = std::clamp(pos.x, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin);
+        add_power_up(roll_power_up(rng_), {x, pos.y});
     }
 }
 
@@ -655,11 +657,12 @@ void World::update_power_ups(float dt) {
     for (auto& p : power_ups_) {
         p.age += dt;
         p.pos.y += PowerUp::kFallSpeed * dt;
-        p.pos.x = p.anchor_x + std::sin(p.age * 2.0f) * 10.0f;
+        p.pos.x = p.anchor_x + std::sin(p.age * 2.0f) * PowerUp::kSway;
         if (can_collect && !p.taken &&
             circles_overlap(p.pos, PowerUp::kRadius, player_.position(), player_.spec().hitbox_radius + 6.0f)) {
             p.taken = true;
             score_ += 50;
+            pickup_flashes_.push_back({p.pos, p.kind, 0.0f});
             apply_power_up(p.kind);
         }
     }
@@ -681,6 +684,9 @@ void World::update_effects(float dt) {
     for (auto& x : explosions_) {
         x.age += dt;
     }
+    for (auto& f : pickup_flashes_) {
+        f.age += dt;
+    }
     for (auto& s : sparks_) {
         s.age += dt;
         s.pos += s.vel * dt;
@@ -688,6 +694,7 @@ void World::update_effects(float dt) {
     }
     std::erase_if(explosions_, [](const Explosion& x) { return x.age >= x.lifetime; });
     std::erase_if(sparks_, [](const Spark& s) { return s.age >= s.lifetime; });
+    std::erase_if(pickup_flashes_, [](const PickupFlash& f) { return f.age >= PickupFlash::kLifetime; });
 }
 
 
@@ -1075,7 +1082,9 @@ void World::defeat_boss() {
     clear_enemy_shots();
     // A reward: a weapon level, repairs and one more from the table.
     if (game_over_timer_ <= 0.0f) {
-        auto at = [&](float dx, float dy) { return Vec2{std::clamp(b.pos.x + dx, 20.0f, kWidth - 20.0f), b.pos.y + dy}; };
+        auto at = [&](float dx, float dy) {
+            return Vec2{std::clamp(b.pos.x + dx, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin), b.pos.y + dy};
+        };
         add_power_up(PowerUpKind::Weapon, at(-50.0f, 0.0f));
         add_power_up(PowerUpKind::Heal, at(50.0f, 0.0f));
         add_power_up(roll_power_up(rng_), at(0.0f, 20.0f));

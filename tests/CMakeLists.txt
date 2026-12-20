@@ -8,6 +8,8 @@ add_executable(shooter_tests
     test_powerups.cpp
     test_waves.cpp
 )
+configure_file(test_paths.hpp.in "${CMAKE_CURRENT_BINARY_DIR}/generated/test_paths.hpp" @ONLY)
+target_include_directories(shooter_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(shooter_tests PRIVATE shooter_core Catch2::Catch2WithMain)
 shooter_set_warnings(shooter_tests)
 

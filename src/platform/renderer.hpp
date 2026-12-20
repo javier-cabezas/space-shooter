@@ -34,6 +34,10 @@ private:
     void draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet = true);
     void draw_sprite(std::string_view name, Vec2 centre, float scale = 1.0f, float angle_deg = 0.0f,
                      float alpha = 1.0f, SDL_BlendMode blend = SDL_BLENDMODE_BLEND);
+    void draw_region(const AtlasRegion& region, Vec2 centre, float scale, float angle_deg, float alpha,
+                     SDL_BlendMode blend);
+    void draw_power_ups(const World& world);
+    void draw_pickup_flashes(const World& world);
     void draw_layer(SDL_Texture* tex, float scroll, float alpha = 1.0f, bool mirror = false);
     /// Additive, colour-modulated sprite (shots, explosions, sparks).
     void draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha = 1.0f);
@@ -50,6 +54,14 @@ private:
 
     SDL_Renderer* sdl_ = nullptr;
     AtlasManifest manifest_;
+    /// Index into manifest_.regions of each power-up animation frame, or -1 if the atlas lacks it.
+    std::array<std::array<int, kPowerUpFrames>, kPowerUps.size()> pu_frames_ = [] {
+        std::array<std::array<int, kPowerUpFrames>, kPowerUps.size()> none{};
+        for (auto& kind : none) {
+            kind.fill(-1);
+        }
+        return none;
+    }();
     TexturePtr atlas_;
     TexturePtr font_;
     TexturePtr backdrop_;

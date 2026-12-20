@@ -8,6 +8,7 @@ bake.py then rasterises these with resvg and packs the atlas.
     python3 tools/art/export_game_art.py
 """
 
+import glob
 import importlib.util
 import os
 import random
@@ -16,6 +17,9 @@ _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("gen_round2", os.path.join(_here, "gen_round2.py"))
 r2 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(r2)
+_spec = importlib.util.spec_from_file_location("gen_powerup_options", os.path.join(_here, "gen_powerup_options.py"))
+pu = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(pu)
 
 ROOT = os.path.normpath(os.path.join(_here, "..", ".."))
 SPRITES_DIR = os.path.join(ROOT, "assets", "src", "sprites")
@@ -55,11 +59,20 @@ def main():
     os.makedirs(BG_DIR, exist_ok=True)
 
     def write(d, name, text):
-        with open(os.path.join(d, name + ".svg"), "w") as f:
+        with open(os.path.join(d, name + ".svg"), "w", encoding="utf-8") as f:
             f.write(text)
 
     for name in r2.SPRITES:
-        write(SPRITES_DIR, name, sprite_svg(name))
+        if not name.startswith("pu_"):  # power-ups come from the gyro style below
+            write(SPRITES_DIR, name, sprite_svg(name))
+    # Power-ups (style C, gyro core): FRAMES animation frames per kind, plus a static HUD icon.
+    # Clear the old ones first so a change to FRAMES leaves no stale frames for bake.py's glob.
+    for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "pu_*.svg")):
+        os.remove(old)
+    for kind, col in pu.KINDS:
+        write(SPRITES_DIR, "pu_" + kind, pu.frame_gyro(kind, col, 0, icon=True))
+        for f in range(pu.FRAMES):
+            write(SPRITES_DIR, "pu_%s_%02d" % (kind, f), pu.frame_gyro(kind, col, f))
     # projectiles and effects
     write(SPRITES_DIR, "fx_laser", small_svg(10, 28, lambda s: r2.fx_laser(s, 5, 14)))
     write(SPRITES_DIR, "fx_orb", small_svg(22, 22, lambda s: r2.fx_orb(s, 11, 11)))

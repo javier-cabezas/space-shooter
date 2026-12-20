@@ -27,6 +27,19 @@ space backdrop. Concept sheets are in [docs/design/round2](../design/round2).
 - Art is baked at 2x (`SCALE = 2` in `tools/art/bake.py`), so a 54-unit-wide hull is 108 px
   wide in the atlas.
 - Player hulls are about 50 units across, small enemies 30 to 40, and the boss 210.
+- Power-ups are about 44 units across with their rings (56-unit frames drawn at 0.8).
+
+## Power-ups
+
+Each power-up is a deep plasma core in its own colour with a white symbol on a soft dark
+shadow, held in two metal gimbal rings that tumble on different axes, with two motes in orbit.
+The rings turn once every 1.1 s over 16 frames (`pu_<kind>_00` to `pu_<kind>_15` in the
+atlas). The HUD uses `pu_<kind>`, a still icon of the core and symbol without the rings. The
+drawing code is `frame_gyro` in `tools/art/gen_powerup_options.py`, which also renders the
+two styles that were not chosen as sprite sheets for comparison.
+
+In the game a pickup pops in when it drops, bobs and sways as it falls, glows in its colour,
+and leaves a coloured burst when collected.
 
 ## Pipeline
 

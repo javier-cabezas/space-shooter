@@ -75,6 +75,13 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
     }
     SDL_SetTextureBlendMode(r.supernova_.get(), SDL_BLENDMODE_ADD);
     SDL_SetRenderDrawBlendMode(sdl, SDL_BLENDMODE_BLEND);  // HUD rects use alpha
+    for (std::size_t k = 0; k < kPowerUps.size(); ++k) {
+        for (int f = 0; f < kPowerUpFrames; ++f) {
+            const AtlasRegion* region = r.manifest_.find(std::format("{}_{:02}", kPowerUps[k].sprite, f));
+            r.pu_frames_[k][static_cast<std::size_t>(f)] =
+                region == nullptr ? -1 : static_cast<int>(region - r.manifest_.regions.data());
+        }
+    }
     r.build_font();
     return r;
 }
@@ -146,13 +153,16 @@ void Renderer::draw_background(const BackgroundSim& bg, float time_seconds, bool
 
 void Renderer::draw_sprite(std::string_view name, Vec2 centre, float scale, float angle_deg, float alpha,
                            SDL_BlendMode blend) {
-    const AtlasRegion* region = manifest_.find(name);
-    if (region == nullptr) {
-        return;
+    if (const AtlasRegion* region = manifest_.find(name); region != nullptr) {
+        draw_region(*region, centre, scale, angle_deg, alpha, blend);
     }
+}
+
+void Renderer::draw_region(const AtlasRegion& region, Vec2 centre, float scale, float angle_deg, float alpha,
+                           SDL_BlendMode blend) {
     const auto atlas_scale = static_cast<float>(manifest_.scale);
-    const SDL_FRect src{static_cast<float>(region->x), static_cast<float>(region->y), static_cast<float>(region->w),
-                        static_cast<float>(region->h)};
+    const SDL_FRect src{static_cast<float>(region.x), static_cast<float>(region.y), static_cast<float>(region.w),
+                        static_cast<float>(region.h)};
     const float w = src.w / atlas_scale * scale;
     const float h = src.h / atlas_scale * scale;
     const SDL_FRect dst{centre.x - w * 0.5f, centre.y - h * 0.5f, w, h};
@@ -362,7 +372,7 @@ void Renderer::draw_hud(const World& world) {
         if (left <= 0.0f) {
             return;
         }
-        draw_sprite(icon, {x + 10.0f, 652.0f}, 0.45f);
+        draw_sprite(icon, {x + 10.0f, 652.0f}, 0.6f);
         SDL_SetRenderDrawColor(sdl_, 220, 220, 230, 200);
         const SDL_FRect bar{x, 666.0f, 20.0f * left / total, 3.0f};
         SDL_RenderFillRect(sdl_, &bar);
@@ -373,7 +383,7 @@ void Renderer::draw_hud(const World& world) {
 
     // Smart bombs, bottom right.
     for (int i = 0; i < lo.bombs; ++i) {
-        draw_sprite("pu_bomb", {World::kWidth - 20.0f - static_cast<float>(i) * 22.0f, 694.0f}, 0.45f);
+        draw_sprite("pu_bomb", {World::kWidth - 20.0f - static_cast<float>(i) * 22.0f, 694.0f}, 0.6f);
     }
     draw_boss_bar(world);
     if (!world.game_over()) {
@@ -441,11 +451,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     draw_background(world.background(), time_seconds);
     const World::Specials& sp = world.specials();
 
-    for (const auto& pu : world.power_ups()) {
-        const float pulse = 0.75f + 0.25f * std::sin(pu.age * 6.0f);
-        draw_tinted("fx_glow", pu.pos, 2.2f * pulse, {0.9f, 0.9f, 1.0f}, 0.35f);
-        draw_sprite(power_up_spec(pu.kind).sprite, pu.pos, 0.7f);
-    }
+    draw_power_ups(world);
 
     for (const auto& e : world.enemies()) {
         draw_sprite(e.spec().sprite, e.pos);
@@ -554,6 +560,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         const float fade = 1.0f - s.age / s.lifetime;
         draw_tinted("fx_glow", s.pos, 0.2f, {1.0f, 0.7f, 0.3f}, fade);
     }
+    draw_pickup_flashes(world);  // over the ship, which sits where the pickup was collected
 
     // Rail Lance: a full-height beam above the ship, narrowing as it fades.
     if (sp.beam_timer > 0.0f) {
@@ -572,6 +579,51 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     }
 
     draw_hud(world);
+}
+
+namespace {
+
+Renderer::Tint3 power_up_tint(PowerUpKind kind) {
+    const auto& c = power_up_spec(kind).color;
+    return {static_cast<float>(c[0]) / 255.0f, static_cast<float>(c[1]) / 255.0f, static_cast<float>(c[2]) / 255.0f};
+}
+
+}  // namespace
+
+void Renderer::draw_power_ups(const World& world) {
+    constexpr float kScale = 0.8f;       // the 56-unit frame: about 44 units across with the rings
+    constexpr float kPopSeconds = 0.3f;  // grow in when dropped
+    constexpr float kTau = 2.0f * std::numbers::pi_v<float>;
+    for (const auto& pu : world.power_ups()) {
+        // Each pickup gets its own phase (in turns) so a group does not spin and bob in step.
+        const float phase = wrap(pu.anchor_x * 0.0731f, 1.0f);
+        const float t = std::clamp(pu.age / kPopSeconds, 0.0f, 1.0f);
+        const float u = t - 1.0f;
+        const float pop = 1.0f + 2.7f * u * u * u + 1.7f * u * u;  // ease out with a small overshoot
+        const Vec2 at = pu.pos + Vec2{0.0f, std::sin(pu.age * 3.2f + phase * kTau) * 3.0f};
+        const float pulse = 0.8f + 0.2f * std::sin(pu.age * 6.0f + phase * kTau);
+        draw_tinted("fx_glow", at, 2.6f * pulse * pop, power_up_tint(pu.kind), 0.3f);
+        const auto k = static_cast<std::size_t>(pu.kind);
+        const float turn = wrap(pu.age / kPowerUpSpinSeconds + phase, 1.0f);
+        const int frame =
+            std::clamp(static_cast<int>(turn * static_cast<float>(kPowerUpFrames)), 0, kPowerUpFrames - 1);
+        if (const int idx = pu_frames_[k][static_cast<std::size_t>(frame)]; idx >= 0) {
+            draw_region(manifest_.regions[static_cast<std::size_t>(idx)], at, kScale * pop, 0.0f, 1.0f,
+                        SDL_BLENDMODE_BLEND);
+        } else {
+            draw_sprite(power_up_spec(pu.kind).sprite, at, kScale * pop);
+        }
+    }
+}
+
+void Renderer::draw_pickup_flashes(const World& world) {
+    // Collected: a coloured glow that spreads out and the symbol swelling as it fades.
+    for (const auto& f : world.pickup_flashes()) {
+        const float p = std::clamp(f.progress(), 0.0f, 1.0f);
+        const float fade = 1.0f - p;
+        draw_tinted("fx_glow", f.pos, 1.5f + 4.5f * std::sqrt(p), power_up_tint(f.kind), 0.7f * fade);
+        draw_sprite(power_up_spec(f.kind).sprite, f.pos, 1.0f + 0.8f * p, 0.0f, fade * fade, SDL_BLENDMODE_ADD);
+    }
 }
 
 void Renderer::draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha) {
