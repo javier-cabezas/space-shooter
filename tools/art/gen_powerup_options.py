@@ -169,7 +169,6 @@ def frame_medallion(kind, col, f):
     gr = d.grain(f + 3)
     inner = []
     inner.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (C, C, r, ring))
-    inner.append('<circle cx="%g" cy="%g" r="%g" fill="none"/>' % (C, C, r))
     inner.append('<circle cx="%g" cy="%g" r="%g" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="0.7"/>' % (C, C, r - 0.4))
     inner.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (C, C, r - 4.2, core))
     inner.append('<circle cx="%g" cy="%g" r="%g" fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="0.6"/>' % (C, C, r - 4.2))
@@ -390,7 +389,7 @@ def main():
                 for f in range(FRAMES):
                     src = os.path.join(tmp, "f.svg")
                     dst = os.path.join(tmp, "f.png")
-                    with open(src, "w") as fh:
+                    with open(src, "w", encoding="utf-8") as fh:
                         fh.write(fn(kind, col, f))
                     subprocess.run([args.resvg, "--zoom", str(SCALE), src, dst], check=True)
                     with Image.open(dst) as im:

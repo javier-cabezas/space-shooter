@@ -166,6 +166,20 @@ TEST_CASE("collecting a power-up leaves a burst that fades over its lifetime") {
     CHECK(w.pickup_flashes().empty());
 }
 
+TEST_CASE("a dead ship collects nothing and leaves no burst") {
+    World w = quiet_world();
+    while (w.player().alive()) {
+        w.add_bullet(enemy_orb(w.player().position()));
+        run(w, 10);
+    }
+    REQUIRE(w.lives() > 0);
+    w.add_power_up(PowerUpKind::Weapon, w.player().position());
+    w.tick({});
+    CHECK(w.power_ups().size() == 1);
+    CHECK(w.pickup_flashes().empty());
+    CHECK(w.loadout().weapon_level == 1);
+}
+
 TEST_CASE("the larger pickups are collected from further away than before") {
     constexpr float kOldRadius = 16.0f;
     World w = quiet_world();

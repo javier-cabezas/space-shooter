@@ -67,7 +67,7 @@ def main():
             write(SPRITES_DIR, name, sprite_svg(name))
     # Power-ups (style C, gyro core): FRAMES animation frames per kind, plus a static HUD icon.
     # Clear the old ones first so a change to FRAMES leaves no stale frames for bake.py's glob.
-    for old in glob.glob(os.path.join(SPRITES_DIR, "pu_*.svg")):
+    for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "pu_*.svg")):
         os.remove(old)
     for kind, col in pu.KINDS:
         write(SPRITES_DIR, "pu_" + kind, pu.frame_gyro(kind, col, 0, icon=True))
