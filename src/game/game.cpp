@@ -16,7 +16,7 @@ Game::Game(const Options& options) : options_(options), menu_background_(options
 
 void Game::start_run(Hull hull, const PlayerInput& held) {
     // Each run gets its own seed so consecutive runs differ, but the sequence is reproducible.
-    world_.emplace(hull, options_.seed + runs_ * 7919U);
+    world_.emplace(hull, options_.seed + runs_ * 7919U, options_.start_wave);
     world_->set_auto_restart(options_.auto_restart);
     world_->set_previous_input(held);  // a bomb held while confirming must not fire on tick 1
     ++runs_;

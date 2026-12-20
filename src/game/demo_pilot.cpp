@@ -26,6 +26,7 @@ PlayerInput demo_input(const World& world) {
     for (const auto& e : world.enemies()) {
         threat = threat || (e.pos - pos).length() < 80.0f;
     }
+    threat = threat || (world.boss() && world.boss()->state != Boss::State::Dying && world.boss()->overlaps(pos, 60.0f));
     in.bomb = p.hp() == 1 && world.loadout().bombs > 0 && !p.invulnerable() && threat;
 
     // Grab power-ups that are close and reachable.
@@ -65,7 +66,11 @@ PlayerInput demo_input(const World& world) {
             target = &e;
         }
     }
-    const float want_x = target != nullptr ? target->pos.x : World::kWidth * 0.5f;
+    float want_x = target != nullptr ? target->pos.x : World::kWidth * 0.5f;
+    if (const auto& boss = world.boss(); boss && boss->targetable() && target == nullptr) {
+        // Stay under the boss, but off its centre line where the aimed fans are thickest.
+        want_x = boss->pos.x + (pos.x < boss->pos.x ? -30.0f : 30.0f);
+    }
     const float want_y = World::kHeight - 140.0f;
     in.move.x = std::clamp((want_x - pos.x) / 40.0f, -1.0f, 1.0f);
     in.move.y = std::clamp((want_y - pos.y) / 60.0f, -1.0f, 1.0f);

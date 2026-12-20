@@ -290,7 +290,7 @@ void Renderer::draw_text(std::string_view text, Vec2 top_left, float pixel, SDL_
         const float shift = pass == 0 ? pixel * 0.6f : 0.0f;
         if (pass == 0) {
             SDL_SetTextureColorMod(font_.get(), 0, 0, 0);
-            SDL_SetTextureAlphaMod(font_.get(), 160);
+            SDL_SetTextureAlphaMod(font_.get(), static_cast<Uint8>(160 * static_cast<int>(color.a) / 255));  // fades with the text
         } else {
             SDL_SetTextureColorMod(font_.get(), color.r, color.g, color.b);
             SDL_SetTextureAlphaMod(font_.get(), color.a);
@@ -336,6 +336,8 @@ void Renderer::draw_hud(const World& world) {
         }
         SDL_RenderFillRect(sdl_, &r);
     }
+    // Wave number under the score.
+    draw_text(std::format("WAVE {}", world.wave().number), {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
     // Lives: small hull icons.
     for (int i = 0; i < world.lives(); ++i) {
         draw_sprite(p.spec().sprite, {World::kWidth - 22.0f - static_cast<float>(i) * 24.0f, 46.0f}, 0.32f);
@@ -373,11 +375,63 @@ void Renderer::draw_hud(const World& world) {
     for (int i = 0; i < lo.bombs; ++i) {
         draw_sprite("pu_bomb", {World::kWidth - 20.0f - static_cast<float>(i) * 22.0f, 694.0f}, 0.45f);
     }
+    draw_boss_bar(world);
+    if (!world.game_over()) {
+        draw_banners(world);
+    }
     if (world.game_over()) {
         const float pixel = 6.0f;
         const std::string_view text = "GAME OVER";
         const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel;  // no gap after the last cell
         draw_text(text, {(World::kWidth - w) * 0.5f, World::kHeight * 0.42f}, pixel, {255, 214, 160, 255});
+    }
+}
+
+void Renderer::draw_boss_bar(const World& world) {
+    const auto& boss = world.boss();
+    if (!boss) {
+        return;
+    }
+    // Fills in as the boss arrives, then shows what's left, with notches at the phase changes.
+    const float arrive = boss->state == Boss::State::Entering
+                             ? std::clamp((boss->pos.y - Boss::kEntryY) / (Boss::kStationY - Boss::kEntryY), 0.0f, 1.0f)
+                             : 1.0f;
+    const SDL_FRect bg{90.0f, 76.0f, 300.0f, 8.0f};
+    SDL_SetRenderDrawColor(sdl_, 30, 20, 30, 210);
+    SDL_RenderFillRect(sdl_, &bg);
+    const SDL_Color bar = boss->vulnerable() ? SDL_Color{230, 70, 80, 240} : SDL_Color{150, 110, 120, 240};
+    SDL_SetRenderDrawColor(sdl_, bar.r, bar.g, bar.b, bar.a);
+    const SDL_FRect fill{90.0f, 76.0f, 300.0f * boss->hp_fraction() * arrive, 8.0f};
+    SDL_RenderFillRect(sdl_, &fill);
+    SDL_SetRenderDrawColor(sdl_, 10, 8, 12, 255);
+    for (const float f : {1.0f / 3.0f, 2.0f / 3.0f}) {
+        const SDL_FRect notch{90.0f + 300.0f * f - 1.0f, 76.0f, 2.0f, 8.0f};
+        SDL_RenderFillRect(sdl_, &notch);
+    }
+    draw_text("DREADNOUGHT", {90.0f, 64.0f}, 1.5f, {230, 160, 150, 230});
+}
+
+void Renderer::draw_banners(const World& world) {
+    const World::WaveState& w = world.wave();
+    if (w.phase == World::WavePhase::Intro) {
+        // Fade in quickly, hold, fade out.
+        const float shown = World::kWaveIntroSeconds - w.timer;
+        const float a = std::clamp(std::min(shown / 0.3f, w.timer / 0.4f), 0.0f, 1.0f);
+        draw_text_centered(std::format("WAVE {}", w.number), World::kHeight * 0.36f, 6.0f,
+                           {240, 228, 205, to_byte(a)});
+        if (w.boss_defeated) {
+            draw_text_centered("DREADNOUGHT DESTROYED", World::kHeight * 0.36f + 56.0f, 2.5f,
+                               {255, 190, 120, to_byte(a)});
+        }
+    } else if (w.phase == World::WavePhase::BossWarning) {
+        const float blink = std::fmod(w.timer, 0.5f) > 0.2f ? 1.0f : 0.35f;
+        draw_text_centered("WARNING", World::kHeight * 0.36f, 7.0f, {255, 70, 60, to_byte(blink)});
+        draw_text_centered("DREADNOUGHT APPROACHING", World::kHeight * 0.36f + 62.0f, 2.5f, {255, 170, 150, 230});
+        SDL_SetRenderDrawColor(sdl_, 255, 40, 30, to_byte(0.35f * blink));
+        const SDL_FRect top{0.0f, 0.0f, World::kWidth, 6.0f};
+        const SDL_FRect bottom{0.0f, World::kHeight - 6.0f, World::kWidth, 6.0f};
+        SDL_RenderFillRect(sdl_, &top);
+        SDL_RenderFillRect(sdl_, &bottom);
     }
 }
 
@@ -397,6 +451,25 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         draw_sprite(e.spec().sprite, e.pos);
         if (e.hit_flash > 0.0f) {
             draw_sprite(e.spec().sprite, e.pos, 1.0f, 0.0f, 0.6f, SDL_BLENDMODE_ADD);
+        }
+    }
+
+    if (const auto& boss = world.boss()) {
+        const Boss& b = *boss;
+        const bool shaking = b.state == Boss::State::Transition || b.state == Boss::State::Dying;
+        const float amp = b.state == Boss::State::Dying ? 4.0f : 2.5f;
+        const Vec2 at = b.pos + (shaking ? Vec2{std::sin(time_seconds * 71.0f) * amp, std::sin(time_seconds * 53.0f) * amp}
+                                         : Vec2{});
+        const float alpha =
+            b.state == Boss::State::Dying ? std::clamp((Boss::kDyingSeconds - b.state_time) / 0.6f, 0.0f, 1.0f) : 1.0f;
+        draw_sprite("boss", at, 1.0f, 0.0f, alpha);
+        if (b.hit_flash > 0.0f) {
+            draw_sprite("boss", at, 1.0f, 0.0f, 0.35f * alpha, SDL_BLENDMODE_ADD);
+        }
+        if (b.phase == 2 && b.state != Boss::State::Dying) {
+            // Enraged: the eye throbs red.
+            const float throb = 0.6f + 0.4f * std::sin(time_seconds * 9.0f);
+            draw_tinted("fx_glow", at + Boss::kEyeOffset, 3.2f * throb, {1.0f, 0.15f, 0.1f}, 0.8f);
         }
     }
 

@@ -39,6 +39,8 @@ private:
     void draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha = 1.0f);
     void draw_text(std::string_view text, Vec2 top_left, float pixel, SDL_Color color);
     void draw_hud(const World& world);
+    void draw_boss_bar(const World& world);
+    void draw_banners(const World& world);
     void draw_world(const World& world, float time_seconds);
     void draw_select(const Game& game, float time_seconds);
     void draw_text_centered(std::string_view text, float y, float pixel, SDL_Color color);

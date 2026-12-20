@@ -3,7 +3,7 @@
 An original vertical space shoot 'em up written in C++26 for Windows and Linux.
 All artwork, music and sound are made for this project.
 
-**Status: Phase 3, hulls and power-ups.** The art is locked ([style guide](docs/art/STYLE.md)).
+**Status: Phase 4, waves and bosses.** The art is locked ([style guide](docs/art/STYLE.md)).
 Pick a hull on the select screen. Each one has its own primary weapon and special:
 - Lance: Rail Lance, hold then release for a piercing beam
 - Aegis: Bulwark, a dome that reflects shots
@@ -11,7 +11,13 @@ Pick a hull on the select screen. Each one has its own primary weapon and specia
 
 Damage you deal fills the special meter. Fight four enemy types and collect eight
 power-ups: weapon spread, thrust, repair, shield, rapid fire, homing missiles, smart bombs
-and 1UP. Waves and bosses come in Phase 4.
+and 1UP.
+
+Enemies come in waves built from a formation table (`src/game/waves.hpp`): each wave spends a
+growing budget on the formations unlocked by then, and enemies get tougher, shoot faster and
+fire quicker shots as the waves go on. Every fifth wave the Dreadnought arrives and fights in
+three phases, one per third of its hull, with a breather between them. It comes back
+stronger each time round.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in
@@ -78,10 +84,10 @@ ctest --preset windows-msvc-release
 ### Command line
 
 ```
-space-shooter [--hull lance|aegis|wisp (skips ship select)] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
+space-shooter [--hull lance|aegis|wisp (skips ship select)] [--wave N] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
 ```
 
-`--demo` lets an autopilot fly. `--frames` quits after N frames with a fixed frame time, and
+`--wave N` starts each run at wave N (`--wave 5` goes straight to the first boss). `--demo` lets an autopilot fly. `--frames` quits after N frames with a fixed frame time, and
 `--screenshot` saves the last frame. CI combines all three for a headless smoke run.
 
 ### Packaging
