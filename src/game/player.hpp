@@ -39,6 +39,7 @@ struct PlayerInput {
     Vec2 move;
     bool fire = false;
     bool special = false;
+    bool bomb = false;
 };
 
 class Player {
@@ -56,7 +57,9 @@ public:
     /// Top speed in game units per second; grows with thrust power-ups.
     [[nodiscard]] float max_speed() const;
 
-    void add_thrust_level() { if (thrust_level_ < 3) { ++thrust_level_; } }
+    static constexpr int kMaxThrust = 3;
+    void add_thrust_level() { if (thrust_level_ < kMaxThrust) { ++thrust_level_; } }
+    void lose_thrust_level() { if (thrust_level_ > 0) { --thrust_level_; } }
     [[nodiscard]] int thrust_level() const { return thrust_level_; }
 
     // ------------------------------------------------ combat state
@@ -74,6 +77,12 @@ public:
     bool take_hit(int damage);
     /// Back to full health at `pos`, briefly invulnerable.
     void respawn(Vec2 pos);
+    /// Restores up to `amount` hull points.
+    void heal(int amount);
+    /// Grants invulnerability for at least `seconds`.
+    void make_invulnerable(float seconds);
+    /// Moves instantly (Wisp's blink dash), keeping speed but clamped to `bounds`.
+    void teleport(Vec2 pos, const Rect& bounds);
 
     /// Counts down the weapon cooldown; returns true when a volley should fire now.
     bool tick_weapon(bool fire_held, float cooldown, float dt);

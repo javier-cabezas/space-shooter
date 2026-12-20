@@ -13,6 +13,20 @@ PlayerInput demo_input(const World& world) {
         return in;
     }
     const Vec2 pos = p.position();
+    // Specials: press when the meter is full. The Lance holds until its beam has charged,
+    // then lets go (the release fires it).
+    in.special = world.loadout().special_charge >= 1.0f && world.specials().lance_hold < World::kLanceChargeSeconds;
+    // Bomb out of trouble on the last hull point (the edge only fires once per press).
+    in.bomb = p.hp() == 1 && world.loadout().bombs > 0 && !p.invulnerable();
+
+    // Grab power-ups that are close and reachable.
+    for (const auto& pu : world.power_ups()) {
+        if (pu.pos.y > pos.y - 220.0f && pu.pos.y < pos.y + 10.0f) {
+            in.move.x = std::clamp((pu.pos.x - pos.x) / 30.0f, -1.0f, 1.0f);
+            in.move.y = std::clamp((pu.pos.y - pos.y) / 60.0f, -1.0f, 0.4f);
+            return in;
+        }
+    }
 
     // Dodge: push away from enemy shots that are close and coming our way.
     Vec2 dodge;

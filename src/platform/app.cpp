@@ -10,6 +10,7 @@
 #include "core/fixed_step.hpp"
 #include "core/utf8_path.hpp"
 #include "game/demo_pilot.hpp"
+#include "game/game.hpp"
 #include "game/world.hpp"
 #include "platform/input.hpp"
 #include "platform/renderer.hpp"
@@ -119,7 +120,13 @@ int run_app(const AppOptions& options) {
     }
 
     Input input;
-    World world(options.hull, options.seed);
+    // The demo autopilot needs a hull straight away and restarts after game over;
+    // a normal session starts on the ship-select screen unless --hull was given.
+    Game::Options game_options;
+    game_options.seed = options.seed;
+    game_options.start_hull = options.demo ? options.hull.value_or(Hull::Lance) : options.hull;
+    game_options.auto_restart = options.demo;
+    Game game(game_options);
     FixedStep clock(World::kTickSeconds);
     // Smoke runs use a fixed frame time so they are deterministic and fast.
     const bool headless = options.max_frames.has_value();
@@ -150,8 +157,11 @@ int run_app(const AppOptions& options) {
         last = now;
         elapsed += frame_dt;
         const PlayerInput sampled = input.sample();
-        clock.advance(frame_dt, [&](double) { world.tick(options.demo ? demo_input(world) : sampled); });
-        renderer->draw(world, static_cast<float>(elapsed));
+        clock.advance(frame_dt, [&](double) {
+            const bool autopilot = options.demo && game.has_world();
+            game.tick(autopilot ? demo_input(game.world()) : sampled);
+        });
+        renderer->draw(game, static_cast<float>(elapsed));
         if (want_screenshot && frame + 1 == frame_limit) {
             screenshot_saved = save_screenshot(sdl_renderer.get(), options.screenshot);
         }
@@ -161,7 +171,8 @@ int run_app(const AppOptions& options) {
         exit_code = 1;  // failed, or the run was quit before the last frame
     }
     if (headless) {
-        SDL_Log("smoke run finished: %llu ticks", static_cast<unsigned long long>(world.ticks()));
+        const unsigned long long ticks = game.has_world() ? game.world().ticks() : 0ULL;
+        SDL_Log("smoke run finished: %llu ticks", ticks);
     }
     return exit_code;
 }

@@ -46,7 +46,8 @@ PlayerInput Input::sample() const {
                                    (keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A]));
     in.move.y = static_cast<float>((keys[SDL_SCANCODE_DOWN] || keys[SDL_SCANCODE_S]) -
                                    (keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W]));
-    in.fire = keys[SDL_SCANCODE_SPACE] || keys[SDL_SCANCODE_J] || keys[SDL_SCANCODE_Z];
+    in.fire = keys[SDL_SCANCODE_SPACE] || keys[SDL_SCANCODE_J] || keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_RETURN];
+    in.bomb = keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_L] || keys[SDL_SCANCODE_C];
     in.special = keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_K] || keys[SDL_SCANCODE_X];
 
     if (gamepad_ != nullptr) {
@@ -60,6 +61,8 @@ PlayerInput Input::sample() const {
         if (SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_DPAD_DOWN)) { in.move.y = 1.0f; }
         in.fire = in.fire || SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_SOUTH) ||
                   axis(gamepad_, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 0.5f;
+        in.bomb = in.bomb || SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_NORTH) ||
+                  SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
         in.special = in.special || SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_EAST) ||
                      axis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 0.5f;
     }

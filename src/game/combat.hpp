@@ -1,9 +1,12 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <string_view>
+#include <vector>
 
 #include "core/math.hpp"
+#include "core/rng.hpp"
 #include "game/player.hpp"
 
 namespace shooter {
@@ -23,7 +26,7 @@ namespace shooter {
 
 // ---------------------------------------------------------------- bullets
 
-enum class BulletKind { Laser, Flak, Bolt, EnemyOrb, EnemyOrbBig };
+enum class BulletKind { Laser, Flak, Bolt, Missile, EnemyOrb, EnemyOrbBig };
 
 struct Bullet {
     BulletKind kind = BulletKind::Laser;
@@ -32,7 +35,8 @@ struct Bullet {
     float radius = 3.0f;
     float damage = 1.0f;
     float age = 0.0f;
-    bool homing = false;  // Wisp bolts steer toward the nearest enemy
+    bool homing = false;  // Wisp bolts and missiles steer toward the nearest enemy
+    bool grazed = false;  // enemy shot that already charged the Wisp's meter by a near miss
     bool dead = false;
 
     static constexpr float kMaxLifetime = 8.0f;  // seconds; nothing should outlive this on screen
@@ -42,6 +46,7 @@ struct Bullet {
             case BulletKind::Laser:
             case BulletKind::Flak:
             case BulletKind::Bolt:
+            case BulletKind::Missile:
                 return true;
             case BulletKind::EnemyOrb:
             case BulletKind::EnemyOrbBig:
@@ -76,6 +81,17 @@ inline constexpr std::array<PrimaryWeapon, 3> kPrimaryWeapons{{
 [[nodiscard]] constexpr const PrimaryWeapon& primary_weapon(Hull h) {
     return kPrimaryWeapons[static_cast<std::size_t>(h)];
 }
+
+inline constexpr int kMaxWeaponLevel = 5;
+
+/// One barrel of a volley: horizontal offset from the nose and angle from straight up.
+struct Muzzle {
+    float offset_x;
+    float angle_deg;
+};
+
+/// The barrels a hull fires at weapon level 1..5. Each weapon power-up widens the pattern.
+[[nodiscard]] std::vector<Muzzle> primary_volley(Hull hull, int level);
 
 // ---------------------------------------------------------------- enemies
 
@@ -114,6 +130,56 @@ struct Enemy {
     [[nodiscard]] const EnemySpec& spec() const { return enemy_spec(kind); }
     /// On screen enough to be shot at or targeted.
     [[nodiscard]] bool targetable() const { return pos.y > 0.0f; }
+};
+
+// ---------------------------------------------------------------- power-ups
+
+enum class PowerUpKind { Weapon, Heal, Speed, Rapid, Shield, Missile, Bomb, Life };
+
+struct PowerUpSpec {
+    PowerUpKind kind;
+    std::string_view sprite;
+    int weight;  // relative drop frequency
+};
+
+inline constexpr std::array<PowerUpSpec, 8> kPowerUps{{
+    {PowerUpKind::Weapon, "pu_weapon", 26},
+    {PowerUpKind::Heal, "pu_heal", 16},
+    {PowerUpKind::Speed, "pu_speed", 12},
+    {PowerUpKind::Rapid, "pu_rapid", 12},
+    {PowerUpKind::Shield, "pu_shield", 10},
+    {PowerUpKind::Missile, "pu_missile", 10},
+    {PowerUpKind::Bomb, "pu_bomb", 10},
+    {PowerUpKind::Life, "pu_life", 4},
+}};
+
+[[nodiscard]] constexpr const PowerUpSpec& power_up_spec(PowerUpKind k) {
+    return kPowerUps[static_cast<std::size_t>(k)];
+}
+
+/// Chance that a destroyed enemy of this kind drops a power-up.
+[[nodiscard]] constexpr float drop_chance(EnemyKind k) {
+    switch (k) {
+        case EnemyKind::Drone: return 0.05f;
+        case EnemyKind::Dart: return 0.07f;
+        case EnemyKind::Fighter: return 0.2f;
+        case EnemyKind::Tank: return 0.6f;
+    }
+    return 0.0f;
+}
+inline constexpr float kAsteroidDropChance = 0.08f;
+
+/// Weighted random power-up kind.
+[[nodiscard]] PowerUpKind roll_power_up(Rng& rng);
+
+struct PowerUp {
+    PowerUpKind kind = PowerUpKind::Weapon;
+    Vec2 pos;
+    float age = 0.0f;
+    float anchor_x = 0.0f;
+    bool taken = false;
+    static constexpr float kRadius = 16.0f;
+    static constexpr float kFallSpeed = 55.0f;
 };
 
 // ---------------------------------------------------------------- effects

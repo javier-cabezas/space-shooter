@@ -5,6 +5,7 @@ add_executable(shooter_tests
     test_player.cpp
     test_background.cpp
     test_combat.cpp
+    test_powerups.cpp
 )
 target_link_libraries(shooter_tests PRIVATE shooter_core Catch2::Catch2WithMain)
 shooter_set_warnings(shooter_tests)

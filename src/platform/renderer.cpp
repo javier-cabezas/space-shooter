@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <format>
 #include <numbers>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -96,7 +97,7 @@ void Renderer::draw_layer(SDL_Texture* tex, float scroll, float alpha, bool mirr
     }
 }
 
-void Renderer::draw_background(const BackgroundSim& bg, float time_seconds) {
+void Renderer::draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet) {
     // Stars sit behind the planet; asteroids and comets give the foreground motion.
     draw_layer(backdrop_.get(), bg.scroll(0), 1.0f, true);
     draw_layer(stars_far_.get(), bg.scroll(1), 0.85f + 0.15f * std::sin(time_seconds * 0.7f));
@@ -110,7 +111,7 @@ void Renderer::draw_background(const BackgroundSim& bg, float time_seconds) {
         const SDL_FRect dst{n.pos.x - size * 0.5f, n.pos.y - size * 0.5f, size, size};
         SDL_RenderTexture(sdl_, supernova_.get(), nullptr, &dst);
     }
-    {
+    if (show_planet) {
         SDL_Texture* planet = planets_[static_cast<std::size_t>(bg.planet())].get();
         float w = 0.0f;
         float h = 0.0f;
@@ -168,17 +169,51 @@ struct Glyph {
     char c;
     std::array<std::uint8_t, 7> rows;
 };
-constexpr std::array<Glyph, 20> kGlyphs{{
-    {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}}, {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
-    {'2', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}}, {'3', {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}},
-    {'4', {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}}, {'5', {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}},
-    {'6', {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}}, {'7', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
-    {'8', {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}}, {'9', {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}},
-    {'A', {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}}, {'C', {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E}},
-    {'E', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}}, {'G', {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}},
-    {'M', {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}}, {'O', {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
-    {'R', {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11}}, {'S', {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}},
-    {'V', {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04}}, {' ', {0, 0, 0, 0, 0, 0, 0}},
+constexpr std::array<Glyph, 44> kGlyphs{{
+    {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}},
+    {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
+    {'2', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}},
+    {'3', {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}},
+    {'4', {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}},
+    {'5', {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}},
+    {'6', {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}},
+    {'7', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
+    {'8', {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}},
+    {'9', {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}},
+    {'A', {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
+    {'B', {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}},
+    {'C', {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E}},
+    {'D', {0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E}},
+    {'E', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}},
+    {'F', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10}},
+    {'G', {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}},
+    {'H', {0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
+    {'I', {0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E}},
+    {'J', {0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C}},
+    {'K', {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11}},
+    {'L', {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F}},
+    {'M', {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}},
+    {'N', {0x11, 0x11, 0x19, 0x15, 0x13, 0x11, 0x11}},
+    {'O', {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'P', {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10}},
+    {'Q', {0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D}},
+    {'R', {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11}},
+    {'S', {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}},
+    {'T', {0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}},
+    {'U', {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'V', {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04}},
+    {'W', {0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A}},
+    {'X', {0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11}},
+    {'Y', {0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04}},
+    {'Z', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F}},
+    {' ', {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
+    {'-', {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00}},
+    {':', {0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00}},
+    {'.', {0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C}},
+    {'<', {0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02}},
+    {'>', {0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08}},
+    {'/', {0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10}},
+    {'!', {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04}},
 }};
 
 const Glyph* find_glyph(char c) {
@@ -188,6 +223,33 @@ const Glyph* find_glyph(char c) {
         }
     }
     return nullptr;
+}
+
+}  // namespace
+
+namespace {
+
+std::string_view special_blurb(Hull hull) {
+    switch (hull) {
+        case Hull::Lance: return "PIERCING BEAM. HOLD THEN RELEASE";
+        case Hull::Aegis: return "A DOME THAT REFLECTS SHOTS";
+        case Hull::Wisp: return "BLINK DASH. GRAZE SHOTS TO CHARGE";
+    }
+    return "";
+}
+
+std::string upper(std::string_view text) {
+    std::string out(text);
+    for (char& c : out) {
+        if (c >= 'a' && c <= 'z') {
+            c = static_cast<char>(c - 'a' + 'A');
+        }
+    }
+    return out;
+}
+
+SDL_Color to_color(Renderer::Tint3 t, Uint8 alpha = 255) {
+    return {static_cast<Uint8>(t.r * 255.0f), static_cast<Uint8>(t.g * 255.0f), static_cast<Uint8>(t.b * 255.0f), alpha};
 }
 
 }  // namespace
@@ -265,9 +327,53 @@ void Renderer::draw_hud(const World& world) {
         }
         SDL_RenderFillRect(sdl_, &r);
     }
-    // Lives: small hull icons under the pips.
+    // Weapon level as small amber pips under the hull pips.
+    const World::Loadout& lo = world.loadout();
+    for (int i = 0; i < kMaxWeaponLevel; ++i) {
+        const SDL_FRect r{World::kWidth - 14.0f - static_cast<float>(kMaxWeaponLevel - i) * 9.0f, 26.0f, 6.0f, 5.0f};
+        if (i < lo.weapon_level) {
+            SDL_SetRenderDrawColor(sdl_, 255, 190, 90, 230);
+        } else {
+            SDL_SetRenderDrawColor(sdl_, 60, 60, 70, 160);
+        }
+        SDL_RenderFillRect(sdl_, &r);
+    }
+    // Lives: small hull icons.
     for (int i = 0; i < world.lives(); ++i) {
-        draw_sprite(p.spec().sprite, {World::kWidth - 22.0f - static_cast<float>(i) * 24.0f, 40.0f}, 0.32f);
+        draw_sprite(p.spec().sprite, {World::kWidth - 22.0f - static_cast<float>(i) * 24.0f, 46.0f}, 0.32f);
+    }
+
+    // Special meter, bottom left, with the special's name above it.
+    const Tint3 accent = hull_accent(p.hull());
+    const float charge = lo.special_charge;
+    draw_text(upper(p.spec().special), {12.0f, 676.0f}, 1.5f, to_color(accent, 220));
+    const SDL_FRect meter_bg{12.0f, 690.0f, 140.0f, 9.0f};
+    SDL_SetRenderDrawColor(sdl_, 30, 30, 40, 200);
+    SDL_RenderFillRect(sdl_, &meter_bg);
+    const float pulse = charge >= 1.0f ? 0.75f + 0.25f * std::sin(static_cast<float>(world.ticks()) * 0.2f) : 0.8f;
+    const SDL_Color mc = to_color({accent.r * pulse, accent.g * pulse, accent.b * pulse}, 240);
+    SDL_SetRenderDrawColor(sdl_, mc.r, mc.g, mc.b, mc.a);
+    const SDL_FRect meter{12.0f, 690.0f, 140.0f * charge, 9.0f};
+    SDL_RenderFillRect(sdl_, &meter);
+
+    // Timed power-ups: icon plus a shrinking bar, above the meter.
+    float x = 12.0f;
+    auto timed = [&](std::string_view icon, float left, float total) {
+        if (left <= 0.0f) {
+            return;
+        }
+        draw_sprite(icon, {x + 10.0f, 652.0f}, 0.45f);
+        SDL_SetRenderDrawColor(sdl_, 220, 220, 230, 200);
+        const SDL_FRect bar{x, 666.0f, 20.0f * left / total, 3.0f};
+        SDL_RenderFillRect(sdl_, &bar);
+        x += 28.0f;
+    };
+    timed("pu_rapid", lo.rapid_timer, World::kRapidSeconds);
+    timed("pu_missile", lo.missile_timer, World::kMissileSeconds);
+
+    // Smart bombs, bottom right.
+    for (int i = 0; i < lo.bombs; ++i) {
+        draw_sprite("pu_bomb", {World::kWidth - 20.0f - static_cast<float>(i) * 22.0f, 694.0f}, 0.45f);
     }
     if (world.game_over()) {
         const float pixel = 6.0f;
@@ -277,10 +383,17 @@ void Renderer::draw_hud(const World& world) {
     }
 }
 
-void Renderer::draw(const World& world, float time_seconds) {
+void Renderer::draw_world(const World& world, float time_seconds) {
     SDL_SetRenderDrawColor(sdl_, 2, 3, 8, 255);
     SDL_RenderClear(sdl_);
     draw_background(world.background(), time_seconds);
+    const World::Specials& sp = world.specials();
+
+    for (const auto& pu : world.power_ups()) {
+        const float pulse = 0.75f + 0.25f * std::sin(pu.age * 6.0f);
+        draw_tinted("fx_glow", pu.pos, 2.2f * pulse, {0.9f, 0.9f, 1.0f}, 0.35f);
+        draw_sprite(power_up_spec(pu.kind).sprite, pu.pos, 0.7f);
+    }
 
     for (const auto& e : world.enemies()) {
         draw_sprite(e.spec().sprite, e.pos);
@@ -302,6 +415,31 @@ void Renderer::draw(const World& world, float time_seconds) {
                     SDL_BLENDMODE_ADD);
         draw_sprite(p.spec().sprite, p.position(), 1.0f, p.bank() * 8.0f);
     }
+    if (p.alive() && !world.game_over()) {
+        const Tint3 accent = hull_accent(p.hull());
+        if (world.loadout().shield_hits > 0) {
+            const float strength = 0.15f + 0.08f * static_cast<float>(world.loadout().shield_hits);
+            draw_tinted("fx_glow", p.position(), 3.4f, {0.45f, 0.85f, 1.0f}, strength);
+        }
+        if (sp.dome_timer > 0.0f) {
+            const float fade = std::min(sp.dome_timer / 0.4f, 1.0f);  // fade out over the last 0.4 s
+            const float pulse = 0.85f + 0.15f * std::sin(time_seconds * 14.0f);
+            draw_tinted("fx_glow", p.position() + Vec2{0.0f, -10.0f}, World::kDomeRadius * 2.0f / 24.0f * pulse,
+                        {1.0f, 0.72f, 0.3f}, 0.45f * fade);
+        }
+        if (sp.lance_hold > 0.0f) {
+            const float k = std::min(sp.lance_hold / World::kLanceChargeSeconds, 1.0f);
+            const float pulse = k >= 1.0f ? 0.8f + 0.2f * std::sin(time_seconds * 30.0f) : 1.0f;
+            draw_tinted("fx_glow", p.position() + Vec2{0.0f, -30.0f}, (0.4f + 1.6f * k) * pulse, accent,
+                        0.5f + 0.5f * k);
+        }
+    }
+    for (const auto& a : sp.afterimages) {
+        const float fade = 1.0f - a.age / World::Afterimage::kLifetime;
+        SDL_SetTextureColorModFloat(atlas_.get(), 0.75f, 0.55f, 1.0f);
+        draw_sprite(p.spec().sprite, a.pos, 1.0f, 0.0f, 0.6f * fade, SDL_BLENDMODE_ADD);
+        SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
+    }
 
     for (const auto& b : world.bullets()) {
         switch (b.kind) {
@@ -316,6 +454,14 @@ void Renderer::draw(const World& world, float time_seconds) {
             case BulletKind::Bolt:
                 draw_tinted("fx_glow", b.pos, 0.5f, {0.75f, 0.55f, 1.0f});
                 break;
+            case BulletKind::Missile: {
+                const float angle = std::atan2(b.vel.x, -b.vel.y) * 180.0f / std::numbers::pi_v<float>;
+                SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 0.62f, 0.3f);
+                draw_sprite("fx_laser", b.pos, 0.6f, angle, 1.0f, SDL_BLENDMODE_ADD);
+                SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
+                draw_tinted("fx_glow", b.pos - b.vel.normalized() * 8.0f, 0.35f, {1.0f, 0.5f, 0.2f}, 0.8f);
+                break;
+            }
             case BulletKind::EnemyOrb:
                 draw_sprite("fx_orb", b.pos, 0.5f, 0.0f, 1.0f, SDL_BLENDMODE_ADD);
                 break;
@@ -337,7 +483,116 @@ void Renderer::draw(const World& world, float time_seconds) {
         draw_tinted("fx_glow", s.pos, 0.2f, {1.0f, 0.7f, 0.3f}, fade);
     }
 
+    // Rail Lance: a full-height beam above the ship, narrowing as it fades.
+    if (sp.beam_timer > 0.0f) {
+        const float fade = sp.beam_timer / World::kBeamSeconds;
+        const Tint3 accent = hull_accent(Hull::Lance);
+        draw_region_stretched("fx_laser", {sp.beam_x - 22.0f * fade, 0.0f, 44.0f * fade, sp.beam_bottom}, accent,
+                              0.8f * fade);
+        draw_region_stretched("fx_laser", {sp.beam_x - 7.0f * fade, 0.0f, 14.0f * fade, sp.beam_bottom},
+                              {1.0f, 1.0f, 1.0f}, fade);
+    }
+    if (world.bomb_flash() > 0.0f) {
+        const float a = world.bomb_flash() / 0.6f;
+        SDL_SetRenderDrawColor(sdl_, 255, 240, 220, static_cast<Uint8>(180.0f * a * a));
+        const SDL_FRect full{0.0f, 0.0f, World::kWidth, World::kHeight};
+        SDL_RenderFillRect(sdl_, &full);
+    }
+
     draw_hud(world);
+}
+
+void Renderer::draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha) {
+    const AtlasRegion* region = manifest_.find(name);
+    if (region == nullptr || dst.w <= 0.0f || dst.h <= 0.0f) {
+        return;
+    }
+    const SDL_FRect src{static_cast<float>(region->x), static_cast<float>(region->y), static_cast<float>(region->w),
+                        static_cast<float>(region->h)};
+    SDL_SetTextureColorModFloat(atlas_.get(), tint.r, tint.g, tint.b);
+    SDL_SetTextureAlphaModFloat(atlas_.get(), alpha);
+    SDL_SetTextureBlendMode(atlas_.get(), SDL_BLENDMODE_ADD);
+    SDL_RenderTexture(sdl_, atlas_.get(), &src, &dst);
+    SDL_SetTextureBlendMode(atlas_.get(), SDL_BLENDMODE_BLEND);
+    SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
+}
+
+Renderer::Tint3 Renderer::hull_accent(Hull hull) {
+    switch (hull) {
+        case Hull::Lance: return {0.4f, 0.65f, 1.0f};   // cobalt
+        case Hull::Aegis: return {1.0f, 0.72f, 0.32f};  // amber
+        case Hull::Wisp: return {0.72f, 0.5f, 1.0f};    // violet
+    }
+    return {1.0f, 1.0f, 1.0f};
+}
+
+
+void Renderer::draw_text_centered(std::string_view text, float y, float pixel, SDL_Color color) {
+    const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel;
+    draw_text(text, {(World::kWidth - w) * 0.5f, y}, pixel, color);
+}
+
+void Renderer::draw_select(const Game& game, float time_seconds) {
+    SDL_SetRenderDrawColor(sdl_, 2, 3, 8, 255);
+    SDL_RenderClear(sdl_);
+    draw_background(game.menu_background(), time_seconds, false);  // no planet behind the hull cards
+    // Dim the backdrop so the cards read clearly.
+    SDL_SetRenderDrawColor(sdl_, 0, 0, 0, 110);
+    const SDL_FRect full{0.0f, 0.0f, World::kWidth, World::kHeight};
+    SDL_RenderFillRect(sdl_, &full);
+
+    const SDL_Color text_color{235, 225, 205, 255};
+    draw_text_centered("SELECT HULL", 64.0f, 4.0f, text_color);
+
+    const Hull selected = game.selected();
+    const float xs[3] = {96.0f, 240.0f, 384.0f};
+    for (const auto& spec : kHulls) {
+        const auto i = static_cast<std::size_t>(spec.hull);
+        const bool on = spec.hull == selected;
+        const Vec2 at{xs[i], 220.0f + (on ? std::sin(time_seconds * 2.0f) * 4.0f : 0.0f)};
+        if (on) {
+            draw_tinted("fx_glow", at + Vec2{0.0f, 6.0f}, 6.5f, hull_accent(spec.hull), 0.35f);
+        }
+        draw_sprite(spec.sprite, at, on ? 1.45f : 0.9f, 0.0f, on ? 1.0f : 0.45f);
+    }
+    const float blink = std::fmod(time_seconds, 1.0f) < 0.5f ? 1.0f : 0.6f;
+    const auto arrow_alpha = static_cast<Uint8>(255.0f * blink);
+    draw_text("<", {14.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
+    draw_text(">", {World::kWidth - 34.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
+
+    const HullSpec& spec = hull_spec(selected);
+    const Tint3 accent = hull_accent(selected);
+    draw_text_centered(upper(spec.name), 318.0f, 5.0f, to_color(accent));
+
+    const std::pair<std::string_view, int> stats[4] = {
+        {"SPEED", spec.speed}, {"ARMOUR", spec.armour}, {"FIREPOWER", spec.firepower}, {"SPECIAL", spec.special_rating}};
+    for (int row = 0; row < 4; ++row) {
+        const float y = 392.0f + static_cast<float>(row) * 32.0f;
+        draw_text(stats[row].first, {70.0f, y}, 2.5f, text_color);
+        for (int seg = 0; seg < 5; ++seg) {
+            const SDL_FRect r{250.0f + static_cast<float>(seg) * 32.0f, y, 28.0f, 16.0f};
+            if (seg < stats[row].second) {
+                const SDL_Color c = to_color(accent, 230);
+                SDL_SetRenderDrawColor(sdl_, c.r, c.g, c.b, c.a);
+            } else {
+                SDL_SetRenderDrawColor(sdl_, 60, 60, 72, 200);
+            }
+            SDL_RenderFillRect(sdl_, &r);
+        }
+    }
+    draw_text_centered(upper(std::string("SPECIAL: ") + std::string(spec.special)), 538.0f, 2.5f, to_color(accent));
+    draw_text_centered(special_blurb(selected), 566.0f, 2.0f, {200, 195, 185, 255});
+    if (std::fmod(game.screen_time(), 1.2f) < 0.8f) {
+        draw_text_centered("PRESS FIRE", 640.0f, 3.0f, text_color);
+    }
+}
+
+void Renderer::draw(const Game& game, float time_seconds) {
+    if (game.screen() == Game::Screen::Playing && game.has_world()) {
+        draw_world(game.world(), time_seconds);
+    } else {
+        draw_select(game, time_seconds);
+    }
 }
 
 void Renderer::draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha) {

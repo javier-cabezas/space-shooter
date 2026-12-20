@@ -40,6 +40,16 @@ void Player::respawn(Vec2 pos) {
     weapon_cooldown_ = 0.0f;
 }
 
+void Player::heal(int amount) {
+    if (alive() && amount > 0) {
+        hp_ = std::min(hp_ + amount, max_hp());
+    }
+}
+
+void Player::make_invulnerable(float seconds) { invulnerable_ = std::max(invulnerable_, seconds); }
+
+void Player::teleport(Vec2 pos, const Rect& bounds) { pos_ = clamp_to(pos, bounds); }
+
 bool Player::tick_weapon(bool fire_held, float cooldown, float dt) {
     weapon_cooldown_ = std::max(weapon_cooldown_ - dt, 0.0f);
     if (!fire_held || !alive() || weapon_cooldown_ > 0.0f) {
