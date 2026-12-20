@@ -20,13 +20,13 @@ bool outside_arena(Vec2 p, float margin) {
 
 }  // namespace
 
-World::World(Hull hull, std::uint64_t seed, int start_wave)
+World::World(Hull hull, std::uint64_t seed, int first_wave)
     : hull_(hull),
       rng_(seed ^ 0x9e3779b97f4a7c15ULL),
       player_(hull, player_start()),
       background_(seed),
-      start_wave_(std::max(start_wave, 1)) {
-    this->start_wave(start_wave_);
+      start_wave_(std::max(first_wave, 1)) {
+    start_wave(start_wave_);
 }
 
 void World::start_run() {
@@ -695,6 +695,7 @@ void World::update_effects(float dt) {
 
 void World::start_wave(int n) {
     boss_.reset();
+    boss_beaten_ = false;
     wave_.boss_defeated = false;
     wave_.number = std::max(n, 1);
     wave_.plan = make_wave(wave_.number, rng_);

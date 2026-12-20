@@ -194,12 +194,19 @@ TEST_CASE("a boss wave warns, then the boss descends invulnerable") {
     CHECK(w.boss()->state == Boss::State::Entering);
     CHECK_FALSE(w.boss()->vulnerable());
 
-    // Shots pass by while it is still above the screen...
+    // Shots pass through its prow while its centre is still above the screen...
+    for (int guard = 0; guard < 2000 && w.boss()->pos.y < -40.0f; ++guard) {
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.boss()->targetable());
     Bullet up = laser_at({w.boss()->pos.x, 5.0f}, 50.0f);
     up.vel = {0.0f, -760.0f};
+    REQUIRE(w.boss()->overlaps(up.pos, up.radius));
+    const auto sparks_before = w.sparks().size();
     w.add_bullet(up);
     w.tick({});
     CHECK(std::ranges::any_of(w.bullets(), [](const Bullet& b) { return b.from_player(); }));  // not stopped
+    CHECK(w.sparks().size() == sparks_before);
     // ...and bounce off its armour once it is in view but still arriving.
     for (int guard = 0; guard < 2000 && w.boss()->pos.y < 60.0f; ++guard) {
         w.tick({});
@@ -348,10 +355,10 @@ TEST_CASE("a boss destroyed after game over gives nothing") {
     REQUIRE(w.game_over());
     REQUIRE(w.boss().has_value());
     const auto score = w.score();
-    if (w.boss()->vulnerable()) {
-        w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp));
-    }
+    REQUIRE(w.boss()->vulnerable());
+    w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp));
     run(w, ticks_for(Boss::kDyingSeconds) + 2);
+    REQUIRE_FALSE(w.boss().has_value());
     CHECK(w.score() == score);
     CHECK(w.power_ups().empty());
     CHECK(w.wave().number == 5);
@@ -392,9 +399,11 @@ TEST_CASE("boss escorts give no score or drops and go down with the boss") {
     REQUIRE_FALSE(w.enemies().empty());
     CHECK(w.enemies().front().minion);
     const auto score = w.score();
+    const auto before = w.enemies().size();
     const Vec2 at = w.enemies().front().pos;
     w.add_bullet(laser_at(at, 100.0f));
     w.tick({});
+    REQUIRE(w.enemies().size() == before - 1);
     CHECK(w.score() == score);
     CHECK(w.power_ups().empty());
     // The rest are destroyed with the boss.
@@ -450,7 +459,7 @@ TEST_CASE("damage to the boss charges the special meter") {
     CHECK(w.loadout().special_charge == Catch::Approx(9.0f * World::kChargePerDamage));
 }
 
-TEST_CASE("the Rail Lance, bombs and ramming do nothing to an invulnerable boss") {
+TEST_CASE("the Rail Lance and bombs do nothing to an invulnerable boss") {
     World w = boss_world(Hull::Lance);
     w.boss()->state = Boss::State::Transition;
     w.boss()->state_time = -100.0f;  // hold the shudder
@@ -465,7 +474,27 @@ TEST_CASE("the Rail Lance, bombs and ramming do nothing to an invulnerable boss"
     PlayerInput bomb;
     bomb.bomb_pressed = true;
     w.tick(bomb);
+    REQUIRE(w.bomb_flash() > 0.0f);
     CHECK(w.boss()->hp == hp);
+}
+
+TEST_CASE("homing shots ignore an invulnerable boss") {
+    World w = boss_world(Hull::Wisp);
+    w.boss()->state = Boss::State::Transition;
+    w.boss()->state_time = -100.0f;
+    const Vec2 eye = w.boss()->pos + Boss::kEyeOffset;
+    Bullet bolt;
+    bolt.kind = BulletKind::Bolt;
+    bolt.radius = 4.0f;
+    bolt.damage = 1.0f;
+    bolt.homing = true;
+    bolt.pos = {eye.x + 150.0f, 600.0f};
+    bolt.vel = {0.0f, -500.0f};
+    w.add_bullet(bolt);
+    run(w, 20);
+    const auto it = std::ranges::find_if(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Bolt; });
+    REQUIRE(it != w.bullets().end());
+    CHECK(it->vel.x == 0.0f);  // flies straight
 }
 
 TEST_CASE("the Rail Lance hits the boss's wings") {
@@ -544,8 +573,10 @@ TEST_CASE("ramming a fighting boss doesn't hurt it; a dying one is harmless") {
     w.boss()->state = Boss::State::Fighting;
     w.boss()->state_time = 0.0f;
     const float boss_hp = w.boss()->hp;
+    const int player_hp = w.player().hp();
     w.player().teleport(w.boss()->pos + Vec2{0.0f, 40.0f}, {0.0f, 0.0f, World::kWidth, World::kHeight});
     w.tick({});
+    CHECK(w.player().hp() < player_hp);  // the ram happened
     CHECK(w.boss()->hp == boss_hp);
 
     World d = boss_world();

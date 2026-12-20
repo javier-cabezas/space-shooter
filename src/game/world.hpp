@@ -95,8 +95,8 @@ public:
         std::vector<Afterimage> afterimages;
     };
 
-    /// `start_wave` is where every run of this world begins, including restarts.
-    World(Hull hull, std::uint64_t seed, int start_wave = 1);
+    /// `first_wave` is where every run of this world begins, including restarts.
+    World(Hull hull, std::uint64_t seed, int first_wave = 1);
 
     void tick(const PlayerInput& input);
 
