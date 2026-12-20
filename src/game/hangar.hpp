@@ -56,7 +56,7 @@ inline constexpr float kSpecialPerUpgrade = 0.15f;   // how fast the special met
 inline constexpr std::array<std::string_view, 4> kPaints{"FACTORY", "GRAPHITE", "SAND", "IVORY"};
 /// Engine trail colours and their flame sprites.
 inline constexpr std::array<std::string_view, 4> kTrails{"AMBER", "BLUE", "GREEN", "VIOLET"};
-inline constexpr std::array<std::string_view, 4> kTrailSprites{"fx_flame", "fx_flame_blue", "fx_flame_green",
+inline constexpr std::array<std::string_view, kTrails.size()> kTrailSprites{"fx_flame", "fx_flame_blue", "fx_flame_green",
                                                                "fx_flame_violet"};
 
 /// One hull as the player has built it.
@@ -77,7 +77,7 @@ struct Outfit {
 }
 
 /// Atlas sprites for each hull in each paint scheme, in Hull then paint order.
-inline constexpr std::array<std::array<std::string_view, 4>, 3> kPaintSprites{{
+inline constexpr std::array<std::array<std::string_view, kPaints.size()>, kHulls.size()> kPaintSprites{{
     {"player_lance", "player_lance_p1", "player_lance_p2", "player_lance_p3"},
     {"player_aegis", "player_aegis_p1", "player_aegis_p2", "player_aegis_p3"},
     {"player_wisp", "player_wisp_p1", "player_wisp_p2", "player_wisp_p3"},

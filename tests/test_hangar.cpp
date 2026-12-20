@@ -109,12 +109,12 @@ void lose_world(World& w) {
     REQUIRE(w.game_over());
 }
 
-/// A world with only its wave-5 boss, in place and fighting.
-World boss_world() {
+/// A world with only the boss of `wave`, in place and fighting.
+World boss_world(int wave = 5) {
     World w(Hull::Lance, 7);
     w.set_spawning(false);
     w.background().asteroids().clear();
-    w.start_wave(5);
+    w.start_wave(wave);
     w.spawn_boss();
     for (int guard = 0; guard < 2000 && w.boss()->state == Boss::State::Entering; ++guard) {
         w.tick({});
@@ -226,13 +226,15 @@ TEST_CASE("hangar file edge cases: repeats, huge numbers, CRLF and junk after a 
     // Numbers too large for any integer clamp like small ones.
     CHECK(parse_profile("salvage=99999999999999999999999\n").salvage == kMaxSalvage);
     CHECK(parse_profile("salvage=9223372036854775807\n").salvage == kMaxSalvage);
-    CHECK(parse_profile("salvage=-99999999999999999999999\n").salvage == 0);
+    CHECK(parse_profile("salvage=50\nsalvage=-99999999999999999999999\n").salvage == 0);
     CHECK(parse_profile("lance.speed=99999999999\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) ==
           max_level(Hull::Lance, Stat::Speed));
-    CHECK(parse_profile("lance.speed=-99999999999\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) == 0);
-    const Profile negative = parse_profile("aegis.paint=-1\naegis.trail=-3\n");
+    CHECK(parse_profile("lance.speed=2\nlance.speed=-99999999999\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) ==
+          0);
+    // Negative values clamp to zero rather than being skipped (the Wisp's trail starts at 1).
+    const Profile negative = parse_profile("aegis.paint=2\naegis.paint=-1\nwisp.trail=-3\n");
     CHECK(negative.outfit(Hull::Aegis).paint == 0);
-    CHECK(negative.outfit(Hull::Aegis).trail == 0);
+    CHECK(negative.outfit(Hull::Wisp).trail == 0);
     const Profile crlf = parse_profile("salvage=5\r\nlance.paint=2\r\nwisp.trail=3\r\n");
     CHECK(crlf.salvage == 5);
     CHECK(crlf.outfit(Hull::Lance).paint == 2);
@@ -252,6 +254,13 @@ TEST_CASE("the wallet stays between zero and its ceiling") {
     CHECK(refund_upgrade(p, Hull::Lance, Stat::Speed));
     CHECK(p.salvage == kMaxSalvage);
     add_salvage(p, std::numeric_limits<std::int64_t>::min());
+    CHECK(p.salvage == 0);
+    // Even a profile built with a wallet out of range comes back into it, without overflowing.
+    p.salvage = std::numeric_limits<std::int64_t>::max();
+    add_salvage(p, 1);
+    CHECK(p.salvage == kMaxSalvage);
+    p.salvage = std::numeric_limits<std::int64_t>::min();
+    add_salvage(p, -1);
     CHECK(p.salvage == 0);
 
     // Banking a run into a full wallet keeps it full.
@@ -352,7 +361,7 @@ TEST_CASE("upgrades change the hull in play") {
           Catch::Approx(stock.loadout().special_charge * (1.0f + 2.0f * kSpecialPerUpgrade)));
 }
 
-TEST_CASE("kills and bosses give salvage") {
+TEST_CASE("kills give salvage") {
     World w(Hull::Lance, 1);
     w.set_spawning(false);
     w.background().asteroids().clear();
@@ -393,6 +402,23 @@ TEST_CASE("a boss pays salvage, its escorts pay none") {
     }
     REQUIRE_FALSE(w.boss().has_value());
     CHECK(w.salvage() == static_cast<std::int64_t>(World::kBossSalvage) * (loop + 1));
+}
+
+TEST_CASE("each time round, the boss pays more salvage") {
+    World w = boss_world(10);
+    REQUIRE(w.boss()->loop == 1);
+    w.boss()->hp = 1.0f;
+    w.boss()->phase = 2;
+    Bullet b;
+    b.kind = BulletKind::Laser;
+    b.pos = w.boss()->pos;
+    b.damage = 10.0f;
+    w.add_bullet(b);
+    for (int guard = 0; guard < 2000 && w.boss().has_value(); ++guard) {
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.boss().has_value());
+    CHECK(w.salvage() == 2 * static_cast<std::int64_t>(World::kBossSalvage));
 }
 
 TEST_CASE("kills after game over pay no salvage") {

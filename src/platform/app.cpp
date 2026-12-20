@@ -5,10 +5,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 #include "core/fixed_step.hpp"
@@ -124,9 +126,11 @@ Loaded load_text(const std::string& path) {
         return {std::move(text), false};
     }
     // Missing is a first run. Anything else (a lock held by a sync client or a virus scanner, a
-    // permissions or disk error) must not be mistaken for one.
-    if (SDL_GetPathInfo(path.c_str(), nullptr)) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot read %s: %s", path.c_str(), SDL_GetError());
+    // permissions or disk error, or not even being able to tell) must not be mistaken for one.
+    const std::string why = SDL_GetError();
+    std::error_code ec;
+    if (std::filesystem::exists(path_from_utf8(path), ec) || ec) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot read %s: %s", path.c_str(), why.c_str());
         return {std::nullopt, true};
     }
     return {};
@@ -139,17 +143,36 @@ bool save_text(const std::string& path, const std::string& text) {
         return false;  // already reported by pref_dir()
     }
     const std::string temp = path + ".tmp";
-    if (SDL_SaveFile(temp.c_str(), text.data(), text.size()) && SDL_RenamePath(temp.c_str(), path.c_str())) {
-        return true;
+    if (SDL_SaveFile(temp.c_str(), text.data(), text.size())) {
+        // A virus scanner or sync client often holds a just-written file for a moment, so the
+        // rename gets a few short tries (this matters most at exit, which has no later retry).
+        constexpr int kAttempts = 4;
+        for (int attempt = 0; attempt < kAttempts; ++attempt) {
+            if (SDL_RenamePath(temp.c_str(), path.c_str())) {
+                return true;
+            }
+            if (attempt + 1 < kAttempts) {
+                SDL_Delay(15);
+            }
+        }
     }
     SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot save %s: %s", path.c_str(), SDL_GetError());
     SDL_RemovePath(temp.c_str());
     return false;
 }
 
-Settings load_settings(const std::string& path) {
+/// The settings, and whether they may be written back (not over a file that couldn't be read).
+struct LoadedSettings {
+    Settings settings;
+    bool can_save = false;
+};
+
+LoadedSettings load_settings(const std::string& path) {
+    if (path.empty()) {
+        return {};
+    }
     const auto loaded = load_text(path);
-    return loaded.text ? parse_settings(*loaded.text) : Settings{};
+    return {loaded.text ? parse_settings(*loaded.text) : Settings{}, !loaded.unreadable};
 }
 
 /// The hangar, and whether it may be written back. If hangar.cfg is there but can't be read,
@@ -201,7 +224,8 @@ int run_app(const AppOptions& options) {
     const std::string hangar_file = dir.empty() ? std::string{} : dir + "hangar.cfg";
     // What the file holds. --fullscreen applies to this session only and is never written back
     // unless the player changes fullscreen themselves.
-    Settings saved = keep_settings ? load_settings(prefs) : Settings{};
+    const LoadedSettings loaded_settings = load_settings(prefs);
+    Settings saved = loaded_settings.settings;
     Settings settings = saved;
     // Headless runs stay windowed at one pixel per game unit, so screenshots are always the
     // field's size whatever the display.
@@ -346,7 +370,7 @@ int run_app(const AppOptions& options) {
                 input.stop_rumble();
             }
             saved.rumble = game.settings().rumble;
-            if (keep_settings && saved != before) {
+            if (loaded_settings.can_save && saved != before) {
                 save_text(prefs, format_settings(saved));
             }
         }

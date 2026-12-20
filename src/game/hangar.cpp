@@ -56,9 +56,11 @@ std::string_view stat_name(Stat s) {
 }
 
 void add_salvage(Profile& profile, std::int64_t delta) {
-    // Both terms are within [-kMaxSalvage, kMaxSalvage] once delta is clamped, so the sum can't overflow.
+    // Both terms are clamped to [-kMaxSalvage, kMaxSalvage] first, so the sum can't overflow
+    // whatever the profile was built with.
+    const std::int64_t current = std::clamp(profile.salvage, std::int64_t{0}, kMaxSalvage);
     delta = std::clamp(delta, -kMaxSalvage, kMaxSalvage);
-    profile.salvage = std::clamp(profile.salvage + delta, std::int64_t{0}, kMaxSalvage);
+    profile.salvage = std::clamp(current + delta, std::int64_t{0}, kMaxSalvage);
 }
 
 bool buy_upgrade(Profile& profile, Hull hull, Stat stat) {
