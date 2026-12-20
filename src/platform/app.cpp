@@ -11,8 +11,8 @@
 #include <utility>
 
 #include "core/fixed_step.hpp"
-#include "core/window_fit.hpp"
 #include "core/utf8_path.hpp"
+#include "core/window_fit.hpp"
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
 #include "game/settings.hpp"

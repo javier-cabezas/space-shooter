@@ -646,8 +646,8 @@ TEST_CASE("damage past a phase threshold doesn't charge the meter") {
 
 TEST_CASE("the boss stays on screen and clear of its health bar in every phase") {
     // The boss bar's bottom edge, 84 UI units down, in game units (the UI is scaled to the field).
-    constexpr float kBarBottom = 84.0f * (World::kWidth / 480.0f);
-    constexpr float kHullTop = 62.0f;  // from the boss's centre to the top of its hull
+    constexpr float kBarBottom = 84.0f * std::min(World::kWidth / 480.0f, World::kHeight / 720.0f);
+    constexpr float kHullTop = 72.0f;  // from the boss's centre to the top of its sprite, glow included
     for (int phase = 0; phase < Boss::kPhases; ++phase) {
         for (const float player_x : {40.0f, World::kWidth - 40.0f}) {  // phase 3 shadows the player
             INFO("phase " << phase << ", player at " << player_x);
@@ -674,16 +674,21 @@ TEST_CASE("the boss stays on screen and clear of its health bar in every phase")
     }
 }
 
-TEST_CASE("an unshot tank pair leaves the screen before the wave times out") {
+TEST_CASE("an unshot tank pair crosses, firing, before the wave times out") {
     World w(Hull::Aegis, 1);
     w.set_spawning(false);
     w.background().asteroids().clear();
+    w.start_wave(9);  // where tank pairs first come
     w.spawn_formation(Formation::TankPair, World::kWidth * 0.5f);
     int ticks = 0;
+    bool fired_late = false;  // still firing past the old 30 s cutoff, while on screen
     for (; ticks < 120 * 60 && !w.enemies().empty(); ++ticks) {
         w.player().make_invulnerable(1.0f);
+        const std::size_t before = enemy_shots(w);
         w.tick({});
+        fired_late = fired_late || (ticks >= 120 * 30 && enemy_shots(w) > before);
     }
     CHECK(w.enemies().empty());
     CHECK(static_cast<float>(ticks) / 120.0f < World::kClearTimeout);
+    CHECK(fired_late);
 }

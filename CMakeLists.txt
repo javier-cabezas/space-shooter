@@ -97,15 +97,15 @@ if(SPACE_SHOOTER_BUILD_TESTS)
     set_tests_properties(smoke_run PROPERTIES
         ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
     # The title menu (drawn on the scaled UI card) renders, and a headless screenshot is one
-    # pixel per game unit.
+    # pixel per game unit, even when --fullscreen is passed.
     set(smoke_title_png "${CMAKE_CURRENT_BINARY_DIR}/smoke_title.png")
     add_test(NAME smoke_title
-             COMMAND space_shooter --frames 30 --seed 7 --screenshot "${smoke_title_png}")
+             COMMAND space_shooter --frames 30 --seed 7 --fullscreen --screenshot "${smoke_title_png}")
     set_tests_properties(smoke_title PROPERTIES
         ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software"
         FIXTURES_SETUP smoke_title_png)
     add_test(NAME smoke_title_screenshot_size
-             COMMAND "${CMAKE_COMMAND}" -DPNG=${smoke_title_png} -DWIDTH=600 -DHEIGHT=900
+             COMMAND "${CMAKE_COMMAND}" "-DPNG=${smoke_title_png}" -DWIDTH=600 -DHEIGHT=900
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckPngSize.cmake")
     set_tests_properties(smoke_title_screenshot_size PROPERTIES FIXTURES_REQUIRED smoke_title_png)
 endif()

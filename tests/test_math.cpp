@@ -73,7 +73,6 @@ TEST_CASE("round stick dead zone: zero inside, rescaled outside, capped at full 
 }
 
 TEST_CASE("the window fits the display at any size and density") {
-    using Catch::Approx;
     constexpr float kW = 600.0f;
     constexpr float kH = 900.0f;
     auto fits = [&](float uw, float uh) {
@@ -84,7 +83,10 @@ TEST_CASE("the window fits the display at any size and density") {
     };
     CHECK(fits(1920.0f, 1032.0f) == Approx(0.85f * 1032.0f / 900.0f));  // 1080p with a taskbar
     CHECK(fits(1366.0f, 728.0f) == Approx(0.85f * 728.0f / 900.0f));    // small laptop
-    CHECK(fits(3840.0f, 2112.0f) == Approx(0.85f * 2112.0f / 900.0f));  // 4K in pixels: no upper cap
+    CHECK(fits(3840.0f, 2112.0f) == Approx(0.85f * 2112.0f / 900.0f));  // 4K in pixels
+    const float big = fits(5120.0f, 2800.0f);                           // 5K in pixels: no 2x cap
+    CHECK(big == Approx(0.85f * 2800.0f / 900.0f));
+    CHECK(big > 2.0f);
     CHECK(fits(1080.0f, 1880.0f) == Approx(0.85f * 1080.0f / 600.0f));  // portrait: width limits it
     CHECK(fits(3440.0f, 1400.0f) == Approx(0.85f * 1400.0f / 900.0f));  // ultrawide
     CHECK(fits(160.0f, 240.0f) == Approx(0.25f));                       // tiny: at least 0.25 if it fits

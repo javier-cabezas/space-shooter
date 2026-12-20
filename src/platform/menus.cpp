@@ -397,8 +397,8 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
     draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), banner + 104.0f, 2.0f,
                        {kDimText.r, kDimText.g, kDimText.b, alpha});
     if (game.screen_time() >= Game::kGameOverMenuDelay) {  // the menu takes input from then on too
-        draw_menu_list(game, 470.0f, 42.0f);
-        draw_prompt_row({{PB::Confirm, "SELECT"}}, 610.0f, prompts);
+        draw_menu_list(game, banner + 168.0f, 42.0f);
+        draw_prompt_row({{PB::Confirm, "SELECT"}}, banner + 308.0f, prompts);
     }
 }
 
