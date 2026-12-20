@@ -21,7 +21,7 @@ sprite, background, effect and sound is made for this project.
 | Quality | clang-format, clang-tidy, sanitizers on Linux, Catch2 tests for gameplay logic |
 | CI / releases | GitHub Actions matrix (ubuntu-24.04, windows-2025); tagged builds ship a Linux AppImage and a Windows zip |
 
-## Phase 0: art direction (current)
+## Phase 0: art direction (done)
 
 Three directions are drawn with the same cast (three player hulls, drone, fighter, dart,
 heavy, boss, eight power-up icons) plus an in-game scene with HUD:
@@ -47,6 +47,8 @@ nebulae are baked once to large textures; animated background elements are separ
 
 ## Phases 1 to 6
 
+Phases 0 to 4 are merged (PRs 1 to 4). Phase 5 is next.
+
 1. **Foundation:** CMake presets, SDL3, CI matrix, fixed-timestep loop, SVG-to-atlas tool, empty window on both OSes.
 2. **Core gameplay:** movement, firing, four enemy types, collisions, explosions, score, parallax background with comets, supernovae and asteroids.
 3. **Hulls and power-ups:** ship-select screen, three hulls with special weapons and a charge meter, thrust (3 levels), weapon spread (5 levels), repair, shield, rapid fire, homing missiles, smart bombs, 1UP.
@@ -55,3 +57,21 @@ nebulae are baked once to large textures; animated background elements are separ
 6. **Polish and release:** balancing, performance, packaging, tagged v1.0.
 
 Each phase ends with a downloadable Windows and Linux build and a review.
+
+## Roadmap notes
+
+Ideas from play-testing Phase 4, not yet scheduled into a phase. Each one gets a short
+design pass before it is built.
+
+- **Longer waves.** Raise the per-wave budget (and maybe add a second spawning pass per wave)
+  so waves last a bit longer before the next banner.
+- **More enemy types.** Add new enemies with their own movement and attack patterns, new
+  sprites in the locked painted style, and new formations for them in the wave table.
+- **A larger window with more playable area.** Grow the logical play field beyond 480 x 720,
+  so a bigger window shows more of the arena rather than the same view scaled up. This touches
+  layout, spawn positions, backgrounds and the HUD.
+- **RPG progression.** The hull becomes a character that you create or pick at the start of a
+  game, then upgrade, repair and customise between runs or stages. Its stats, loadout and
+  appearance persist and grow.
+- **A story.** A narrative that frames the campaign: who the pilot is, why the Dreadnoughts
+  come, with story beats between stages and around boss fights.
