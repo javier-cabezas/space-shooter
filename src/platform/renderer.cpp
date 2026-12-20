@@ -290,7 +290,7 @@ void Renderer::draw_text(std::string_view text, Vec2 top_left, float pixel, SDL_
         const float shift = pass == 0 ? pixel * 0.6f : 0.0f;
         if (pass == 0) {
             SDL_SetTextureColorMod(font_.get(), 0, 0, 0);
-            SDL_SetTextureAlphaMod(font_.get(), 160);
+            SDL_SetTextureAlphaMod(font_.get(), static_cast<Uint8>(160 * static_cast<int>(color.a) / 255));  // fades with the text
         } else {
             SDL_SetTextureColorMod(font_.get(), color.r, color.g, color.b);
             SDL_SetTextureAlphaMod(font_.get(), color.a);
@@ -396,19 +396,19 @@ void Renderer::draw_boss_bar(const World& world) {
     const float arrive = boss->state == Boss::State::Entering
                              ? std::clamp((boss->pos.y - Boss::kEntryY) / (Boss::kStationY - Boss::kEntryY), 0.0f, 1.0f)
                              : 1.0f;
-    const SDL_FRect bg{90.0f, 66.0f, 300.0f, 8.0f};
+    const SDL_FRect bg{90.0f, 76.0f, 300.0f, 8.0f};
     SDL_SetRenderDrawColor(sdl_, 30, 20, 30, 210);
     SDL_RenderFillRect(sdl_, &bg);
-    const bool invulnerable = !boss->vulnerable();
-    SDL_SetRenderDrawColor(sdl_, invulnerable ? 150 : 230, invulnerable ? 110 : 70, invulnerable ? 120 : 80, 240);
-    const SDL_FRect fill{90.0f, 66.0f, 300.0f * boss->hp_fraction() * arrive, 8.0f};
+    const SDL_Color bar = boss->vulnerable() ? SDL_Color{230, 70, 80, 240} : SDL_Color{150, 110, 120, 240};
+    SDL_SetRenderDrawColor(sdl_, bar.r, bar.g, bar.b, bar.a);
+    const SDL_FRect fill{90.0f, 76.0f, 300.0f * boss->hp_fraction() * arrive, 8.0f};
     SDL_RenderFillRect(sdl_, &fill);
     SDL_SetRenderDrawColor(sdl_, 10, 8, 12, 255);
     for (const float f : {1.0f / 3.0f, 2.0f / 3.0f}) {
-        const SDL_FRect notch{90.0f + 300.0f * f - 1.0f, 66.0f, 2.0f, 8.0f};
+        const SDL_FRect notch{90.0f + 300.0f * f - 1.0f, 76.0f, 2.0f, 8.0f};
         SDL_RenderFillRect(sdl_, &notch);
     }
-    draw_text("DREADNOUGHT", {90.0f, 54.0f}, 1.5f, {230, 160, 150, 230});
+    draw_text("DREADNOUGHT", {90.0f, 64.0f}, 1.5f, {230, 160, 150, 230});
 }
 
 void Renderer::draw_banners(const World& world) {
@@ -419,7 +419,7 @@ void Renderer::draw_banners(const World& world) {
         const float a = std::clamp(std::min(shown / 0.3f, w.timer / 0.4f), 0.0f, 1.0f);
         draw_text_centered(std::format("WAVE {}", w.number), World::kHeight * 0.36f, 6.0f,
                            {240, 228, 205, to_byte(a)});
-        if (is_boss_wave(w.number - 1)) {
+        if (w.boss_defeated) {
             draw_text_centered("DREADNOUGHT DESTROYED", World::kHeight * 0.36f + 56.0f, 2.5f,
                                {255, 190, 120, to_byte(a)});
         }

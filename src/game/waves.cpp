@@ -22,14 +22,15 @@ Difficulty difficulty(int wave) {
 
 float formation_half_width(Formation f) {
     switch (f) {
-        case Formation::DroneColumn: return 60.0f;   // weave amplitude plus a drone
-        case Formation::DroneVee: return 110.0f;
-        case Formation::DroneWall: return 200.0f;
+        // Drone formations: outermost lane, plus the weave (46) and a drone's radius (17).
+        case Formation::DroneColumn: return 63.0f;
+        case Formation::DroneVee: return 96.0f + 63.0f;
+        case Formation::DroneWall: return 144.0f + 63.0f;
         case Formation::DartPair: return 40.0f;
         case Formation::DartSweep: return 170.0f;
         case Formation::FighterPair: return 70.0f;
         case Formation::FighterTrio: return 120.0f;
-        case Formation::TankEscort: return 90.0f;
+        case Formation::TankEscort: return 70.0f + 63.0f;
         case Formation::TankPair: return 140.0f;
     }
     return 60.0f;
@@ -54,7 +55,7 @@ WavePlan make_wave(int number, Rng& rng) {
         if (total == 0) {
             break;  // nothing affordable is left
         }
-        int pick = static_cast<int>(rng.unit() * static_cast<float>(total));
+        int pick = std::min(static_cast<int>(rng.unit() * static_cast<float>(total)), total - 1);
         for (const auto& f : kFormations) {
             if (f.min_wave > plan.number || f.cost > budget) {
                 continue;

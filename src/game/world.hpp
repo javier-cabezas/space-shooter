@@ -65,6 +65,7 @@ public:
         std::size_t next_group = 0;
         WavePlan plan;
         Difficulty difficulty;
+        bool boss_defeated = false;  // this wave follows a boss that was just destroyed
     };
 
     /// Everything the player has picked up or charged during the run.
@@ -94,7 +95,8 @@ public:
         std::vector<Afterimage> afterimages;
     };
 
-    World(Hull hull, std::uint64_t seed);
+    /// `start_wave` is where every run of this world begins, including restarts.
+    World(Hull hull, std::uint64_t seed, int start_wave = 1);
 
     void tick(const PlayerInput& input);
 
@@ -207,8 +209,10 @@ private:
     std::uint64_t score_ = 0;
     int lives_ = kStartLives;
     std::uint64_t run_ticks_ = 0;
+    int start_wave_ = 1;
     WaveState wave_;
     std::optional<Boss> boss_;
+    bool boss_beaten_ = false;  // the last boss was destroyed rather than cleared away
     float respawn_timer_ = 0.0f;
     float game_over_timer_ = 0.0f;
     bool spawning_ = true;

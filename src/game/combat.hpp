@@ -128,6 +128,7 @@ struct Enemy {
     float hit_flash = 0.0f; // seconds of white flash after being hit
     float fire_scale = 1.0f;  // multiplier on fire intervals (the wave's difficulty)
     float shot_speed = 1.0f;  // multiplier on shot speed
+    bool minion = false;      // launched by the boss: no score, no drops, destroyed with it
     bool dead = false;
 
     [[nodiscard]] const EnemySpec& spec() const { return enemy_spec(kind); }

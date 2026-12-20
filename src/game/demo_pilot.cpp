@@ -26,7 +26,7 @@ PlayerInput demo_input(const World& world) {
     for (const auto& e : world.enemies()) {
         threat = threat || (e.pos - pos).length() < 80.0f;
     }
-    threat = threat || (world.boss() && world.boss()->overlaps(pos, 60.0f));
+    threat = threat || (world.boss() && world.boss()->state != Boss::State::Dying && world.boss()->overlaps(pos, 60.0f));
     in.bomb = p.hp() == 1 && world.loadout().bombs > 0 && !p.invulnerable() && threat;
 
     // Grab power-ups that are close and reachable.

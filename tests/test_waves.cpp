@@ -193,11 +193,30 @@ TEST_CASE("a boss wave warns, then the boss descends invulnerable") {
     CHECK(w.wave().phase == World::WavePhase::Boss);
     CHECK(w.boss()->state == Boss::State::Entering);
     CHECK_FALSE(w.boss()->vulnerable());
+
+    // Shots pass by while it is still above the screen...
+    Bullet up = laser_at({w.boss()->pos.x, 5.0f}, 50.0f);
+    up.vel = {0.0f, -760.0f};
+    w.add_bullet(up);
+    w.tick({});
+    CHECK(std::ranges::any_of(w.bullets(), [](const Bullet& b) { return b.from_player(); }));  // not stopped
+    // ...and bounce off its armour once it is in view but still arriving.
+    for (int guard = 0; guard < 2000 && w.boss()->pos.y < 60.0f; ++guard) {
+        w.tick({});
+    }
+    REQUIRE(w.boss()->state == Boss::State::Entering);
+    REQUIRE(w.bullets().empty());  // the first shot has left the screen
     const float hp = w.boss()->hp;
-    w.add_bullet(laser_at(w.boss()->pos, 50.0f));
+    const auto sparks = w.sparks().size();
+    w.add_bullet(laser_at(w.boss()->pos + Vec2{0.0f, 30.0f}, 50.0f));
     w.tick({});
     CHECK(w.boss()->hp == hp);
-    CHECK(w.bullets().empty());  // the armour stops the shot
+    CHECK(w.bullets().empty());
+    CHECK(w.sparks().size() > sparks);
+
+    // The warning can't bring in a second boss once it's spent.
+    run(w, ticks_for(World::kBossWarningSeconds));
+    CHECK(w.boss()->pos.y > 60.0f);
 }
 
 TEST_CASE("the start wave option begins runs at a later wave") {
@@ -251,19 +270,21 @@ TEST_CASE("each boss phase attacks") {
 TEST_CASE("defeating the boss scores and drops rewards before the next wave") {
     World w = boss_world();
     w.set_spawning(true);
+    REQUIRE(w.wave().phase == World::WavePhase::Boss);
     const auto score = w.score();
-    w.add_bullet(laser_at(w.boss()->pos, w.boss()->hp + 10.0f));
-    w.tick({});
-    // One big hit can't skip the phases: it stops at the first threshold.
-    REQUIRE(w.boss()->state == Boss::State::Transition);
-    for (int guard = 0; guard < 20 && w.boss() && w.boss()->state != Boss::State::Dying; ++guard) {
-        run(w, ticks_for(Boss::kTransitionSeconds));
-        if (w.boss()->vulnerable()) {
-            w.add_bullet(laser_at(w.boss()->pos, w.boss()->hp + 10.0f));
-            w.tick({});
+    // Three huge hits: each stops at the next threshold, so it takes exactly three.
+    for (int hit = 0; hit < 3; ++hit) {
+        REQUIRE(w.boss()->vulnerable());
+        CHECK(w.boss()->phase == hit);
+        w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp * 2.0f));
+        w.tick({});
+        if (hit < 2) {
+            REQUIRE(w.boss()->state == Boss::State::Transition);
+            run(w, ticks_for(Boss::kTransitionSeconds));
         }
     }
     REQUIRE(w.boss()->state == Boss::State::Dying);
+    CHECK(w.boss()->max_hp == Catch::Approx(difficulty(5).boss_hp));  // still the same boss
     run(w, ticks_for(Boss::kDyingSeconds));
     CHECK_FALSE(w.boss().has_value());
     CHECK(w.score() >= score + static_cast<std::uint64_t>(World::kBossScore));
@@ -271,6 +292,146 @@ TEST_CASE("defeating the boss scores and drops rewards before the next wave") {
     w.tick({});
     CHECK(w.wave().number == 6);
     CHECK(w.wave().phase == World::WavePhase::Intro);
+    CHECK(w.wave().boss_defeated);
+}
+
+TEST_CASE("jumping to the wave after a boss isn't a victory") {
+    World w(Hull::Lance, 1, 6);
+    CHECK(w.wave().number == 6);
+    CHECK_FALSE(w.wave().boss_defeated);
+}
+
+TEST_CASE("the second boss is tougher and worth more") {
+    World w(Hull::Lance, 7);
+    w.set_spawning(false);
+    w.start_wave(10);
+    w.spawn_boss();
+    const Boss& b = *w.boss();
+    CHECK(b.loop == 1);
+    CHECK(b.max_hp > difficulty(5).boss_hp);
+    CHECK(b.fire_scale < 1.0f);
+    CHECK(b.shot_speed > 1.0f);
+    for (int guard = 0; guard < 2000 && w.boss()->state == Boss::State::Entering; ++guard) {
+        w.tick({});
+    }
+    const auto score = w.score();
+    for (int hit = 0; hit < 3; ++hit) {
+        w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp));
+        w.tick({});
+        run(w, ticks_for(Boss::kTransitionSeconds));
+    }
+    run(w, ticks_for(Boss::kDyingSeconds));
+    CHECK_FALSE(w.boss().has_value());
+    CHECK(w.score() >= score + 2 * static_cast<std::uint64_t>(World::kBossScore));
+}
+
+TEST_CASE("a boss destroyed after game over gives nothing") {
+    World w = boss_world();
+    w.set_auto_restart(false);
+    w.set_spawning(true);
+    for (int hit = 0; hit < 2; ++hit) {
+        w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp));
+        w.tick({});
+        run(w, ticks_for(Boss::kTransitionSeconds));
+    }
+    // Lose every life, then land the final blow with a shot already in flight.
+    for (int guard = 0; guard < 20000 && !w.game_over(); ++guard) {
+        if (w.player().alive() && !w.player().invulnerable()) {
+            Bullet orb;
+            orb.kind = BulletKind::EnemyOrb;
+            orb.radius = 5.0f;
+            orb.pos = w.player().position();
+            w.add_bullet(orb);
+        }
+        w.tick({});
+    }
+    REQUIRE(w.game_over());
+    REQUIRE(w.boss().has_value());
+    const auto score = w.score();
+    if (w.boss()->vulnerable()) {
+        w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp));
+    }
+    run(w, ticks_for(Boss::kDyingSeconds) + 2);
+    CHECK(w.score() == score);
+    CHECK(w.power_ups().empty());
+    CHECK(w.wave().number == 5);
+}
+
+TEST_CASE("a wave ends after the timeout even with stragglers left") {
+    World w(Hull::Lance, 3);
+    for (int guard = 0; guard < 120 * 60 && w.wave().phase != World::WavePhase::Clearing; ++guard) {
+        w.tick({});
+    }
+    REQUIRE(w.wave().phase == World::WavePhase::Clearing);
+    w.spawn_enemy(EnemyKind::Tank, {240.0f, -3000.0f});  // far above: alive the whole time, never in reach
+    int ticks = 0;
+    while (w.wave().number == 1 && ticks < 120 * 40) {
+        w.tick({});
+        ++ticks;
+    }
+    CHECK(w.wave().number == 2);
+    CHECK(static_cast<float>(ticks) / 120.0f == Catch::Approx(World::kClearTimeout).margin(0.05));
+}
+
+TEST_CASE("wave four leads into the boss warning") {
+    World w(Hull::Aegis, 8, 4);
+    for (int guard = 0; guard < 120 * 120 && w.wave().number == 4; ++guard) {
+        w.tick(demo_input(w));
+    }
+    CHECK(w.wave().number == 5);
+    CHECK(w.wave().phase == World::WavePhase::BossWarning);
+    CHECK_FALSE(w.boss().has_value());
+}
+
+TEST_CASE("boss escorts give no score or drops and go down with the boss") {
+    World w = boss_world();
+    w.boss()->phase = 1;
+    for (int guard = 0; guard < 2000 && w.enemies().empty(); ++guard) {
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.enemies().empty());
+    CHECK(w.enemies().front().minion);
+    const auto score = w.score();
+    const Vec2 at = w.enemies().front().pos;
+    w.add_bullet(laser_at(at, 100.0f));
+    w.tick({});
+    CHECK(w.score() == score);
+    CHECK(w.power_ups().empty());
+    // The rest are destroyed with the boss.
+    for (int guard = 0; guard < 2000 && w.enemies().empty(); ++guard) {
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.enemies().empty());
+    w.boss()->hp = 1.0f;
+    w.boss()->phase = 2;
+    w.add_bullet(laser_at(w.boss()->pos, 10.0f));
+    w.tick({});
+    run(w, ticks_for(Boss::kDyingSeconds));
+    CHECK_FALSE(w.boss().has_value());
+    CHECK(std::ranges::none_of(w.enemies(), [](const Enemy& e) { return e.minion; }));
+}
+
+TEST_CASE("a restarted run begins at the start wave again") {
+    Game game({.seed = 2, .start_hull = Hull::Lance, .auto_restart = true, .start_wave = 5});
+    World& w = game.world();
+    w.set_spawning(false);
+    for (int guard = 0; guard < 40000; ++guard) {
+        if (w.player().alive() && !w.player().invulnerable()) {
+            Bullet orb;
+            orb.kind = BulletKind::EnemyOrb;
+            orb.radius = 5.0f;
+            orb.pos = w.player().position();
+            w.add_bullet(orb);
+        }
+        game.tick({});
+        if (w.game_over()) {
+            break;
+        }
+    }
+    REQUIRE(w.game_over());
+    run(w, ticks_for(World::kGameOverDelay) + 2);  // auto restart
+    CHECK(w.wave().number == 5);
+    CHECK(w.lives() == World::kStartLives);
 }
 
 TEST_CASE("a hit that crosses a threshold stops there") {
@@ -287,6 +448,38 @@ TEST_CASE("damage to the boss charges the special meter") {
     w.add_bullet(laser_at(w.boss()->pos, 9.0f));
     w.tick({});
     CHECK(w.loadout().special_charge == Catch::Approx(9.0f * World::kChargePerDamage));
+}
+
+TEST_CASE("the Rail Lance, bombs and ramming do nothing to an invulnerable boss") {
+    World w = boss_world(Hull::Lance);
+    w.boss()->state = Boss::State::Transition;
+    w.boss()->state_time = -100.0f;  // hold the shudder
+    const float hp = w.boss()->hp;
+    w.loadout().special_charge = 1.0f;
+    w.player().teleport({w.boss()->pos.x, 600.0f}, World::play_bounds());
+    PlayerInput hold;
+    hold.special = true;
+    run(w, ticks_for(World::kLanceChargeSeconds), hold);
+    w.tick({});
+    REQUIRE(w.specials().beam_timer > 0.0f);
+    PlayerInput bomb;
+    bomb.bomb_pressed = true;
+    w.tick(bomb);
+    CHECK(w.boss()->hp == hp);
+}
+
+TEST_CASE("the Rail Lance hits the boss's wings") {
+    World w = boss_world(Hull::Lance);
+    w.boss()->state_time = 0.0f;
+    w.loadout().special_charge = 1.0f;
+    PlayerInput hold;
+    hold.special = true;
+    run(w, ticks_for(World::kLanceChargeSeconds), hold);
+    const float hp = w.boss()->hp;
+    // Right under the port wing, outside the hull's centre.
+    w.player().teleport({w.boss()->pos.x - 90.0f, 600.0f}, World::play_bounds());
+    w.tick({});
+    CHECK(w.boss()->hp == Catch::Approx(hp - World::kBeamDamage));
 }
 
 TEST_CASE("the Rail Lance and smart bombs hurt the boss") {
@@ -341,6 +534,51 @@ TEST_CASE("flying into the boss hurts the ship") {
     w.player().teleport(w.boss()->pos, {0.0f, 0.0f, World::kWidth, World::kHeight});
     w.tick({});
     CHECK(w.player().hp() < hp);
+}
+
+TEST_CASE("ramming a fighting boss doesn't hurt it; a dying one is harmless") {
+    World w = boss_world();
+    w.boss()->state = Boss::State::Transition;
+    w.boss()->state_time = -100.0f;
+    run(w, 600);  // spawn protection wears off without boss fire
+    w.boss()->state = Boss::State::Fighting;
+    w.boss()->state_time = 0.0f;
+    const float boss_hp = w.boss()->hp;
+    w.player().teleport(w.boss()->pos + Vec2{0.0f, 40.0f}, {0.0f, 0.0f, World::kWidth, World::kHeight});
+    w.tick({});
+    CHECK(w.boss()->hp == boss_hp);
+
+    World d = boss_world();
+    d.boss()->state = Boss::State::Transition;
+    d.boss()->state_time = -100.0f;
+    run(d, 600);
+    d.boss()->state = Boss::State::Dying;
+    d.boss()->state_time = -100.0f;  // keep it breaking up
+    const int hp = d.player().hp();
+    d.player().teleport(d.boss()->pos, {0.0f, 0.0f, World::kWidth, World::kHeight});
+    d.tick({});
+    CHECK(d.player().hp() == hp);
+}
+
+TEST_CASE("formations stay on screen as they weave") {
+    for (const auto& f : kFormations) {
+        for (const float edge : {0.0f, 1.0f}) {
+            World w(Hull::Lance, 1);
+            w.set_spawning(false);
+            const float half = formation_half_width(f.formation);
+            const float x = edge == 0.0f ? half + 20.0f : World::kWidth - half - 20.0f;  // the plan's extremes
+            w.spawn_formation(f.formation, x);
+            for (int i = 0; i < 600; ++i) {
+                w.tick({});
+                for (const auto& e : w.enemies()) {
+                    if (e.kind == EnemyKind::Drone && e.pos.y > 0.0f) {
+                        CHECK(e.pos.x >= e.spec().radius);
+                        CHECK(e.pos.x <= World::kWidth - e.spec().radius);
+                    }
+                }
+            }
+        }
+    }
 }
 
 TEST_CASE("the demo pilot can beat the first boss") {

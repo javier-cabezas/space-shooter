@@ -30,7 +30,7 @@ struct Boss {
     static constexpr Vec2 kEyeOffset{0.0f, -4.0f};
     static constexpr Vec2 kPortCannon{-73.0f, 40.0f};
     static constexpr Vec2 kStarboardCannon{73.0f, 40.0f};
-    static constexpr float kHalfWidth = 100.0f;  // for the Rail Lance and bombs
+    static constexpr float kHalfWidth = 100.0f;  // half the hull's width, for keeping it on screen
     static constexpr float kEntryY = -90.0f;
     static constexpr float kStationY = 175.0f;
     static constexpr float kEntrySpeed = 75.0f;
@@ -59,7 +59,8 @@ struct Boss {
     int loop = 0;  // bosses beaten before this one
 
     [[nodiscard]] bool vulnerable() const { return state == State::Fighting; }
-    /// Can be aimed at by homing shots and hit by the Rail Lance and bombs.
+    /// On screen and solid: stops shots and is struck by the Rail Lance and bombs (which only
+    /// do damage while it is vulnerable).
     [[nodiscard]] bool targetable() const { return state != State::Dying && pos.y > 0.0f; }
     [[nodiscard]] float hp_fraction() const { return max_hp > 0.0f ? hp / max_hp : 0.0f; }
     /// Hit points at which the current phase ends (0 in the last phase).
