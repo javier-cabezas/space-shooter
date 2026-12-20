@@ -333,23 +333,28 @@ def frame_gyro(kind, col, f):
 
     d.body.append("".join(ring_segments(r, False) for r in rings))
     # Core: a plasma sphere with a swirl that turns.
-    core = d.rad(C, C, 14, [(0, "#ffffff", 1), (0.35, hexc(mix(col, (255, 255, 255), 0.35)), 1),
-                            (0.8, hexc(col), 1), (1, hexc(col, 0.55), 1)], fx=C - 4, fy=C - 5)
+    # A deep, glowing core: dark in the middle so the white symbol reads, bright at the rim.
+    core = d.rad(C, C, 14, [(0, hexc(mix(col, (0, 0, 0), 0.8)), 1), (0.6, hexc(mix(col, (0, 0, 0), 0.6)), 1),
+                            (0.88, hexc(col), 1), (1, hexc(mix(col, (255, 255, 255), 0.35)), 1)])
     d.body.append('<circle cx="%g" cy="%g" r="14" fill="%s"/>' % (C, C, core))
+    d.body.append('<ellipse cx="%g" cy="%g" rx="5" ry="3.2" fill="#ffffff" fill-opacity="0.28" filter="%s"/>'
+                  % (C - 5, C - 8, d.blur(1.0)))
     swirl = []
     for k in range(3):
         a = ph + k * 2 * math.pi / 3
         x1, y1 = C + math.cos(a) * 11, C + math.sin(a) * 11
         x2, y2 = C + math.cos(a + 2.2) * 6, C + math.sin(a + 2.2) * 6
-        swirl.append('<path d="M%g %gQ%g %g %g %g" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.6" '
-                     'stroke-linecap="round"/>' % (x1, y1, C + math.cos(a + 1.1) * 12, C + math.sin(a + 1.1) * 12, x2, y2))
+        swirl.append('<path d="M%g %gQ%g %g %g %g" fill="none" stroke="%s" stroke-opacity="0.35" stroke-width="1.6" '
+                     'stroke-linecap="round"/>' % (x1, y1, C + math.cos(a + 1.1) * 12, C + math.sin(a + 1.1) * 12, x2, y2,
+                                                   hexc(col)))
     cp = d.uid("cp")
     d.defs.append('<clipPath id="%s"><circle cx="%g" cy="%g" r="14"/></clipPath>' % (cp, C, C))
     d.body.append('<g clip-path="url(#%s)" filter="%s">%s</g>' % (cp, d.blur(0.6), "".join(swirl)))
-    # Glyph in a darker tone so it reads against the bright core.
+    # White glyph with a soft dark shadow, so it reads on every colour.
     s = 0.92
-    d.body.append('<g transform="translate(%g %g) scale(%g)">%s</g>'
-                  % (C - 15 * s, C - 15 * s, s, glyph(kind, hexc(mix(col, (0, 0, 0), 0.7)))))
+    d.body.append('<g transform="translate(%g %g) scale(%g)" filter="%s" opacity="0.75">%s</g>'
+                  % (C - 15 * s + 0.4, C - 15 * s + 0.6, s, d.blur(1.1), glyph(kind, "#000000")))
+    d.body.append('<g transform="translate(%g %g) scale(%g)">%s</g>' % (C - 15 * s, C - 15 * s, s, glyph(kind)))
     d.body.append("".join(ring_segments(r, True) for r in rings))
     # Two motes orbiting the core.
     for k in range(2):
