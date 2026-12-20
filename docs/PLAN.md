@@ -1,0 +1,57 @@
+# Project plan
+
+The living version of this plan is a shared doc in the project; this file is a snapshot.
+
+## Overview
+
+An original vertical space shoot 'em up in C++26 that runs natively on Windows and Linux.
+One player ship against waves of enemies and a boss every fifth wave, with power-ups for
+speed, weapons, healing, shields, homing missiles, smart bombs and extra lives. Every
+sprite, background, effect and sound is made for this project.
+
+## Tech stack
+
+| Area | Choice |
+| --- | --- |
+| Language | C++26 (`-std=c++2c`, `/std:c++latest`), features gated by what GCC, Clang and MSVC all accept in CI |
+| Compilers | GCC 15+, Clang 20+ (Linux); MSVC from Visual Studio 2026 and clang-cl (Windows) |
+| Platform layer | SDL3, pinned 3.4.x release via CMake FetchContent |
+| Rendering | SDL_Renderer first; SDL GPU only if effects need shaders |
+| Build | CMake presets + Ninja (`cmake --preset linux-release` / `windows-release`) |
+| Quality | clang-format, clang-tidy, sanitizers on Linux, Catch2 tests for gameplay logic |
+| CI / releases | GitHub Actions matrix (ubuntu-24.04, windows-2025); tagged builds ship a Linux AppImage and a Windows zip |
+
+## Phase 0: art direction (current)
+
+Three directions are drawn with the same cast (three player hulls, drone, fighter, dart,
+heavy, boss, eight power-up icons) plus an in-game scene with HUD:
+
+- **A. Neon vector:** glowing line art on near-black space.
+- **B. Painted hard-surface:** shaded metal hulls, painted nebulae and planets.
+- **C. Retro pixel:** 16-bit style pixel art, limited palette, dithering.
+
+Rounds repeat until the art lock:
+
+- [ ] Direction chosen (or a written mix)
+- [ ] Player hull chosen
+- [ ] Palette, outline weight, light direction and sprite sizes in `docs/art/STYLE.md`
+- [ ] SVG sources for the locked cast under `assets/src/`
+
+Round 2 (current): the painted direction, pushed towards realism, with three selectable hulls
+that each have a special weapon (see [design/SHIPS.md](design/SHIPS.md)), a ship-select screen,
+detailed planets and an animated background (parallax stars, comets, supernovae, asteroids).
+
+Pipeline: SVG sources in the repo, rasterised into a texture atlas at build time by a small
+C++ tool using resvg (it renders the SVG filters the realistic look relies on). Planets and
+nebulae are baked once to large textures; animated background elements are separate sprites.
+
+## Phases 1 to 6
+
+1. **Foundation:** CMake presets, SDL3, CI matrix, fixed-timestep loop, SVG-to-atlas tool, empty window on both OSes.
+2. **Core gameplay:** movement, firing, four enemy types, collisions, explosions, score, parallax background with comets, supernovae and asteroids.
+3. **Hulls and power-ups:** ship-select screen, three hulls with special weapons and a charge meter, thrust (3 levels), weapon spread (5 levels), repair, shield, rapid fire, homing missiles, smart bombs, 1UP.
+4. **Waves and bosses:** data-driven waves, difficulty curve, boss every fifth wave with three attack phases.
+5. **Audio and UI:** synthesised effects and music, menus, high scores, gamepad support.
+6. **Polish and release:** balancing, performance, packaging, tagged v1.0.
+
+Each phase ends with a downloadable Windows and Linux build and a review.

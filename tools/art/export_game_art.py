@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Export the locked art (round 2, painted realistic) as game-ready SVG sources.
+
+Writes assets/src/sprites/*.svg (atlas sprites, drawn at 1x design size with
+padding for glows) and assets/src/backgrounds/*.svg (large standalone layers).
+bake.py then rasterises these with resvg and packs the atlas.
+
+    python3 tools/art/export_game_art.py
+"""
+
+import importlib.util
+import os
+import random
+
+_here = os.path.dirname(os.path.abspath(__file__))
+_spec = importlib.util.spec_from_file_location("gen_round2", os.path.join(_here, "gen_round2.py"))
+r2 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(r2)
+
+ROOT = os.path.normpath(os.path.join(_here, "..", ".."))
+SPRITES_DIR = os.path.join(ROOT, "assets", "src", "sprites")
+BG_DIR = os.path.join(ROOT, "assets", "src", "backgrounds")
+
+# Padding (in design units) around each sprite so glows are not clipped.
+PAD = {"boss": 10, "tank": 6}
+
+
+def sprite_svg(name):
+    sp = r2.SPRITES[name]
+    pad = PAD.get(name, 5)
+    svg = r2.Svg()
+    fx = r2.common_defs(svg)
+    svg.add('<g transform="translate(%g %g)">%s</g>' % (pad, pad, r2.real_sprite(svg, name, fx)))
+    return svg.doc(sp["w"] + 2 * pad, sp["h"] + 2 * pad)
+
+
+def small_svg(w, h, draw):
+    svg = r2.Svg()
+    svg.add(draw(svg))
+    return svg.doc(w, h)
+
+
+def main():
+    os.makedirs(SPRITES_DIR, exist_ok=True)
+    os.makedirs(BG_DIR, exist_ok=True)
+
+    def write(d, name, text):
+        with open(os.path.join(d, name + ".svg"), "w") as f:
+            f.write(text)
+
+    for name in r2.SPRITES:
+        write(SPRITES_DIR, name, sprite_svg(name))
+    # projectiles and effects
+    write(SPRITES_DIR, "fx_laser", small_svg(10, 28, lambda s: r2.fx_laser(s, 5, 14)))
+    write(SPRITES_DIR, "fx_orb", small_svg(22, 22, lambda s: r2.fx_orb(s, 11, 11)))
+    write(SPRITES_DIR, "fx_orb_big", small_svg(28, 28, lambda s: r2.fx_orb(s, 14, 14, True)))
+    write(SPRITES_DIR, "fx_flame", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1)))
+    write(SPRITES_DIR, "fx_flame_blue", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1, col=(110, 170, 255))))
+    write(SPRITES_DIR, "asteroid_a", r2.asteroid_file(4, 64))
+    write(SPRITES_DIR, "asteroid_b", r2.asteroid_file(9, 40))
+
+    # standalone background layers
+    write(BG_DIR, "backdrop", r2.scene_backdrop_file(with_planet=False))
+    write(BG_DIR, "stars_far", r2.star_tile(101, 140, (0.3, 0.8), (0.35, 0.8)))
+    write(BG_DIR, "stars_near", r2.star_tile(202, 45, (0.7, 1.5), (0.6, 1.0)))
+    write(BG_DIR, "comet", r2.comet_file())
+    write(BG_DIR, "supernova", r2.supernova_file())
+    for kind in ("gas", "terran", "ice", "volcanic", "moon"):
+        write(BG_DIR, "planet_" + kind, r2.planet_file(kind))
+    print("exported game art to", os.path.relpath(os.path.join(ROOT, "assets", "src"), os.getcwd()))
+
+
+if __name__ == "__main__":
+    main()

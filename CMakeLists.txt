@@ -1,0 +1,106 @@
+cmake_minimum_required(VERSION 3.30)
+
+project(space_shooter
+    VERSION 0.1.0
+    DESCRIPTION "An original vertical space shoot 'em up"
+    LANGUAGES C CXX)
+
+if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    # CMake has no CXX26 mapping for cl or clang-cl yet; /std:c++latest is their C++26 mode.
+    # Leave CMAKE_CXX_STANDARD unset so CMake adds no competing /std flag.
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/std:c++latest>)
+else()
+    set(CMAKE_CXX_STANDARD 26)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+endif()
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(SPACE_SHOOTER_WERROR "Treat warnings as errors" OFF)
+option(SPACE_SHOOTER_BUILD_TESTS "Build the unit tests" ON)
+option(SPACE_SHOOTER_SANITIZE "Build with address and undefined-behaviour sanitizers (GCC/Clang)" OFF)
+option(SPACE_SHOOTER_SYSTEM_SDL "Use an installed SDL3 instead of fetching it" OFF)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(Dependencies)
+include(Warnings)
+
+# ---------------------------------------------------------------- core library (no SDL)
+add_library(shooter_core STATIC
+    src/assets/atlas_manifest.cpp
+    src/assets/atlas_packer.cpp
+    src/game/background.cpp
+    src/game/player.cpp
+    src/game/world.cpp
+)
+target_include_directories(shooter_core PUBLIC src)
+target_link_libraries(shooter_core PUBLIC stb::stb)
+shooter_set_warnings(shooter_core)
+
+# ---------------------------------------------------------------- game executable
+add_executable(space_shooter
+    src/main.cpp
+    src/platform/app.cpp
+    src/platform/input.cpp
+    src/platform/texture.cpp
+    src/platform/renderer.cpp
+)
+target_link_libraries(space_shooter PRIVATE shooter_core SDL3::SDL3 stb::stb)
+shooter_set_warnings(space_shooter)
+set_target_properties(space_shooter PROPERTIES
+    OUTPUT_NAME "space-shooter"
+    WIN32_EXECUTABLE TRUE)  # no console window for the game; errors go to SDL_Log/debugger
+
+# Mirror baked assets next to the executable so it runs from the build tree.
+# Runs on every build (cheap) and drops files that were removed from the source.
+add_custom_target(copy_assets
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:space_shooter>/assets/baked"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/baked"
+            "$<TARGET_FILE_DIR:space_shooter>/assets/baked"
+    VERBATIM)
+add_dependencies(space_shooter copy_assets)
+
+# ---------------------------------------------------------------- tools
+add_executable(atlas_baker tools/atlas_baker/main.cpp)
+if(WIN32)
+    target_sources(atlas_baker PRIVATE tools/atlas_baker/utf8.manifest)  # UTF-8 argv
+endif()
+target_link_libraries(atlas_baker PRIVATE shooter_core)
+shooter_set_warnings(atlas_baker)
+
+find_program(RESVG_EXECUTABLE resvg)
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(RESVG_EXECUTABLE AND Python3_FOUND)
+    add_custom_target(bake-art
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/art/export_game_art.py"
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/art/bake.py"
+                --resvg "${RESVG_EXECUTABLE}" --baker "$<TARGET_FILE:atlas_baker>"
+        DEPENDS atlas_baker
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMENT "Regenerating SVG sources and baking assets/baked"
+        VERBATIM)
+endif()
+
+# ---------------------------------------------------------------- tests
+if(SPACE_SHOOTER_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+    add_test(NAME smoke_run
+             COMMAND space_shooter --frames 240 --seed 7)
+    set_tests_properties(smoke_run PROPERTIES
+        ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+endif()
+
+# ---------------------------------------------------------------- install / package
+install(TARGETS space_shooter RUNTIME DESTINATION .)
+install(DIRECTORY assets/baked DESTINATION assets)
+install(FILES LICENSE README.md DESTINATION .)
+set(CPACK_PACKAGE_NAME "space-shooter")
+set(CPACK_PACKAGE_FILE_NAME "space-shooter-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}")
+if(WIN32)
+    set(CPACK_GENERATOR ZIP)
+else()
+    set(CPACK_GENERATOR TGZ)
+endif()
+include(CPack)

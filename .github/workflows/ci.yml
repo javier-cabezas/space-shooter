@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.preset }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - preset: linux-gcc-release
+            compiler: g++-14
+          - preset: linux-clang-release
+            compiler: clang-20 libstdc++-14-dev  # noble-updates; <print> needs libstdc++ 14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain and SDL build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ${{ matrix.compiler }} \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
+            libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev wayland-protocols \
+            libegl1-mesa-dev libgl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+          cmake --version   # the runner image ships CMake 3.31+; presets need 3.30
+
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DSPACE_SHOOTER_WERROR=ON
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+      - name: Package
+        run: cpack --config build/${{ matrix.preset }}/CPackConfig.cmake -B build/${{ matrix.preset }}/package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: space-shooter-${{ matrix.preset }}
+          path: build/${{ matrix.preset }}/package/*.tar.gz
+
+  windows:
+    name: Windows (${{ matrix.preset }})
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [windows-msvc-release, windows-clang-release]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $extra = @()
+          if ('${{ matrix.preset }}' -eq 'windows-clang-release') {
+            # Visual Studio's STL requires the Clang it ships with; the runner's
+            # standalone LLVM in C:\Program Files\LLVM can be older.
+            $cl = (Join-Path $env:VCINSTALLDIR 'Tools\Llvm\x64\bin\clang-cl.exe') -replace '\\', '/'
+            if (-not (Test-Path $cl)) { throw "Visual Studio's clang-cl was not found at $cl" }
+            & $cl --version
+            $extra = @("-DCMAKE_C_COMPILER=$cl", "-DCMAKE_CXX_COMPILER=$cl")
+          }
+          cmake --preset ${{ matrix.preset }} -DSPACE_SHOOTER_WERROR=ON @extra
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+      - name: Package
+        run: cpack --config build/${{ matrix.preset }}/CPackConfig.cmake -B build/${{ matrix.preset }}/package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: space-shooter-${{ matrix.preset }}
+          path: build/${{ matrix.preset }}/package/*.zip

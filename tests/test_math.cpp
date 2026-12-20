@@ -1,0 +1,54 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <cmath>
+
+#include "core/math.hpp"
+#include "core/rng.hpp"
+
+using namespace shooter;
+using Catch::Approx;
+
+TEST_CASE("Vec2 clamped keeps direction and caps length") {
+    const Vec2 v = Vec2{3.0f, 4.0f}.clamped(1.0f);
+    CHECK(v.length() == Approx(1.0f));
+    CHECK(v.x == Approx(0.6f));
+    CHECK(Vec2{0.3f, 0.4f}.clamped(1.0f) == Vec2{0.3f, 0.4f});
+    CHECK(Vec2{}.normalized() == Vec2{});
+}
+
+TEST_CASE("wrap maps into [0, period)") {
+    CHECK(wrap(725.0f, 720.0f) == Approx(5.0f));
+    CHECK(wrap(-5.0f, 720.0f) == Approx(715.0f));
+    CHECK(wrap(0.0f, 720.0f) == 0.0f);
+}
+
+TEST_CASE("clamp_to keeps points inside a rect") {
+    const Rect r{10.0f, 20.0f, 100.0f, 50.0f};
+    CHECK(clamp_to({0.0f, 100.0f}, r) == Vec2{10.0f, 70.0f});
+    CHECK(clamp_to({50.0f, 30.0f}, r) == Vec2{50.0f, 30.0f});
+}
+
+TEST_CASE("Rng is deterministic and in range") {
+    Rng a(42);
+    Rng b(42);
+    for (int i = 0; i < 1000; ++i) {
+        const float x = a.range(-2.0f, 3.0f);
+        CHECK(x == b.range(-2.0f, 3.0f));
+        CHECK(x >= -2.0f);
+        CHECK(x < 3.0f);
+    }
+    Rng c(43);
+    CHECK(Rng(42).next_u32() != c.next_u32());
+}
+
+TEST_CASE("wrap never returns the period or negative zero") {
+    CHECK(wrap(-1e-9f, 720.0f) < 720.0f);
+    CHECK(wrap(-1e-9f, 720.0f) >= 0.0f);
+    CHECK_FALSE(std::signbit(wrap(-0.0f, 720.0f)));
+}
+
+TEST_CASE("clamped with a non-positive length gives zero") {
+    CHECK(Vec2{1.0f, 1.0f}.clamped(-1.0f) == Vec2{});
+    CHECK(Vec2{1.0f, 1.0f}.clamped(0.0f) == Vec2{});
+}
