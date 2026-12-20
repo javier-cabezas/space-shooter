@@ -1,12 +1,13 @@
 // The roadmap's enemies: splitter, sower and its mines, warden, lancer.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <utility>
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -272,9 +273,7 @@ TEST_CASE("bombs ignore the warden's shield") {
     World w = quiet_world();
     w.spawn_enemy(EnemyKind::Warden, {300.0f, 300.0f});
     REQUIRE(w.loadout().bombs > 0);
-    PlayerInput bomb;
-    bomb.bomb_pressed = true;
-    w.tick(bomb);
+    w.tick(bomb());
     const Enemy& warden = only(w, EnemyKind::Warden);
     CHECK(warden.hp == Catch::Approx(enemy_spec(EnemyKind::Warden).hp - World::kBombDamage));
     CHECK(warden.shield == Catch::Approx(World::kWardenShieldPoints));
@@ -406,10 +405,10 @@ TEST_CASE("the Bulwark dome stops a lancer's beam") {
     const int full = w.player().hp();
     park_lancer(w);
     w.loadout().special_charge = 1.0f;
-    PlayerInput special;
-    special.special_pressed = true;
-    special.special = true;
-    w.tick(special);
+    PlayerInput special_press;
+    special_press.special_pressed = true;
+    special_press.special = true;
+    w.tick(special_press);
     REQUIRE(w.specials().dome_timer > 0.0f);
     run(w, ticks_for(World::kLancerAimSeconds) + 2);
     REQUIRE(only(w, EnemyKind::Lancer).lance == Enemy::Lance::Firing);
@@ -427,6 +426,12 @@ TEST_CASE("a lancer pair takes turns at every difficulty") {
             w.background().asteroids().clear();
             w.start_wave(wave);
             w.spawn_formation(Formation::LancerPair, World::kWidth * 0.5f);
+            REQUIRE(w.enemies().size() == 2);
+            // One station for both, and the second half a cycle behind.
+            const Enemy& a = w.enemies()[0];
+            const Enemy& b = w.enemies()[1];
+            CHECK(a.target_y == b.target_y);
+            CHECK(b.fire_timer - a.fire_timer == Catch::Approx(0.5f * World::lancer_cycle(b)));
             bool both_firing = false;
             int shots = 0;
             for (int t = 0; t < ticks_for(World::kLancerLeaveSeconds); ++t) {
@@ -487,6 +492,44 @@ TEST_CASE("the demo pilot gets out of a lancer's line by the wall") {
     }
     CHECK(w.player().position().x > only(w, EnemyKind::Lancer).pos.x);
     CHECK(w.player().hp() == full);
+}
+
+TEST_CASE("the demo pilot's beam escape avoids every column and the walls") {
+    const std::array<float, 2> two{300.0f, 360.0f};
+    // Right of 300 runs into 360's column; past 360 is further than left of 300.
+    REQUIRE(beam_escape(two, 310.0f, 40.0f).has_value());
+    CHECK(*beam_escape(two, 310.0f, 40.0f) == Catch::Approx(259.0f));
+    CHECK_FALSE(beam_escape(two, 200.0f, 40.0f).has_value());  // already clear
+    const std::array<float, 1> wall{30.0f};
+    CHECK(*beam_escape(wall, 35.0f, 40.0f) == Catch::Approx(71.0f));  // no room on the left
+}
+
+TEST_CASE("the demo pilot bombs on its last hull point under a firing beam") {
+    World w = quiet_world(Hull::Lance);
+    // Down to one hull point first, and wait out the grace after each hit.
+    while (w.player().hp() > 1) {
+        Bullet b;
+        b.kind = BulletKind::EnemyOrb;
+        b.radius = 5.0f;
+        b.pos = w.player().position();
+        w.add_bullet(b);
+        w.tick({});
+        for (int guard = 0; guard < 120 * 5 && w.player().invulnerable(); ++guard) {
+            w.tick({});
+        }
+    }
+    REQUIRE(w.player().alive());
+    park_lancer(w);
+    // The beam comes on one tick and hurts from the next: ask the pilot in between.
+    for (int guard = 0; guard < ticks_for(World::kLancerAimSeconds) + 5 &&
+                        only(w, EnemyKind::Lancer).lance != Enemy::Lance::Firing;
+         ++guard) {
+        w.tick({});
+    }
+    REQUIRE(only(w, EnemyKind::Lancer).lance == Enemy::Lance::Firing);
+    REQUIRE(w.player().hp() == 1);
+    REQUIRE_FALSE(w.player().invulnerable());
+    CHECK(demo_input(w).bomb);
 }
 
 TEST_CASE("the demo pilot gets through waves 11 to 14, the same way every time") {

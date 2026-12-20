@@ -911,6 +911,14 @@ TEST_CASE("starting a wave mid-breather starts it cleanly") {
     }
 }
 
+TEST_CASE("tanks, the warden screen and the lancer pair are the heavy formations") {
+    for (const auto& f : kFormations) {
+        const bool heavy = f.formation == Formation::TankEscort || f.formation == Formation::TankPair ||
+                           f.formation == Formation::WardenScreen || f.formation == Formation::LancerPair;
+        CHECK(is_heavy(f.formation) == heavy);
+    }
+}
+
 TEST_CASE("the signature formation is the latest affordable unlock") {
     auto sig = [](int number, int budget) {
         const FormationSpec* f = signature_formation(number, budget);

@@ -607,7 +607,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                                   0.5f);
             draw_region_stretched("fx_beam", {e.pos.x - w * 0.5f, top, w, end - top}, {1.0f, 1.0f, 1.0f}, 1.0f);
             draw_tinted("fx_glow", {e.pos.x, top}, 2.2f, {1.0f, 0.45f, 0.3f});
-            if (end < World::kHeight && end > top) {
+            if (end < World::kHeight) {
                 draw_tinted("fx_glow", {e.pos.x, end}, 2.0f, {1.0f, 0.6f, 0.3f});  // splashing on the dome
             }
         }

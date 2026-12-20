@@ -128,7 +128,7 @@ void draw_formations(WavePlan& plan, const Difficulty& d, int& budget, Rng& rng)
             }
             if ((pick -= f.weight) < 0) {
                 // At most two formations enter together: never beside the signature formation,
-                // beside one that is already half of a pair, or two tank formations at once.
+                // beside one that is already half of a pair, or two heavy formations at once.
                 bool can_pair = plan.number >= kPairFromWave && !plan.groups.empty();
                 if (can_pair) {
                     const WaveGroup& prev = plan.groups.back();
