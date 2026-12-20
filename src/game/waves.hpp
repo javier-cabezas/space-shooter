@@ -42,6 +42,8 @@ inline constexpr std::array<FormationSpec, 9> kFormations{{
 }};
 
 inline constexpr int kBossEvery = 5;
+inline constexpr int kPairFromWave = 4;      // from here two formations can enter side by side
+inline constexpr float kPairChance = 0.3f;  // chance a formation enters alongside the previous one
 
 [[nodiscard]] constexpr bool is_boss_wave(int wave) { return wave > 0 && wave % kBossEvery == 0; }
 
@@ -63,7 +65,8 @@ struct Difficulty {
 struct WaveGroup {
     Formation formation = Formation::DroneColumn;
     float delay = 0.0f;
-    float x = 0.0f;  // horizontal centre of the formation
+    float x = 0.0f;         // horizontal centre of the formation
+    bool breather = false;  // opens the wave's second half, after a breather (its delay is 0)
 };
 
 struct WavePlan {
@@ -72,9 +75,16 @@ struct WavePlan {
     std::vector<WaveGroup> groups;  // empty for a boss wave
 };
 
-/// Builds wave `n` from the table: formations unlocked by then are drawn by weight until
-/// the wave's budget is spent. The same generator state always gives the same wave.
+/// Builds wave `n` from the table in two halves. The first half draws unlocked formations by
+/// weight until half the budget is spent. The second half opens, after a breather, with the
+/// wave's signature formation (its latest unlock that is affordable, the costliest on a tie)
+/// and draws again until nothing affordable is left. From wave kPairFromWave a formation may
+/// enter alongside the previous one, on the other side of the field. The same generator state
+/// always gives the same wave.
 [[nodiscard]] WavePlan make_wave(int number, Rng& rng);
+
+/// The formation that opens the second half of wave `number` with `budget` left, if any fits.
+[[nodiscard]] const FormationSpec* signature_formation(int number, int budget);
 
 /// Horizontal room a formation needs either side of its centre.
 [[nodiscard]] float formation_half_width(Formation f);
