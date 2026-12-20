@@ -227,22 +227,24 @@ void Game::tick_menu(const PlayerInput& input, float dt) {
     const auto items = menu();
     const int count = static_cast<int>(items.size());
     const int tapped = input.down_pressed ? 1 : (input.up_pressed ? -1 : 0);
-    const int dir = nav_step(tapped, input.move.y, prev_.move.y, repeat_y_, dt);
+    // A mostly sideways stick is a left/right push, not a step up or down the list.
+    const bool sideways = std::abs(input.move.x) > std::abs(input.move.y);
+    const float stick_y = sideways ? 0.0f : input.move.y;
+    const float prev_y = std::abs(prev_.move.x) > std::abs(prev_.move.y) ? 0.0f : prev_.move.y;
+    const int dir = nav_step(tapped, stick_y, prev_y, repeat_y_, dt);
     if (dir != 0) {
         cursor_ = (cursor_ + dir + count) % count;
-        return;  // a step never also changes or confirms the line it lands on
     }
     const Action current = items[static_cast<std::size_t>(cursor_)];
     if (confirm_pressed(input)) {
-        confirm(current, input);
+        confirm(current, input);  // a step and a confirm in one tick: the line stepped to
         return;
     }
-    // Left and right flip a toggle too: once per push (no repeat), and only for a mostly
-    // sideways stick, so a diagonal on the way down the list doesn't flip what it passes.
-    const bool sideways = std::abs(input.move.x) > std::abs(input.move.y);
+    // Left and right flip a toggle too: once per push (no repeat), and never in the tick a
+    // step lands on the line, so a diagonal on the way down the list doesn't flip what it passes.
     const bool side = input.left_pressed || input.right_pressed ||
                       (sideways && axis_step(input.move.x) != 0 && axis_step(input.move.x) != axis_step(prev_.move.x));
-    if (side && (current == Fullscreen || current == Rumble)) {
+    if (side && dir == 0 && (current == Fullscreen || current == Rumble)) {
         confirm(current, input);
     }
 }

@@ -341,27 +341,31 @@ void World::hold_buttons(const PlayerInput& held) {
     fire_held_over_ = held.fire;
     special_held_over_ = held.special;
     specials_.lance_hold = 0.0f;
-    PlayerInput prev = held.without_edges();
-    prev.fire = prev.fire && !fire_held_over_;
-    prev.special = prev.special && !special_held_over_;
-    prev_input_ = prev;
+    prev_input_ = held.without_edges();
+    prev_input_.fire = false;  // masked from the run's point of view, so never seen as held
+    prev_input_.special = false;
 }
 
 PlayerInput World::unheld(const PlayerInput& input) {
-    // A release, or a fresh press latched since the last tick, ends the hold.
-    if (fire_held_over_ && (!input.fire || input.fire_pressed)) {
-        fire_held_over_ = false;
-    }
-    if (special_held_over_ && (!input.special || input.special_pressed)) {
-        special_held_over_ = false;
-    }
     PlayerInput in = input;
+    // A release, or a fresh press latched since the last tick, ends a hold.
     if (fire_held_over_) {
-        in.fire = false;
+        if (!input.fire || input.fire_pressed) {
+            fire_held_over_ = false;
+        } else {
+            in.fire = false;
+        }
     }
     if (special_held_over_) {
-        in.special = false;
-        in.special_released = false;
+        if (!input.special || input.special_pressed) {
+            special_held_over_ = false;
+            if (!input.special_pressed) {
+                in.special_released = false;  // letting go of the held-over button is no release
+            }
+        } else {
+            in.special = false;
+            in.special_released = false;
+        }
     }
     return in;
 }

@@ -81,6 +81,7 @@ Input::Input() {
 }
 
 Input::~Input() {
+    stop_rumble();  // quitting mid-rumble must not leave a pad buzzing
     for (SDL_Gamepad* pad : pads_) {
         SDL_CloseGamepad(pad);
     }
@@ -113,7 +114,7 @@ void Input::remove_pad(SDL_JoystickID id) {
     }
     gamepad_ = nullptr;
     // Pause only if the player was using it: an idle pad switching off mid-run is no reason.
-    pad_lost_ = prompts_.device == Prompts::Device::Gamepad;
+    pad_lost_ = pad_lost_ || prompts_.device == Prompts::Device::Gamepad;
     if (!pads_.empty()) {
         activate(pads_.front());  // carry on with another connected pad
     } else {
@@ -123,6 +124,7 @@ void Input::remove_pad(SDL_JoystickID id) {
 }
 
 void Input::activate(SDL_Gamepad* pad) {
+    stop_rumble();  // the pad being left behind stops too
     gamepad_ = pad;
     // A trigger already held when the pad takes over isn't a fresh press.
     left_trigger_down_ = raw_axis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerDown;
@@ -139,8 +141,8 @@ SDL_Gamepad* Input::find_pad(SDL_JoystickID id) const {
 }
 
 void Input::stop_rumble() {
-    if (gamepad_ != nullptr) {
-        SDL_RumbleGamepad(gamepad_, 0, 0, 0);
+    for (SDL_Gamepad* pad : pads_) {
+        SDL_RumbleGamepad(pad, 0, 0, 0);
     }
 }
 

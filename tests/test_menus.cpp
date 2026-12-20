@@ -234,6 +234,7 @@ TEST_CASE("buttons held through the ship confirm don't shoot, bomb or use the sp
     game.tick(in);
     CHECK(game.world().loadout().bombs == bombs - 1);
     CHECK(game.world().specials().dome_timer > 0.0f);
+    CHECK_FALSE(game.world().bullets().empty());
 }
 
 TEST_CASE("a start hull skips the menus") {
@@ -289,9 +290,11 @@ TEST_CASE("a bomb held while resuming isn't a fresh press") {
 
 TEST_CASE("restart from the pause menu begins a fresh run with the same hull") {
     Game game = playing(Hull::Wisp);
+    game.world().start_wave(3);
     for (int i = 0; i < 300; ++i) {
         game.tick({});
     }
+    REQUIRE(game.world().wave().number == 3);
     game.tick(escape());
     game.tick({});
     choose(game, Action::Restart);  // the confirm tick starts the run, the release tick runs it once
@@ -327,7 +330,7 @@ TEST_CASE("after pause(), fire still held must be released before it resumes") {
     Game game = playing();
     PlayerInput held;
     held.fire = true;
-    game.tick(held);
+    game.tick({});  // fire goes down in the very frame the window loses focus
     REQUIRE(game.pause());
     for (int i = 0; i < 10; ++i) {
         game.tick(held);
@@ -392,12 +395,42 @@ TEST_CASE("resuming with B (also the special) doesn't fire the special") {
         b.special = true;
         game.tick(b);
         REQUIRE(game.screen() == Screen::Playing);
-        game.tick(held);
+        for (int i = 0; i < static_cast<int>(World::kLanceChargeSeconds * 120.0f) + 5; ++i) {
+            game.tick(held);  // the held-over B charges nothing
+        }
+        CHECK(game.world().specials().lance_hold == 0.0f);
         PlayerInput release;
         release.special_released = true;
         game.tick(release);
         CHECK(game.world().specials().beam_timer == 0.0f);
         CHECK(game.world().loadout().special_charge == 1.0f);
+        // A real press and hold after that charges and fires as usual.
+        for (int i = 0; i < static_cast<int>(World::kLanceChargeSeconds * 120.0f) + 5; ++i) {
+            game.tick(held);
+        }
+        game.tick(release);
+        CHECK(game.world().specials().beam_timer > 0.0f);
+    }
+    SECTION("Wisp with a full meter") {
+        Game game = playing(Hull::Wisp);
+        game.world().set_spawning(false);
+        game.world().loadout().special_charge = 1.0f;
+        game.tick(escape());
+        game.tick({});
+        PlayerInput b = back();
+        b.special = true;
+        game.tick(b);
+        REQUIRE(game.screen() == Screen::Playing);
+        PlayerInput held;
+        held.special = true;
+        held.move = {1.0f, 0.0f};
+        for (int i = 0; i < 30; ++i) {
+            game.tick(held);
+        }
+        CHECK(game.world().loadout().special_charge == 1.0f);  // no Phase Drift
+        game.tick({});
+        game.tick(held);
+        CHECK(game.world().loadout().special_charge == 0.0f);  // a fresh press dashes
     }
 }
 
@@ -474,6 +507,25 @@ TEST_CASE("options toggle with fire or left and right, and report each change") 
     CHECK(game.settings_version() == v1 + 1);
     game.set_fullscreen(false);  // no change, no report
     CHECK(game.settings_version() == v1 + 1);
+}
+
+TEST_CASE("a mostly sideways stick flips an option instead of moving the cursor") {
+    Game game({});
+    choose(game, Action::OpenOptions);
+    REQUIRE(game.cursor() == 0);
+    PlayerInput tilt;
+    tilt.move = {0.85f, 0.52f};
+    game.tick(tilt);
+    CHECK(game.cursor() == 0);
+    CHECK(game.settings().fullscreen);
+}
+
+TEST_CASE("a step and a confirm in the same tick confirm the line stepped to") {
+    Game game({});
+    PlayerInput both = fire();
+    both.down_pressed = true;
+    game.tick(both);
+    CHECK(game.screen() == Screen::Options);
 }
 
 TEST_CASE("a diagonal stick moving down the options doesn't flip what it passes") {
@@ -626,6 +678,24 @@ TEST_CASE("the strongest rumble of a tick wins, and bombs rumble too") {
     const auto death = w.take_rumble();
     REQUIRE(death);
     CHECK(death->low == 1.0f);  // the death, not the hit that caused it
+
+    // A weaker rumble after a stronger one, before the platform takes them: the stronger stays.
+    World s(Hull::Aegis, 4);
+    s.set_spawning(false);
+    for (int i = 0; i < 400; ++i) {
+        s.tick({});
+    }
+    hit_player(s);  // a hull hit
+    s.tick({});
+    for (int i = 0; i < 400; ++i) {
+        s.tick({});  // its invulnerability wears off
+    }
+    s.loadout().shield_hits = 1;
+    hit_player(s);  // a shield hit: a lighter rumble
+    s.tick({});
+    const auto kept = s.take_rumble();
+    REQUIRE(kept);
+    CHECK(kept->low == 0.45f);
 
     World b(Hull::Lance, 4);
     b.set_spawning(false);

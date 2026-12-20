@@ -178,6 +178,7 @@ int run_app(const AppOptions& options) {
     bool applied_fullscreen = settings.fullscreen;
     bool cursor_hidden = false;
     bool was_playing = false;
+    bool autopilot_flying = false;
     FixedStep clock(World::kTickSeconds);
     // Smoke runs use a fixed frame time so they are deterministic and fast.
     const auto frame_limit = static_cast<std::uint64_t>(std::max(options.max_frames.value_or(0), 0));
@@ -189,6 +190,7 @@ int run_app(const AppOptions& options) {
     bool running = true;
     for (std::uint64_t frame = 0; running && (!headless || frame < frame_limit); ++frame) {
         SDL_Event event;
+        bool auto_paused = false;
         while (SDL_PollEvent(&event)) {
             input.handle_event(event);
             if (event.type == SDL_EVENT_QUIT) {
@@ -197,14 +199,16 @@ int run_app(const AppOptions& options) {
                        event.key.scancode == SDL_SCANCODE_F11) {
                 game.set_fullscreen(!game.settings().fullscreen);
             } else if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED) &&
-                       !headless && game.pause()) {
-                // Alt-Tab or a notification: don't let the run carry on unseen. Presses latched
-                // in the same frame must not resume it straight away.
-                input.consume_edges();
+                       !headless) {
+                // Alt-Tab or a notification: don't let the run carry on unseen.
+                auto_paused = game.pause() || auto_paused;
             }
         }
-        if (input.take_pad_lost() && game.pause()) {
-            input.consume_edges();
+        if (input.take_pad_lost()) {
+            auto_paused = game.pause() || auto_paused;
+        }
+        if (auto_paused) {
+            input.consume_edges();  // presses from this whole frame must not resume it at once
         }
         const std::uint64_t now = SDL_GetTicksNS();
         const double frame_dt = headless ? 1.0 / 60.0 : static_cast<double>(now - last) * 1e-9;
@@ -216,10 +220,18 @@ int run_app(const AppOptions& options) {
             // The autopilot flies; the player's keys still pause it and drive every menu.
             if (options.demo && game.screen() == Game::Screen::Playing) {
                 PlayerInput in = demo_input(game.world());
+                if (!autopilot_flying) {
+                    // Back from a menu: the autopilot's buttons are fresh presses, so the run
+                    // doesn't hold them as left over from the player's confirm.
+                    in.fire_pressed = in.fire;
+                    in.special_pressed = in.special;
+                }
                 in.pause_pressed = sampled.pause_pressed;
                 game.tick(in);
+                autopilot_flying = game.screen() == Game::Screen::Playing;
             } else {
                 game.tick(sampled);
+                autopilot_flying = false;
             }
             sampled = sampled.without_edges();
             input.consume_edges();
@@ -230,18 +242,22 @@ int run_app(const AppOptions& options) {
         if (game.settings_version() != settings_seen) {
             settings_seen = game.settings_version();
             const Settings& now_set = game.settings();
+            const Settings before = saved;
             if (now_set.fullscreen != applied_fullscreen) {
-                applied_fullscreen = now_set.fullscreen;
-                saved.fullscreen = now_set.fullscreen;  // the player chose it: keep it
-                if (!SDL_SetWindowFullscreen(window.get(), now_set.fullscreen)) {
+                if (SDL_SetWindowFullscreen(window.get(), now_set.fullscreen)) {
+                    applied_fullscreen = now_set.fullscreen;
+                    saved.fullscreen = now_set.fullscreen;  // the player chose it: keep it
+                } else {
                     SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "fullscreen change failed: %s", SDL_GetError());
+                    game.set_fullscreen(applied_fullscreen);  // keep Options showing the real state
+                    settings_seen = game.settings_version();
                 }
             }
-            if (!now_set.rumble) {
+            if (!game.settings().rumble) {
                 input.stop_rumble();
             }
-            saved.rumble = now_set.rumble;
-            if (keep_settings) {
+            saved.rumble = game.settings().rumble;
+            if (keep_settings && saved != before) {
                 save_settings(prefs, saved);
             }
         }
