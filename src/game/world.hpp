@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "core/rng.hpp"
@@ -38,14 +39,16 @@ public:
     [[nodiscard]] int lives() const { return lives_; }
     [[nodiscard]] bool game_over() const { return game_over_timer_ > 0.0f; }
     /// Seconds since this run started (resets after game over).
-    [[nodiscard]] float run_time() const { return run_time_; }
+    [[nodiscard]] float run_time() const { return static_cast<float>(run_ticks_) * static_cast<float>(kTickSeconds); }
 
     /// Area the player's centre may occupy.
     [[nodiscard]] static constexpr Rect play_bounds() { return {16.0f, 48.0f, kWidth - 32.0f, kHeight - 72.0f}; }
     [[nodiscard]] static constexpr Vec2 player_start() { return {kWidth * 0.5f, kHeight - 110.0f}; }
 
     // Test and tooling hooks: place entities directly.
-    void spawn_enemy(EnemyKind kind, Vec2 pos);
+    /// `weave_phase` sets where in its weave or strafe cycle the enemy starts; a wave
+    /// shares one phase so its members move together. Defaults to random.
+    void spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_phase = std::nullopt);
     void add_bullet(const Bullet& bullet) { bullets_.push_back(bullet); }
     /// Turns the automatic spawner off (tests use this to set up exact scenes).
     void set_spawning(bool on) { spawning_ = on; }
@@ -76,7 +79,7 @@ private:
     std::uint64_t ticks_ = 0;
     std::uint64_t score_ = 0;
     int lives_ = kStartLives;
-    float run_time_ = 0.0f;
+    std::uint64_t run_ticks_ = 0;
     float spawn_timer_ = 2.0f;
     float respawn_timer_ = 0.0f;
     float game_over_timer_ = 0.0f;

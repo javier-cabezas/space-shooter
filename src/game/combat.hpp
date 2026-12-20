@@ -28,7 +28,20 @@ struct Bullet {
     bool homing = false;  // Wisp bolts steer toward the nearest enemy
     bool dead = false;
 
-    [[nodiscard]] bool from_player() const { return kind != BulletKind::EnemyOrb && kind != BulletKind::EnemyOrbBig; }
+    static constexpr float kMaxLifetime = 8.0f;  // seconds; nothing should outlive this on screen
+
+    [[nodiscard]] constexpr bool from_player() const {
+        switch (kind) {
+            case BulletKind::Laser:
+            case BulletKind::Flak:
+            case BulletKind::Bolt:
+                return true;
+            case BulletKind::EnemyOrb:
+            case BulletKind::EnemyOrbBig:
+                return false;
+        }
+        return false;
+    }
 };
 
 /// One hull's primary weapon, fired while the fire button is held.
@@ -92,6 +105,8 @@ struct Enemy {
     bool dead = false;
 
     [[nodiscard]] const EnemySpec& spec() const { return enemy_spec(kind); }
+    /// On screen enough to be shot at or targeted.
+    [[nodiscard]] bool targetable() const { return pos.y > 0.0f; }
 };
 
 // ---------------------------------------------------------------- effects

@@ -27,10 +27,13 @@ void World::start_run() {
     player_.respawn(player_start());
     bullets_.clear();
     enemies_.clear();
+    explosions_.clear();
+    sparks_.clear();
     score_ = 0;
     lives_ = kStartLives;
-    run_time_ = 0.0f;
+    run_ticks_ = 0;
     spawn_timer_ = 2.0f;
+    respawn_timer_ = 0.0f;
 }
 
 void World::tick(const PlayerInput& input) {
@@ -45,7 +48,7 @@ void World::tick(const PlayerInput& input) {
             start_run();
         }
     } else {
-        run_time_ += dt;
+        ++run_ticks_;
         if (player_.alive()) {
             player_.update(input, dt, play_bounds());
             if (player_.tick_weapon(input.fire, primary_weapon(hull_).cooldown, dt)) {
@@ -66,6 +69,7 @@ void World::tick(const PlayerInput& input) {
 
     std::erase_if(bullets_, [](const Bullet& b) { return b.dead; });
     std::erase_if(enemies_, [](const Enemy& e) { return e.dead; });
+    background_.remove_destroyed_asteroids();
 }
 
 // ---------------------------------------------------------------- player weapon
@@ -91,8 +95,8 @@ const Enemy* World::nearest_enemy(Vec2 from) const {
     const Enemy* best = nullptr;
     float best_d2 = 0.0f;
     for (const auto& e : enemies_) {
-        if (e.dead || e.pos.y > from.y) {
-            continue;  // only seek targets ahead of the bolt
+        if (e.dead || !e.targetable() || e.pos.y > from.y) {
+            continue;  // only seek visible targets ahead of the bolt
         }
         const Vec2 d = e.pos - from;
         const float d2 = d.x * d.x + d.y * d.y;
@@ -113,16 +117,18 @@ void World::update_bullets(float dt) {
                 const float speed = b.vel.length();
                 const float current = std::atan2(b.vel.x, -b.vel.y);
                 const Vec2 to = target->pos - b.pos;
-                const float wanted = std::atan2(to.x, -to.y);
-                float diff = wanted - current;
-                while (diff > std::numbers::pi_v<float>) { diff -= 2.0f * std::numbers::pi_v<float>; }
-                while (diff < -std::numbers::pi_v<float>) { diff += 2.0f * std::numbers::pi_v<float>; }
-                const float step = std::clamp(diff, -kTurnRate * dt, kTurnRate * dt);
-                b.vel = from_angle(current + step, speed);
+                if (to.x * to.x + to.y * to.y > 1.0f) {  // on top of the target: keep course
+                    const float wanted = std::atan2(to.x, -to.y);
+                    float diff = wanted - current;
+                    while (diff > std::numbers::pi_v<float>) { diff -= 2.0f * std::numbers::pi_v<float>; }
+                    while (diff < -std::numbers::pi_v<float>) { diff += 2.0f * std::numbers::pi_v<float>; }
+                    const float step = std::clamp(diff, -kTurnRate * dt, kTurnRate * dt);
+                    b.vel = from_angle(current + step, speed);
+                }
             }
         }
         b.pos += b.vel * dt;
-        if (outside_arena(b.pos, 20.0f)) {
+        if (outside_arena(b.pos, 20.0f) || b.age > Bullet::kMaxLifetime) {
             b.dead = true;
         }
     }
@@ -130,13 +136,13 @@ void World::update_bullets(float dt) {
 
 // ---------------------------------------------------------------- enemies
 
-void World::spawn_enemy(EnemyKind kind, Vec2 pos) {
+void World::spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_phase) {
     Enemy e;
     e.kind = kind;
     e.pos = pos;
     e.hp = e.spec().hp;
     e.anchor_x = pos.x;
-    e.phase = rng_.range(0.0f, 2.0f * std::numbers::pi_v<float>);
+    e.phase = weave_phase ? *weave_phase : rng_.range(0.0f, 2.0f * std::numbers::pi_v<float>);
     switch (kind) {
         case EnemyKind::Drone:
             e.vel = {0.0f, 85.0f};
@@ -161,7 +167,13 @@ void World::spawn_enemy(EnemyKind kind, Vec2 pos) {
 }
 
 void World::enemy_fire(Enemy& e) {
-    const Vec2 aim = player_.alive() ? (player_.position() - e.pos).normalized() : Vec2{0.0f, 1.0f};
+    Vec2 aim{0.0f, 1.0f};
+    if (player_.alive()) {
+        const Vec2 to = player_.position() - e.pos;
+        if (to.length() > 1.0f) {  // normalising a zero vector would give a bullet that never moves
+            aim = to.normalized();
+        }
+    }
     if (e.kind == EnemyKind::Fighter) {
         Bullet b;
         b.kind = BulletKind::EnemyOrb;
@@ -189,10 +201,12 @@ void World::update_enemies(float dt) {
         switch (e.kind) {
             case EnemyKind::Drone:
                 e.pos.y += e.vel.y * dt;
-                e.pos.x = e.anchor_x + std::sin(e.age * 2.2f + e.phase) * 46.0f;
+                // Offset by sin(phase) so the weave starts exactly at the spawn point.
+                e.pos.x = e.anchor_x + (std::sin(e.age * 2.2f + e.phase) - std::sin(e.phase)) * 46.0f;
                 break;
             case EnemyKind::Dart:
-                if (e.fire_timer > 0.0f && (e.fire_timer -= dt) <= 0.0f) {
+                // The dive countdown only runs once the dart is visible, so it never dives in unseen.
+                if (e.fire_timer > 0.0f && e.pos.y > 0.0f && (e.fire_timer -= dt) <= 0.0f) {
                     const Vec2 target = player_.alive() ? player_.position() : Vec2{e.pos.x, kHeight};
                     e.vel = (target - e.pos).normalized() * 290.0f;
                     if (e.vel.y < 80.0f) {
@@ -207,7 +221,9 @@ void World::update_enemies(float dt) {
                     if (e.pos.y < e.target_y) {
                         e.pos.y = std::min(e.pos.y + e.vel.y * dt, e.target_y);
                     }
-                    e.pos.x = std::clamp(e.anchor_x + std::sin(e.age * 0.9f + e.phase) * 120.0f, 30.0f, kWidth - 30.0f);
+                    e.pos.x = std::clamp(
+                        e.anchor_x + (std::sin(e.age * 0.9f + e.phase) - std::sin(e.phase)) * 120.0f, 30.0f,
+                        kWidth - 30.0f);
                 } else {
                     e.pos.y += 170.0f * dt;  // leave downward
                 }
@@ -216,7 +232,8 @@ void World::update_enemies(float dt) {
                 e.pos.y += e.vel.y * dt;
                 break;
         }
-        if ((e.kind == EnemyKind::Fighter || e.kind == EnemyKind::Tank) && e.pos.y > 0.0f && e.age < 30.0f) {
+        if ((e.kind == EnemyKind::Fighter || e.kind == EnemyKind::Tank) && e.pos.y > 0.0f && e.pos.y < kHeight &&
+            e.age < 30.0f) {
             if ((e.fire_timer -= dt) <= 0.0f) {
                 enemy_fire(e);
                 e.fire_timer = e.kind == EnemyKind::Fighter ? 1.6f : 2.4f;
@@ -233,7 +250,9 @@ void World::update_enemies(float dt) {
 
 void World::kill_enemy(Enemy& e) {
     e.dead = true;
-    score_ += static_cast<std::uint64_t>(e.spec().score);
+    if (game_over_timer_ <= 0.0f) {  // shots still in flight after game over don't score
+        score_ += static_cast<std::uint64_t>(e.spec().score);
+    }
     explode(e.pos, e.spec().radius * 3.0f, e.kind == EnemyKind::Tank ? 24 : 12);
 }
 
@@ -249,8 +268,10 @@ void World::player_destroyed() {
 
 void World::resolve_collisions() {
     auto& asteroids = background_.asteroids();
-    const bool player_hittable = player_.alive() && !player_.invulnerable() && game_over_timer_ <= 0.0f;
     const float player_r = player_.spec().hitbox_radius;
+    // Re-evaluated for every shot: the first hit this tick makes the player invulnerable (or dead),
+    // and later shots must then pass through rather than be consumed.
+    auto player_hittable = [&] { return player_.alive() && !player_.invulnerable() && game_over_timer_ <= 0.0f; };
 
     for (auto& b : bullets_) {
         if (b.dead) {
@@ -258,7 +279,7 @@ void World::resolve_collisions() {
         }
         if (b.from_player()) {
             for (auto& e : enemies_) {
-                if (!e.dead && circles_overlap(b.pos, b.radius, e.pos, e.spec().radius)) {
+                if (!e.dead && e.targetable() && circles_overlap(b.pos, b.radius, e.pos, e.spec().radius)) {
                     b.dead = true;
                     e.hp -= b.damage;
                     e.hit_flash = 0.06f;
@@ -276,13 +297,15 @@ void World::resolve_collisions() {
                     b.dead = true;
                     a.hp -= b.damage;
                     if (a.hp <= 0.0f) {
-                        score_ += 50;
+                        if (game_over_timer_ <= 0.0f) {
+                            score_ += 50;
+                        }
                         explode(a.pos, a.radius() * 2.5f, 10);
                     }
                     break;
                 }
             }
-        } else if (player_hittable && circles_overlap(b.pos, b.radius, player_.position(), player_r)) {
+        } else if (player_hittable() && circles_overlap(b.pos, b.radius, player_.position(), player_r)) {
             b.dead = true;
             if (player_.take_hit(1)) {
                 player_destroyed();
@@ -290,20 +313,22 @@ void World::resolve_collisions() {
         }
     }
 
-    if (!player_.alive() || game_over_timer_ > 0.0f) {
-        return;
+    if (!player_hittable()) {
+        return;  // no ramming while invulnerable: otherwise a fresh respawn could plough through a wave
     }
-    // Ramming: enemies take heavy damage, the player takes two hull points.
+    // Ramming: the enemy takes heavy damage, the player two hull points. One ram per tick at most;
+    // the hit makes the player invulnerable anyway.
     for (auto& e : enemies_) {
         if (!e.dead && circles_overlap(e.pos, e.spec().radius, player_.position(), player_r)) {
             e.hp -= 10.0f;
+            e.hit_flash = 0.06f;
             if (e.hp <= 0.0f) {
                 kill_enemy(e);
             }
             if (player_.take_hit(2)) {
                 player_destroyed();
-                return;
             }
+            return;
         }
     }
     for (auto& a : asteroids) {
@@ -348,17 +373,18 @@ void World::update_spawner(float dt) {
     }
     spawn_wave();
     // Waves come faster as the run goes on, down to one every 1.4 s.
-    spawn_timer_ = std::max(1.4f, 3.6f - run_time_ * 0.02f) * rng_.range(0.85f, 1.15f);
+    spawn_timer_ = std::max(1.4f, 3.6f - run_time() * 0.02f) * rng_.range(0.85f, 1.15f);
 }
 
 void World::spawn_wave() {
     const float roll = rng_.unit();
-    const bool tanks_unlocked = run_time_ > 30.0f;
-    const bool fighters_unlocked = run_time_ > 10.0f;
+    const float t = run_time();
+    const bool tanks_unlocked = t > 30.0f;
+    const bool fighters_unlocked = t > 10.0f;
     if (tanks_unlocked && roll < 0.12f) {
         spawn_enemy(EnemyKind::Tank, {rng_.range(80.0f, kWidth - 80.0f), -50.0f});
     } else if (fighters_unlocked && roll < 0.38f) {
-        const int count = run_time_ > 45.0f ? 2 : 1;
+        const int count = t > 45.0f ? 2 : 1;
         for (int i = 0; i < count; ++i) {
             spawn_enemy(EnemyKind::Fighter, {rng_.range(70.0f, kWidth - 70.0f), -30.0f - 50.0f * static_cast<float>(i)});
         }
@@ -368,9 +394,11 @@ void World::spawn_wave() {
         spawn_enemy(EnemyKind::Dart, {x + 22.0f, -60.0f});
     } else {
         // A staggered column of weaving drones.
+        // A column of drones weaving in step (shared phase).
         const float x = rng_.range(90.0f, kWidth - 90.0f);
+        const float phase = rng_.range(0.0f, 2.0f * std::numbers::pi_v<float>);
         for (int i = 0; i < 5; ++i) {
-            spawn_enemy(EnemyKind::Drone, {x, -30.0f - 44.0f * static_cast<float>(i)});
+            spawn_enemy(EnemyKind::Drone, {x, -30.0f - 44.0f * static_cast<float>(i)}, phase);
         }
     }
 }

@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -44,16 +46,15 @@ TEST_CASE("each hull fires its own primary pattern at its own rate") {
             CHECK(b.vel.y < 0.0f);
             CHECK(b.kind == weapon.kind);
         }
-        // One second of held fire gives about 1 / cooldown volleys.
+        // One second of held fire gives about 1 / cooldown volleys. Count new bullets
+        // (age of exactly one tick), not net growth, so shots leaving the screen don't matter.
         World w2 = quiet_world(spec.hull);
         int volleys = 0;
-        std::size_t last = 0;
+        const auto tick = static_cast<float>(World::kTickSeconds);
         for (int i = 0; i < 120; ++i) {
             w2.tick(firing());
-            if (w2.bullets().size() > last) {
-                ++volleys;
-            }
-            last = w2.bullets().size();
+            const bool fired = std::ranges::any_of(w2.bullets(), [&](const Bullet& b) { return b.age <= tick * 1.5f; });
+            volleys += fired ? 1 : 0;
         }
         CHECK(volleys == Catch::Approx(1.0f / weapon.cooldown).margin(1.5));
     }
@@ -145,7 +146,6 @@ TEST_CASE("losing all hull points costs a life and respawns the ship") {
 
 TEST_CASE("running out of lives ends the run, then a new run starts") {
     World w = quiet_world(Hull::Lance);
-    w.spawn_enemy(EnemyKind::Drone, {100.0f, 100.0f});
     for (int life = 0; life < World::kStartLives; ++life) {
         while (w.player().alive()) {
             Bullet b;
@@ -198,14 +198,93 @@ TEST_CASE("asteroids can be shot down for points") {
 TEST_CASE("wisp bolts home in on enemies") {
     World w = quiet_world(Hull::Wisp);
     const Vec2 p = w.player().position();
-    w.spawn_enemy(EnemyKind::Tank, {p.x + 150.0f, p.y - 300.0f});
+    w.spawn_enemy(EnemyKind::Tank, {p.x + 200.0f, p.y - 300.0f});
     w.tick(firing());
-    run(w, 30);
-    bool steering = false;
-    for (const auto& b : w.bullets()) {
-        steering = steering || b.vel.x > 50.0f;
+    REQUIRE(w.bullets().size() == 2);
+    // The left bolt leaves heading up-left; only homing can turn it toward the target on the right.
+    const auto left = std::ranges::min_element(w.bullets(), {}, [](const Bullet& b) { return b.vel.x; });
+    REQUIRE(left->vel.x < 0.0f);
+    PlayerInput hold;  // stop firing so only the first volley is tracked
+    run(w, 20, hold);
+    REQUIRE_FALSE(w.bullets().empty());
+    CHECK(std::ranges::all_of(w.bullets(), [](const Bullet& b) { return b.vel.x > 0.0f; }));
+}
+
+TEST_CASE("bolts without a visible target fly straight") {
+    World w = quiet_world(Hull::Wisp);
+    w.spawn_enemy(EnemyKind::Tank, {400.0f, -100.0f});  // above the screen: not targetable
+    w.tick(firing());
+    const auto before = w.bullets();
+    run(w, 10, {});
+    REQUIRE(w.bullets().size() == before.size());
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        CHECK(w.bullets()[i].vel.x == Catch::Approx(before[i].vel.x));
     }
-    CHECK(steering);
+}
+
+TEST_CASE("ramming while invulnerable does nothing") {
+    World w = quiet_world(Hull::Aegis);
+    w.player().respawn(World::player_start());  // spawn invulnerability
+    REQUIRE(w.player().invulnerable());
+    w.spawn_enemy(EnemyKind::Tank, w.player().position());
+    run(w, 30);
+    REQUIRE(w.enemies().size() == 1);
+    CHECK(w.enemies().front().hp == Catch::Approx(enemy_spec(EnemyKind::Tank).hp));
+    CHECK(w.player().hp() == w.player().max_hp());
+    CHECK(w.score() == 0);
+}
+
+TEST_CASE("two shots on the same tick cost one hull point; the second passes through") {
+    World w = quiet_world(Hull::Aegis);
+    Bullet b;
+    b.kind = BulletKind::EnemyOrb;
+    b.radius = 5.0f;
+    b.vel = {0.0f, 10.0f};
+    b.pos = w.player().position();
+    w.add_bullet(b);
+    w.add_bullet(b);
+    w.tick({});
+    CHECK(w.player().hp() == w.player().max_hp() - 1);
+    CHECK(w.bullets().size() == 1);
+}
+
+TEST_CASE("a fighter right on top of the player still fires a moving shot") {
+    World w = quiet_world(Hull::Aegis);
+    w.player().respawn(World::player_start());  // invulnerable, so the overlap itself is harmless
+    w.spawn_enemy(EnemyKind::Fighter, w.player().position());
+    run(w, 240);
+    bool any_enemy_shot = false;
+    for (const auto& b : w.bullets()) {
+        if (!b.from_player()) {
+            any_enemy_shot = true;
+            CHECK(b.vel.length() > 100.0f);
+        }
+    }
+    CHECK(any_enemy_shot);
+}
+
+TEST_CASE("enemies above the screen cannot be shot") {
+    World w = quiet_world();
+    w.spawn_enemy(EnemyKind::Drone, {240.0f, -20.0f});
+    Bullet b;
+    b.kind = BulletKind::Laser;
+    b.radius = 3.0f;
+    b.pos = {240.0f, -20.0f};
+    w.add_bullet(b);
+    w.tick({});
+    REQUIRE(w.enemies().size() == 1);
+    CHECK(w.enemies().front().hp == Catch::Approx(enemy_spec(EnemyKind::Drone).hp));
+}
+
+TEST_CASE("enemies start their weave at their spawn point") {
+    World w = quiet_world();
+    for (float phase : {0.0f, 1.0f, 2.5f, 4.0f}) {
+        w.spawn_enemy(EnemyKind::Drone, {240.0f, 100.0f}, phase);
+    }
+    w.tick({});
+    for (const auto& e : w.enemies()) {
+        CHECK(e.pos.x == Catch::Approx(240.0f).margin(1.0f));
+    }
 }
 
 TEST_CASE("the spawner keeps enemies coming and is deterministic") {

@@ -73,6 +73,7 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
         }
     }
     SDL_SetTextureBlendMode(r.supernova_.get(), SDL_BLENDMODE_ADD);
+    SDL_SetRenderDrawBlendMode(sdl, SDL_BLENDMODE_BLEND);  // HUD rects use alpha
     r.build_font();
     return r;
 }
@@ -134,6 +135,9 @@ void Renderer::draw_background(const BackgroundSim& bg, float time_seconds) {
         SDL_RenderTextureRotated(sdl_, comet_.get(), nullptr, &dst, angle, nullptr, SDL_FLIP_NONE);
     }
     for (const auto& a : bg.asteroids()) {
+        if (a.hp <= 0.0f) {
+            continue;  // shot down this tick; its explosion is drawn instead
+        }
         draw_sprite(a.variant == 0 ? "asteroid_a" : "asteroid_b", a.pos, a.scale,
                     a.angle * 180.0f / std::numbers::pi_v<float>);
     }
@@ -206,7 +210,9 @@ void Renderer::build_font() {
         }
     }
     font_.reset(SDL_CreateTexture(sdl_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, kCellH));
-    if (font_) {
+    if (!font_) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "HUD font texture failed: %s", SDL_GetError());
+    } else {
         SDL_UpdateTexture(font_.get(), nullptr, pixels.data(), width * 4);
         SDL_SetTextureBlendMode(font_.get(), SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(font_.get(), SDL_SCALEMODE_NEAREST);
@@ -264,7 +270,7 @@ void Renderer::draw_hud(const World& world) {
     if (world.game_over()) {
         const float pixel = 6.0f;
         const std::string_view text = "GAME OVER";
-        const float w = static_cast<float>(text.size()) * 6.0f * pixel;
+        const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel;  // no gap after the last cell
         draw_text(text, {(World::kWidth - w) * 0.5f, World::kHeight * 0.42f}, pixel, {255, 214, 160, 255});
     }
 }
@@ -296,11 +302,12 @@ void Renderer::draw(const World& world, float time_seconds) {
     }
 
     for (const auto& b : world.bullets()) {
-        const float angle = std::atan2(b.vel.x, -b.vel.y) * 180.0f / std::numbers::pi_v<float>;
         switch (b.kind) {
-            case BulletKind::Laser:
+            case BulletKind::Laser: {
+                const float angle = std::atan2(b.vel.x, -b.vel.y) * 180.0f / std::numbers::pi_v<float>;
                 draw_sprite("fx_laser", b.pos, 0.8f, angle, 1.0f, SDL_BLENDMODE_ADD);
                 break;
+            }
             case BulletKind::Flak:
                 draw_tinted("fx_glow", b.pos, 0.55f, {1.0f, 0.78f, 0.3f});
                 break;

@@ -51,6 +51,8 @@ public:
     [[nodiscard]] const std::vector<Asteroid>& asteroids() const { return asteroids_; }
     /// Mutable access so the world can damage asteroids; entries with hp <= 0 are removed on the next update.
     [[nodiscard]] std::vector<Asteroid>& asteroids() { return asteroids_; }
+    /// Drops asteroids that were shot down (hp <= 0).
+    void remove_destroyed_asteroids();
     /// Which planet the backdrop shows (0..kPlanetCount-1) and where its centre is.
     static constexpr int kPlanetCount = 5;
     static constexpr float kPlanetSpeed = 4.0f;    // units/s, slower than every star layer

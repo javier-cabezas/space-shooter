@@ -61,6 +61,10 @@ void BackgroundSim::update(float dt) {
     }
 }
 
+void BackgroundSim::remove_destroyed_asteroids() {
+    std::erase_if(asteroids_, [](const Asteroid& a) { return a.hp <= 0.0f; });
+}
+
 void BackgroundSim::spawn_comet() {
     // Enter from the top edge, travel diagonally down and across.
     const bool from_left = rng_.unit() < 0.5f;

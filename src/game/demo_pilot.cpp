@@ -22,7 +22,8 @@ PlayerInput demo_input(const World& world) {
         }
         const Vec2 d = pos - b.pos;
         const float dist = d.length();
-        if (dist < 70.0f && b.vel.y > 0.0f) {
+        const bool approaching = d.x * b.vel.x + d.y * b.vel.y > 0.0f;  // ignore shots already past us
+        if (dist < 70.0f && approaching) {
             dodge += Vec2{d.x >= 0.0f ? 1.0f : -1.0f, 0.3f} * (1.0f - dist / 70.0f);
         }
     }
