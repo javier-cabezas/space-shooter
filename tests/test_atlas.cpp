@@ -1,9 +1,13 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,6 +15,7 @@
 #include "assets/atlas_packer.hpp"
 #include "core/utf8_path.hpp"
 #include "game/combat.hpp"
+#include "game/field.hpp"
 #include "test_paths.hpp"
 
 using namespace shooter;
@@ -119,4 +124,44 @@ TEST_CASE("the baked atlas has every power-up icon and animation frame, and no o
     const auto power_up_regions = std::ranges::count_if(
         atlas->regions, [](const AtlasRegion& r) { return r.name.starts_with("pu_"); });
     CHECK(power_up_regions == static_cast<std::ptrdiff_t>(kPowerUps.size() * (kPowerUpFrames + 1)));
+}
+
+namespace {
+
+/// Width and height from a PNG's header, or {0, 0} if the file can't be read as one.
+std::pair<std::uint32_t, std::uint32_t> png_size(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::array<unsigned char, 24> head{};
+    if (!in.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()))) {
+        return {0, 0};
+    }
+    constexpr std::array<unsigned char, 8> kSignature{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+    if (!std::equal(kSignature.begin(), kSignature.end(), head.begin())) {
+        return {0, 0};
+    }
+    auto be32 = [&](std::size_t at) {
+        return (std::uint32_t{head[at]} << 24) | (std::uint32_t{head[at + 1]} << 16) |
+               (std::uint32_t{head[at + 2]} << 8) | std::uint32_t{head[at + 3]};
+    };
+    return {be32(16), be32(20)};  // IHDR follows the signature and the chunk's length and type
+}
+
+}  // namespace
+
+TEST_CASE("the baked background layers cover exactly one field") {
+    const auto baked = path_from_utf8(test::kSourceDir) / "assets" / "baked";
+    std::ifstream in(baked / "atlas.txt");
+    REQUIRE(in);
+    std::stringstream text;
+    text << in.rdbuf();
+    const auto manifest = parse_atlas_manifest(text.str());
+    REQUIRE(manifest);
+    const auto want_w = static_cast<std::uint32_t>(kFieldWidth) * static_cast<std::uint32_t>(manifest->scale);
+    const auto want_h = static_cast<std::uint32_t>(kFieldHeight) * static_cast<std::uint32_t>(manifest->scale);
+    for (const char* layer : {"backdrop.png", "stars_far.png", "stars_near.png"}) {
+        INFO(layer);
+        const auto [w, h] = png_size(baked / layer);
+        CHECK(w == want_w);
+        CHECK(h == want_h);
+    }
 }

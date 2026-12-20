@@ -3,6 +3,7 @@
 #include <array>
 
 #include "core/math.hpp"
+#include "game/field.hpp"
 
 namespace shooter {
 
@@ -38,7 +39,7 @@ struct Boss {
     static constexpr float kDyingSeconds = 2.4f;
     static constexpr int kPhases = 3;
 
-    Vec2 pos{240.0f, kEntryY};
+    Vec2 pos{kFieldWidth * 0.5f, kEntryY};
     float hp = 1.0f;
     float max_hp = 1.0f;
     int phase = 0;  // 0, 1, 2

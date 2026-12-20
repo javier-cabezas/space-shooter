@@ -993,15 +993,18 @@ void World::update_boss(float dt) {
 
 void World::move_boss(Boss& b, float dt) {
     // Each phase has its own path; the boss eases towards it so phase changes don't jump.
+    // The side-to-side sweeps were tuned on a 480-wide field and widen with the field.
+    constexpr float kSweep = kWidth / 480.0f;
+    static_assert(kWidth * 0.5f + 125.0f * kSweep + Boss::kHalfWidth <= kWidth, "the boss would sweep off screen");
     Vec2 target;
     float speed = 120.0f;
     switch (b.phase) {
         case 0:
-            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.55f) * 110.0f,
+            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.55f) * 110.0f * kSweep,
                       Boss::kStationY + std::sin(b.fight_time * 1.1f) * 8.0f};
             break;
         case 1:
-            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.8f) * 125.0f,
+            target = {kWidth * 0.5f + std::sin(b.fight_time * 0.8f) * 125.0f * kSweep,
                       Boss::kStationY + std::sin(b.fight_time * 1.4f) * 12.0f};
             speed = 160.0f;
             break;

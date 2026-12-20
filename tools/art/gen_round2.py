@@ -462,8 +462,8 @@ def space_backdrop(svg, W, H, rng, with_planet=True):
                     '<feTurbulence type="fractalNoise" baseFrequency="0.009" numOctaves="4" seed="41"/>'
                     '<feColorMatrix values="0 0 0 0 0.1  0 0 0 0 0.4  0 0 0 0 0.55  1.9 0 0 0 -1.1"/></filter>' % neb2)
     svg.add('<rect width="%d" height="%d" filter="url(#%s)" opacity="0.55"/>' % (W, H, neb2))
-    # faint distant stars baked into the backdrop
-    svg.add(starfield(rng, W, H, 220, (0.25, 0.7), (0.3, 0.6), spikes=False))
+    # faint distant stars baked into the backdrop, as dense on any size as on the 480x720 original
+    svg.add(starfield(rng, W, H, round(220 * W * H / (480 * 720)), (0.25, 0.7), (0.3, 0.6), spikes=False))
     if with_planet:
         svg.add(planet_gas_giant(svg, W * 0.86, H * 0.62, 92, rings=True))
         svg.add(planet_moon(svg, W * 0.62, H * 0.5, 14))
@@ -724,8 +724,7 @@ def scene_foreground(hull="player_lance", special="RAIL LANCE"):
     return svg.doc(W, H)
 
 
-def scene_backdrop_file(with_planet=True):
-    W, H = 480, 720
+def scene_backdrop_file(with_planet=True, W=480, H=720):
     svg = Svg()
     space_backdrop(svg, W, H, random.Random(3), with_planet=with_planet)
     return svg.doc(W, H)

@@ -12,6 +12,7 @@ import glob
 import importlib.util
 import os
 import random
+import re
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("gen_round2", os.path.join(_here, "gen_round2.py"))
@@ -24,6 +25,18 @@ _spec.loader.exec_module(pu)
 ROOT = os.path.normpath(os.path.join(_here, "..", ".."))
 SPRITES_DIR = os.path.join(ROOT, "assets", "src", "sprites")
 BG_DIR = os.path.join(ROOT, "assets", "src", "backgrounds")
+
+
+
+def field_size():
+    """The playfield size in game units, read from src/game/field.hpp so the art matches the game."""
+    with open(os.path.join(ROOT, "src", "game", "field.hpp"), encoding="utf-8") as f:
+        text = f.read()
+    size = [re.search(r"kField%s\s*=\s*([0-9.]+)f" % axis, text) for axis in ("Width", "Height")]
+    if not all(size):
+        raise SystemExit("cannot find kFieldWidth and kFieldHeight in src/game/field.hpp")
+    return tuple(round(float(m.group(1))) for m in size)
+
 
 # Padding (in design units) around each sprite so glows are not clipped.
 PAD = {"boss": 10, "tank": 6}
@@ -84,10 +97,12 @@ def main():
     write(SPRITES_DIR, "asteroid_a", r2.asteroid_file(4, 64))
     write(SPRITES_DIR, "asteroid_b", r2.asteroid_file(9, 40))
 
-    # standalone background layers
-    write(BG_DIR, "backdrop", r2.scene_backdrop_file(with_planet=False))
-    write(BG_DIR, "stars_far", r2.star_tile(101, 140, (0.3, 0.8), (0.35, 0.8)))
-    write(BG_DIR, "stars_near", r2.star_tile(202, 45, (0.7, 1.5), (0.6, 1.0)))
+    # standalone background layers, one field in size; star counts keep the original density
+    fw, fh = field_size()
+    density = fw * fh / (480 * 720)
+    write(BG_DIR, "backdrop", r2.scene_backdrop_file(with_planet=False, W=fw, H=fh))
+    write(BG_DIR, "stars_far", r2.star_tile(101, round(140 * density), (0.3, 0.8), (0.35, 0.8), W=fw, H=fh))
+    write(BG_DIR, "stars_near", r2.star_tile(202, round(45 * density), (0.7, 1.5), (0.6, 1.0), W=fw, H=fh))
     write(BG_DIR, "comet", r2.comet_file())
     write(BG_DIR, "supernova", r2.supernova_file())
     for kind in ("gas", "terran", "ice", "volcanic", "moon"):

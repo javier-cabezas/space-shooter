@@ -3,10 +3,12 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "core/fixed_step.hpp"
 #include "core/utf8_path.hpp"
@@ -121,6 +123,21 @@ void save_settings(const std::string& path, const Settings& settings) {
     }
 }
 
+/// The window's first size: the field scaled to fill most of the main display's usable area,
+/// so the bigger field isn't shrunk on a large monitor or cut off on a small one. Headless runs
+/// use the field size, so their screenshots are one pixel per game unit.
+std::pair<int, int> initial_window_size(bool headless) {
+    float scale = 1.0f;
+    SDL_Rect usable{};
+    if (!headless && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable) && usable.w > 0 && usable.h > 0) {
+        constexpr float kFill = 0.9f;  // leave room for the title bar and window frame
+        scale = std::min(kFill * static_cast<float>(usable.w) / World::kWidth,
+                         kFill * static_cast<float>(usable.h) / World::kHeight);
+        scale = std::clamp(scale, 0.5f, 2.0f);
+    }
+    return {static_cast<int>(std::lround(World::kWidth * scale)), static_cast<int>(std::lround(World::kHeight * scale))};
+}
+
 }  // namespace
 
 int run_app(const AppOptions& options) {
@@ -144,7 +161,9 @@ int run_app(const AppOptions& options) {
     if (settings.fullscreen) {
         flags |= SDL_WINDOW_FULLSCREEN;
     }
-    const std::unique_ptr<SDL_Window, WindowDeleter> window(SDL_CreateWindow("Space Shooter", 600, 900, flags));
+    const auto [window_w, window_h] = initial_window_size(headless);
+    const std::unique_ptr<SDL_Window, WindowDeleter> window(
+        SDL_CreateWindow("Space Shooter", window_w, window_h, flags));
     if (!window) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_CreateWindow failed: %s", SDL_GetError());
         return 1;

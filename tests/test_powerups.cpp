@@ -423,7 +423,9 @@ TEST_CASE("Bulwark reflects enemy shots from any side as flak") {
     CHECK_FALSE(w.bullets().front().charges_special);  // reflections don't refill the meter
     CHECK(w.player().hp() == w.player().max_hp());
 
-    run(w, 240);  // the first reflection leaves the screen
+    for (int i = 0; i < 600 && !w.bullets().empty(); ++i) {  // the first reflection leaves the screen
+        w.tick({});
+    }
     REQUIRE(w.bullets().empty());
     Bullet old = enemy_orb({p.x, p.y + 40.0f}, {0.0f, -150.0f});  // from behind, nearly expired
     old.age = Bullet::kMaxLifetime - 0.05f;

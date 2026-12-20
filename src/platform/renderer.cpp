@@ -88,7 +88,7 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
 }
 
 void Renderer::draw_layer(SDL_Texture* tex, float scroll, float alpha, bool mirror) {
-    // Each layer is one 480x720 screen tiled vertically and scrolled down. A mirrored
+    // Each layer is one field-sized screen tiled vertically and scrolled down. A mirrored
     // layer alternates flipped copies so art that does not tile still has no seam.
     SDL_SetTextureAlphaModFloat(tex, alpha);
     const float period = mirror ? World::kHeight * 2.0f : World::kHeight;
@@ -326,7 +326,7 @@ void Renderer::draw_hud(const World& world) {
     // Hull points as pips, top right.
     const float pip_w = 10.0f;
     for (int i = 0; i < p.max_hp(); ++i) {
-        const SDL_FRect r{World::kWidth - 14.0f - static_cast<float>(p.max_hp() - i) * (pip_w + 3.0f), 14.0f, pip_w,
+        const SDL_FRect r{kUiWidth - 14.0f - static_cast<float>(p.max_hp() - i) * (pip_w + 3.0f), 14.0f, pip_w,
                           8.0f};
         if (i < p.hp()) {
             SDL_SetRenderDrawColor(sdl_, 120, 220, 150, 230);
@@ -338,7 +338,7 @@ void Renderer::draw_hud(const World& world) {
     // Weapon level as small amber pips under the hull pips.
     const World::Loadout& lo = world.loadout();
     for (int i = 0; i < kMaxWeaponLevel; ++i) {
-        const SDL_FRect r{World::kWidth - 14.0f - static_cast<float>(kMaxWeaponLevel - i) * 9.0f, 26.0f, 6.0f, 5.0f};
+        const SDL_FRect r{kUiWidth - 14.0f - static_cast<float>(kMaxWeaponLevel - i) * 9.0f, 26.0f, 6.0f, 5.0f};
         if (i < lo.weapon_level) {
             SDL_SetRenderDrawColor(sdl_, 255, 190, 90, 230);
         } else {
@@ -350,20 +350,20 @@ void Renderer::draw_hud(const World& world) {
     draw_text(std::format("WAVE {}", world.wave().number), {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
     // Lives: small hull icons.
     for (int i = 0; i < world.lives(); ++i) {
-        draw_sprite(p.spec().sprite, {World::kWidth - 22.0f - static_cast<float>(i) * 24.0f, 46.0f}, 0.32f);
+        draw_sprite(p.spec().sprite, {kUiWidth - 22.0f - static_cast<float>(i) * 24.0f, 46.0f}, 0.32f);
     }
 
     // Special meter, bottom left, with the special's name above it.
     const Tint3 accent = hull_accent(p.hull());
     const float charge = lo.special_charge;
-    draw_text(upper(p.spec().special), {12.0f, 676.0f}, 1.5f, to_color(accent, 220));
-    const SDL_FRect meter_bg{12.0f, 690.0f, 140.0f, 9.0f};
+    draw_text(upper(p.spec().special), {12.0f, kUiHeight - 44.0f}, 1.5f, to_color(accent, 220));
+    const SDL_FRect meter_bg{12.0f, kUiHeight - 30.0f, 140.0f, 9.0f};
     SDL_SetRenderDrawColor(sdl_, 30, 30, 40, 200);
     SDL_RenderFillRect(sdl_, &meter_bg);
     const float pulse = charge >= 1.0f ? 0.75f + 0.25f * std::sin(static_cast<float>(world.ticks()) * 0.2f) : 0.8f;
     const SDL_Color mc = to_color({accent.r * pulse, accent.g * pulse, accent.b * pulse}, 240);
     SDL_SetRenderDrawColor(sdl_, mc.r, mc.g, mc.b, mc.a);
-    const SDL_FRect meter{12.0f, 690.0f, 140.0f * charge, 9.0f};
+    const SDL_FRect meter{12.0f, kUiHeight - 30.0f, 140.0f * charge, 9.0f};
     SDL_RenderFillRect(sdl_, &meter);
 
     // Timed power-ups: icon plus a shrinking bar, above the meter.
@@ -372,9 +372,9 @@ void Renderer::draw_hud(const World& world) {
         if (left <= 0.0f) {
             return;
         }
-        draw_sprite(icon, {x + 10.0f, 652.0f}, 0.6f);
+        draw_sprite(icon, {x + 10.0f, kUiHeight - 68.0f}, 0.6f);
         SDL_SetRenderDrawColor(sdl_, 220, 220, 230, 200);
-        const SDL_FRect bar{x, 666.0f, 20.0f * left / total, 3.0f};
+        const SDL_FRect bar{x, kUiHeight - 54.0f, 20.0f * left / total, 3.0f};
         SDL_RenderFillRect(sdl_, &bar);
         x += 28.0f;
     };
@@ -383,7 +383,7 @@ void Renderer::draw_hud(const World& world) {
 
     // Smart bombs, bottom right.
     for (int i = 0; i < lo.bombs; ++i) {
-        draw_sprite("pu_bomb", {World::kWidth - 20.0f - static_cast<float>(i) * 22.0f, 694.0f}, 0.6f);
+        draw_sprite("pu_bomb", {kUiWidth - 20.0f - static_cast<float>(i) * 22.0f, kUiHeight - 26.0f}, 0.6f);
     }
     draw_boss_bar(world);
     if (!world.game_over()) {
@@ -393,7 +393,7 @@ void Renderer::draw_hud(const World& world) {
         const float pixel = 6.0f;
         const std::string_view text = "GAME OVER";
         const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel;  // no gap after the last cell
-        draw_text(text, {(World::kWidth - w) * 0.5f, World::kHeight * 0.42f}, pixel, {255, 214, 160, 255});
+        draw_text(text, {(kUiWidth - w) * 0.5f, kUiHeight * 0.42f}, pixel, {255, 214, 160, 255});
     }
 }
 
@@ -406,19 +406,21 @@ void Renderer::draw_boss_bar(const World& world) {
     const float arrive = boss->state == Boss::State::Entering
                              ? std::clamp((boss->pos.y - Boss::kEntryY) / (Boss::kStationY - Boss::kEntryY), 0.0f, 1.0f)
                              : 1.0f;
-    const SDL_FRect bg{90.0f, 76.0f, 300.0f, 8.0f};
+    constexpr float kBarW = 300.0f;
+    constexpr float kBarX = (kUiWidth - kBarW) * 0.5f;
+    const SDL_FRect bg{kBarX, 76.0f, kBarW, 8.0f};
     SDL_SetRenderDrawColor(sdl_, 30, 20, 30, 210);
     SDL_RenderFillRect(sdl_, &bg);
     const SDL_Color bar = boss->vulnerable() ? SDL_Color{230, 70, 80, 240} : SDL_Color{150, 110, 120, 240};
     SDL_SetRenderDrawColor(sdl_, bar.r, bar.g, bar.b, bar.a);
-    const SDL_FRect fill{90.0f, 76.0f, 300.0f * boss->hp_fraction() * arrive, 8.0f};
+    const SDL_FRect fill{kBarX, 76.0f, kBarW * boss->hp_fraction() * arrive, 8.0f};
     SDL_RenderFillRect(sdl_, &fill);
     SDL_SetRenderDrawColor(sdl_, 10, 8, 12, 255);
     for (const float f : {1.0f / 3.0f, 2.0f / 3.0f}) {
-        const SDL_FRect notch{90.0f + 300.0f * f - 1.0f, 76.0f, 2.0f, 8.0f};
+        const SDL_FRect notch{kBarX + kBarW * f - 1.0f, 76.0f, 2.0f, 8.0f};
         SDL_RenderFillRect(sdl_, &notch);
     }
-    draw_text("DREADNOUGHT", {90.0f, 64.0f}, 1.5f, {230, 160, 150, 230});
+    draw_text("DREADNOUGHT", {kBarX, 64.0f}, 1.5f, {230, 160, 150, 230});
 }
 
 void Renderer::draw_banners(const World& world) {
@@ -427,19 +429,19 @@ void Renderer::draw_banners(const World& world) {
         // Fade in quickly, hold, fade out.
         const float shown = World::kWaveIntroSeconds - w.timer;
         const float a = std::clamp(std::min(shown / 0.3f, w.timer / 0.4f), 0.0f, 1.0f);
-        draw_text_centered(std::format("WAVE {}", w.number), World::kHeight * 0.36f, 6.0f,
+        draw_text_centered(std::format("WAVE {}", w.number), kUiHeight * 0.36f, 6.0f,
                            {240, 228, 205, to_byte(a)});
         if (w.boss_defeated) {
-            draw_text_centered("DREADNOUGHT DESTROYED", World::kHeight * 0.36f + 56.0f, 2.5f,
+            draw_text_centered("DREADNOUGHT DESTROYED", kUiHeight * 0.36f + 56.0f, 2.5f,
                                {255, 190, 120, to_byte(a)});
         }
     } else if (w.phase == World::WavePhase::BossWarning) {
         const float blink = std::fmod(w.timer, 0.5f) > 0.2f ? 1.0f : 0.35f;
-        draw_text_centered("WARNING", World::kHeight * 0.36f, 7.0f, {255, 70, 60, to_byte(blink)});
-        draw_text_centered("DREADNOUGHT APPROACHING", World::kHeight * 0.36f + 62.0f, 2.5f, {255, 170, 150, 230});
+        draw_text_centered("WARNING", kUiHeight * 0.36f, 7.0f, {255, 70, 60, to_byte(blink)});
+        draw_text_centered("DREADNOUGHT APPROACHING", kUiHeight * 0.36f + 62.0f, 2.5f, {255, 170, 150, 230});
         SDL_SetRenderDrawColor(sdl_, 255, 40, 30, to_byte(0.35f * blink));
-        const SDL_FRect top{0.0f, 0.0f, World::kWidth, 6.0f};
-        const SDL_FRect bottom{0.0f, World::kHeight - 6.0f, World::kWidth, 6.0f};
+        const SDL_FRect top{0.0f, 0.0f, kUiWidth, 6.0f};
+        const SDL_FRect bottom{0.0f, kUiHeight - 6.0f, kUiWidth, 6.0f};
         SDL_RenderFillRect(sdl_, &top);
         SDL_RenderFillRect(sdl_, &bottom);
     }
@@ -578,6 +580,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         SDL_RenderFillRect(sdl_, &full);
     }
 
+    const UiScale ui(sdl_);
     draw_hud(world);
 }
 
@@ -653,7 +656,7 @@ Renderer::Tint3 Renderer::hull_accent(Hull hull) {
 
 void Renderer::draw_text_centered(std::string_view text, float y, float pixel, SDL_Color color) {
     const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel;
-    draw_text(text, {(World::kWidth - w) * 0.5f, y}, pixel, color);
+    draw_text(text, {(kUiWidth - w) * 0.5f, y}, pixel, color);
 }
 
 void Renderer::draw_select(const Game& game, float time_seconds, const Prompts& prompts) {
@@ -661,7 +664,7 @@ void Renderer::draw_select(const Game& game, float time_seconds, const Prompts& 
     draw_text_centered("SELECT HULL", 64.0f, 4.0f, text_color);
 
     const Hull selected = game.selected();
-    const float xs[3] = {96.0f, 240.0f, 384.0f};
+    const float xs[3] = {kUiWidth * 0.5f - 144.0f, kUiWidth * 0.5f, kUiWidth * 0.5f + 144.0f};
     for (const auto& spec : kHulls) {
         const auto i = static_cast<std::size_t>(spec.hull);
         const bool on = spec.hull == selected;
@@ -673,8 +676,8 @@ void Renderer::draw_select(const Game& game, float time_seconds, const Prompts& 
     }
     const float blink = std::fmod(time_seconds, 1.0f) < 0.5f ? 1.0f : 0.6f;
     const Uint8 arrow_alpha = to_byte(blink);
-    draw_text("<", {14.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
-    draw_text(">", {World::kWidth - 34.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
+    draw_text("<", {kUiLeft + 14.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
+    draw_text(">", {kUiLeft + 446.0f, 206.0f}, 4.0f, {235, 225, 205, arrow_alpha});
 
     const HullSpec& spec = hull_spec(selected);
     const Tint3 accent = hull_accent(selected);
@@ -684,9 +687,9 @@ void Renderer::draw_select(const Game& game, float time_seconds, const Prompts& 
         {"SPEED", spec.speed}, {"ARMOUR", spec.armour}, {"FIREPOWER", spec.firepower}, {"SPECIAL", spec.special_rating}};
     for (int row = 0; row < 4; ++row) {
         const float y = 392.0f + static_cast<float>(row) * 32.0f;
-        draw_text(stats[row].first, {70.0f, y}, 2.5f, text_color);
+        draw_text(stats[row].first, {kUiLeft + 70.0f, y}, 2.5f, text_color);
         for (int seg = 0; seg < 5; ++seg) {
-            const SDL_FRect r{250.0f + static_cast<float>(seg) * 32.0f, y, 28.0f, 16.0f};
+            const SDL_FRect r{kUiLeft + 250.0f + static_cast<float>(seg) * 32.0f, y, 28.0f, 16.0f};
             if (seg < stats[row].second) {
                 const SDL_Color c = to_color(accent, 230);
                 SDL_SetRenderDrawColor(sdl_, c.r, c.g, c.b, c.a);

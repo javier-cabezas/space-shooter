@@ -5,6 +5,7 @@
 
 #include "core/math.hpp"
 #include "core/rng.hpp"
+#include "game/field.hpp"
 
 namespace shooter {
 
@@ -13,8 +14,8 @@ namespace shooter {
 /// is pure data so it can be unit tested and replayed from a seed.
 class BackgroundSim {
 public:
-    static constexpr float kWidth = 480.0f;
-    static constexpr float kHeight = 720.0f;
+    static constexpr float kWidth = kFieldWidth;
+    static constexpr float kHeight = kFieldHeight;
 
     struct Comet {
         Vec2 pos;
