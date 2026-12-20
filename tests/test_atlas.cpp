@@ -1,7 +1,13 @@
+#include <format>
+#include <fstream>
+#include <sstream>
+#include <string>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "assets/atlas_manifest.hpp"
 #include "assets/atlas_packer.hpp"
+#include "game/combat.hpp"
 
 using namespace shooter;
 
@@ -80,4 +86,21 @@ TEST_CASE("pack_atlas rejects invalid images") {
     RgbaImage comment{"#hidden", 2, 2, std::vector<std::uint8_t>(16, 255)};
     CHECK_FALSE(pack_atlas({comment}, 1));  // the manifest parser would skip it as a comment
     CHECK_FALSE(pack_atlas({ok}, 1, 1 << 30));  // padding large enough to overflow
+}
+
+TEST_CASE("the baked atlas has every power-up icon and animation frame") {
+    std::ifstream in(SHOOTER_SOURCE_DIR "/assets/baked/atlas.txt");
+    REQUIRE(in);
+    std::stringstream text;
+    text << in.rdbuf();
+    const auto atlas = parse_atlas_manifest(text.str());
+    REQUIRE(atlas);
+    for (const auto& spec : kPowerUps) {
+        CHECK(atlas->find(spec.sprite) != nullptr);
+        for (int f = 0; f < kPowerUpFrames; ++f) {
+            const std::string frame = std::format("{}_{:02}", spec.sprite, f);
+            INFO(frame);
+            CHECK(atlas->find(frame) != nullptr);
+        }
+    }
 }

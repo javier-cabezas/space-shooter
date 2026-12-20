@@ -36,6 +36,7 @@ void World::start_run() {
     enemies_.clear();
     explosions_.clear();
     sparks_.clear();
+    pickup_flashes_.clear();
     power_ups_.clear();
     loadout_ = {};
     specials_ = {};
@@ -660,6 +661,7 @@ void World::update_power_ups(float dt) {
             circles_overlap(p.pos, PowerUp::kRadius, player_.position(), player_.spec().hitbox_radius + 6.0f)) {
             p.taken = true;
             score_ += 50;
+            pickup_flashes_.push_back({p.pos, p.kind, 0.0f});
             apply_power_up(p.kind);
         }
     }
@@ -681,6 +683,9 @@ void World::update_effects(float dt) {
     for (auto& x : explosions_) {
         x.age += dt;
     }
+    for (auto& f : pickup_flashes_) {
+        f.age += dt;
+    }
     for (auto& s : sparks_) {
         s.age += dt;
         s.pos += s.vel * dt;
@@ -688,6 +693,7 @@ void World::update_effects(float dt) {
     }
     std::erase_if(explosions_, [](const Explosion& x) { return x.age >= x.lifetime; });
     std::erase_if(sparks_, [](const Spark& s) { return s.age >= s.lifetime; });
+    std::erase_if(pickup_flashes_, [](const PickupFlash& f) { return f.age >= PickupFlash::kLifetime; });
 }
 
 

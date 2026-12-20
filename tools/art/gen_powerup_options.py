@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Three candidate styles for larger, animated power-ups (design exploration).
+"""Larger, animated power-ups: style C (gyro) is in the game, A and B were the other options.
 
 Each style draws all eight power-ups as a looping animation of FRAMES frames,
 rendered with resvg and packed into one sprite sheet per style:
@@ -18,8 +18,6 @@ import math
 import os
 import subprocess
 import tempfile
-
-from PIL import Image
 
 FRAMES = 16
 UNITS = 56  # frame size in game units; the pickup itself is about 44 across
@@ -104,9 +102,10 @@ class Doc:
                          '0 0 0 0 0  0.35 0 0 0 -0.13"/></filter>' % (i, seed))
         return "url(#%s)" % i
 
-    def svg(self):
-        return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"><defs>%s</defs>%s'
-                '</svg>' % (UNITS, UNITS, UNITS, UNITS, "".join(self.defs), "".join(self.body)))
+    def svg(self, view=(0, 0, UNITS, UNITS)):
+        x, y, w, h = view
+        return ('<svg xmlns="http://www.w3.org/2000/svg" width="%g" height="%g" viewBox="%g %g %g %g"><defs>%s</defs>%s'
+                '</svg>' % (w, h, x, y, w, h, "".join(self.defs), "".join(self.body)))
 
 
 C = UNITS / 2
@@ -283,11 +282,15 @@ def frame_crystal(kind, col, f):
 
 # ----------------------------------------------------------------- C: gyro
 
-def frame_gyro(kind, col, f):
-    """A plasma core inside two tumbling gimbal rings."""
+ICON_UNITS = 30  # the static HUD icon: the core and symbol alone, without rings or halo
+
+
+def frame_gyro(kind, col, f, icon=False):
+    """A plasma core inside two tumbling gimbal rings (icon=True: the core and symbol alone)."""
     d = Doc()
     ph = 2 * math.pi * f / FRAMES
-    halo(d, col, 0.75 + 0.25 * math.sin(ph * 2), r=27)
+    if not icon:
+        halo(d, col, 0.75 + 0.25 * math.sin(ph * 2), r=27)
 
     def ring_points(radius, axis_tilt, spin, n=48):
         pts = []
@@ -331,7 +334,8 @@ def frame_gyro(kind, col, f):
                        % (dpath, hexc(mix(col, (255, 255, 255), 0.55)), 0.9 if front else 0.4))
         return "".join(out)
 
-    d.body.append("".join(ring_segments(r, False) for r in rings))
+    if not icon:
+        d.body.append("".join(ring_segments(r, False) for r in rings))
     # Core: a plasma sphere with a swirl that turns.
     # A deep, glowing core: dark in the middle so the white symbol reads, bright at the rim.
     core = d.rad(C, C, 14, [(0, hexc(mix(col, (0, 0, 0), 0.8)), 1), (0.6, hexc(mix(col, (0, 0, 0), 0.6)), 1),
@@ -355,6 +359,9 @@ def frame_gyro(kind, col, f):
     d.body.append('<g transform="translate(%g %g) scale(%g)" filter="%s" opacity="0.75">%s</g>'
                   % (C - 15 * s + 0.4, C - 15 * s + 0.6, s, d.blur(1.1), glyph(kind, "#000000")))
     d.body.append('<g transform="translate(%g %g) scale(%g)">%s</g>' % (C - 15 * s, C - 15 * s, s, glyph(kind)))
+    if icon:
+        h = ICON_UNITS / 2
+        return d.svg((C - h, C - h, ICON_UNITS, ICON_UNITS))
     d.body.append("".join(ring_segments(r, True) for r in rings))
     # Two motes orbiting the core.
     for k in range(2):
@@ -369,6 +376,8 @@ STYLES = {"A_medallion": frame_medallion, "B_crystal": frame_crystal, "C_gyro": 
 
 
 def main():
+    from PIL import Image  # only the option sheets need Pillow; the game export does not
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--resvg", default="resvg")
     ap.add_argument("--out", required=True)

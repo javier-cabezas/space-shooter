@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -142,20 +143,23 @@ enum class PowerUpKind { Weapon, Heal, Speed, Rapid, Shield, Missile, Bomb, Life
 
 struct PowerUpSpec {
     PowerUpKind kind;
-    std::string_view sprite;
-    int weight;  // relative drop frequency
+    std::string_view sprite;  // static icon; the falling pickup animates through "<sprite>_00".."_15"
+    int weight;               // relative drop frequency
+    std::array<std::uint8_t, 3> color;  // core colour, matching the art
 };
 
 inline constexpr std::array<PowerUpSpec, 8> kPowerUps{{
-    {PowerUpKind::Weapon, "pu_weapon", 26},
-    {PowerUpKind::Heal, "pu_heal", 16},
-    {PowerUpKind::Speed, "pu_speed", 12},
-    {PowerUpKind::Rapid, "pu_rapid", 12},
-    {PowerUpKind::Shield, "pu_shield", 10},
-    {PowerUpKind::Missile, "pu_missile", 10},
-    {PowerUpKind::Bomb, "pu_bomb", 10},
-    {PowerUpKind::Life, "pu_life", 4},
+    {PowerUpKind::Weapon, "pu_weapon", 26, {255, 150, 40}},
+    {PowerUpKind::Heal, "pu_heal", 16, {70, 235, 110}},
+    {PowerUpKind::Speed, "pu_speed", 12, {70, 160, 255}},
+    {PowerUpKind::Rapid, "pu_rapid", 12, {255, 230, 60}},
+    {PowerUpKind::Shield, "pu_shield", 10, {90, 240, 255}},
+    {PowerUpKind::Missile, "pu_missile", 10, {200, 110, 255}},
+    {PowerUpKind::Bomb, "pu_bomb", 10, {255, 70, 70}},
+    {PowerUpKind::Life, "pu_life", 4, {255, 120, 200}},
 }};
+inline constexpr int kPowerUpFrames = 16;          // animation frames per pickup in the atlas
+inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimbal rings
 
 [[nodiscard]] constexpr const PowerUpSpec& power_up_spec(PowerUpKind k) {
     return kPowerUps[static_cast<std::size_t>(k)];
@@ -182,8 +186,17 @@ struct PowerUp {
     float age = 0.0f;
     float anchor_x = 0.0f;
     bool taken = false;
-    static constexpr float kRadius = 16.0f;
+    static constexpr float kRadius = 20.0f;
     static constexpr float kFallSpeed = 55.0f;
+};
+
+/// The burst left behind when a power-up is collected.
+struct PickupFlash {
+    Vec2 pos;
+    PowerUpKind kind = PowerUpKind::Weapon;
+    float age = 0.0f;
+    static constexpr float kLifetime = 0.4f;
+    [[nodiscard]] float progress() const { return age / kLifetime; }
 };
 
 // ---------------------------------------------------------------- effects

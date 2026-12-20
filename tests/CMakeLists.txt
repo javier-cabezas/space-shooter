@@ -8,6 +8,7 @@ add_executable(shooter_tests
     test_powerups.cpp
     test_waves.cpp
 )
+target_compile_definitions(shooter_tests PRIVATE SHOOTER_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(shooter_tests PRIVATE shooter_core Catch2::Catch2WithMain)
 shooter_set_warnings(shooter_tests)
 

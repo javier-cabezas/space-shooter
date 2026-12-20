@@ -146,6 +146,30 @@ TEST_CASE("each power-up does what it says") {
     CHECK(w.power_ups().empty());
 }
 
+TEST_CASE("collecting a power-up leaves a burst in its colour that fades") {
+    World w = quiet_world();
+    collect(w, PowerUpKind::Shield);
+    REQUIRE(w.pickup_flashes().size() == 1);
+    CHECK(w.pickup_flashes().front().kind == PowerUpKind::Shield);
+    CHECK(std::abs(w.pickup_flashes().front().pos.y - w.player().position().y) < 2.0f);
+    run(w, static_cast<int>(PickupFlash::kLifetime * 120.0f) + 2);
+    CHECK(w.pickup_flashes().empty());
+}
+
+TEST_CASE("the larger pickups are collected from a little further away") {
+    World w = quiet_world();
+    const Vec2 at = w.player().position();
+    const float reach = PowerUp::kRadius + w.player().spec().hitbox_radius + 6.0f;
+    w.add_power_up(PowerUpKind::Weapon, at + Vec2{reach + 3.0f, 0.0f});
+    w.tick({});
+    CHECK(w.power_ups().size() == 1);  // just out of reach
+    w = quiet_world();
+    w.add_power_up(PowerUpKind::Weapon, at + Vec2{reach - 2.0f, 0.0f});
+    w.tick({});
+    CHECK(w.power_ups().empty());
+    CHECK(w.loadout().weapon_level == 2);
+}
+
 TEST_CASE("power-up counts are capped") {
     World w = quiet_world();
     for (int i = 0; i < 10; ++i) {

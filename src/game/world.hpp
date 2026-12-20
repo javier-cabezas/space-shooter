@@ -108,6 +108,7 @@ public:
     [[nodiscard]] const std::vector<Enemy>& enemies() const { return enemies_; }
     [[nodiscard]] const std::vector<Explosion>& explosions() const { return explosions_; }
     [[nodiscard]] const std::vector<Spark>& sparks() const { return sparks_; }
+    [[nodiscard]] const std::vector<PickupFlash>& pickup_flashes() const { return pickup_flashes_; }
     [[nodiscard]] const std::vector<PowerUp>& power_ups() const { return power_ups_; }
     [[nodiscard]] const Loadout& loadout() const { return loadout_; }
     [[nodiscard]] Loadout& loadout() { return loadout_; }
@@ -198,6 +199,7 @@ private:
     std::vector<Enemy> enemies_;
     std::vector<Explosion> explosions_;
     std::vector<Spark> sparks_;
+    std::vector<PickupFlash> pickup_flashes_;
     std::vector<PowerUp> power_ups_;
     Loadout loadout_;
     Specials specials_;
