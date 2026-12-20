@@ -50,11 +50,19 @@ struct PlayerInput {
     bool bomb_pressed = false;
     bool left_pressed = false;
     bool right_pressed = false;
+    bool up_pressed = false;
+    bool down_pressed = false;
+    // Menu edges. Esc gives pause and back; a gamepad's Start gives pause and start, its B back.
+    bool pause_pressed = false;
+    bool back_pressed = false;
+    bool start_pressed = false;
 
     [[nodiscard]] PlayerInput without_edges() const {
         PlayerInput held = *this;
         held.fire_pressed = held.special_pressed = held.special_released = false;
         held.bomb_pressed = held.left_pressed = held.right_pressed = false;
+        held.up_pressed = held.down_pressed = false;
+        held.pause_pressed = held.back_pressed = held.start_pressed = false;
         return held;
     }
 };

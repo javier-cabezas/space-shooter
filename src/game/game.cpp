@@ -1,17 +1,85 @@
 #include "game/game.hpp"
 
+#include <array>
+
 namespace shooter {
 
 namespace {
-constexpr float kRepeatDelay = 0.25f;  // seconds between selection steps while the stick is held
+
+constexpr float kRepeatDelay = 0.25f;  // seconds between steps while a stick or key is held
 constexpr float kStickThreshold = 0.5f;
+
+using enum Game::Action;
+constexpr std::array kTitleMenu{Start, OpenOptions, OpenControls, Quit};
+constexpr std::array kPauseMenu{Resume, Restart, OpenOptions, OpenControls, QuitToTitle};
+constexpr std::array kGameOverMenu{Retry, ChangeHull, QuitToTitle};
+constexpr std::array kOptionsMenu{Fullscreen, Rumble, Back};
+constexpr std::array kControlsMenu{Back};
+
+int axis_step(float v) { return v > kStickThreshold ? 1 : (v < -kStickThreshold ? -1 : 0); }
+
+template <std::size_t N>
+int index_of(const std::array<Game::Action, N>& menu, Game::Action action) {
+    for (std::size_t i = 0; i < N; ++i) {
+        if (menu[i] == action) {
+            return static_cast<int>(i);
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
-Game::Game(const Options& options) : options_(options), menu_background_(options.seed) {
+std::string_view action_label(Game::Action action, const Settings& settings) {
+    switch (action) {
+        case Start: return "START";
+        case OpenOptions: return "OPTIONS";
+        case OpenControls: return "CONTROLS";
+        case Quit: return "QUIT";
+        case Resume: return "RESUME";
+        case Restart: return "RESTART";
+        case QuitToTitle: return "QUIT TO TITLE";
+        case Retry: return "RETRY";
+        case ChangeHull: return "CHANGE HULL";
+        case Fullscreen: return settings.fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF";
+        case Rumble: return settings.rumble ? "RUMBLE: ON" : "RUMBLE: OFF";
+        case Back: return "BACK";
+    }
+    return "";
+}
+
+Game::Game(const Options& options)
+    : options_(options), settings_(options.settings), menu_background_(options.seed) {
     if (options_.start_hull) {
         selected_ = *options_.start_hull;
         start_run(selected_, {});
     }
+}
+
+std::span<const Game::Action> Game::menu() const {
+    switch (screen_) {
+        case Screen::Title: return kTitleMenu;
+        case Screen::Paused: return kPauseMenu;
+        case Screen::GameOver: return kGameOverMenu;
+        case Screen::Options: return kOptionsMenu;
+        case Screen::Controls: return kControlsMenu;
+        case Screen::Select:
+        case Screen::Playing: break;
+    }
+    return {};
+}
+
+bool Game::over_run() const {
+    switch (screen_) {
+        case Screen::Playing:
+        case Screen::Paused:
+        case Screen::GameOver: return has_world();
+        case Screen::Options:
+        case Screen::Controls: return return_to_ == Screen::Paused && has_world();
+        case Screen::Title:
+        case Screen::Select: break;
+    }
+    return false;
 }
 
 void Game::start_run(Hull hull, const PlayerInput& held) {
@@ -20,48 +88,176 @@ void Game::start_run(Hull hull, const PlayerInput& held) {
     world_->set_auto_restart(options_.auto_restart);
     world_->set_previous_input(held);  // a bomb held while confirming must not fire on tick 1
     ++runs_;
-    screen_ = Screen::Playing;
+    go(Screen::Playing, held);
+}
+
+void Game::go(Screen screen, const PlayerInput& input, int cursor) {
+    screen_ = screen;
     screen_time_ = 0.0f;
+    cursor_ = cursor;
+    // A fire button still held must be released before it confirms on the new screen, and a
+    // direction still held waits a full repeat delay before it steps.
+    armed_ = !input.fire;
+    repeat_x_ = repeat_y_ = kRepeatDelay;
+}
+
+void Game::pause() {
+    if (screen_ == Screen::Playing && world_ && !world_->run_finished()) {
+        go(Screen::Paused, prev_);
+    }
+}
+
+void Game::set_fullscreen(bool on) {
+    if (settings_.fullscreen != on) {
+        settings_.fullscreen = on;
+        ++settings_version_;
+    }
+}
+
+std::optional<World::Rumble> Game::take_rumble() {
+    if (!world_) {
+        return std::nullopt;
+    }
+    auto r = world_->take_rumble();  // always drained, so turning rumble on never plays a stale one
+    return settings_.rumble ? r : std::nullopt;
+}
+
+int Game::nav_step(int tapped, float now, float before, float& repeat_timer, float dt) const {
+    const int step = axis_step(now);
+    if (tapped != 0 || (step != 0 && step != axis_step(before))) {
+        repeat_timer = kRepeatDelay;  // fresh press: move at once
+        return tapped != 0 ? tapped : step;
+    }
+    if (step != 0 && (repeat_timer -= dt) <= 0.0f) {
+        repeat_timer = kRepeatDelay;  // held: repeat
+        return step;
+    }
+    return 0;
+}
+
+bool Game::confirm_pressed(const PlayerInput& input) const {
+    const bool fire = armed_ && (input.fire_pressed || (input.fire && !prev_.fire));
+    // A gamepad's Start also confirms on the screens before and after a run.
+    const bool start = input.start_pressed &&
+                       (screen_ == Screen::Title || screen_ == Screen::Select || screen_ == Screen::GameOver);
+    return fire || start;
+}
+
+void Game::confirm(Action action, const PlayerInput& input) {
+    switch (action) {
+        case Start: go(Screen::Select, input); break;
+        case OpenOptions:
+        case OpenControls:
+            return_to_ = screen_;
+            go(action == OpenOptions ? Screen::Options : Screen::Controls, input);
+            break;
+        case Quit: quit_ = true; break;
+        case Resume:
+            world_->set_previous_input(input);  // the confirming press must not also fire
+            go(Screen::Playing, input);
+            break;
+        case Restart:
+        case Retry: start_run(selected_, input); break;
+        case QuitToTitle:
+            world_.reset();
+            go(Screen::Title, input);
+            break;
+        case ChangeHull:
+            world_.reset();
+            go(Screen::Select, input);
+            break;
+        case Fullscreen:
+            settings_.fullscreen = !settings_.fullscreen;
+            ++settings_version_;
+            break;
+        case Rumble:
+            settings_.rumble = !settings_.rumble;
+            ++settings_version_;
+            break;
+        case Back: back(input); break;
+    }
+}
+
+void Game::back(const PlayerInput& input) {
+    switch (screen_) {
+        case Screen::Title: cursor_ = index_of(kTitleMenu, Quit); break;  // Back again would confirm it
+        case Screen::Select: go(Screen::Title, input); break;
+        case Screen::Paused: confirm(Resume, input); break;
+        case Screen::GameOver: cursor_ = index_of(kGameOverMenu, QuitToTitle); break;
+        case Screen::Options:
+        case Screen::Controls: {
+            const Action from = screen_ == Screen::Options ? OpenOptions : OpenControls;
+            const Screen to = return_to_;
+            go(to, input, to == Screen::Paused ? index_of(kPauseMenu, from) : index_of(kTitleMenu, from));
+            break;
+        }
+        case Screen::Playing: break;
+    }
+}
+
+void Game::tick_select(const PlayerInput& input, float dt) {
+    const int tapped = input.right_pressed ? 1 : (input.left_pressed ? -1 : 0);
+    if (const int dir = nav_step(tapped, input.move.x, prev_.move.x, repeat_x_, dt); dir != 0) {
+        selected_ = static_cast<Hull>((static_cast<int>(selected_) + dir + 3) % 3);
+    }
+    if (input.back_pressed) {
+        back(input);
+    } else if (confirm_pressed(input)) {
+        start_run(selected_, input);
+    }
+}
+
+void Game::tick_menu(const PlayerInput& input, float dt) {
+    const auto items = menu();
+    const int count = static_cast<int>(items.size());
+    const int tapped = input.down_pressed ? 1 : (input.up_pressed ? -1 : 0);
+    if (const int dir = nav_step(tapped, input.move.y, prev_.move.y, repeat_y_, dt); dir != 0) {
+        cursor_ = (cursor_ + dir + count) % count;
+    }
+    const Action current = items[static_cast<std::size_t>(cursor_)];
+    // Left and right flip a toggle too.
+    const int side = input.right_pressed ? 1 : (input.left_pressed ? -1 : 0);
+    const int side_step = nav_step(side, input.move.x, prev_.move.x, repeat_x_, dt);
+    if (side_step != 0 && (current == Fullscreen || current == Rumble)) {
+        confirm(current, input);
+        return;
+    }
+    if (screen_ == Screen::Paused && input.pause_pressed) {
+        confirm(Resume, input);
+    } else if (input.back_pressed) {
+        back(input);
+    } else if (confirm_pressed(input)) {
+        confirm(current, input);
+    }
 }
 
 void Game::tick(const PlayerInput& input) {
     const auto dt = static_cast<float>(World::kTickSeconds);
     screen_time_ += dt;
+    // A latched press is always fresh (key repeats aren't latched), so it arms too.
+    if (!input.fire || input.fire_pressed) {
+        armed_ = true;
+    }
+    if (!over_run()) {
+        menu_background_.update(dt);
+    }
     switch (screen_) {
-        case Screen::Select: {
-            menu_background_.update(dt);
-            const int step = input.move.x > kStickThreshold ? 1 : (input.move.x < -kStickThreshold ? -1 : 0);
-            const int prev_step = prev_.move.x > kStickThreshold ? 1 : (prev_.move.x < -kStickThreshold ? -1 : 0);
-            const int tapped = input.right_pressed ? 1 : (input.left_pressed ? -1 : 0);
-            if (tapped != 0 || (step != 0 && step != prev_step)) {
-                repeat_timer_ = kRepeatDelay;  // fresh press: move at once
-                const int dir = tapped != 0 ? tapped : step;
-                selected_ = static_cast<Hull>((static_cast<int>(selected_) + dir + 3) % 3);
-            } else if (step != 0 && (repeat_timer_ -= dt) <= 0.0f) {
-                repeat_timer_ = kRepeatDelay;  // held: repeat
-                selected_ = static_cast<Hull>((static_cast<int>(selected_) + step + 3) % 3);
-            }
-            // A latched press is always fresh (key repeats aren't latched), so it arms too.
-            if (!input.fire || input.fire_pressed) {
-                armed_ = true;
-            }
-            if (armed_ && (input.fire_pressed || (input.fire && !prev_.fire))) {
-                start_run(selected_, input);
-            }
-            break;
-        }
+        case Screen::Select: tick_select(input, dt); break;
         case Screen::Playing:
+            if (input.pause_pressed && !world_->run_finished()) {
+                go(Screen::Paused, input);
+                break;
+            }
             world_->tick(input);
             if (world_->run_finished()) {
-                world_.reset();
-                screen_ = Screen::Select;
-                screen_time_ = 0.0f;
-                // A fire button still held from the run must be released before it confirms;
-                // a direction still held waits a full repeat delay before stepping.
-                armed_ = !input.fire;
-                repeat_timer_ = kRepeatDelay;
+                go(Screen::GameOver, input);
             }
             break;
+        case Screen::Title:
+        case Screen::Paused:
+        case Screen::GameOver:
+        case Screen::Options:
+        case Screen::Controls: tick_menu(input, dt); break;
     }
     prev_ = input.without_edges();
 }

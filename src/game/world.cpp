@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace shooter {
 
@@ -37,6 +38,7 @@ void World::start_run() {
     explosions_.clear();
     sparks_.clear();
     pickup_flashes_.clear();
+    rumble_.reset();
     power_ups_.clear();
     loadout_ = {};
     specials_ = {};
@@ -333,21 +335,34 @@ void World::destroy_asteroid(BackgroundSim::Asteroid& a) {
     maybe_drop(a.pos, kAsteroidDropChance);
 }
 
+void World::rumble(Rumble r) {
+    if (!rumble_ || r.low + r.high > rumble_->low + rumble_->high) {
+        rumble_ = r;  // keep the strongest of the effects in one frame
+    }
+}
+
+std::optional<World::Rumble> World::take_rumble() {
+    return std::exchange(rumble_, std::nullopt);
+}
+
 bool World::damage_player(int damage) {
     if (!player_.alive() || player_.invulnerable()) {
         return false;
     }
     if (loadout_.shield_hits > 0) {
+        rumble({0.1f, 0.4f, 0.1f});
         --loadout_.shield_hits;
         player_.make_invulnerable(0.5f);  // a short grace so one burst can't strip the whole shield
         explode(player_.position(), 30.0f, 6);
         return false;
     }
+    rumble({0.45f, 0.6f, 0.18f});
     return player_.take_hit(damage);
 }
 
 void World::player_destroyed() {
     explode(player_.position(), 90.0f, 30);
+    rumble({1.0f, 0.8f, 0.5f});
     // Dying costs a weapon level and a thrust level; timed power-ups and the shield end.
     loadout_.weapon_level = std::max(loadout_.weapon_level - 1, 1);
     loadout_.rapid_timer = 0.0f;
@@ -589,6 +604,7 @@ void World::use_bomb() {
     }
     --loadout_.bombs;
     bomb_flash_ = kBombFlashSeconds;
+    rumble({0.8f, 0.3f, 0.35f});
     player_.make_invulnerable(1.0f);
     clear_enemy_shots();
     for (auto& e : enemies_) {
@@ -1077,6 +1093,7 @@ void World::defeat_boss() {
         score_ += static_cast<std::uint64_t>(kBossScore) * static_cast<std::uint64_t>(b.loop + 1);
     }
     explode(b.pos, 220.0f, 40);
+    rumble({1.0f, 1.0f, 0.8f});
     explode(b.pos + Vec2{-70.0f, 0.0f}, 120.0f, 16);
     explode(b.pos + Vec2{70.0f, 0.0f}, 120.0f, 16);
     clear_enemy_shots();

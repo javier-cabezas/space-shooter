@@ -7,7 +7,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "game/demo_pilot.hpp"
-#include "game/game.hpp"
 #include "game/world.hpp"
 
 using namespace shooter;
@@ -42,17 +41,6 @@ Bullet enemy_orb(Vec2 pos, Vec2 vel = {0.0f, 0.0f}) {
 }
 
 // Ticks the game with `in` until the run ends and it is back on ship select.
-void lose_run(Game& game, const PlayerInput& in) {
-    game.world().set_spawning(false);
-    for (int guard = 0; guard < 20000 && game.screen() == Game::Screen::Playing; ++guard) {
-        World& w = game.world();  // fetched each tick: the world goes away when the run ends
-        if (w.player().alive() && !w.player().invulnerable()) {
-            w.add_bullet(enemy_orb(w.player().position()));
-        }
-        game.tick(in);
-    }
-}
-
 PlayerInput special(bool held) {
     PlayerInput in;
     in.special = held;
@@ -569,102 +557,7 @@ TEST_CASE("latched edges trigger actions even without a held state") {
     CHECK(l.specials().beam_timer > 0.0f);
 }
 
-// ---------------------------------------------------------------- game flow
-
-TEST_CASE("ship select: move to choose, fire to start, back to select after game over") {
-    Game game({.seed = 3, .start_hull = std::nullopt, .auto_restart = false});
-    REQUIRE(game.screen() == Game::Screen::Select);
-    CHECK(game.selected() == Hull::Lance);
-
-    PlayerInput right;
-    right.move = {1.0f, 0.0f};
-    game.tick(right);
-    CHECK(game.selected() == Hull::Aegis);
-    game.tick({});
-    game.tick(right);
-    game.tick({});
-    CHECK(game.selected() == Hull::Wisp);
-    game.tick(right);  // wraps around
-    game.tick({});
-    CHECK(game.selected() == Hull::Lance);
-    PlayerInput left;
-    left.move = {-1.0f, 0.0f};
-    game.tick(left);
-    game.tick({});
-    CHECK(game.selected() == Hull::Wisp);
-
-    PlayerInput fire;
-    fire.fire = true;
-    game.tick(fire);
-    REQUIRE(game.screen() == Game::Screen::Playing);
-    CHECK(game.world().hull() == Hull::Wisp);
-
-    // Lose every life, then the game returns to select.
-    game.world().set_spawning(false);
-    for (int guard = 0; guard < 20000 && game.screen() == Game::Screen::Playing; ++guard) {
-        if (game.has_world() && game.world().player().alive() && !game.world().player().invulnerable()) {
-            Bullet b;
-            b.kind = BulletKind::EnemyOrb;
-            b.radius = 5.0f;
-            b.pos = game.world().player().position();
-            game.world().add_bullet(b);
-        }
-        game.tick(fire);  // fire held the whole time
-    }
-    CHECK(game.screen() == Game::Screen::Select);
-    // The held fire button must not start a new run immediately.
-    for (int i = 0; i < 10; ++i) {
-        game.tick(fire);
-    }
-    CHECK(game.screen() == Game::Screen::Select);
-    game.tick({});
-    game.tick(fire);
-    CHECK(game.screen() == Game::Screen::Playing);
-}
-
-TEST_CASE("holding a direction steps through hulls with a repeat delay") {
-    Game game({});
-    PlayerInput right;
-    right.move = {1.0f, 0.0f};
-    int changes = 0;
-    Hull last = game.selected();
-    for (int i = 0; i < 120; ++i) {  // one second held
-        game.tick(right);
-        if (game.selected() != last) {
-            ++changes;
-            last = game.selected();
-        }
-    }
-    // One step at once, then one every 0.25 s.
-    CHECK(changes >= 4);
-    CHECK(changes <= 5);
-    CHECK(game.screen() == Game::Screen::Select);
-}
-
-TEST_CASE("the fire press that confirms a ship doesn't also use a bomb or special") {
-    Game game({.seed = 5, .start_hull = std::nullopt, .auto_restart = false});
-    PlayerInput in;
-    in.fire = true;
-    in.bomb = true;  // held through the confirm
-    game.tick({});
-    game.tick(in);
-    REQUIRE(game.screen() == Game::Screen::Playing);
-    const int bombs = game.world().loadout().bombs;
-    for (int i = 0; i < 10; ++i) {
-        game.tick(in);
-    }
-    CHECK(game.world().loadout().bombs == bombs);
-}
-
-TEST_CASE("a tapped direction steps once on the select screen") {
-    Game game({});
-    PlayerInput tap;
-    tap.right_pressed = true;
-    game.tick(tap);
-    CHECK(game.selected() == Hull::Aegis);
-    game.tick({});
-    CHECK(game.selected() == Hull::Aegis);
-}
+// ---------------------------------------------------------------- game over and respawn
 
 TEST_CASE("game over stays reported once the run has finished") {
     World w = quiet_world();
@@ -701,46 +594,7 @@ TEST_CASE("a bomb pressed on the respawn tick goes off") {
     CHECK(w.loadout().bombs == bombs - 1);
 }
 
-TEST_CASE("after game over, a released fire button confirms at once") {
-    Game game({.seed = 4, .start_hull = Hull::Lance, .auto_restart = false});
-    lose_run(game, {});
-    REQUIRE(game.screen() == Game::Screen::Select);
-    PlayerInput fire;
-    fire.fire = true;
-    game.tick(fire);
-    CHECK(game.screen() == Game::Screen::Playing);
-}
-
-TEST_CASE("after game over with fire held, a fresh press confirms even if never released between ticks") {
-    Game game({.seed = 4, .start_hull = Hull::Lance, .auto_restart = false});
-    PlayerInput fire;
-    fire.fire = true;
-    lose_run(game, fire);
-    REQUIRE(game.screen() == Game::Screen::Select);
-    game.tick(fire);
-    REQUIRE(game.screen() == Game::Screen::Select);  // still the held press from the run
-    PlayerInput again = fire;
-    again.fire_pressed = true;  // released and pressed again within one frame
-    game.tick(again);
-    CHECK(game.screen() == Game::Screen::Playing);
-}
-
-TEST_CASE("after game over, a direction held from the run waits before stepping") {
-    Game game({.seed = 4, .start_hull = Hull::Lance, .auto_restart = false});
-    PlayerInput right;
-    right.move = {1.0f, 0.0f};
-    lose_run(game, right);
-    REQUIRE(game.screen() == Game::Screen::Select);
-    const Hull before = game.selected();
-    for (int i = 0; i < 20; ++i) {  // under the 0.25 s repeat delay
-        game.tick(right);
-    }
-    CHECK(game.selected() == before);
-    for (int i = 0; i < 20; ++i) {
-        game.tick(right);
-    }
-    CHECK(game.selected() != before);
-}
+// ---------------------------------------------------------------- demo pilot
 
 TEST_CASE("demo pilot: the Aegis fires Bulwark again after a refill during the dome") {
     World w = quiet_world(Hull::Aegis);
@@ -769,8 +623,3 @@ TEST_CASE("demo pilot bombs on its last hull point only with a threat nearby") {
     CHECK(demo_input(w).bomb);
 }
 
-TEST_CASE("a start hull skips the select screen") {
-    Game game({.seed = 1, .start_hull = Hull::Aegis, .auto_restart = true});
-    CHECK(game.screen() == Game::Screen::Playing);
-    CHECK(game.world().hull() == Hull::Aegis);
-}

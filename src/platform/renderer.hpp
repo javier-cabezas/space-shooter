@@ -5,12 +5,15 @@
 #include <array>
 #include <expected>
 #include <filesystem>
+#include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "assets/atlas_manifest.hpp"
 #include "game/game.hpp"
 #include "game/world.hpp"
+#include "platform/input.hpp"
 #include "platform/texture.hpp"
 
 namespace shooter {
@@ -21,12 +24,16 @@ class Renderer {
 public:
     static std::expected<Renderer, std::string> create(SDL_Renderer* sdl, const std::filesystem::path& asset_dir);
 
-    void draw(const Game& game, float time_seconds);
+    void draw(const Game& game, float time_seconds, const Prompts& prompts);
 
     struct Tint3 {
         float r, g, b;
     };
     [[nodiscard]] static Tint3 hull_accent(Hull hull);
+
+    /// The buttons a prompt can show; each is drawn as the keyboard key or the pad's own button.
+    enum class PromptButton { Confirm, Back, Fire, Special, Bomb, Pause, Move };
+    using Prompt = std::pair<PromptButton, std::string_view>;
 
 private:
     Renderer() = default;
@@ -46,7 +53,27 @@ private:
     void draw_boss_bar(const World& world);
     void draw_banners(const World& world);
     void draw_world(const World& world, float time_seconds);
-    void draw_select(const Game& game, float time_seconds);
+    void draw_select(const Game& game, float time_seconds, const Prompts& prompts);
+
+    // ---- menus (menus.cpp)
+    void draw_menu_backdrop(const Game& game, float time_seconds, bool show_planet);
+    void draw_title(const Game& game, float time_seconds, const Prompts& prompts);
+    void draw_pause(const Game& game, const Prompts& prompts);
+    void draw_game_over(const Game& game, const Prompts& prompts);
+    void draw_options(const Game& game, const Prompts& prompts);
+    void draw_controls(const Game& game, const Prompts& prompts);
+    void draw_menu_list(const Game& game, float top, float spacing);
+    void dim(float alpha);
+    void draw_panel(const SDL_FRect& r);
+    /// A row of "button + label" prompts centred at `y`.
+    void draw_prompt_row(std::initializer_list<Prompt> items, float y, const Prompts& prompts);
+    /// Draws one button picture with its left edge at `left`, centred on `y`; returns its width.
+    float draw_button(PromptButton button, float left, float y, const Prompts& prompts, bool trigger = false);
+    [[nodiscard]] float button_width(PromptButton button, const Prompts& prompts, bool trigger = false) const;
+    void fill_circle(Vec2 c, float r, SDL_FColor color);
+    void thick_line(Vec2 a, Vec2 b, float width, SDL_FColor color);
+    void draw_keycap(std::string_view text, float left, float y);
+    void draw_pill(std::string_view text, float left, float y);
     void draw_text_centered(std::string_view text, float y, float pixel, SDL_Color color);
     /// Additive, tinted atlas region stretched into `dst` (the Rail Lance beam).
     void draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha);

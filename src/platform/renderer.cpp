@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/utf8_path.hpp"
+#include "platform/render_util.hpp"
 
 namespace shooter {
 
@@ -179,7 +180,7 @@ struct Glyph {
     char c;
     std::array<std::uint8_t, 7> rows;
 };
-constexpr std::array<Glyph, 44> kGlyphs{{
+constexpr std::array<Glyph, 45> kGlyphs{{
     {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}},
     {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
     {'2', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}},
@@ -224,6 +225,7 @@ constexpr std::array<Glyph, 44> kGlyphs{{
     {'>', {0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08}},
     {'/', {0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10}},
     {'!', {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04}},
+    {'+', {0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00}},
 }};
 
 const Glyph* find_glyph(char c) {
@@ -244,6 +246,8 @@ std::string_view special_blurb(Hull hull) {
     return "";
 }
 
+}  // namespace
+
 std::string upper(std::string_view text) {
     std::string out(text);
     for (char& c : out) {
@@ -256,11 +260,7 @@ std::string upper(std::string_view text) {
 
 Uint8 to_byte(float v) { return static_cast<Uint8>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); }
 
-SDL_Color to_color(Renderer::Tint3 t, Uint8 alpha = 255) {
-    return {to_byte(t.r), to_byte(t.g), to_byte(t.b), alpha};
-}
-
-}  // namespace
+SDL_Color to_color(Renderer::Tint3 t, Uint8 alpha) { return {to_byte(t.r), to_byte(t.g), to_byte(t.b), alpha}; }
 
 void Renderer::build_font() {
     // One 5x7 cell per glyph, side by side, white on transparent; scaled with
@@ -656,15 +656,7 @@ void Renderer::draw_text_centered(std::string_view text, float y, float pixel, S
     draw_text(text, {(World::kWidth - w) * 0.5f, y}, pixel, color);
 }
 
-void Renderer::draw_select(const Game& game, float time_seconds) {
-    SDL_SetRenderDrawColor(sdl_, 2, 3, 8, 255);
-    SDL_RenderClear(sdl_);
-    draw_background(game.menu_background(), time_seconds, false);  // no planet behind the hull cards
-    // Dim the backdrop so the cards read clearly.
-    SDL_SetRenderDrawColor(sdl_, 0, 0, 0, 110);
-    const SDL_FRect full{0.0f, 0.0f, World::kWidth, World::kHeight};
-    SDL_RenderFillRect(sdl_, &full);
-
+void Renderer::draw_select(const Game& game, float time_seconds, const Prompts& prompts) {
     const SDL_Color text_color{235, 225, 205, 255};
     draw_text_centered("SELECT HULL", 64.0f, 4.0f, text_color);
 
@@ -706,17 +698,7 @@ void Renderer::draw_select(const Game& game, float time_seconds) {
     }
     draw_text_centered(upper(std::string("SPECIAL: ") + std::string(spec.special)), 538.0f, 2.5f, to_color(accent));
     draw_text_centered(special_blurb(selected), 566.0f, 2.0f, {200, 195, 185, 255});
-    if (std::fmod(game.screen_time(), 1.2f) < 0.8f) {
-        draw_text_centered("PRESS FIRE", 640.0f, 3.0f, text_color);
-    }
-}
-
-void Renderer::draw(const Game& game, float time_seconds) {
-    if (game.screen() == Game::Screen::Playing && game.has_world()) {
-        draw_world(game.world(), time_seconds);
-    } else {
-        draw_select(game, time_seconds);
-    }
+    draw_prompt_row({{PromptButton::Confirm, "LAUNCH"}, {PromptButton::Back, "BACK"}}, 650.0f, prompts);
 }
 
 void Renderer::draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha) {

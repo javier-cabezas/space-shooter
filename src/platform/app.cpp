@@ -6,11 +6,13 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "core/fixed_step.hpp"
 #include "core/utf8_path.hpp"
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
+#include "game/settings.hpp"
 #include "game/world.hpp"
 #include "platform/input.hpp"
 #include "platform/renderer.hpp"
@@ -86,6 +88,35 @@ bool save_screenshot(SDL_Renderer* renderer, const std::filesystem::path& path) 
     return true;
 }
 
+/// settings.cfg in the per-user folder SDL picks for this game (created on first use).
+std::string settings_path() {
+    char* dir = SDL_GetPrefPath("SpaceShooter", "space-shooter");
+    if (dir == nullptr) {
+        return {};
+    }
+    std::string path = std::string(dir) + "settings.cfg";
+    SDL_free(dir);
+    return path;
+}
+
+Settings load_settings(const std::string& path) {
+    std::size_t size = 0;
+    void* data = path.empty() ? nullptr : SDL_LoadFile(path.c_str(), &size);
+    if (data == nullptr) {
+        return {};  // first run, or unreadable: defaults
+    }
+    Settings s = parse_settings(std::string_view(static_cast<const char*>(data), size));
+    SDL_free(data);
+    return s;
+}
+
+void save_settings(const std::string& path, const Settings& settings) {
+    const std::string text = format_settings(settings);
+    if (path.empty() || !SDL_SaveFile(path.c_str(), text.data(), text.size())) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot save settings: %s", SDL_GetError());
+    }
+}
+
 }  // namespace
 
 int run_app(const AppOptions& options) {
@@ -95,8 +126,15 @@ int run_app(const AppOptions& options) {
         return 1;
     }
 
+    // Smoke and demo runs never read or write the player's settings.
+    const bool headless = options.max_frames.has_value();
+    const bool keep_settings = !headless && !options.demo;
+    const std::string prefs = keep_settings ? settings_path() : std::string{};
+    Settings settings = keep_settings ? load_settings(prefs) : Settings{};
+    settings.fullscreen = settings.fullscreen || options.fullscreen;
+
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    if (options.fullscreen) {
+    if (settings.fullscreen) {
         flags |= SDL_WINDOW_FULLSCREEN;
     }
     const std::unique_ptr<SDL_Window, WindowDeleter> window(SDL_CreateWindow("Space Shooter", 600, 900, flags));
@@ -127,10 +165,12 @@ int run_app(const AppOptions& options) {
     game_options.start_hull = options.demo ? options.hull.value_or(Hull::Lance) : options.hull;
     game_options.auto_restart = options.demo;
     game_options.start_wave = options.start_wave;
+    game_options.settings = settings;
     Game game(game_options);
+    std::uint32_t settings_seen = game.settings_version();
+    bool cursor_hidden = false;
     FixedStep clock(World::kTickSeconds);
     // Smoke runs use a fixed frame time so they are deterministic and fast.
-    const bool headless = options.max_frames.has_value();
     const auto frame_limit = static_cast<std::uint64_t>(std::max(options.max_frames.value_or(0), 0));
     const bool want_screenshot = headless && !options.screenshot.empty();
     bool screenshot_saved = false;
@@ -144,14 +184,15 @@ int run_app(const AppOptions& options) {
             input.handle_event(event);
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
-            } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-                if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
-                    running = false;
-                } else if (event.key.scancode == SDL_SCANCODE_F11) {
-                    const bool fs = (SDL_GetWindowFlags(window.get()) & SDL_WINDOW_FULLSCREEN) != 0;
-                    SDL_SetWindowFullscreen(window.get(), !fs);
-                }
+            } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+                       event.key.scancode == SDL_SCANCODE_F11) {
+                game.set_fullscreen(!game.settings().fullscreen);
+            } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && !headless) {
+                game.pause();  // alt-tab or a notification: don't let the run carry on unseen
             }
+        }
+        if (input.take_pad_lost()) {
+            game.pause();
         }
         const std::uint64_t now = SDL_GetTicksNS();
         const double frame_dt = headless ? 1.0 / 60.0 : static_cast<double>(now - last) * 1e-9;
@@ -165,7 +206,25 @@ int run_app(const AppOptions& options) {
             sampled = sampled.without_edges();
             input.consume_edges();
         });
-        renderer->draw(game, static_cast<float>(elapsed));
+        if (const auto r = game.take_rumble(); r && !options.demo) {
+            input.rumble(*r);
+        }
+        if (game.settings_version() != settings_seen) {
+            settings_seen = game.settings_version();
+            SDL_SetWindowFullscreen(window.get(), game.settings().fullscreen);
+            if (keep_settings) {
+                save_settings(prefs, game.settings());
+            }
+        }
+        if (game.quit_requested()) {
+            running = false;
+        }
+        // The mouse does nothing in the game: hide the pointer while flying.
+        if (const bool hide = game.screen() == Game::Screen::Playing; hide != cursor_hidden && !headless) {
+            cursor_hidden = hide;
+            hide ? SDL_HideCursor() : SDL_ShowCursor();
+        }
+        renderer->draw(game, static_cast<float>(elapsed), input.prompts());
         if (want_screenshot && frame + 1 == frame_limit) {
             screenshot_saved = save_screenshot(sdl_renderer.get(), options.screenshot);
         }

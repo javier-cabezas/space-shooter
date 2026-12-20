@@ -95,6 +95,13 @@ public:
         std::vector<Afterimage> afterimages;
     };
 
+    /// A gamepad rumble the platform layer may play: motor strengths 0..1 for a duration.
+    struct Rumble {
+        float low = 0.0f;   // the heavy, low-frequency motor
+        float high = 0.0f;  // the light, high-frequency motor
+        float seconds = 0.0f;
+    };
+
     /// `first_wave` is where every run of this world begins, including restarts.
     World(Hull hull, std::uint64_t seed, int first_wave = 1);
 
@@ -128,6 +135,8 @@ public:
     /// (for example the one that confirmed the ship) doesn't count as a fresh press.
     void set_previous_input(const PlayerInput& input) { prev_input_ = input.without_edges(); }
     [[nodiscard]] bool run_finished() const { return run_finished_; }
+    /// The strongest rumble asked for since the last call, if any; clears it.
+    [[nodiscard]] std::optional<Rumble> take_rumble();
     [[nodiscard]] std::uint64_t ticks() const { return ticks_; }
     [[nodiscard]] std::uint64_t score() const { return score_; }
     [[nodiscard]] int lives() const { return lives_; }
@@ -207,6 +216,8 @@ private:
     float bomb_flash_ = 0.0f;
     bool auto_restart_ = true;
     bool run_finished_ = false;
+    std::optional<Rumble> rumble_;
+    void rumble(Rumble r);
     std::uint64_t ticks_ = 0;
     std::uint64_t score_ = 0;
     int lives_ = kStartLives;

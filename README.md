@@ -3,8 +3,10 @@
 An original vertical space shoot 'em up written in C++26 for Windows and Linux.
 All artwork, music and sound are made for this project.
 
-**Status: Phase 4, waves and bosses.** The art is locked ([style guide](docs/art/STYLE.md)).
-Pick a hull on the select screen. Each one has its own primary weapon and special:
+**Status: Phase 5, menus and gamepad polish done; sound, music and high scores next.** The art
+is locked ([style guide](docs/art/STYLE.md)).
+
+The game opens on a title menu (start, options, controls, quit). Pick a hull on the select screen. Each one has its own primary weapon and special:
 - Lance: Rail Lance, hold then release for a piercing beam
 - Aegis: Bulwark, a dome that reflects shots
 - Wisp: Phase Drift, a blink dash, and grazing shots charges it
@@ -75,12 +77,20 @@ ctest --preset windows-msvc-release
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
-| Move | WASD or arrow keys | Left stick or D-pad |
+| Move / menu | WASD or arrow keys | Left stick or D-pad |
 | Fire / confirm | Space, J, Z or Enter | A or right trigger |
 | Special | Left Shift, K or X | B or left trigger |
 | Smart bomb | Left Ctrl, L or C | Y or right shoulder |
+| Pause | Esc or P | Start (Menu, Options, +) |
+| Back (menus) | Esc or Backspace | B or Back |
 | Fullscreen | F11 | |
-| Quit | Esc | |
+
+Buttons are named by position: on a Nintendo pad "A" above means the bottom face button, and on
+a PlayStation pad the cross. The menus and prompts show the buttons of the pad in use, and any
+connected pad takes over when you press one of its buttons. The game pauses when the window
+loses focus or the pad in use is unplugged. Pads rumble on hits, deaths, bombs and boss kills;
+rumble and fullscreen can be changed in Options and are saved in the per-user settings folder
+(`settings.cfg`).
 
 ### Command line
 
