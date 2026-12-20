@@ -26,10 +26,13 @@ opens their hangar, where you fit out the ship before launching:
 
 Every kill and every boss pays salvage, which is banked to the pilot when the run ends. Each
 pilot is saved in `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder, next to
-`settings.cfg`. A file there that can't be read, or isn't a pilot, is shown as unreadable and
-never overwritten. A `hangar.cfg` from before pilots is turned into a pilot for each hull it
-upgraded or repainted the first time the game starts with no pilot files (it is then renamed
-`hangar.cfg.old`). Demo and test runs never read or write any of these.
+`settings.cfg`. A file there that can't be read, isn't a pilot, or comes from a newer version of
+the game is shown as unreadable and never overwritten. The first time the game starts with no
+`pilots` folder, a `hangar.cfg` from before pilots is turned into a pilot for each hull it
+upgraded or repainted. The new files are written to `pilots.tmp` and only renamed to `pilots`
+once all of them are written, so an interrupted start changes nothing and is tried again
+(`hangar.cfg` is then renamed `hangar.cfg.old`). Demo and test runs never read or write any of
+these.
 
 Damage you deal fills the special meter. Fight eight enemy types and collect eight
 power-ups: weapon spread, thrust, repair, shield, rapid fire, homing missiles, smart bombs

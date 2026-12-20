@@ -39,6 +39,7 @@ add_library(shooter_core STATIC
     src/game/settings.cpp
     src/game/hangar.cpp
     src/game/pilot.cpp
+    src/game/saves.cpp
 )
 target_include_directories(shooter_core PUBLIC src)
 target_link_libraries(shooter_core PUBLIC stb::stb)

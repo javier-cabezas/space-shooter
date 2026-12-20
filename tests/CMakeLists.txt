@@ -10,6 +10,7 @@ add_executable(shooter_tests
     test_enemies.cpp
     test_hangar.cpp
     test_pilots.cpp
+    test_saves.cpp
     test_menus.cpp
 )
 configure_file(test_paths.hpp.in "${CMAKE_CURRENT_BINARY_DIR}/generated/test_paths.hpp" @ONLY)

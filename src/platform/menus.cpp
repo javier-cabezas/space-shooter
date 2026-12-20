@@ -399,8 +399,10 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
     draw_text_centered(std::format("SCORE {:07}", w.score()), banner + 70.0f, 3.0f, {kText.r, kText.g, kText.b, alpha});
     draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), banner + 104.0f, 2.0f,
                        {kDimText.r, kDimText.g, kDimText.b, alpha});
-    draw_text_centered(std::format("SALVAGE +{}", game.last_salvage()), banner + 132.0f, 2.0f,
-                       {kHighlight.r, kHighlight.g, kHighlight.b, alpha});
+    if (game.pilot() != nullptr) {  // a run with no pilot (--hull) banks nothing
+        draw_text_centered(std::format("SALVAGE +{}", game.last_salvage()), banner + 132.0f, 2.0f,
+                           {kHighlight.r, kHighlight.g, kHighlight.b, alpha});
+    }
     if (game.screen_time() >= Game::kGameOverMenuDelay) {  // the menu takes input from then on too
         draw_menu_list(game, banner + 170.0f, 40.0f);
         draw_prompt_row({{PB::Confirm, "SELECT"}}, banner + 348.0f, prompts);
@@ -584,7 +586,7 @@ void Renderer::draw_pilots(const Game& game, float time_seconds, const Prompts& 
         if (on) {
             draw_highlight(y0, y0 + kHeight, pulse);
         }
-        SDL_SetRenderDrawColor(sdl_, 255, 196, 128, on ? 150 : 50);
+        SDL_SetRenderDrawColor(sdl_, 255, 196, 128, static_cast<Uint8>(on ? 150 : 50));
         const SDL_FRect frame{kUiLeft + 24.0f, y0, 432.0f, kHeight};
         SDL_RenderRect(sdl_, &frame);
         const float text_x = kUiLeft + 118.0f;

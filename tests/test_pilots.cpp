@@ -147,6 +147,21 @@ TEST_CASE("a file that isn't a pilot is not read as one") {
     CHECK_FALSE(parse_pilot("class=lance\n").has_value());  // no name
     CHECK_FALSE(parse_pilot("class=boat\nname=NOVA\n").has_value());
     CHECK_FALSE(parse_pilot("class=lance\nname=###\n").has_value());
+    // A pilot from a newer game, or with a damaged version, is never read (so never saved over).
+    CHECK_FALSE(parse_pilot("version=2\nclass=lance\nname=NOVA\n").has_value());
+    CHECK_FALSE(parse_pilot("version=0\nclass=lance\nname=NOVA\n").has_value());
+    CHECK_FALSE(parse_pilot("version=one\nclass=lance\nname=NOVA\n").has_value());
+    CHECK(parse_pilot("version=1\nclass=lance\nname=NOVA\n").has_value());
+}
+
+TEST_CASE("a pilot file may name its class or its frame, and the last class line wins") {
+    CHECK(parse_pilot("class=Phantom\nname=NOVA\n")->hull == Hull::Wisp);
+    CHECK(parse_pilot("class=vanguard\nname=NOVA\n")->hull == Hull::Aegis);
+    const auto p = parse_pilot("class=lance\nname=NOVA\nspeed=9\nclass=aegis\n");
+    REQUIRE(p.has_value());
+    CHECK(p->hull == Hull::Aegis);
+    CHECK(p->outfit.upgrades.level(Stat::Speed) == max_level(Hull::Aegis, Stat::Speed));  // clamped for the Aegis
+    CHECK(parse_pilot("class=lance\nname=NOVA\nsalvage=-50\n")->salvage == 0);
 }
 
 TEST_CASE("a hand-edited pilot file is clamped, whatever order its lines are in") {
@@ -195,6 +210,27 @@ TEST_CASE("a hangar from before pilots becomes a pilot for each hull that was wo
     REQUIRE(one.size() == 1);
     CHECK(one[0].hull == Hull::Lance);
     CHECK(one[0].salvage == 90);
+
+    Profile all;
+    all.salvage = kMaxSalvage + 5;  // a value parse_profile would have clamped, made by hand
+    for (const auto& spec : kHulls) {
+        all.outfit(spec.hull).paint = 1;
+    }
+    all.outfit(Hull::Wisp).trail = 0;  // the Wisp burning amber instead of its own blue
+    const auto three = migrate_profile(all);
+    REQUIRE(three.size() == 3);
+    CHECK(three[0].hull == Hull::Lance);
+    CHECK(three[1].hull == Hull::Aegis);
+    CHECK(three[2].hull == Hull::Wisp);
+    CHECK(three[2].outfit.trail == 0);
+    CHECK(three[0].salvage == kMaxSalvage);
+
+    Profile wisp_trail;
+    wisp_trail.outfit(Hull::Wisp).trail = 0;  // only the trail changed: still worked on
+    const auto wisp = migrate_profile(wisp_trail);
+    REQUIRE(wisp.size() == 1);
+    CHECK(wisp[0].hull == Hull::Wisp);
+    CHECK(wisp[0].outfit.trail == 0);
 }
 
 // ---------------------------------------------------------------- the pilots screen
@@ -235,6 +271,14 @@ TEST_CASE("a slot whose file couldn't be read can't be flown or replaced") {
     tap(game, key(&PlayerInput::bomb_pressed));
     CHECK_FALSE(game.deleting());
     CHECK(game.pilot_version(1) == versions);
+
+    // Start is refused there too, and the flash stays with the locked slot.
+    tap(game, key(&PlayerInput::down_pressed));
+    CHECK(game.refused() > 1.0f);
+    tap(game, key(&PlayerInput::up_pressed));
+    tap(game, key(&PlayerInput::start_pressed));
+    CHECK(game.screen() == Screen::Pilots);
+    CHECK(game.refused() < 0.1f);
 }
 
 TEST_CASE("deleting a pilot asks first, and Back keeps it") {
@@ -250,9 +294,7 @@ TEST_CASE("deleting a pilot asks first, and Back keeps it") {
 
     const auto version = game.pilot_version(1);
     tap(game, key(&PlayerInput::bomb_pressed));
-    PlayerInput held_fire = fire();
-    held_fire.bomb_pressed = false;
-    tap(game, held_fire);
+    tap(game, fire());
     CHECK_FALSE(game.deleting());
     CHECK_FALSE(game.roster().pilots[1].has_value());
     CHECK(game.roster().pilots[0].has_value());
@@ -261,6 +303,32 @@ TEST_CASE("deleting a pilot asks first, and Back keeps it") {
     // An empty slot has nothing to delete.
     tap(game, key(&PlayerInput::bomb_pressed));
     CHECK_FALSE(game.deleting());
+}
+
+TEST_CASE("Start doesn't answer the delete question: only fire does") {
+    Game game(roster_of({"NOVA"}));
+    tap(game, fire());
+    tap(game, key(&PlayerInput::bomb_pressed));
+    REQUIRE(game.deleting());
+    tap(game, key(&PlayerInput::start_pressed));
+    CHECK(game.deleting());
+    CHECK(game.roster().pilots[0].has_value());
+    CHECK(game.screen() == Screen::Pilots);
+}
+
+TEST_CASE("deleting the pilot last flown leaves no pilot picked") {
+    Game game(roster_of({"NOVA", "RAVEN"}));
+    tap(game, fire());
+    tap(game, fire());  // NOVA's hangar
+    REQUIRE(game.pilot_slot() == 0);
+    tap(game, key(&PlayerInput::back_pressed));
+    REQUIRE(game.screen() == Screen::Pilots);
+    tap(game, key(&PlayerInput::bomb_pressed));
+    tap(game, fire());
+    CHECK_FALSE(game.roster().pilots[0].has_value());
+    CHECK(game.pilot() == nullptr);
+    CHECK_FALSE(game.pilot_slot().has_value());
+    CHECK(game.roster().pilots[1].has_value());
 }
 
 TEST_CASE("fire held as the delete question opens doesn't answer it") {
@@ -321,6 +389,23 @@ TEST_CASE("a chosen engine colour stays when the class changes") {
     tap(game, key(&PlayerInput::left_pressed));  // to the Wisp
     REQUIRE(game.draft().hull == Hull::Wisp);
     CHECK(game.draft().outfit.trail == 2);
+}
+
+TEST_CASE("an engine colour picked to match another class's own stays through every class") {
+    Game game({});
+    tap(game, fire());
+    tap(game, fire());
+    to_create_row(game, CreateRow::Engine);
+    const int blue = stock_outfit(Hull::Wisp).trail;
+    while (game.draft().outfit.trail != blue) {
+        tap(game, fire());
+    }
+    to_create_row(game, CreateRow::Class);
+    for (int i = 0; i < 3; ++i) {  // round all three classes, back to the Lance
+        tap(game, key(&PlayerInput::right_pressed));
+        CHECK(game.draft().outfit.trail == blue);
+    }
+    CHECK(game.draft().hull == Hull::Lance);
 }
 
 TEST_CASE("Back leaves the new-pilot screen without making anyone") {
@@ -389,14 +474,19 @@ TEST_CASE("an empty name gets a callsign, and Start closes the keyboard") {
 
     tap(game, fire());  // open it again
     REQUIRE(game.naming());
+    for (int guard = 0; guard < 20 && !game.draft().name.empty(); ++guard) {
+        tap(game, key(&PlayerInput::back_pressed));
+    }
+    REQUIRE(game.draft().name.empty());
     to_key(game, key_of(' '));
     tap(game, fire());
     tap(game, fire());
+    REQUIRE(game.draft().name == "  ");  // only spaces
     tap(game, key(&PlayerInput::start_pressed));
     CHECK_FALSE(game.naming());
     CHECK(game.screen() == Screen::Create);  // Start closed the keyboard, it didn't create
-    CHECK(game.draft().name == clean_name(game.draft().name));
-    CHECK_FALSE(game.draft().name.empty());
+    CHECK_FALSE(game.draft().name.empty());  // spaces alone are no name: a callsign instead
+    CHECK(game.draft().name.find(' ') == std::string::npos);
 }
 
 TEST_CASE("the name keyboard wraps round its rows and columns") {
@@ -450,6 +540,35 @@ TEST_CASE("Change Pilot after game over returns to the pilots, on the one who fl
     CHECK_FALSE(game.has_world());
 }
 
+TEST_CASE("the sixth slot works end to end: make, fly, bank and delete") {
+    Game game({.seed = 5});
+    tap(game, fire());
+    to_slot(game, kPilotSlots - 1);
+    tap(game, fire());
+    REQUIRE(game.screen() == Screen::Create);
+    tap(game, key(&PlayerInput::start_pressed));
+    REQUIRE(game.screen() == Screen::Hangar);
+    REQUIRE(game.pilot_slot() == kPilotSlots - 1);
+    tap(game, key(&PlayerInput::start_pressed));
+    REQUIRE(game.screen() == Screen::Playing);
+    game.world().set_spawning(false);
+    kill_tank(game.world());
+    const auto earned = game.world().salvage();
+    REQUIRE(earned > 0);
+    lose_run(game);
+    CHECK(game.roster().pilots[kPilotSlots - 1]->salvage == earned);
+    for (int guard = 0; guard < 10 && game.menu()[static_cast<std::size_t>(game.cursor())] != Game::Action::ChangePilot;
+         ++guard) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    tap(game, fire());
+    REQUIRE(game.cursor() == kPilotSlots - 1);
+    tap(game, key(&PlayerInput::bomb_pressed));
+    tap(game, fire());
+    CHECK_FALSE(game.roster().pilots[kPilotSlots - 1].has_value());
+    CHECK(game.pilot() == nullptr);
+}
+
 TEST_CASE("a run started with --hull has no pilot and banks nothing") {
     Game game({.seed = 3, .start_hull = Hull::Aegis, .roster = roster_of({"NOVA"}).roster});
     REQUIRE(game.screen() == Screen::Playing);
@@ -460,6 +579,13 @@ TEST_CASE("a run started with --hull has no pilot and banks nothing") {
     lose_run(game);
     CHECK(game.roster().pilots[0]->salvage == 0);
     CHECK(game.pilot_version(0) == version);
+    CHECK(game.menu()[static_cast<std::size_t>(game.cursor())] == Game::Action::Retry);
+    tap(game, fire());  // Retry flies the same hull again, still with no pilot
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(game.world().player().hull() == Hull::Aegis);
+    CHECK(game.pilot() == nullptr);
+    lose_run(game);
+    CHECK(game.roster().pilots[0]->salvage == 0);
     for (int guard = 0; guard < 10 && game.menu()[static_cast<std::size_t>(game.cursor())] != Game::Action::OpenHangar;
          ++guard) {
         tap(game, key(&PlayerInput::down_pressed));

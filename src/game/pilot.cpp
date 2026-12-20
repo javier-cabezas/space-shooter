@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "game/key_value.hpp"
 
@@ -16,6 +20,20 @@ constexpr std::array<std::string_view, 24> kCallsigns{
 };
 
 bool name_char(char c) { return kNameChars.find(c) != std::string_view::npos; }
+
+/// A frame's name (lance) or a class's (striker), any case.
+std::optional<Hull> read_class(std::string_view text) {
+    if (const auto hull = parse_hull(text)) {
+        return hull;
+    }
+    const std::string lower = lower_ascii(text);
+    for (const auto& spec : kHulls) {
+        if (lower == lower_ascii(class_name(spec.hull))) {
+            return spec.hull;
+        }
+    }
+    return std::nullopt;
+}
 
 }  // namespace
 
@@ -63,9 +81,15 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     std::string name;
     std::optional<std::int64_t> salvage;
     std::vector<std::pair<std::string, std::int64_t>> fields;
+    bool known_version = true;
     for_each_key_value(text, [&](std::string_view key, std::string_view value) {
-        if (key == "class") {
-            hull = parse_hull(value);
+        if (key == "version") {
+            // A pilot from a newer game (or a damaged number) is never read, so it is never
+            // saved over: the slot is locked instead.
+            const auto v = read_number(value);
+            known_version = v && *v >= 1 && *v <= Pilot::kVersion;
+        } else if (key == "class") {
+            hull = read_class(value);
         } else if (key == "name") {
             name = clean_name(value);
         } else if (key == "salvage") {
@@ -76,7 +100,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             fields.emplace_back(std::string(key), *v);  // outfit fields, read once the class is known
         }
     });
-    if (!hull || name.empty()) {
+    if (!known_version || !hull || name.empty()) {
         return std::nullopt;
     }
     Pilot p = new_pilot(*hull, name);

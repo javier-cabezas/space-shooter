@@ -147,6 +147,9 @@ private:
     void close_naming();
     void tick_hangar(const PlayerInput& input, float dt);
     Pilot* current();
+    /// A panel opened or closed, or a fresh screen: held directions wait a full repeat delay
+    /// and no refusal flash carries over.
+    void fresh_panel();
     void touch(int slot) { ++pilot_versions_.at(static_cast<std::size_t>(slot)); }
     /// Up/down and left/right steps this tick (a tap, or a held stick or key that repeats).
     /// Left/right waits while up/down steps, and a step up or down restarts its repeat.
@@ -164,6 +167,7 @@ private:
     bool deleting_ = false;
     Pilot draft_;
     int create_slot_ = 0;
+    bool trail_chosen_ = false;  // the engine colour was picked, so a class change keeps it
     bool naming_ = false;
     int key_ = 0;
     std::uint64_t names_offered_ = 0;

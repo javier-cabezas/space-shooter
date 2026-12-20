@@ -148,10 +148,14 @@ void Game::go(Screen screen, const PlayerInput& input, int cursor) {
     // A fire button still held must be released before it confirms on the new screen, and a
     // direction still held waits a full repeat delay before it steps.
     armed_ = !input.fire;
-    repeat_x_ = repeat_y_ = kRepeatDelay;
-    refused_ = 1e9f;  // a refusal's red flash never follows onto another screen or pilot
     deleting_ = false;
     naming_ = false;
+    fresh_panel();
+}
+
+void Game::fresh_panel() {
+    repeat_x_ = repeat_y_ = kRepeatDelay;
+    refused_ = 1e9f;  // a refusal's red flash never follows onto another screen, panel or line
 }
 
 bool Game::pause() {
@@ -180,11 +184,10 @@ std::optional<World::Rumble> Game::take_rumble() {
 
 bool Game::confirm_pressed(const PlayerInput& input) const {
     const bool fire = armed_ && (input.fire_pressed || (input.fire && !prev_.fire));
-    // A gamepad's Start also confirms on the screens before and after a run.
-    // (The hangar handles Start itself: it launches from any line.)
-    // (The new-pilot screen and the hangar handle Start themselves.)
-    const bool start = input.start_pressed &&
-                       (screen_ == Screen::Title || screen_ == Screen::Pilots || screen_ == Screen::GameOver);
+    // A gamepad's Start also confirms on the screens before and after a run, but never a delete:
+    // only fire answers that. (The new-pilot screen and the hangar handle Start themselves.)
+    const bool start = input.start_pressed && (screen_ == Screen::Title || (screen_ == Screen::Pilots && !deleting_) ||
+                                               screen_ == Screen::GameOver);
     return fire || start;
 }
 
@@ -271,6 +274,7 @@ void Game::tick_pilots(const PlayerInput& input, float dt) {
     if (deleting_) {
         if (input.back_pressed) {
             deleting_ = false;  // keep the pilot
+            fresh_panel();
         } else if (confirm_pressed(input)) {
             roster_.pilots[slot].reset();
             touch(cursor_);
@@ -278,6 +282,7 @@ void Game::tick_pilots(const PlayerInput& input, float dt) {
                 slot_.reset();
             }
             deleting_ = false;
+            fresh_panel();
         }
         return;
     }
@@ -287,11 +292,13 @@ void Game::tick_pilots(const PlayerInput& input, float dt) {
     }
     if (const int dy = nav(input, dt).second; dy != 0) {
         cursor_ = (cursor_ + dy + kPilotSlots) % kPilotSlots;
+        refused_ = 1e9f;  // the locked slot's flash stays with it
         return;
     }
     const bool has_pilot = roster_.pilots[slot].has_value();
     if (input.bomb_pressed && has_pilot) {
         deleting_ = true;  // fire held now isn't a fresh press, so it can't answer at once
+        fresh_panel();
         return;
     }
     if (!confirm_pressed(input)) {
@@ -310,6 +317,7 @@ void Game::tick_pilots(const PlayerInput& input, float dt) {
 void Game::begin_create(int slot, const PlayerInput& input) {
     create_slot_ = slot;
     draft_ = new_pilot(Hull::Lance, suggested_name(options_.seed + names_offered_++));
+    trail_chosen_ = false;
     go(Screen::Create, input, static_cast<int>(CreateRow::Class));
 }
 
@@ -352,6 +360,7 @@ void Game::tick_create(const PlayerInput& input, float dt) {
     if (confirmed && row == CreateRow::Name) {
         naming_ = true;
         key_ = 0;
+        fresh_panel();
         return;
     }
     if (confirmed) {
@@ -364,7 +373,7 @@ void Game::tick_create(const PlayerInput& input, float dt) {
             }
             const Hull before = draft_.hull;
             draft_.hull = static_cast<Hull>((static_cast<int>(before) + dx + 3) % 3);
-            if (draft_.outfit.trail == stock_outfit(before).trail) {
+            if (!trail_chosen_) {
                 draft_.outfit.trail = stock_outfit(draft_.hull).trail;  // each class's own engine colour
             }
             break;
@@ -377,6 +386,7 @@ void Game::tick_create(const PlayerInput& input, float dt) {
         case CreateRow::Engine: {
             const int n = static_cast<int>(kTrails.size());
             draft_.outfit.trail = (draft_.outfit.trail + dx + n) % n;
+            trail_chosen_ = true;  // the player's pick now stays through class changes
             break;
         }
         case CreateRow::Name:
@@ -386,6 +396,7 @@ void Game::tick_create(const PlayerInput& input, float dt) {
 
 void Game::close_naming() {
     naming_ = false;
+    fresh_panel();
     draft_.name = clean_name(draft_.name);
     if (draft_.name.empty()) {
         draft_.name = suggested_name(options_.seed + names_offered_++);
@@ -511,17 +522,17 @@ void Game::tick_menu(const PlayerInput& input, float dt) {
     if (dir != 0) {
         cursor_ = (cursor_ + dir + count) % count;
     }
-    const Action current = items[static_cast<std::size_t>(cursor_)];
+    const Action action = items[static_cast<std::size_t>(cursor_)];
     if (confirm_pressed(input)) {
-        confirm(current, input);  // a step and a confirm in one tick: the line stepped to
+        confirm(action, input);  // a step and a confirm in one tick: the line stepped to
         return;
     }
     // Left and right flip a toggle too: once per push (no repeat), and never in the tick a
     // step lands on the line, so a diagonal on the way down the list doesn't flip what it passes.
     const bool side = input.left_pressed || input.right_pressed ||
                       (sideways && axis_step(input.move.x) != 0 && axis_step(input.move.x) != axis_step(prev_.move.x));
-    if (side && dir == 0 && (current == Fullscreen || current == Rumble)) {
-        confirm(current, input);
+    if (side && dir == 0 && (action == Fullscreen || action == Rumble)) {
+        confirm(action, input);
     }
 }
 
