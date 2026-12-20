@@ -9,6 +9,7 @@
 
 #include "core/fixed_step.hpp"
 #include "core/utf8_path.hpp"
+#include "game/demo_pilot.hpp"
 #include "game/world.hpp"
 #include "platform/input.hpp"
 #include "platform/renderer.hpp"
@@ -148,8 +149,8 @@ int run_app(const AppOptions& options) {
         const double frame_dt = headless ? 1.0 / 60.0 : static_cast<double>(now - last) * 1e-9;
         last = now;
         elapsed += frame_dt;
-        const PlayerInput in = input.sample();
-        clock.advance(frame_dt, [&](double) { world.tick(in); });
+        const PlayerInput sampled = input.sample();
+        clock.advance(frame_dt, [&](double) { world.tick(options.demo ? demo_input(world) : sampled); });
         renderer->draw(world, static_cast<float>(elapsed));
         if (want_screenshot && frame + 1 == frame_limit) {
             screenshot_saved = save_screenshot(sdl_renderer.get(), options.screenshot);

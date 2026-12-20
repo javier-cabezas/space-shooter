@@ -34,6 +34,9 @@ public:
         float spin = 0.0f;
         float scale = 1.0f;
         int variant = 0;
+        float hp = 1.0f;  // asteroids can be shot down
+        /// Collision radius in game units (the sprites are 64 and 40 units across).
+        [[nodiscard]] float radius() const { return (variant == 0 ? 28.0f : 17.0f) * scale; }
     };
 
     explicit BackgroundSim(std::uint64_t seed);
@@ -46,6 +49,8 @@ public:
     [[nodiscard]] const std::vector<Comet>& comets() const { return comets_; }
     [[nodiscard]] const std::vector<Supernova>& supernovae() const { return supernovae_; }
     [[nodiscard]] const std::vector<Asteroid>& asteroids() const { return asteroids_; }
+    /// Mutable access so the world can damage asteroids; entries with hp <= 0 are removed on the next update.
+    [[nodiscard]] std::vector<Asteroid>& asteroids() { return asteroids_; }
     /// Which planet the backdrop shows (0..kPlanetCount-1) and where its centre is.
     static constexpr int kPlanetCount = 5;
     static constexpr float kPlanetSpeed = 4.0f;    // units/s, slower than every star layer

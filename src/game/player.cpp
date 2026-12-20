@@ -20,7 +20,34 @@ std::optional<Hull> parse_hull(std::string_view text) {
     return std::nullopt;
 }
 
-Player::Player(Hull hull, Vec2 start) : hull_(hull), pos_(start) {}
+Player::Player(Hull hull, Vec2 start) : hull_(hull), pos_(start), hp_(max_hp()) {}
+
+bool Player::take_hit(int damage) {
+    if (!alive() || invulnerable() || damage <= 0) {
+        return false;
+    }
+    hp_ = std::max(hp_ - damage, 0);
+    invulnerable_ = kHitInvulnerability;
+    return hp_ == 0;
+}
+
+void Player::respawn(Vec2 pos) {
+    pos_ = pos;
+    vel_ = {};
+    bank_ = 0.0f;
+    hp_ = max_hp();
+    invulnerable_ = kSpawnInvulnerability;
+    weapon_cooldown_ = 0.0f;
+}
+
+bool Player::tick_weapon(bool fire_held, float cooldown, float dt) {
+    weapon_cooldown_ = std::max(weapon_cooldown_ - dt, 0.0f);
+    if (!fire_held || !alive() || weapon_cooldown_ > 0.0f) {
+        return false;
+    }
+    weapon_cooldown_ += cooldown;
+    return true;
+}
 
 float Player::max_speed() const {
     // Speed rating 1..5 maps to 180..340 units/s; each thrust level adds 12%.
@@ -46,6 +73,7 @@ void Player::update(const PlayerInput& input, float dt, const Rect& bounds) {
     }
     pos_ = clamped;
 
+    invulnerable_ = std::max(invulnerable_ - dt, 0.0f);
     const float bank_k = 1.0f - std::exp(-10.0f * dt);
     bank_ += (stick.x - bank_) * bank_k;
 }

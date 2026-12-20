@@ -59,12 +59,34 @@ public:
     void add_thrust_level() { if (thrust_level_ < 3) { ++thrust_level_; } }
     [[nodiscard]] int thrust_level() const { return thrust_level_; }
 
+    // ------------------------------------------------ combat state
+    static constexpr float kHitInvulnerability = 1.5f;  // seconds after taking a hit
+    static constexpr float kSpawnInvulnerability = 3.0f;
+
+    /// Hull points: 2 + armour rating (Lance 4, Wisp 5, Aegis 7).
+    [[nodiscard]] int max_hp() const { return 2 + spec().armour; }
+    [[nodiscard]] int hp() const { return hp_; }
+    [[nodiscard]] bool alive() const { return hp_ > 0; }
+    [[nodiscard]] bool invulnerable() const { return invulnerable_ > 0.0f; }
+    [[nodiscard]] float invulnerable_time() const { return invulnerable_; }
+
+    /// Applies damage unless invulnerable. Returns true if this hit destroyed the ship.
+    bool take_hit(int damage);
+    /// Back to full health at `pos`, briefly invulnerable.
+    void respawn(Vec2 pos);
+
+    /// Counts down the weapon cooldown; returns true when a volley should fire now.
+    bool tick_weapon(bool fire_held, float cooldown, float dt);
+
 private:
     Hull hull_;
     Vec2 pos_;
     Vec2 vel_;
     float bank_ = 0.0f;
     int thrust_level_ = 0;
+    int hp_ = 0;
+    float invulnerable_ = 0.0f;
+    float weapon_cooldown_ = 0.0f;
 };
 
 }  // namespace shooter

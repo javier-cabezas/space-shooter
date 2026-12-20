@@ -40,6 +40,16 @@ def small_svg(w, h, draw):
     return svg.doc(w, h)
 
 
+GLOW_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">'
+    '<defs><radialGradient id="g"><stop offset="0" stop-color="#ffffff"/>'
+    '<stop offset="0.25" stop-color="#ffffff" stop-opacity="0.95"/>'
+    '<stop offset="0.55" stop-color="#ffffff" stop-opacity="0.35"/>'
+    '<stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>'
+    '<circle cx="12" cy="12" r="12" fill="url(#g)"/></svg>'
+)
+
+
 def main():
     os.makedirs(SPRITES_DIR, exist_ok=True)
     os.makedirs(BG_DIR, exist_ok=True)
@@ -54,6 +64,8 @@ def main():
     write(SPRITES_DIR, "fx_laser", small_svg(10, 28, lambda s: r2.fx_laser(s, 5, 14)))
     write(SPRITES_DIR, "fx_orb", small_svg(22, 22, lambda s: r2.fx_orb(s, 11, 11)))
     write(SPRITES_DIR, "fx_orb_big", small_svg(28, 28, lambda s: r2.fx_orb(s, 14, 14, True)))
+    # Neutral white glow: the game tints it per use (player shots, explosions, sparks).
+    write(SPRITES_DIR, "fx_glow", GLOW_SVG)
     write(SPRITES_DIR, "fx_flame", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1)))
     write(SPRITES_DIR, "fx_flame_blue", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1, col=(110, 170, 255))))
     write(SPRITES_DIR, "asteroid_a", r2.asteroid_file(4, 64))
