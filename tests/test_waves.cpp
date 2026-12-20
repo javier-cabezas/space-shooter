@@ -162,7 +162,7 @@ TEST_CASE("clearing a wave brings the next one") {
     CHECK(w.wave().number >= 3);
 }
 
-TEST_CASE("formations spawn their whole group above the screen") {
+TEST_CASE("formations spawn their whole group off screen") {
     for (const auto& f : kFormations) {
         World w(Hull::Lance, 1);
         w.set_spawning(false);
@@ -171,6 +171,13 @@ TEST_CASE("formations spawn their whole group above the screen") {
         // formation_half_width covers every member, plus the weave for drones.
         const float half = formation_half_width(f.formation);
         for (const auto& e : w.enemies()) {
+            if (e.kind == EnemyKind::Sower) {
+                // Sowers come in from the sides, just off screen, in the top half.
+                CHECK((e.pos.x + e.spec().radius < 0.0f || e.pos.x - e.spec().radius > World::kWidth));
+                CHECK(e.pos.y > 100.0f);
+                CHECK(e.pos.y < World::kHeight * 0.5f);
+                continue;
+            }
             CHECK(e.pos.y < 0.0f);
             CHECK(e.pos.x > 0.0f);
             CHECK(e.pos.x < World::kWidth);
@@ -797,8 +804,7 @@ TEST_CASE("from wave 4, formations can enter side by side without overlapping") 
                 CHECK(gap >= 10.0f - 1e-3f);
                 CHECK_FALSE(prev.breather);  // the signature formation enters on its own
                 CHECK((i < 2 || prev.delay > 0.0f));  // never three at once
-                const auto heavy = [](Formation f) { return f == Formation::TankEscort || f == Formation::TankPair; };
-                CHECK_FALSE((heavy(g.formation) && heavy(prev.formation)));
+                CHECK_FALSE((is_heavy(g.formation) && is_heavy(prev.formation)));
                 ++pairs;
             }
         }
@@ -905,6 +911,14 @@ TEST_CASE("starting a wave mid-breather starts it cleanly") {
     }
 }
 
+TEST_CASE("tanks, the warden screen and the lancer pair are the heavy formations") {
+    for (const auto& f : kFormations) {
+        const bool heavy = f.formation == Formation::TankEscort || f.formation == Formation::TankPair ||
+                           f.formation == Formation::WardenScreen || f.formation == Formation::LancerPair;
+        CHECK(is_heavy(f.formation) == heavy);
+    }
+}
+
 TEST_CASE("the signature formation is the latest affordable unlock") {
     auto sig = [](int number, int budget) {
         const FormationSpec* f = signature_formation(number, budget);
@@ -913,10 +927,14 @@ TEST_CASE("the signature formation is the latest affordable unlock") {
     };
     CHECK(sig(1, 100).formation == Formation::DroneColumn);  // ties go to the costlier
     CHECK(sig(1, 3).formation == Formation::DartPair);       // or what fits
-    CHECK(sig(4, 100).formation == Formation::TankEscort);
-    CHECK(sig(4, 9).min_wave == 3);  // the tank escort doesn't fit: wave 3's unlock
+    CHECK(sig(4, 100).formation == Formation::SplitterDrop);
+    CHECK(sig(4, 10).formation == Formation::TankEscort);  // the splitters don't fit
+    CHECK(sig(4, 9).min_wave == 3);  // neither wave 4 unlock fits: wave 3's
     CHECK(sig(4, 9).cost == 5);
+    CHECK(sig(6, 100).formation == Formation::SowerRun);
+    CHECK(sig(8, 100).formation == Formation::WardenScreen);
     CHECK(sig(9, 100).formation == Formation::TankPair);
+    CHECK(sig(11, 100).formation == Formation::LancerPair);
     CHECK(signature_formation(9, 2) == nullptr);    // nothing that cheap
     CHECK(signature_formation(0, 100) == nullptr);  // no wave 0
 }

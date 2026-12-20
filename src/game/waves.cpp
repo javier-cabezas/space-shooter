@@ -32,8 +32,26 @@ float formation_half_width(Formation f) {
         case Formation::FighterTrio: return 120.0f;
         case Formation::TankEscort: return 70.0f + 63.0f;
         case Formation::TankPair: return 140.0f;
+        case Formation::SplitterDrop: return 50.0f + 25.0f;
+        // Sowers cross the whole field: the formation always sits in the middle and never pairs.
+        case Formation::SowerRun: return kFieldWidth * 0.5f - 20.0f;
+        // The strafe (120), the escort's offset (28) and a fighter's radius (20).
+        case Formation::WardenScreen: return 120.0f + 28.0f + 20.0f;
+        case Formation::LancerPair: return 110.0f + 17.0f;
     }
     return 60.0f;
+}
+
+bool is_heavy(Formation f) {
+    switch (f) {
+        case Formation::TankEscort:
+        case Formation::TankPair:
+        case Formation::WardenScreen:
+        case Formation::LancerPair:
+            return true;
+        default:
+            return false;
+    }
 }
 
 const FormationSpec* signature_formation(int number, int budget) {
@@ -50,8 +68,6 @@ const FormationSpec* signature_formation(int number, int budget) {
 }
 
 namespace {
-
-bool is_heavy(Formation f) { return f == Formation::TankEscort || f == Formation::TankPair; }
 
 enum class Entry {
     Spaced,  // a group gap after the previous formation
@@ -112,7 +128,7 @@ void draw_formations(WavePlan& plan, const Difficulty& d, int& budget, Rng& rng)
             }
             if ((pick -= f.weight) < 0) {
                 // At most two formations enter together: never beside the signature formation,
-                // beside one that is already half of a pair, or two tank formations at once.
+                // beside one that is already half of a pair, or two heavy formations at once.
                 bool can_pair = plan.number >= kPairFromWave && !plan.groups.empty();
                 if (can_pair) {
                     const WaveGroup& prev = plan.groups.back();

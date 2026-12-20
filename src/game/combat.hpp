@@ -8,6 +8,7 @@
 
 #include "core/math.hpp"
 #include "core/rng.hpp"
+#include "game/field.hpp"
 #include "game/player.hpp"
 
 namespace shooter {
@@ -97,7 +98,17 @@ struct Muzzle {
 
 // ---------------------------------------------------------------- enemies
 
-enum class EnemyKind { Drone, Dart, Fighter, Tank };
+enum class EnemyKind {
+    Drone,
+    Dart,
+    Fighter,
+    Tank,
+    Splitter,  // heavy and slow; breaks into two darts
+    Sower,     // crosses sideways, dropping mines
+    Mine,      // dropped by a sower: blinks, then bursts into a ring of shots
+    Warden,    // its shield arc blocks shots for it and anything behind it
+    Lancer,    // parks, shows an aiming line, then fires a beam straight down
+};
 
 struct EnemySpec {
     EnemyKind kind;
@@ -107,12 +118,25 @@ struct EnemySpec {
     float radius;
 };
 
-inline constexpr std::array<EnemySpec, 4> kEnemySpecs{{
+inline constexpr std::array<EnemySpec, 9> kEnemySpecs{{
     {EnemyKind::Drone, "drone", 3.0f, 100, 17.0f},
     {EnemyKind::Dart, "dart", 2.0f, 150, 14.0f},
     {EnemyKind::Fighter, "fighter", 8.0f, 300, 20.0f},
     {EnemyKind::Tank, "tank", 30.0f, 800, 32.0f},
+    {EnemyKind::Splitter, "splitter", 14.0f, 400, 25.0f},
+    {EnemyKind::Sower, "sower", 10.0f, 450, 22.0f},
+    {EnemyKind::Mine, "mine", 1.0f, 20, 9.0f},
+    {EnemyKind::Warden, "warden", 22.0f, 700, 25.0f},
+    {EnemyKind::Lancer, "lancer", 12.0f, 600, 17.0f},
 }};
+static_assert([] {
+    for (std::size_t i = 0; i < kEnemySpecs.size(); ++i) {
+        if (static_cast<std::size_t>(kEnemySpecs[i].kind) != i) {
+            return false;
+        }
+    }
+    return true;
+}(), "kEnemySpecs must be in EnemyKind order");
 
 [[nodiscard]] constexpr const EnemySpec& enemy_spec(EnemyKind k) { return kEnemySpecs[static_cast<std::size_t>(k)]; }
 
@@ -125,16 +149,23 @@ struct Enemy {
     float fire_timer = 0.0f;
     float phase = 0.0f;     // per-enemy offset for weaving
     float anchor_x = 0.0f;  // weave centre / strafe centre
+    float anchor_y = 0.0f;  // sower: the height it crosses at
     float target_y = 0.0f;  // fighters stop here before strafing
     float hit_flash = 0.0f; // seconds of white flash after being hit
     float fire_scale = 1.0f;  // multiplier on fire intervals (the wave's difficulty)
     float shot_speed = 1.0f;  // multiplier on shot speed
+    float shield = 0.0f;        // warden: shield points left (0 once broken)
+    float shield_flash = 0.0f;  // warden: seconds of glow after the shield stops a shot
+    enum class Lance { Tracking, Aiming, Firing };
+    Lance lance = Lance::Tracking;  // lancer: what it is doing (fire_timer counts down each step)
     bool minion = false;      // launched by the boss: no score, no drops, destroyed with it
     bool dead = false;
 
     [[nodiscard]] const EnemySpec& spec() const { return enemy_spec(kind); }
     /// On screen enough to be shot at or targeted.
-    [[nodiscard]] bool targetable() const { return pos.y > 0.0f; }
+    [[nodiscard]] bool targetable() const {
+        return pos.y > 0.0f && pos.x > -spec().radius && pos.x < kFieldWidth + spec().radius;
+    }
 };
 
 // ---------------------------------------------------------------- power-ups
@@ -180,6 +211,11 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
         case EnemyKind::Dart: return 0.07f;
         case EnemyKind::Fighter: return 0.2f;
         case EnemyKind::Tank: return 0.6f;
+        case EnemyKind::Splitter: return 0.3f;
+        case EnemyKind::Sower: return 0.4f;
+        case EnemyKind::Mine: return 0.0f;
+        case EnemyKind::Warden: return 0.6f;
+        case EnemyKind::Lancer: return 0.45f;
     }
     return 0.0f;
 }

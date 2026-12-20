@@ -18,6 +18,10 @@ _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("gen_round2", os.path.join(_here, "gen_round2.py"))
 r2 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(r2)
+# The new enemies (splitter, sower, mine, warden, lancer) register into their own copy of round 2.
+_spec = importlib.util.spec_from_file_location("gen_enemies", os.path.join(_here, "gen_enemies.py"))
+ge = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ge)
 _spec = importlib.util.spec_from_file_location("gen_powerup_options", os.path.join(_here, "gen_powerup_options.py"))
 pu = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pu)
@@ -42,12 +46,13 @@ def field_size():
 PAD = {"boss": 10, "tank": 6}
 
 
-def sprite_svg(name):
-    sp = r2.SPRITES[name]
+def sprite_svg(name, mod=r2):
+    """One sprite at design size. `mod` is the round 2 instance that holds it."""
+    sp = mod.SPRITES[name]
     pad = PAD.get(name, 5)
-    svg = r2.Svg()
-    fx = r2.common_defs(svg)
-    svg.add('<g transform="translate(%g %g)">%s</g>' % (pad, pad, r2.real_sprite(svg, name, fx)))
+    svg = mod.Svg()
+    fx = mod.common_defs(svg)
+    svg.add('<g transform="translate(%g %g)">%s</g>' % (pad, pad, mod.real_sprite(svg, name, fx)))
     return svg.doc(sp["w"] + 2 * pad, sp["h"] + 2 * pad)
 
 
@@ -86,7 +91,14 @@ def main():
         write(SPRITES_DIR, "pu_" + kind, pu.frame_gyro(kind, col, 0, icon=True))
         for f in range(pu.FRAMES):
             write(SPRITES_DIR, "pu_%s_%02d" % (kind, f), pu.frame_gyro(kind, col, f))
+    for name in ge.NEW_ENEMIES + ["mine"]:
+        write(SPRITES_DIR, name, sprite_svg(name, ge.r2))
     # projectiles and effects
+    # The warden's shield arc, as wide as the game's arc (radius 56, 70 degrees either side of
+    # straight down): its ends sit 19 below the warden and its middle 56 below.
+    write(SPRITES_DIR, "fx_shield", small_svg(112, 44, lambda s: ge.fx_shield_arc(s, 56, 3, w=106, h=37)))
+    # A slice of the lancer's beam, stretched down the screen by the renderer.
+    write(SPRITES_DIR, "fx_beam", small_svg(20, 16, lambda s: ge.fx_beam(s, 10, 0, 16, w=20)))
     write(SPRITES_DIR, "fx_laser", small_svg(10, 28, lambda s: r2.fx_laser(s, 5, 14)))
     write(SPRITES_DIR, "fx_orb", small_svg(22, 22, lambda s: r2.fx_orb(s, 11, 11)))
     write(SPRITES_DIR, "fx_orb_big", small_svg(28, 28, lambda s: r2.fx_orb(s, 14, 14, True)))
