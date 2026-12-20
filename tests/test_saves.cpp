@@ -99,6 +99,15 @@ TEST_CASE("a file is written whole and replaces the one before, leaving no tempo
     CHECK(read_text_file(file).text == "second\n");
     CHECK_FALSE(fs::exists(dir.path() / "settings.cfg.tmp"));
 
+    std::string big;
+    for (int i = 0; big.size() < 10'000; ++i) {
+        big += std::format("line {}\n", i);  // several reads' worth, none alike
+    }
+    REQUIRE(write_text_file(file, big, error));
+    CHECK(read_text_file(file).text == big);
+    REQUIRE(write_text_file(file, "", error));
+    CHECK(read_text_file(file).text == "");
+
     REQUIRE(remove_file(file, error));
     CHECK_FALSE(fs::exists(file));
     CHECK(remove_file(file, error));  // already gone counts as removed
