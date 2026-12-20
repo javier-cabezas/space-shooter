@@ -44,8 +44,9 @@ struct LoadedRoster {
     /// False for a locked slot, and for every slot when the folder couldn't be made or a
     /// migration failed (so nothing written now can stop the next start from trying again).
     std::array<bool, kPilotSlots> can_save{};
-    /// What went wrong or was done, for the log.
+    /// What was done, and what went wrong, for the log.
     std::vector<std::string> notes;
+    std::vector<std::string> warnings;
 };
 
 /// Loads the pilots from `dir` (the per-user settings folder). The first time, when there is no

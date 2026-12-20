@@ -366,11 +366,11 @@ void Game::tick_create(const PlayerInput& input, float dt) {
     if (confirmed) {
         dx = 1;  // confirm steps to the next class, paint or engine colour
     }
+    if (dx == 0) {
+        return;  // only passing over a line changes nothing on it
+    }
     switch (row) {
         case CreateRow::Class: {
-            if (dx == 0) {
-                break;
-            }
             const Hull before = draft_.hull;
             draft_.hull = static_cast<Hull>((static_cast<int>(before) + dx + 3) % 3);
             if (!trail_chosen_) {

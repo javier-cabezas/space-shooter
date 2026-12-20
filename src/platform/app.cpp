@@ -211,6 +211,9 @@ int run_app(const AppOptions& options) {
     for (const std::string& note : pilots.notes) {
         SDL_Log("pilots: %s", note.c_str());
     }
+    for (const std::string& warning : pilots.warnings) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "pilots: %s", warning.c_str());
+    }
     game_options.roster = pilots.roster;
     Game game(game_options);
     std::uint32_t settings_seen = game.settings_version();

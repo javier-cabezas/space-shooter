@@ -166,7 +166,7 @@ TEST_CASE("a slot file that can't be read, isn't a pilot or is from a newer game
         CHECK_FALSE(loaded.can_save[i]);
     }
     CHECK(loaded.can_save[0]);
-    CHECK(loaded.notes.size() == 3);
+    CHECK(loaded.warnings.size() == 3);
 
     std::string error;
     CHECK_FALSE(save_slot(loaded, 1, new_pilot(Hull::Lance, "ASH"), error));
@@ -218,6 +218,8 @@ TEST_CASE("an old hangar.cfg becomes pilots once, and is kept as hangar.cfg.old"
     CHECK(read(dir.path() / "hangar.cfg.old") == kOldHangar);
     CHECK_FALSE(fs::exists(dir.path() / "pilots.tmp"));
     CHECK(fs::exists(dir.path() / "pilots" / "slot1.cfg"));
+    CHECK(loaded.warnings.empty());
+    CHECK(loaded.notes.size() == 1);
 
     // Once there is a pilots folder, a hangar.cfg (copied back, say) is never read again, and
     // a pilot deleted since isn't brought back.
@@ -265,7 +267,7 @@ TEST_CASE("a move from hangar.cfg that fails changes nothing on disk and saves n
     REQUIRE(loaded.roster.pilots[0].has_value());
     CHECK(loaded.roster.pilots[0]->hull == Hull::Aegis);
     CHECK_FALSE(can_save_any(loaded));
-    CHECK_FALSE(loaded.notes.empty());
+    CHECK_FALSE(loaded.warnings.empty());
     std::string error;
     CHECK_FALSE(save_slot(loaded, 3, new_pilot(Hull::Lance, "NOVA"), error));
 
@@ -280,7 +282,7 @@ TEST_CASE("a hangar.cfg that can't be read is left alone and nothing is saved") 
     fs::create_directory(dir.path() / "hangar.cfg");  // unreadable
     const LoadedRoster loaded = load_roster(dir.path());
     CHECK_FALSE(can_save_any(loaded));
-    CHECK_FALSE(loaded.notes.empty());
+    CHECK_FALSE(loaded.warnings.empty());
     CHECK_FALSE(fs::exists(dir.path() / "pilots"));
     CHECK(fs::is_directory(dir.path() / "hangar.cfg"));
 }

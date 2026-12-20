@@ -162,6 +162,7 @@ TEST_CASE("a pilot file may name its class or its frame, and the last class line
     CHECK(p->hull == Hull::Aegis);
     CHECK(p->outfit.upgrades.level(Stat::Speed) == max_level(Hull::Aegis, Stat::Speed));  // clamped for the Aegis
     CHECK(parse_pilot("class=lance\nname=NOVA\nsalvage=-50\n")->salvage == 0);
+    CHECK_FALSE(parse_pilot("class=lance\nclass=boat\nname=NOVA\n").has_value());  // never the earlier line
 }
 
 TEST_CASE("a hand-edited pilot file is clamped, whatever order its lines are in") {
@@ -406,6 +407,80 @@ TEST_CASE("an engine colour picked to match another class's own stays through ev
         CHECK(game.draft().outfit.trail == blue);
     }
     CHECK(game.draft().hull == Hull::Lance);
+}
+
+TEST_CASE("passing over the engine line doesn't count as picking a colour") {
+    Game game({});
+    tap(game, fire());
+    tap(game, fire());
+    to_create_row(game, CreateRow::Engine);
+    to_create_row(game, CreateRow::Class);
+    tap(game, key(&PlayerInput::left_pressed));  // to the Wisp
+    REQUIRE(game.draft().hull == Hull::Wisp);
+    CHECK(game.draft().outfit.trail == stock_outfit(Hull::Wisp).trail);
+}
+
+TEST_CASE("a held direction waits a full repeat after the delete question or the keyboard opens") {
+    PlayerInput down;
+    down.move.y = 1.0f;
+    {
+        Game game(roster_of({"NOVA", "RAVEN"}));
+        tap(game, fire());
+        game.tick(down);  // a fresh push steps at once
+        REQUIRE(game.cursor() == 1);
+        for (int i = 0; i < 25; ++i) {
+            game.tick(down);  // nearly time for the held push to repeat
+        }
+        PlayerInput bomb = down;
+        bomb.bomb_pressed = true;
+        game.tick(bomb);
+        REQUIRE(game.deleting());
+        PlayerInput back = down;
+        back.back_pressed = true;
+        game.tick(back);
+        REQUIRE_FALSE(game.deleting());
+        for (int i = 0; i < 10; ++i) {
+            game.tick(down);
+        }
+        CHECK(game.cursor() == 1);
+    }
+    {
+        Game game({});
+        tap(game, fire());
+        tap(game, fire());
+        REQUIRE(game.create_row() == CreateRow::Class);
+        game.tick(down);
+        REQUIRE(game.create_row() == CreateRow::Name);
+        for (int i = 0; i < 25; ++i) {
+            game.tick(down);
+        }
+        PlayerInput open = down;
+        open.fire = true;
+        open.fire_pressed = true;
+        game.tick(open);
+        REQUIRE(game.naming());
+        for (int i = 0; i < 10; ++i) {
+            game.tick(down);
+        }
+        CHECK(game.key() == 0);
+    }
+}
+
+TEST_CASE("a full name's red flash doesn't follow the keyboard closing") {
+    Game game({});
+    tap(game, fire());
+    tap(game, fire());
+    to_create_row(game, CreateRow::Name);
+    tap(game, fire());
+    REQUIRE(game.naming());
+    while (game.draft().name.size() < kMaxNameLength) {
+        tap(game, fire());
+    }
+    tap(game, fire());
+    REQUIRE(game.refused() < 0.1f);
+    tap(game, key(&PlayerInput::start_pressed));
+    REQUIRE_FALSE(game.naming());
+    CHECK(game.refused() > 1.0f);
 }
 
 TEST_CASE("Back leaves the new-pilot screen without making anyone") {
