@@ -37,6 +37,7 @@ add_library(shooter_core STATIC
     src/game/demo_pilot.cpp
     src/game/waves.cpp
     src/game/settings.cpp
+    src/game/hangar.cpp
 )
 target_include_directories(shooter_core PUBLIC src)
 target_link_libraries(shooter_core PUBLIC stb::stb)

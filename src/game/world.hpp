@@ -8,6 +8,7 @@
 #include "game/background.hpp"
 #include "game/boss.hpp"
 #include "game/combat.hpp"
+#include "game/hangar.hpp"
 #include "game/player.hpp"
 #include "game/waves.hpp"
 
@@ -74,6 +75,8 @@ public:
     static constexpr float kBreatherSeconds = 3.0f;  // the calm before the second half
     static constexpr float kBreatherPickupY = 40.0f;  // where the breather's guaranteed pickup appears
     static constexpr int kBossScore = 5000;             // times the boss's loop number plus one
+    static constexpr int kScorePerSalvage = 100;        // a kill gives one salvage per this many points
+    static constexpr int kBossSalvage = 60;             // times the boss's loop number plus one
 
     enum class WavePhase {
         Intro,        // banner, nothing spawning yet
@@ -131,7 +134,10 @@ public:
     };
 
     /// `first_wave` is where every run of this world begins, including restarts.
+    /// A stock hull, as it leaves the factory.
     World(Hull hull, std::uint64_t seed, int first_wave = 1);
+    /// A hull as the player built it in the hangar.
+    World(Hull hull, std::uint64_t seed, int first_wave, const Outfit& outfit);
 
     void tick(const PlayerInput& input);
 
@@ -168,6 +174,9 @@ public:
     [[nodiscard]] std::optional<Rumble> take_rumble();
     [[nodiscard]] std::uint64_t ticks() const { return ticks_; }
     [[nodiscard]] std::uint64_t score() const { return score_; }
+    /// Salvage collected this run: kept when the run ends, spent in the hangar.
+    [[nodiscard]] std::int64_t salvage() const { return salvage_; }
+    [[nodiscard]] const Outfit& outfit() const { return outfit_; }
     [[nodiscard]] int lives() const { return lives_; }
     [[nodiscard]] bool game_over() const { return game_over_timer_ > 0.0f || run_finished_; }
     /// Seconds since this run started (resets after game over).
@@ -248,6 +257,7 @@ private:
     float random_weave_phase();
 
     Hull hull_;
+    Outfit outfit_;
     Rng rng_;
     Player player_;
     BackgroundSim background_;
@@ -269,6 +279,7 @@ private:
     std::optional<Rumble> rumble_;
     std::uint64_t ticks_ = 0;
     std::uint64_t score_ = 0;
+    std::int64_t salvage_ = 0;
     int lives_ = kStartLives;
     std::uint64_t run_ticks_ = 0;
     int start_wave_ = 1;

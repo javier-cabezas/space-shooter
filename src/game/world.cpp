@@ -22,17 +22,20 @@ bool outside_arena(Vec2 p, float margin) {
 
 }  // namespace
 
-World::World(Hull hull, std::uint64_t seed, int first_wave)
+World::World(Hull hull, std::uint64_t seed, int first_wave) : World(hull, seed, first_wave, stock_outfit(hull)) {}
+
+World::World(Hull hull, std::uint64_t seed, int first_wave, const Outfit& outfit)
     : hull_(hull),
+      outfit_(outfit),
       rng_(seed ^ 0x9e3779b97f4a7c15ULL),
-      player_(hull, player_start()),
+      player_(hull, player_start(), outfit.upgrades),
       background_(seed),
       start_wave_(std::max(first_wave, 1)) {
     start_wave(start_wave_);
 }
 
 void World::start_run() {
-    player_ = Player(hull_, player_start());
+    player_ = Player(hull_, player_start(), outfit_.upgrades);
     player_.respawn(player_start());
     bullets_.clear();
     enemies_.clear();
@@ -48,6 +51,7 @@ void World::start_run() {
     prev_input_ = {};
     bomb_flash_ = 0.0f;
     score_ = 0;
+    salvage_ = 0;
     lives_ = kStartLives;
     run_ticks_ = 0;
     respawn_timer_ = 0.0f;
@@ -137,7 +141,7 @@ void World::fire_primary() {
         b.pos = muzzle + Vec2{m.offset_x, 0.0f};
         b.vel = from_angle(m.angle_deg * kDegToRad, w.speed);
         b.radius = w.radius;
-        b.damage = w.damage;
+        b.damage = w.damage * (1.0f + kFirepowerPerUpgrade * static_cast<float>(outfit_.upgrades.level(Stat::Firepower)));
         b.homing = w.homing;
         bullets_.push_back(b);
     }
@@ -485,6 +489,7 @@ void World::kill_enemy(Enemy& e) {
     }
     if (game_over_timer_ <= 0.0f) {  // shots still in flight after game over don't score
         score_ += static_cast<std::uint64_t>(e.spec().score);
+        salvage_ += e.spec().score / kScorePerSalvage;
     }
     maybe_drop(e.pos, drop_chance(e.kind));
 }
@@ -711,7 +716,8 @@ void World::resolve_collisions() {
 
 void World::add_charge(float amount) {
     if (game_over_timer_ <= 0.0f) {
-        loadout_.special_charge = std::min(loadout_.special_charge + amount, 1.0f);
+        const float rate = 1.0f + kSpecialPerUpgrade * static_cast<float>(outfit_.upgrades.level(Stat::Special));
+        loadout_.special_charge = std::min(loadout_.special_charge + amount * rate, 1.0f);
     }
 }
 
@@ -1379,6 +1385,7 @@ void World::defeat_boss() {
     }
     if (game_over_timer_ <= 0.0f) {
         score_ += static_cast<std::uint64_t>(kBossScore) * static_cast<std::uint64_t>(b.loop + 1);
+        salvage_ += static_cast<std::int64_t>(kBossSalvage) * (b.loop + 1);
     }
     explode(b.pos, 220.0f, 40);
     rumble({1.0f, 1.0f, 0.8f});

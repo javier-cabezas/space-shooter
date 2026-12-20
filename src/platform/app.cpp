@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -91,37 +92,48 @@ bool save_screenshot(SDL_Renderer* renderer, const std::filesystem::path& path) 
     return true;
 }
 
-/// settings.cfg in the per-user folder SDL picks for this game (created on first use).
-std::string settings_path() {
+/// `name` in the per-user folder SDL picks for this game (created on first use).
+std::string pref_path(std::string_view name) {
     char* dir = SDL_GetPrefPath("SpaceShooter", "space-shooter");
     if (dir == nullptr) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "no settings folder, settings won't be kept: %s", SDL_GetError());
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "no settings folder, settings and the hangar won't be kept: %s",
+                    SDL_GetError());
         return {};
     }
-    std::string path = std::string(dir) + "settings.cfg";
+    std::string path = std::string(dir) + std::string(name);
     SDL_free(dir);
     return path;
 }
 
-Settings load_settings(const std::string& path) {
+/// The file's text, or nothing (first run, or unreadable).
+std::optional<std::string> load_text(const std::string& path) {
     std::size_t size = 0;
     void* data = path.empty() ? nullptr : SDL_LoadFile(path.c_str(), &size);
     if (data == nullptr) {
-        return {};  // first run, or unreadable: defaults
+        return std::nullopt;
     }
-    Settings s = parse_settings(std::string_view(static_cast<const char*>(data), size));
+    std::string text(static_cast<const char*>(data), size);
     SDL_free(data);
-    return s;
+    return text;
 }
 
-void save_settings(const std::string& path, const Settings& settings) {
+void save_text(const std::string& path, const std::string& text) {
     if (path.empty()) {
-        return;  // already reported by settings_path()
+        return;  // already reported by pref_path()
     }
-    const std::string text = format_settings(settings);
     if (!SDL_SaveFile(path.c_str(), text.data(), text.size())) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot save settings to %s: %s", path.c_str(), SDL_GetError());
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot save %s: %s", path.c_str(), SDL_GetError());
     }
+}
+
+Settings load_settings(const std::string& path) {
+    const auto text = load_text(path);
+    return text ? parse_settings(*text) : Settings{};
+}
+
+Profile load_profile(const std::string& path) {
+    const auto text = load_text(path);
+    return text ? parse_profile(*text) : Profile{};
 }
 
 /// The window's first size: the field scaled to fill most of the main display's usable area,
@@ -146,10 +158,11 @@ int run_app(const AppOptions& options) {
         return 1;
     }
 
-    // Smoke and demo runs never read or write the player's settings.
+    // Smoke and demo runs never read or write the player's settings or hangar.
     const bool headless = options.max_frames.has_value();
     const bool keep_settings = !headless && !options.demo;
-    const std::string prefs = keep_settings ? settings_path() : std::string{};
+    const std::string prefs = keep_settings ? pref_path("settings.cfg") : std::string{};
+    const std::string hangar_file = keep_settings ? pref_path("hangar.cfg") : std::string{};
     // What the file holds. --fullscreen applies to this session only and is never written back
     // unless the player changes fullscreen themselves.
     Settings saved = keep_settings ? load_settings(prefs) : Settings{};
@@ -196,8 +209,18 @@ int run_app(const AppOptions& options) {
     game_options.auto_restart = options.demo;
     game_options.start_wave = options.start_wave;
     game_options.settings = settings;
+    game_options.profile = keep_settings ? load_profile(hangar_file) : Profile{};
     Game game(game_options);
     std::uint32_t settings_seen = game.settings_version();
+    std::uint32_t profile_seen = game.profile_version();
+    auto save_profile_if_changed = [&] {
+        if (game.profile_version() != profile_seen) {
+            profile_seen = game.profile_version();
+            if (keep_settings) {
+                save_text(hangar_file, format_profile(game.profile()));
+            }
+        }
+    };
     bool applied_fullscreen = settings.fullscreen;
     bool cursor_hidden = false;
     bool was_playing = false;
@@ -282,9 +305,10 @@ int run_app(const AppOptions& options) {
             }
             saved.rumble = game.settings().rumble;
             if (keep_settings && saved != before) {
-                save_settings(prefs, saved);
+                save_text(prefs, format_settings(saved));
             }
         }
+        save_profile_if_changed();
         // Pausing or leaving a run cuts a long rumble short.
         const bool playing = game.screen() == Game::Screen::Playing;
         if (was_playing && !playing) {
@@ -309,6 +333,9 @@ int run_app(const AppOptions& options) {
         }
         SDL_RenderPresent(sdl_renderer.get());
     }
+    // Closing the window mid-run keeps what the run collected, as quitting to the title would.
+    game.bank_salvage();
+    save_profile_if_changed();
     if (want_screenshot && !screenshot_saved) {
         exit_code = 1;  // failed, or the run was quit before the last frame
     }

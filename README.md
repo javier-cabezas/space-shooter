@@ -11,6 +11,19 @@ The game opens on a title menu (start, options, controls, quit). Pick a hull on 
 - Aegis: Bulwark, a dome that reflects shots
 - Wisp: Phase Drift, a blink dash, and grazing shots charges it
 
+After the select screen comes the hangar, where you fit out the hull before launching:
+
+- Upgrades: Speed (+6% top speed a level), Armour (+1 hull point), Firepower (+10% weapon
+  damage) and Special (+15% special charge). Each hull has its own cap per stat, shown as the
+  outlined slots on the bar. Levels cost 100, 200 and 350 salvage, and selling one refunds it
+  in full.
+- Paint (Factory, Graphite, Sand or Ivory) and engine trail colour (amber, blue, green or
+  violet).
+
+Every kill and every boss pays salvage, which is banked when the run ends and shared by all
+three hulls. Upgrades, paint and salvage are kept between games in `hangar.cfg`, next to
+`settings.cfg`. Demo and test runs never read or write it.
+
 Damage you deal fills the special meter. Fight eight enemy types and collect eight
 power-ups: weapon spread, thrust, repair, shield, rapid fire, homing missiles, smart bombs
 and 1UP. Each one is an animated plasma core in spinning gimbal rings

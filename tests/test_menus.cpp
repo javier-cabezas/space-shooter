@@ -157,6 +157,9 @@ TEST_CASE("a gamepad's Start confirms on the title and on ship select") {
     REQUIRE(game.screen() == Screen::Select);
     game.tick({});
     game.tick(start_button());
+    REQUIRE(game.screen() == Screen::Hangar);
+    game.tick({});
+    game.tick(start_button());
     CHECK(game.screen() == Screen::Playing);
 }
 
@@ -186,6 +189,10 @@ TEST_CASE("ship select: move to choose, fire to start") {
     CHECK(game.selected() == Hull::Wisp);
 
     game.tick(fire());
+    REQUIRE(game.screen() == Screen::Hangar);  // the hangar, on Launch
+    CHECK(game.hangar_row() == Game::HangarRow::Launch);
+    game.tick({});
+    game.tick(fire());
     REQUIRE(game.screen() == Screen::Playing);
     CHECK(game.world().hull() == Hull::Wisp);
 }
@@ -202,6 +209,13 @@ TEST_CASE("fire held from the title must be released before it launches a ship")
     CHECK(game.screen() == Screen::Select);
     game.tick({});
     game.tick(held);
+    REQUIRE(game.screen() == Screen::Hangar);
+    for (int i = 0; i < 10; ++i) {
+        game.tick(held);  // nor from ship select into a launch
+    }
+    CHECK(game.screen() == Screen::Hangar);
+    game.tick({});
+    game.tick(held);
     CHECK(game.screen() == Screen::Playing);
 }
 
@@ -213,6 +227,8 @@ TEST_CASE("buttons held through the ship confirm don't shoot, bomb or use the sp
     right.right_pressed = true;
     game.tick(right);  // Aegis: its special goes off on a press
     game.tick({});
+    tap_fire(game);  // to the hangar
+    REQUIRE(game.screen() == Screen::Hangar);
     PlayerInput in;
     in.fire = true;
     in.bomb = true;

@@ -55,6 +55,20 @@ also writes the review sheet in `docs/design/enemies`. Their effects are sprites
   while it aims, full width while it fires.
 - Mines blink red, faster and faster, for the last second before they burst.
 
+## Hangar paints and trails
+
+Each hull has its factory paint plus three schemes drawn from the same parts by
+`tools/art/export_game_art.py` (`PAINTS`), so only the hull, panel and accent colours change:
+
+| Scheme | Hull | Panels | Accent |
+| --- | --- | --- | --- |
+| Graphite | (78, 82, 92) | (48, 50, 58) | (206, 66, 54) |
+| Sand | (170, 152, 118) | (116, 102, 76) | (44, 140, 128) |
+| Ivory | (226, 220, 204) | (162, 154, 136) | (196, 148, 44) |
+
+They are baked as `player_<hull>_p1` to `_p3`. Engine trails are `fx_flame` (amber),
+`fx_flame_blue`, `fx_flame_green` and `fx_flame_violet`.
+
 ## Pipeline
 
 ```
