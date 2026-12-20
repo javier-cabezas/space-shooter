@@ -113,14 +113,16 @@ void World::tick(const PlayerInput& raw_input) {
     resolve_collisions();
     update_power_ups(dt);
     update_effects(dt);
-    if (spawning_ && game_over_timer_ <= 0.0f) {
-        update_waves(dt);
-    }
 
+    // Enemies made this tick (mines, a splitter's darts) join before the waves look at who is
+    // left, so a wave can't end, or its breather start, with them still to come.
     std::erase_if(bullets_, [](const Bullet& b) { return b.dead; });
     std::erase_if(enemies_, [](const Enemy& e) { return e.dead; });
     enemies_.insert(enemies_.end(), births_.begin(), births_.end());
     births_.clear();
+    if (spawning_ && game_over_timer_ <= 0.0f) {
+        update_waves(dt);
+    }
     background_.remove_destroyed_asteroids();
 }
 
@@ -233,6 +235,7 @@ Enemy World::make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
             break;
         case EnemyKind::Mine:
             e.vel = {0.0f, 30.0f};
+            e.hp = e.spec().hp;  // one hit always defuses it, at any wave
             break;
         case EnemyKind::Warden:
             e.vel = {0.0f, 70.0f};
@@ -254,7 +257,7 @@ void World::spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
 }
 
 bool World::shield_covers(const Enemy& warden, Vec2 pos) {
-    if (warden.kind != EnemyKind::Warden || warden.dead || warden.shield <= 0.0f) {
+    if (warden.kind != EnemyKind::Warden || warden.dead || warden.shield <= 0.0f || !warden.targetable()) {
         return false;
     }
     const Vec2 d = pos - warden.pos;
@@ -353,7 +356,8 @@ float World::lancer_beam_end(const Enemy& e) const {
     if (specials_.dome_timer > 0.0f && player_.alive() && dx < kDomeRadius + kLancerBeamHalfWidth &&
         p.y > e.pos.y) {
         const float in = std::min(dx, kDomeRadius);
-        return p.y - std::sqrt(kDomeRadius * kDomeRadius - in * in);  // the dome soaks it up
+        // The dome soaks it up; never above the muzzle, even with the dome right under it.
+        return std::max(p.y - std::sqrt(kDomeRadius * kDomeRadius - in * in), e.pos.y + kLancerMuzzle);
     }
     return kHeight;
 }
@@ -361,11 +365,16 @@ float World::lancer_beam_end(const Enemy& e) const {
 void World::burst_mine(Enemy& e) {
     e.dead = true;  // no score: it went off
     explode(e.pos, 26.0f, 6);
-    fire_ring(e.pos, kMineShots, rng_.range(0.0f, 1.0f), 120.0f * e.shot_speed, false);
+    // Any turn of the ring, up to the gap between two shots.
+    const float offset = rng_.range(0.0f, 2.0f * std::numbers::pi_v<float> / static_cast<float>(kMineShots));
+    fire_ring(e.pos, kMineShots, offset, 120.0f * e.shot_speed, false);
 }
 
 void World::update_enemies(float dt) {
     for (auto& e : enemies_) {
+        if (e.dead) {
+            continue;  // already destroyed this tick (a bomb or the Rail Lance): it can't act
+        }
         e.age += dt;
         e.hit_flash = std::max(e.hit_flash - dt, 0.0f);
         switch (e.kind) {
@@ -405,7 +414,7 @@ void World::update_enemies(float dt) {
                 break;
             case EnemyKind::Sower:
                 e.pos.x += e.vel.x * dt;
-                e.pos.y = e.anchor_y + std::sin(e.age * 1.7f + e.phase) * 10.0f;
+                e.pos.y = e.anchor_y + (std::sin(e.age * 1.7f + e.phase) - std::sin(e.phase)) * 10.0f;
                 // Mines only while it is fully on screen, so none drop where they can't be seen.
                 if (e.pos.x > e.spec().radius && e.pos.x < kWidth - e.spec().radius && e.age < kClearTimeout &&
                     (e.fire_timer -= dt) <= 0.0f) {
@@ -593,7 +602,7 @@ void World::resolve_collisions() {
                 if (shield_covers(w, b.pos)) {
                     b.dead = true;  // the shield takes it, for the warden and anything behind it
                     w.shield = std::max(w.shield - b.damage, 0.0f);
-                    w.shield_flash = 0.12f;
+                    w.shield_flash = kWardenShieldFlashSeconds;
                     sparks_.push_back({b.pos, {rng_.range(-50.0f, 50.0f), 50.0f}, 0.0f, 0.2f});
                     if (w.shield <= 0.0f) {
                         explode(w.pos + Vec2{0.0f, 30.0f}, 50.0f, 10);  // the shield breaks
@@ -1103,11 +1112,18 @@ void World::spawn_formation(Formation formation, float x) {
             }
             break;
         }
-        case Formation::LancerPair:
+        case Formation::LancerPair: {
+            // They park on one line, so they start their cycles together, and the second runs
+            // half a cycle behind: they take turns at every difficulty.
+            const float station = rng_.range(120.0f, 190.0f);
             spawn_enemy(EnemyKind::Lancer, {x - 110.0f, -40.0f});
+            enemies_.back().target_y = station;
             spawn_enemy(EnemyKind::Lancer, {x + 110.0f, -40.0f});
-            enemies_.back().fire_timer += kLancerAimSeconds + kLancerBeamSeconds;  // they take turns
+            Enemy& second = enemies_.back();
+            second.target_y = station;
+            second.fire_timer += 0.5f * lancer_cycle(second);
             break;
+        }
     }
 }
 

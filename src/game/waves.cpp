@@ -42,6 +42,18 @@ float formation_half_width(Formation f) {
     return 60.0f;
 }
 
+bool is_heavy(Formation f) {
+    switch (f) {
+        case Formation::TankEscort:
+        case Formation::TankPair:
+        case Formation::WardenScreen:
+        case Formation::LancerPair:
+            return true;
+        default:
+            return false;
+    }
+}
+
 const FormationSpec* signature_formation(int number, int budget) {
     const FormationSpec* best = nullptr;
     for (const auto& f : kFormations) {
@@ -56,8 +68,6 @@ const FormationSpec* signature_formation(int number, int budget) {
 }
 
 namespace {
-
-bool is_heavy(Formation f) { return f == Formation::TankEscort || f == Formation::TankPair; }
 
 enum class Entry {
     Spaced,  // a group gap after the previous formation

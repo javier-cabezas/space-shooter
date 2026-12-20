@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
 #include <fstream>
 #include <sstream>
 
@@ -43,12 +46,24 @@ Bullet shot_at(Vec2 pos, float damage) {
     return b;
 }
 
-long count_kind(const World& w, EnemyKind kind) {
+std::ptrdiff_t count_kind(const World& w, EnemyKind kind) {
     return std::ranges::count_if(w.enemies(), [&](const Enemy& e) { return e.kind == kind && !e.dead; });
 }
 
-long enemy_shots(const World& w) {
+std::ptrdiff_t enemy_shots(const World& w) {
     return std::ranges::count_if(w.bullets(), [](const Bullet& b) { return !b.from_player() && !b.dead; });
+}
+
+PlayerInput bomb() {
+    PlayerInput in;
+    in.bomb_pressed = true;
+    return in;
+}
+
+PlayerInput special(bool held) {
+    PlayerInput in;
+    in.special = held;
+    return in;
 }
 
 const Enemy& only(const World& w, EnemyKind kind) {
@@ -93,6 +108,30 @@ TEST_CASE("a splitter that escapes leaves nothing behind") {
     CHECK(w.score() == 0);
 }
 
+TEST_CASE("a splitter's darts keep the breather waiting when it is the last enemy to go") {
+    // Wave 1 up to its breather, with an idle, invulnerable ship, until everything left of the
+    // first half is on screen and a bomb can clear it.
+    World w(Hull::Lance, 3);
+    w.background().asteroids().clear();
+    w.start_wave(1);
+    auto ready = [&] {
+        return w.wave().phase == World::WavePhase::Breather && !w.wave().calm &&
+               std::ranges::all_of(w.enemies(), [](const Enemy& e) { return e.targetable(); });
+    };
+    for (int guard = 0; guard < 120 * 60 && !ready(); ++guard) {
+        w.player().make_invulnerable(1.0f);
+        w.tick({});
+    }
+    REQUIRE(ready());
+    w.spawn_enemy(EnemyKind::Splitter, {300.0f, 200.0f});
+    w.loadout().bombs = 1;
+    w.tick(bomb());  // everything goes, the splitter last of all
+    REQUIRE(count_kind(w, EnemyKind::Splitter) == 0);
+    CHECK(count_kind(w, EnemyKind::Dart) == 2);
+    CHECK(w.wave().phase == World::WavePhase::Breather);
+    CHECK_FALSE(w.wave().calm);  // its darts are still to be dealt with
+}
+
 // ---------------------------------------------------------------- sower and mines
 
 TEST_CASE("a sower crosses the field and lays mines only while it is on screen") {
@@ -100,7 +139,7 @@ TEST_CASE("a sower crosses the field and lays mines only while it is on screen")
     w.spawn_enemy(EnemyKind::Sower, {-30.0f, 200.0f});
     const float r = enemy_spec(EnemyKind::Sower).radius;
     bool laid_offscreen = false;
-    long most = 0;
+    std::ptrdiff_t most = 0;
     for (int t = 0; t < ticks_for(14.0f); ++t) {
         const auto before = count_kind(w, EnemyKind::Mine);
         w.tick({});
@@ -143,6 +182,33 @@ TEST_CASE("a mine blinks, then bursts into a ring of shots for no score") {
     CHECK(count_kind(w, EnemyKind::Mine) == 0);
     CHECK(enemy_shots(w) == World::kMineShots);
     CHECK(w.score() == 0);
+}
+
+TEST_CASE("a bomb on the tick a mine would burst defuses it") {
+    World w = quiet_world();
+    w.spawn_enemy(EnemyKind::Mine, {300.0f, 300.0f});
+    // Find the tick it bursts on by trying the next tick on a copy.
+    for (int guard = 0; guard < ticks_for(World::kMineFuseSeconds) + 10; ++guard) {
+        World next = w;
+        next.tick({});
+        if (count_kind(next, EnemyKind::Mine) == 0) {
+            break;
+        }
+        w.tick({});
+    }
+    REQUIRE(count_kind(w, EnemyKind::Mine) == 1);
+    w.tick(bomb());
+    CHECK(count_kind(w, EnemyKind::Mine) == 0);
+    CHECK(enemy_shots(w) == 0);
+}
+
+TEST_CASE("one shot defuses a mine at any wave") {
+    World w = quiet_world();
+    w.start_wave(26);
+    w.spawn_enemy(EnemyKind::Mine, {300.0f, 300.0f});
+    w.add_bullet(shot_at({300.0f, 300.0f}, 1.0f));
+    w.tick({});
+    CHECK(count_kind(w, EnemyKind::Mine) == 0);
 }
 
 TEST_CASE("shooting a mine defuses it") {
@@ -214,22 +280,64 @@ TEST_CASE("bombs ignore the warden's shield") {
     CHECK(warden.shield == Catch::Approx(World::kWardenShieldPoints));
 }
 
+TEST_CASE("the Rail Lance goes straight through the warden's shield") {
+    World w = quiet_world(Hull::Lance);
+    const Vec2 p = w.player().position();
+    w.loadout().special_charge = 1.0f;
+    run(w, ticks_for(World::kLanceChargeSeconds) + 2, special(true));
+    // Placed after charging, so it hasn't strafed out of the column.
+    w.spawn_enemy(EnemyKind::Warden, {p.x, 300.0f});
+    REQUIRE(World::kBeamDamage >= enemy_spec(EnemyKind::Warden).hp);
+    w.tick(special(false));
+    REQUIRE(w.specials().beam_timer > 0.0f);
+    CHECK(count_kind(w, EnemyKind::Warden) == 0);
+}
+
 TEST_CASE("the warden screen keeps its fighters behind the shield while they hold station") {
-    World w = quiet_world();
-    w.spawn_formation(Formation::WardenScreen, World::kWidth * 0.5f);
-    REQUIRE(count_kind(w, EnemyKind::Warden) == 1);
-    REQUIRE(count_kind(w, EnemyKind::Fighter) == 2);
-    for (int t = 0; t < ticks_for(8.5f); ++t) {
-        w.tick({});
-        const Enemy& warden = only(w, EnemyKind::Warden);
-        for (const auto& e : w.enemies()) {
-            if (e.kind == EnemyKind::Fighter) {
-                INFO("tick " << t);
-                CHECK(e.pos.y < warden.pos.y);  // above it, behind the shield
-                CHECK(std::abs(std::abs(e.pos.x - warden.pos.x) - World::kWardenEscortOffset) < 0.01f);
+    const float half = formation_half_width(Formation::WardenScreen);
+    for (const float x : {half + 20.0f, World::kWidth * 0.5f, World::kWidth - half - 20.0f}) {
+        INFO("x " << x);
+        World w = quiet_world();
+        w.spawn_formation(Formation::WardenScreen, x);
+        REQUIRE(count_kind(w, EnemyKind::Warden) == 1);
+        REQUIRE(count_kind(w, EnemyKind::Fighter) == 2);
+        for (int t = 0; t < ticks_for(8.5f); ++t) {
+            w.player().make_invulnerable(1.0f);
+            w.tick({});
+            const Enemy& warden = only(w, EnemyKind::Warden);
+            for (const auto& e : w.enemies()) {
+                if (e.kind == EnemyKind::Fighter) {
+                    INFO("tick " << t);
+                    CHECK(e.pos.y < warden.pos.y);  // above it, behind the shield
+                    CHECK(std::abs(std::abs(e.pos.x - warden.pos.x) - World::kWardenEscortOffset) < 0.01f);
+                }
             }
         }
     }
+}
+
+TEST_CASE("a shot from below at a screened fighter stops on the shield") {
+    World w = quiet_world();
+    w.spawn_formation(Formation::WardenScreen, World::kWidth * 0.5f);
+    run(w, ticks_for(5.0f));  // all three at their stations
+    const Enemy& warden = only(w, EnemyKind::Warden);
+    REQUIRE(warden.pos.y == Catch::Approx(warden.target_y));
+    const Enemy& fighter = only(w, EnemyKind::Fighter);
+    const float fighter_hp = fighter.hp;
+    const float shield = warden.shield;
+    Bullet b = shot_at({fighter.pos.x, warden.pos.y + 90.0f}, 1.0f);
+    b.vel = {0.0f, -600.0f};
+    w.add_bullet(b);
+    run(w, 30);
+    CHECK(only(w, EnemyKind::Fighter).hp == fighter_hp);
+    CHECK(only(w, EnemyKind::Warden).shield == Catch::Approx(shield - 1.0f));
+}
+
+TEST_CASE("a warden's shield can't be hit before it is on screen") {
+    World w = quiet_world();
+    w.spawn_enemy(EnemyKind::Warden, {300.0f, -40.0f});
+    const Enemy& warden = only(w, EnemyKind::Warden);
+    CHECK_FALSE(World::shield_covers(warden, warden.pos + Vec2{0.0f, 50.0f}));
 }
 
 // ---------------------------------------------------------------- lancer
@@ -310,22 +418,53 @@ TEST_CASE("the Bulwark dome stops a lancer's beam") {
     CHECK(w.player().hp() == full);
 }
 
-TEST_CASE("a lancer pair takes turns") {
-    World w = quiet_world();
-    w.spawn_formation(Formation::LancerPair, World::kWidth * 0.5f);
-    bool both_firing = false;
-    bool any_fired = false;
-    for (int t = 0; t < ticks_for(10.0f); ++t) {
-        w.player().make_invulnerable(1.0f);
-        w.tick({});
-        const auto firing = std::ranges::count_if(w.enemies(), [](const Enemy& e) {
-            return e.kind == EnemyKind::Lancer && e.lance == Enemy::Lance::Firing;
-        });
-        both_firing = both_firing || firing == 2;
-        any_fired = any_fired || firing > 0;
+TEST_CASE("a lancer pair takes turns at every difficulty") {
+    for (const int wave : {1, 11, 14, 29}) {
+        for (std::uint64_t seed = 1; seed <= 8; ++seed) {
+            INFO("wave " << wave << ", seed " << seed);
+            World w(Hull::Lance, seed);
+            w.set_spawning(false);
+            w.background().asteroids().clear();
+            w.start_wave(wave);
+            w.spawn_formation(Formation::LancerPair, World::kWidth * 0.5f);
+            bool both_firing = false;
+            int shots = 0;
+            for (int t = 0; t < ticks_for(World::kLancerLeaveSeconds); ++t) {
+                w.player().make_invulnerable(1.0f);
+                const auto before = std::ranges::count_if(w.enemies(), [](const Enemy& e) {
+                    return e.kind == EnemyKind::Lancer && e.lance == Enemy::Lance::Firing;
+                });
+                w.tick({});
+                const auto firing = std::ranges::count_if(w.enemies(), [](const Enemy& e) {
+                    return e.kind == EnemyKind::Lancer && e.lance == Enemy::Lance::Firing;
+                });
+                both_firing = both_firing || firing == 2;
+                shots += firing > before ? 1 : 0;
+            }
+            CHECK(shots >= 4);
+            CHECK_FALSE(both_firing);
+        }
     }
-    CHECK(any_fired);
-    CHECK_FALSE(both_firing);
+}
+
+TEST_CASE("the Bulwark dome stops a beam off centre, and one right under the muzzle") {
+    World w = quiet_world(Hull::Aegis);
+    park_lancer(w);
+    w.loadout().special_charge = 1.0f;
+    PlayerInput special_press;
+    special_press.special_pressed = true;
+    special_press.special = true;
+    w.tick(special_press);
+    REQUIRE(w.specials().dome_timer > 0.0f);
+    const Enemy& lancer = only(w, EnemyKind::Lancer);
+    const float y = w.player().position().y;
+    w.player().teleport({lancer.pos.x + 30.0f, y}, World::play_bounds());
+    const float dy = std::sqrt(World::kDomeRadius * World::kDomeRadius - 30.0f * 30.0f);
+    CHECK(w.lancer_beam_end(lancer) == Catch::Approx(y - dy));
+    // So close the dome reaches above the muzzle: the beam ends at the muzzle.
+    w.player().teleport({lancer.pos.x, lancer.pos.y + 40.0f}, World::play_bounds());
+    REQUIRE(w.player().position().y == Catch::Approx(lancer.pos.y + 40.0f));
+    CHECK(w.lancer_beam_end(lancer) == Catch::Approx(lancer.pos.y + World::kLancerMuzzle));
 }
 
 TEST_CASE("the demo pilot gets out of a lancer's line") {
@@ -336,6 +475,32 @@ TEST_CASE("the demo pilot gets out of a lancer's line") {
         w.tick(demo_input(w));
     }
     CHECK(w.player().hp() == full);
+}
+
+TEST_CASE("the demo pilot gets out of a lancer's line by the wall") {
+    World w = quiet_world(Hull::Aegis);
+    const int full = w.player().hp();
+    w.player().teleport({40.0f, w.player().position().y}, World::play_bounds());
+    park_lancer(w);
+    for (int t = 0; t < ticks_for(World::kLancerAimSeconds + World::kLancerBeamSeconds) + 4; ++t) {
+        w.tick(demo_input(w));
+    }
+    CHECK(w.player().position().x > only(w, EnemyKind::Lancer).pos.x);
+    CHECK(w.player().hp() == full);
+}
+
+TEST_CASE("the demo pilot gets through waves 11 to 14, the same way every time") {
+    auto fly = [] {
+        World w(Hull::Lance, 5, 11);
+        for (int t = 0; t < 120 * 240 && w.wave().number < 15; ++t) {
+            w.player().make_invulnerable(1.0f);
+            w.tick(demo_input(w));
+        }
+        return std::pair{w.wave().number, w.score()};
+    };
+    const auto first = fly();
+    CHECK(first.first == 15);
+    CHECK(fly() == first);
 }
 
 TEST_CASE("lancers and wardens leave after a while") {

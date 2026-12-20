@@ -169,7 +169,6 @@ def sheet():
     svg = r2.Svg()
     fx = r2.common_defs(svg)
     # The game's own backdrop behind everything, scaled to fill.
-    bg = r2.Svg()
     r2.space_backdrop(svg, W, H, random.Random(3), with_planet=False)
     svg.add('<rect width="%d" height="%d" fill="#000000" fill-opacity="0.35"/>' % (W, H))
     put = lambda n, x, y, k=1.0, rot=0: svg.add(r2.place(r2.real_sprite(svg, n, fx), n, x, y, k, rot))

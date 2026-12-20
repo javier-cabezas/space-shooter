@@ -466,15 +466,16 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         }
         if (e.kind == EnemyKind::Mine && e.age >= World::kMineArmSeconds) {
             // Armed: a red blink that quickens until it bursts.
-            const float k = (e.age - World::kMineArmSeconds) / (World::kMineFuseSeconds - World::kMineArmSeconds);
-            const float rate = 4.0f + 10.0f * k;
-            if (std::fmod(e.age * rate, 1.0f) < 0.5f) {
+            // The blink rate climbs from 4 to 14 Hz: the phase is the integral of that rate.
+            const float u = e.age - World::kMineArmSeconds;
+            const float k = u / (World::kMineFuseSeconds - World::kMineArmSeconds);
+            if (std::fmod(u * (4.0f + 5.0f * k), 1.0f) < 0.5f) {
                 draw_tinted("fx_glow", e.pos, 1.4f + 0.8f * k, {1.0f, 0.25f, 0.15f}, 0.9f);
             }
         } else if (e.kind == EnemyKind::Warden && e.shield > 0.0f) {
             // fx_shield's ends sit 3 below its top edge, and it is 44 tall: line its ends up
             // with the game's arc, which ends 19 below the warden.
-            const float flash = e.shield_flash / 0.12f;
+            const float flash = e.shield_flash / World::kWardenShieldFlashSeconds;
             const float shimmer = 0.85f + 0.15f * std::sin(time_seconds * 6.0f + e.anchor_x);
             draw_sprite("fx_shield", e.pos + Vec2{0.0f, 19.0f - 3.0f + 22.0f}, 1.0f, 0.0f,
                         std::min(0.7f * shimmer + 0.5f * flash, 1.0f), SDL_BLENDMODE_ADD);
@@ -590,6 +591,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         }
         const float top = e.pos.y + World::kLancerMuzzle;
         const float end = world.lancer_beam_end(e);
+        if (end <= top) {
+            continue;  // the dome is right under the muzzle
+        }
         if (e.lance == Enemy::Lance::Aiming) {
             const float k = 1.0f - e.fire_timer / World::kLancerAimSeconds;  // 0 to 1 as it charges
             const float flicker = std::fmod(time_seconds * 12.0f, 1.0f) < 0.5f ? 1.0f : 0.6f;
@@ -603,7 +607,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                                   0.5f);
             draw_region_stretched("fx_beam", {e.pos.x - w * 0.5f, top, w, end - top}, {1.0f, 1.0f, 1.0f}, 1.0f);
             draw_tinted("fx_glow", {e.pos.x, top}, 2.2f, {1.0f, 0.45f, 0.3f});
-            if (end < World::kHeight) {
+            if (end < World::kHeight && end > top) {
                 draw_tinted("fx_glow", {e.pos.x, end}, 2.0f, {1.0f, 0.6f, 0.3f});  // splashing on the dome
             }
         }

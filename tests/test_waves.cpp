@@ -804,8 +804,7 @@ TEST_CASE("from wave 4, formations can enter side by side without overlapping") 
                 CHECK(gap >= 10.0f - 1e-3f);
                 CHECK_FALSE(prev.breather);  // the signature formation enters on its own
                 CHECK((i < 2 || prev.delay > 0.0f));  // never three at once
-                const auto heavy = [](Formation f) { return f == Formation::TankEscort || f == Formation::TankPair; };
-                CHECK_FALSE((heavy(g.formation) && heavy(prev.formation)));
+                CHECK_FALSE((is_heavy(g.formation) && is_heavy(prev.formation)));
                 ++pairs;
             }
         }

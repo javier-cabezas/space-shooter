@@ -44,7 +44,7 @@ inline constexpr std::array<FormationSpec, 13> kFormations{{
     {Formation::FighterTrio, 7, 9, 5},
     {Formation::TankPair, 9, 14, 3},
     {Formation::SplitterDrop, 4, 11, 5},
-    {Formation::SowerRun, 6, 7, 4},
+    {Formation::SowerRun, 6, 8, 4},
     {Formation::WardenScreen, 8, 12, 4},
     {Formation::LancerPair, 11, 10, 3},
 }};
@@ -88,12 +88,15 @@ struct WavePlan {
 /// wave's signature formation (its latest unlock that is affordable, the costliest on a tie)
 /// and draws again until nothing affordable is left. From wave kPairFromWave a formation may
 /// enter alongside the previous one, on the other side of the field: never more than two at
-/// once, never beside the signature formation, and never two tank formations together. The
+/// once, never beside the signature formation, and never two heavy formations together. The
 /// same generator state always gives the same wave.
 [[nodiscard]] WavePlan make_wave(int number, Rng& rng);
 
 /// The formation that opens the second half of wave `number` with `budget` left, if any fits.
 [[nodiscard]] const FormationSpec* signature_formation(int number, int budget);
+
+/// Tanks, the warden screen and the lancer pair: two of these never enter side by side.
+[[nodiscard]] bool is_heavy(Formation f);
 
 /// Horizontal room a formation needs either side of its centre.
 [[nodiscard]] float formation_half_width(Formation f);

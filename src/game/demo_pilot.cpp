@@ -2,8 +2,47 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace shooter {
+
+namespace {
+
+/// How far from a lancer's column the ship's centre must be to be safe from its beam, with room.
+float beam_clearance(const Player& p) { return World::kLancerBeamHalfWidth + p.spec().hitbox_radius + 26.0f; }
+
+/// Lancers above the ship that are aiming or firing.
+bool beam_threat(const Enemy& e, Vec2 pos) {
+    return e.kind == EnemyKind::Lancer && e.lance != Enemy::Lance::Tracking && e.pos.y < pos.y;
+}
+
+/// Where to go to be clear of every aiming or firing lancer above, if the ship is in a column.
+std::optional<float> beam_escape(const World& world, Vec2 pos) {
+    const float clear = beam_clearance(world.player());
+    auto in_a_column = [&](float x) {
+        return std::ranges::any_of(world.enemies(), [&](const Enemy& e) {
+            return beam_threat(e, pos) && std::abs(e.pos.x - x) < clear;
+        });
+    };
+    if (!in_a_column(pos.x)) {
+        return std::nullopt;
+    }
+    std::optional<float> best;
+    for (const auto& e : world.enemies()) {
+        if (!beam_threat(e, pos)) {
+            continue;
+        }
+        for (const float x : {e.pos.x - clear - 1.0f, e.pos.x + clear + 1.0f}) {
+            if (x > 20.0f && x < World::kWidth - 20.0f && !in_a_column(x) &&
+                (!best || std::abs(x - pos.x) < std::abs(*best - pos.x))) {
+                best = x;
+            }
+        }
+    }
+    return best;
+}
+
+}  // namespace
 
 PlayerInput demo_input(const World& world) {
     PlayerInput in;
@@ -27,22 +66,17 @@ PlayerInput demo_input(const World& world) {
         threat = threat || (e.pos - pos).length() < 80.0f;
     }
     threat = threat || (world.boss() && world.boss()->state != Boss::State::Dying && world.boss()->overlaps(pos, 60.0f));
+    for (const auto& e : world.enemies()) {
+        threat = threat || (e.kind == EnemyKind::Lancer && e.lance == Enemy::Lance::Firing && e.pos.y < pos.y &&
+                            std::abs(e.pos.x - pos.x) < beam_clearance(p));
+    }
     in.bomb = p.hp() == 1 && world.loadout().bombs > 0 && !p.invulnerable() && threat;
 
-    // Get out from under a lancer that is aiming or firing: its beam runs to the bottom.
-    for (const auto& e : world.enemies()) {
-        const float clear = World::kLancerBeamHalfWidth + p.spec().hitbox_radius + 26.0f;
-        if (e.kind == EnemyKind::Lancer && e.lance != Enemy::Lance::Tracking && e.pos.y < pos.y &&
-            std::abs(e.pos.x - pos.x) < clear) {
-            // To the nearer side of the beam that has room before the wall.
-            const float right = e.pos.x + clear;
-            const float left = e.pos.x - clear;
-            const bool right_fits = right < World::kWidth - 20.0f;
-            const bool left_fits = left > 20.0f;
-            const bool go_right = right_fits && (!left_fits || right - pos.x < pos.x - left);
-            in.move = {go_right ? 1.0f : -1.0f, 0.0f};
-            return in;
-        }
+    // Get out from under any lancer that is aiming or firing: its beam runs to the bottom.
+    // The ship goes to the nearest spot that is clear of every such column and of the walls.
+    if (const auto x = beam_escape(world, pos)) {
+        in.move = {*x > pos.x ? 1.0f : -1.0f, 0.0f};
+        return in;
     }
 
     // Grab power-ups that are close and reachable.

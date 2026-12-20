@@ -91,9 +91,9 @@ def main():
         write(SPRITES_DIR, "pu_" + kind, pu.frame_gyro(kind, col, 0, icon=True))
         for f in range(pu.FRAMES):
             write(SPRITES_DIR, "pu_%s_%02d" % (kind, f), pu.frame_gyro(kind, col, f))
-    # projectiles and effects
     for name in ge.NEW_ENEMIES + ["mine"]:
         write(SPRITES_DIR, name, sprite_svg(name, ge.r2))
+    # projectiles and effects
     # The warden's shield arc, as wide as the game's arc (radius 56, 70 degrees either side of
     # straight down): its ends sit 19 below the warden and its middle 56 below.
     write(SPRITES_DIR, "fx_shield", small_svg(112, 44, lambda s: ge.fx_shield_arc(s, 56, 3, w=106, h=37)))

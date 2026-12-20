@@ -53,6 +53,7 @@ public:
     static constexpr float kWardenShieldHalfAngleDeg = 70.0f;  // either side of straight down
     static constexpr float kWardenShieldPoints = 30.0f;        // times the wave's enemy hit point scale
     static constexpr float kWardenFireSeconds = 2.6f;          // times the wave's fire scale
+    static constexpr float kWardenShieldFlashSeconds = 0.12f;  // the glow when it stops a shot
     static constexpr float kWardenLeaveSeconds = 16.0f;
     static constexpr float kWardenEscortOffset = 28.0f;  // WardenScreen fighters, either side of the warden
     static constexpr float kWardenEscortGap = 72.0f;     // and this far above it
@@ -185,6 +186,10 @@ public:
     /// Where a firing (or aiming) lancer's beam ends: the bottom of the screen, or the top of the
     /// Bulwark dome when the dome is up in its path.
     [[nodiscard]] float lancer_beam_end(const Enemy& lancer) const;
+    /// Seconds from one of a lancer's shots to its next: tracking, aiming and firing.
+    [[nodiscard]] static float lancer_cycle(const Enemy& lancer) {
+        return kLancerTrackSeconds * lancer.fire_scale + kLancerAimSeconds + kLancerBeamSeconds;
+    }
     void add_bullet(const Bullet& bullet) { bullets_.push_back(bullet); }
     void add_power_up(PowerUpKind kind, Vec2 pos);
     /// Lays out a formation centred on `x`, just above the screen, scaled to the current wave.

@@ -33,9 +33,9 @@ answer:
   from behind get through.
 - Lancer (from wave 11): parks, drifts over your ship, shows a thin aiming line, then fires a
   beam straight down. Step out of the line. The Bulwark dome stops the beam.
- Every fifth
-wave the Dreadnought arrives and fights in three phases, one per third of its hull, with a
-breather between them. It comes back stronger each time round.
+
+Every fifth wave the Dreadnought arrives and fights in three phases, one per third of its hull,
+with a breather between them. It comes back stronger each time round.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in
