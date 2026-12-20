@@ -5,9 +5,15 @@ project(space_shooter
     DESCRIPTION "An original vertical space shoot 'em up"
     LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 26)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    # CMake has no CXX26 mapping for cl or clang-cl yet; /std:c++latest is their C++26 mode.
+    # Leave CMAKE_CXX_STANDARD unset so CMake adds no competing /std flag.
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/std:c++latest>)
+else()
+    set(CMAKE_CXX_STANDARD 26)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(SPACE_SHOOTER_WERROR "Treat warnings as errors" OFF)

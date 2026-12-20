@@ -64,7 +64,19 @@ jobs:
 
 
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DSPACE_SHOOTER_WERROR=ON
+        shell: pwsh
+        run: |
+          $extra = @()
+          if ('${{ matrix.preset }}' -eq 'windows-clang-release') {
+            # Visual Studio's STL requires the Clang it ships with; the runner's
+            # standalone LLVM in C:\Program Files\LLVM can be older.
+            $cl = (Join-Path $env:VCINSTALLDIR 'Tools\Llvm\x64\bin\clang-cl.exe') -replace '\\', '/'
+            if (-not (Test-Path $cl)) { throw "Visual Studio's clang-cl was not found at $cl" }
+            & $cl --version
+            $extra = @("-DCMAKE_C_COMPILER=$cl", "-DCMAKE_CXX_COMPILER=$cl")
+          }
+          cmake --preset ${{ matrix.preset }} -DSPACE_SHOOTER_WERROR=ON @extra
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Test

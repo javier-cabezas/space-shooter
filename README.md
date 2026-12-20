@@ -48,8 +48,8 @@ ctest --preset linux-gcc-release
 
 ### Windows
 
-Install Visual Studio 2022 with the "Desktop development with C++" workload. It includes
-CMake, Ninja and, optionally, Clang. Then open a "Developer PowerShell for VS 2022":
+Install Visual Studio 2022 or newer with the "Desktop development with C++" workload (add "C++ Clang tools" for the clang preset; use the Clang that ships with Visual Studio, since its STL rejects older Clang). It includes
+CMake, Ninja and, optionally, Clang. Then open a "Developer PowerShell for VS":
 
 ```powershell
 cmake --preset windows-msvc-release   # or windows-clang-release
