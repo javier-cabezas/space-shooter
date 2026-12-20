@@ -42,6 +42,19 @@ two styles that were not chosen as sprite sheets for comparison.
 In the game a pickup pops in when it drops, bobs and sways as it falls, glows in its colour,
 and leaves a coloured burst when collected.
 
+## Enemies
+
+Enemies point down the screen, towards the player, in rust red and oxide green. The four
+added for the roadmap (splitter, sower with its mines, warden, lancer) are drawn in
+`tools/art/gen_enemies.py` with the same parts and renderer as the first four, and that script
+also writes the review sheet in `docs/design/enemies`. Their effects are sprites too:
+
+- `fx_shield`: the warden's arc, as wide as the game's shield (56 units out, 70 degrees either
+  side of straight down). It shimmers and flares when it stops a shot.
+- `fx_beam`: a slice of the lancer's beam, stretched down the screen. Thin and flickering
+  while it aims, full width while it fires.
+- Mines blink red, faster and faster, for the last second before they burst.
+
 ## Pipeline
 
 ```

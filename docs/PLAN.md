@@ -75,8 +75,11 @@ design pass" doc.
   two halves with a breather, a guaranteed pickup and a signature formation between them, and
   from wave 4 two formations can enter side by side. A test flies the demo pilot through waves
   1 to 9 and keeps each wave inside its length band.
-- **More enemy types.** Add new enemies with their own movement and attack patterns, new
-  sprites in the locked painted style, and new formations for them in the wave table.
+- [x] **More enemy types.** Four new enemies in the locked painted style
+  (`tools/art/gen_enemies.py`), each with its own formation in the wave table: the splitter
+  (breaks into two darts, from wave 4), the sower (crosses sideways laying mines, from wave 6),
+  the warden (a shield arc that screens two fighters, from wave 8) and the lancer (an aiming
+  line, then a beam down the column, from wave 11). The demo pilot steps out of lancer beams.
 - [x] **A larger window with more playable area.** The field grew from 480 x 720 to 600 x 900
   game units (`src/game/field.hpp`), so the window shows more of the arena instead of the same
   view scaled up. The HUD and menus keep their 480 x 720 layout on a UI card scaled to fit, the

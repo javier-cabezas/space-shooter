@@ -18,6 +18,10 @@ enum class Formation {
     FighterTrio,
     TankEscort,   // a tank flanked by drones
     TankPair,
+    SplitterDrop,  // two splitters, each breaking into two darts
+    SowerRun,      // a sower from each side, laying mines
+    WardenScreen,  // a warden shielding two fighters
+    LancerPair,    // two lancers taking turns to fire
 };
 
 /// The wave table: when a formation is unlocked, what it costs from a wave's budget,
@@ -29,7 +33,7 @@ struct FormationSpec {
     int weight;
 };
 
-inline constexpr std::array<FormationSpec, 9> kFormations{{
+inline constexpr std::array<FormationSpec, 13> kFormations{{
     {Formation::DroneColumn, 1, 4, 10},
     {Formation::DartPair, 1, 3, 8},
     {Formation::FighterPair, 2, 6, 6},
@@ -39,6 +43,10 @@ inline constexpr std::array<FormationSpec, 9> kFormations{{
     {Formation::DroneWall, 6, 6, 5},
     {Formation::FighterTrio, 7, 9, 5},
     {Formation::TankPair, 9, 14, 3},
+    {Formation::SplitterDrop, 4, 11, 5},
+    {Formation::SowerRun, 6, 7, 4},
+    {Formation::WardenScreen, 8, 12, 4},
+    {Formation::LancerPair, 11, 10, 3},
 }};
 
 inline constexpr int kBossEvery = 5;

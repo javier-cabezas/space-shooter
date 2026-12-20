@@ -29,6 +29,22 @@ PlayerInput demo_input(const World& world) {
     threat = threat || (world.boss() && world.boss()->state != Boss::State::Dying && world.boss()->overlaps(pos, 60.0f));
     in.bomb = p.hp() == 1 && world.loadout().bombs > 0 && !p.invulnerable() && threat;
 
+    // Get out from under a lancer that is aiming or firing: its beam runs to the bottom.
+    for (const auto& e : world.enemies()) {
+        const float clear = World::kLancerBeamHalfWidth + p.spec().hitbox_radius + 26.0f;
+        if (e.kind == EnemyKind::Lancer && e.lance != Enemy::Lance::Tracking && e.pos.y < pos.y &&
+            std::abs(e.pos.x - pos.x) < clear) {
+            // To the nearer side of the beam that has room before the wall.
+            const float right = e.pos.x + clear;
+            const float left = e.pos.x - clear;
+            const bool right_fits = right < World::kWidth - 20.0f;
+            const bool left_fits = left > 20.0f;
+            const bool go_right = right_fits && (!left_fits || right - pos.x < pos.x - left);
+            in.move = {go_right ? 1.0f : -1.0f, 0.0f};
+            return in;
+        }
+    }
+
     // Grab power-ups that are close and reachable.
     for (const auto& pu : world.power_ups()) {
         if (pu.pos.y > pos.y - 220.0f && pu.pos.y < pos.y + 10.0f) {
@@ -61,7 +77,7 @@ PlayerInput demo_input(const World& world) {
     float best = 1e9f;
     for (const auto& e : world.enemies()) {
         const float d = std::abs(e.pos.x - pos.x) + std::abs(e.pos.y - pos.y) * 0.3f;
-        if (e.pos.y > 0.0f && e.pos.y < pos.y - 40.0f && d < best) {
+        if (e.targetable() && e.pos.y < pos.y - 40.0f && d < best) {
             best = d;
             target = &e;
         }

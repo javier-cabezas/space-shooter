@@ -45,6 +45,25 @@ public:
     static constexpr float kDashSeconds = 0.3f;
     static constexpr float kBombDamage = 15.0f;
     static constexpr float kBombFlashSeconds = 0.6f;
+    static constexpr float kMineArmSeconds = 2.0f;      // a mine starts to blink
+    static constexpr float kMineFuseSeconds = 3.0f;     // and bursts
+    static constexpr int kMineShots = 6;
+    static constexpr float kSowerMineInterval = 1.3f;   // seconds between mines (times the wave's fire scale)
+    static constexpr float kWardenShieldRadius = 56.0f;
+    static constexpr float kWardenShieldHalfAngleDeg = 70.0f;  // either side of straight down
+    static constexpr float kWardenShieldPoints = 30.0f;        // times the wave's enemy hit point scale
+    static constexpr float kWardenFireSeconds = 2.6f;          // times the wave's fire scale
+    static constexpr float kWardenLeaveSeconds = 16.0f;
+    static constexpr float kWardenEscortOffset = 28.0f;  // WardenScreen fighters, either side of the warden
+    static constexpr float kWardenEscortGap = 72.0f;     // and this far above it
+    static constexpr float kLancerTrackSeconds = 1.4f;  // drifting over the player before each shot
+    static constexpr float kLancerAimSeconds = 0.8f;    // the aiming line shows for this long
+    static constexpr float kLancerBeamSeconds = 0.35f;
+    static constexpr float kLancerBeamHalfWidth = 7.0f;
+    static constexpr float kLancerMuzzle = 28.0f;       // the beam starts this far below the lancer
+    static constexpr float kLancerTrackSpeed = 70.0f;   // how fast it drifts towards the player's x
+    static constexpr float kLancerRange = 150.0f;       // it drifts at most this far from where it entered
+    static constexpr float kLancerLeaveSeconds = 18.0f;
     static constexpr float kWaveIntroSeconds = 2.0f;    // "WAVE N" banner before the first group
     static constexpr float kBossWarningSeconds = 3.0f;  // warning banner before the boss enters
     // The next wave comes even if stragglers remain, and enemies stop firing at this age. It was
@@ -161,6 +180,11 @@ public:
     /// `weave_phase` sets where in its weave or strafe cycle the enemy starts; a wave
     /// shares one phase so its members move together. Defaults to random.
     void spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_phase = std::nullopt);
+    /// Whether a warden's shield arc covers `pos` (the shield must be up).
+    [[nodiscard]] static bool shield_covers(const Enemy& warden, Vec2 pos);
+    /// Where a firing (or aiming) lancer's beam ends: the bottom of the screen, or the top of the
+    /// Bulwark dome when the dome is up in its path.
+    [[nodiscard]] float lancer_beam_end(const Enemy& lancer) const;
     void add_bullet(const Bullet& bullet) { bullets_.push_back(bullet); }
     void add_power_up(PowerUpKind kind, Vec2 pos);
     /// Lays out a formation centred on `x`, just above the screen, scaled to the current wave.
@@ -188,6 +212,12 @@ private:
     void update_bullets(float dt);
     void update_enemies(float dt);
     void enemy_fire(Enemy& e);
+    /// A new enemy built for the current wave, not yet in play.
+    [[nodiscard]] Enemy make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_phase = std::nullopt);
+    void update_lancer(Enemy& e, float dt);
+    void burst_mine(Enemy& e);
+    /// Whether an enemy shot (or beam) can hurt the ship this tick.
+    [[nodiscard]] bool player_hittable() const;
     void resolve_collisions();
     void update_effects(float dt);
     void update_waves(float dt);
@@ -218,6 +248,7 @@ private:
     BackgroundSim background_;
     std::vector<Bullet> bullets_;
     std::vector<Enemy> enemies_;
+    std::vector<Enemy> births_;  // enemies made while enemies_ is being walked; they join at the end of the tick
     std::vector<Explosion> explosions_;
     std::vector<Spark> sparks_;
     std::vector<PickupFlash> pickup_flashes_;

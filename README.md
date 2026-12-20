@@ -11,7 +11,7 @@ The game opens on a title menu (start, options, controls, quit). Pick a hull on 
 - Aegis: Bulwark, a dome that reflects shots
 - Wisp: Phase Drift, a blink dash, and grazing shots charges it
 
-Damage you deal fills the special meter. Fight four enemy types and collect eight
+Damage you deal fills the special meter. Fight eight enemy types and collect eight
 power-ups: weapon spread, thrust, repair, shield, rapid fire, homing missiles, smart bombs
 and 1UP. Each one is an animated plasma core in spinning gimbal rings
 ([docs/art/STYLE.md](docs/art/STYLE.md#power-ups)).
@@ -20,7 +20,20 @@ Enemies come in waves built from a formation table (`src/game/waves.hpp`): each 
 growing budget on the formations unlocked by then, and enemies get tougher, shoot faster and
 fire quicker shots as the waves go on. A wave comes in two halves: once the first half is
 cleared there is a short breather with a free pickup, then the second half opens with the
-wave's signature formation. From wave 4 two formations can enter side by side. Every fifth
+wave's signature formation. From wave 4 two formations can enter side by side.
+
+Drones, darts, fighters and tanks are joined by four enemies that each ask for a different
+answer:
+
+- Splitter (from wave 4): slow and tough; destroyed, it breaks into two darts that dive.
+- Sower (from wave 6): crosses the screen from the side, dropping mines that blink and then
+  burst into a ring of shots. Shoot the mines before they go off.
+- Warden (from wave 8): a shield arc in front of it stops your shots, for it and for the
+  fighters tucked in behind it, until enough damage breaks it. Bombs, the Rail Lance and shots
+  from behind get through.
+- Lancer (from wave 11): parks, drifts over your ship, shows a thin aiming line, then fires a
+  beam straight down. Step out of the line. The Bulwark dome stops the beam.
+ Every fifth
 wave the Dreadnought arrives and fights in three phases, one per third of its hull, with a
 breather between them. It comes back stronger each time round.
 

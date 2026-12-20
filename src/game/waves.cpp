@@ -32,6 +32,12 @@ float formation_half_width(Formation f) {
         case Formation::FighterTrio: return 120.0f;
         case Formation::TankEscort: return 70.0f + 63.0f;
         case Formation::TankPair: return 140.0f;
+        case Formation::SplitterDrop: return 50.0f + 25.0f;
+        // Sowers cross the whole field: the formation always sits in the middle and never pairs.
+        case Formation::SowerRun: return kFieldWidth * 0.5f - 20.0f;
+        // The strafe (120), the escort's offset (28) and a fighter's radius (20).
+        case Formation::WardenScreen: return 120.0f + 28.0f + 20.0f;
+        case Formation::LancerPair: return 110.0f + 17.0f;
     }
     return 60.0f;
 }
