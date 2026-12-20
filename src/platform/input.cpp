@@ -1,14 +1,19 @@
 #include "platform/input.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <ranges>
+#include <utility>
 
 namespace shooter {
 
 namespace {
 constexpr float kDeadZone = 0.2f;
+constexpr float kTriggerDown = 0.5f;
 
 bool is_fire_key(SDL_Scancode k) {
-    return k == SDL_SCANCODE_SPACE || k == SDL_SCANCODE_J || k == SDL_SCANCODE_Z || k == SDL_SCANCODE_RETURN;
+    return k == SDL_SCANCODE_SPACE || k == SDL_SCANCODE_J || k == SDL_SCANCODE_Z || k == SDL_SCANCODE_RETURN ||
+           k == SDL_SCANCODE_KP_ENTER;
 }
 bool is_special_key(SDL_Scancode k) {
     return k == SDL_SCANCODE_LSHIFT || k == SDL_SCANCODE_K || k == SDL_SCANCODE_X;
@@ -18,70 +23,201 @@ bool is_bomb_key(SDL_Scancode k) {
 }
 bool is_left_key(SDL_Scancode k) { return k == SDL_SCANCODE_LEFT || k == SDL_SCANCODE_A; }
 bool is_right_key(SDL_Scancode k) { return k == SDL_SCANCODE_RIGHT || k == SDL_SCANCODE_D; }
+bool is_up_key(SDL_Scancode k) { return k == SDL_SCANCODE_UP || k == SDL_SCANCODE_W; }
+bool is_down_key(SDL_Scancode k) { return k == SDL_SCANCODE_DOWN || k == SDL_SCANCODE_S; }
+bool is_pause_key(SDL_Scancode k) { return k == SDL_SCANCODE_ESCAPE || k == SDL_SCANCODE_P; }
+bool is_back_key(SDL_Scancode k) { return k == SDL_SCANCODE_ESCAPE || k == SDL_SCANCODE_BACKSPACE; }
 
-float axis(SDL_Gamepad* pad, SDL_GamepadAxis a) {
-    const float v = static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f;
-    return std::abs(v) < kDeadZone ? 0.0f : v;
+float raw_axis(SDL_Gamepad* pad, SDL_GamepadAxis a) {
+    return static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f;
 }
+
+Vec2 stick(SDL_Gamepad* pad) {
+    return apply_round_dead_zone({raw_axis(pad, SDL_GAMEPAD_AXIS_LEFTX), raw_axis(pad, SDL_GAMEPAD_AXIS_LEFTY)},
+                                 kDeadZone);
+}
+
+bool is_bound_key(SDL_Scancode k) {
+    return is_fire_key(k) || is_special_key(k) || is_bomb_key(k) || is_left_key(k) || is_right_key(k) ||
+           is_up_key(k) || is_down_key(k) || is_pause_key(k) || is_back_key(k);
+}
+
+/// Axes the game reads: the left stick and the triggers (a drifting right stick doesn't count).
+bool is_used_axis(Uint8 axis) {
+    return axis == SDL_GAMEPAD_AXIS_LEFTX || axis == SDL_GAMEPAD_AXIS_LEFTY ||
+           axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+}
+
+Prompts::Family family_of(SDL_Gamepad* pad) {
+    switch (SDL_GetGamepadType(pad)) {
+        case SDL_GAMEPAD_TYPE_XBOX360:
+        case SDL_GAMEPAD_TYPE_XBOXONE: return Prompts::Family::Xbox;
+        case SDL_GAMEPAD_TYPE_PS3:
+        case SDL_GAMEPAD_TYPE_PS4:
+        case SDL_GAMEPAD_TYPE_PS5: return Prompts::Family::PlayStation;
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return Prompts::Family::Nintendo;
+        default: return Prompts::Family::Generic;
+    }
+}
+
+SDL_GamepadButtonLabel label_or(SDL_Gamepad* pad, SDL_GamepadButton b, SDL_GamepadButtonLabel fallback) {
+    const SDL_GamepadButtonLabel l = SDL_GetGamepadButtonLabel(pad, b);
+    return l == SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN ? fallback : l;
+}
+
 }  // namespace
 
 Input::Input() {
     int count = 0;
     if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
-        if (count > 0) {
-            open_pad(ids[0]);
+        for (int i = 0; i < count; ++i) {
+            add_pad(ids[i]);
         }
         SDL_free(ids);
     }
 }
 
-void Input::open_pad(SDL_JoystickID id) {
-    gamepad_ = SDL_OpenGamepad(id);
-    // A trigger already held when the pad appears isn't a fresh press.
-    left_trigger_down_ = gamepad_ != nullptr && axis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 0.5f;
-    right_trigger_down_ = gamepad_ != nullptr && axis(gamepad_, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 0.5f;
-}
-
 Input::~Input() {
-    if (gamepad_ != nullptr) {
-        SDL_CloseGamepad(gamepad_);
+    stop_rumble();  // quitting mid-rumble must not leave a pad buzzing
+    for (SDL_Gamepad* pad : pads_) {
+        SDL_CloseGamepad(pad);
     }
 }
 
-void Input::handle_event(const SDL_Event& event) {
-    if (event.type == SDL_EVENT_GAMEPAD_ADDED && gamepad_ == nullptr) {
-        open_pad(event.gdevice.which);
-    } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED && from_active_pad(event.gdevice.which)) {
-        SDL_CloseGamepad(gamepad_);
-        gamepad_ = nullptr;
+void Input::add_pad(SDL_JoystickID id) {
+    if (find_pad(id) != nullptr) {
+        return;
+    }
+    SDL_Gamepad* pad = SDL_OpenGamepad(id);
+    if (pad == nullptr) {
+        return;
+    }
+    pads_.push_back(pad);
+    if (gamepad_ == nullptr) {
+        activate(pad);
+    }
+}
+
+void Input::remove_pad(SDL_JoystickID id) {
+    SDL_Gamepad* pad = find_pad(id);
+    if (pad == nullptr) {
+        return;
+    }
+    std::erase(pads_, pad);
+    const bool was_active = pad == gamepad_;
+    SDL_CloseGamepad(pad);
+    if (!was_active) {
+        return;
+    }
+    gamepad_ = nullptr;
+    // Pause only if the player was using it: an idle pad switching off mid-run is no reason.
+    pad_lost_ = pad_lost_ || prompts_.device == Prompts::Device::Gamepad;
+    if (!pads_.empty()) {
+        activate(pads_.front());  // carry on with another connected pad
+    } else {
         left_trigger_down_ = right_trigger_down_ = false;
+        prompts_.device = Prompts::Device::Keyboard;
+    }
+}
+
+void Input::activate(SDL_Gamepad* pad) {
+    stop_rumble();  // the pad being left behind stops too
+    gamepad_ = pad;
+    // A trigger already held when the pad takes over isn't a fresh press.
+    left_trigger_down_ = raw_axis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerDown;
+    right_trigger_down_ = raw_axis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kTriggerDown;
+    prompts_.family = family_of(pad);
+    prompts_.south = label_or(pad, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_LABEL_A);
+    prompts_.east = label_or(pad, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_LABEL_B);
+    prompts_.north = label_or(pad, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_LABEL_Y);
+}
+
+SDL_Gamepad* Input::find_pad(SDL_JoystickID id) const {
+    const auto it = std::ranges::find_if(pads_, [id](SDL_Gamepad* p) { return SDL_GetGamepadID(p) == id; });
+    return it == pads_.end() ? nullptr : *it;
+}
+
+void Input::stop_rumble() {
+    for (SDL_Gamepad* pad : pads_) {
+        SDL_RumbleGamepad(pad, 0, 0, 0);
+    }
+}
+
+bool Input::take_pad_lost() { return std::exchange(pad_lost_, false); }
+
+void Input::rumble(const World::Rumble& r) {
+    if (gamepad_ == nullptr || prompts_.device != Prompts::Device::Gamepad) {
+        return;  // don't rattle a pad lying on the desk while playing on the keyboard
+    }
+    auto motor = [](float v) { return static_cast<Uint16>(std::clamp(v, 0.0f, 1.0f) * 65535.0f); };
+    SDL_RumbleGamepad(gamepad_, motor(r.low), motor(r.high), static_cast<Uint32>(std::max(r.seconds, 0.0f) * 1000.0f));
+}
+
+void Input::handle_event(const SDL_Event& event) {
+    if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+        add_pad(event.gdevice.which);
+        return;
+    }
+    if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+        remove_pad(event.gdevice.which);
+        return;
+    }
+    if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && !from_active_pad(event.gbutton.which)) {
+        if (SDL_Gamepad* pad = find_pad(event.gbutton.which)) {
+            activate(pad);  // whoever presses a button takes over
+        }
     }
 
     // Latch edges so a tap that starts and ends between two ticks still counts.
     if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
         const SDL_Scancode k = event.key.scancode;
+        if (is_bound_key(k)) {
+            prompts_.device = Prompts::Device::Keyboard;  // not F11, Alt-Tab or media keys
+        }
         edges_.fire_pressed = edges_.fire_pressed || is_fire_key(k);
         edges_.special_pressed = edges_.special_pressed || is_special_key(k);
         edges_.bomb_pressed = edges_.bomb_pressed || is_bomb_key(k);
         edges_.left_pressed = edges_.left_pressed || is_left_key(k);
         edges_.right_pressed = edges_.right_pressed || is_right_key(k);
+        edges_.up_pressed = edges_.up_pressed || is_up_key(k);
+        edges_.down_pressed = edges_.down_pressed || is_down_key(k);
+        edges_.pause_pressed = edges_.pause_pressed || is_pause_key(k);
+        edges_.back_pressed = edges_.back_pressed || is_back_key(k);
     } else if (event.type == SDL_EVENT_KEY_UP) {
         edges_.special_released = edges_.special_released || is_special_key(event.key.scancode);
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && from_active_pad(event.gbutton.which)) {
+        prompts_.device = Prompts::Device::Gamepad;
         switch (static_cast<SDL_GamepadButton>(event.gbutton.button)) {
-        case SDL_GAMEPAD_BUTTON_SOUTH: edges_.fire_pressed = true; break;
-        case SDL_GAMEPAD_BUTTON_EAST: edges_.special_pressed = true; break;
-        case SDL_GAMEPAD_BUTTON_NORTH:
-        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: edges_.bomb_pressed = true; break;
-        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: edges_.left_pressed = true; break;
-        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: edges_.right_pressed = true; break;
-        default: break;
+            case SDL_GAMEPAD_BUTTON_SOUTH: edges_.fire_pressed = true; break;
+            case SDL_GAMEPAD_BUTTON_EAST:
+                edges_.special_pressed = true;
+                edges_.back_pressed = true;  // menus only; in a run it is the special
+                break;
+            case SDL_GAMEPAD_BUTTON_NORTH:
+            case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: edges_.bomb_pressed = true; break;
+            case SDL_GAMEPAD_BUTTON_DPAD_LEFT: edges_.left_pressed = true; break;
+            case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: edges_.right_pressed = true; break;
+            case SDL_GAMEPAD_BUTTON_DPAD_UP: edges_.up_pressed = true; break;
+            case SDL_GAMEPAD_BUTTON_DPAD_DOWN: edges_.down_pressed = true; break;
+            case SDL_GAMEPAD_BUTTON_START:
+                edges_.pause_pressed = true;
+                edges_.start_pressed = true;
+                break;
+            case SDL_GAMEPAD_BUTTON_BACK: edges_.back_pressed = true; break;
+            default: break;
         }
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP && from_active_pad(event.gbutton.which) &&
                static_cast<SDL_GamepadButton>(event.gbutton.button) == SDL_GAMEPAD_BUTTON_EAST) {
         edges_.special_released = true;
     } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && from_active_pad(event.gaxis.which)) {
-        const bool down = static_cast<float>(event.gaxis.value) / 32767.0f > 0.5f;
+        const float value = static_cast<float>(event.gaxis.value) / 32767.0f;
+        const bool down = value > kTriggerDown;
+        if (std::abs(value) > kTriggerDown && is_used_axis(event.gaxis.axis)) {
+            prompts_.device = Prompts::Device::Gamepad;
+        }
         if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
             edges_.fire_pressed = edges_.fire_pressed || (down && !right_trigger_down_);
             right_trigger_down_ = down;
@@ -106,25 +242,25 @@ PlayerInput Input::sample() const {
                                    (keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A]));
     in.move.y = static_cast<float>((keys[SDL_SCANCODE_DOWN] || keys[SDL_SCANCODE_S]) -
                                    (keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W]));
-    in.fire = keys[SDL_SCANCODE_SPACE] || keys[SDL_SCANCODE_J] || keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_RETURN];
+    in.fire = keys[SDL_SCANCODE_SPACE] || keys[SDL_SCANCODE_J] || keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_RETURN] ||
+              keys[SDL_SCANCODE_KP_ENTER];
     in.bomb = keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_L] || keys[SDL_SCANCODE_C];
     in.special = keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_K] || keys[SDL_SCANCODE_X];
 
     if (gamepad_ != nullptr) {
-        const Vec2 stick{axis(gamepad_, SDL_GAMEPAD_AXIS_LEFTX), axis(gamepad_, SDL_GAMEPAD_AXIS_LEFTY)};
-        if (stick.length() > 0.0f) {
-            in.move = stick;
+        if (const Vec2 s = stick(gamepad_); s.length() > 0.0f) {
+            in.move = s;
         }
         if (SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_DPAD_LEFT)) { in.move.x = -1.0f; }
         if (SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) { in.move.x = 1.0f; }
         if (SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_DPAD_UP)) { in.move.y = -1.0f; }
         if (SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_DPAD_DOWN)) { in.move.y = 1.0f; }
         in.fire = in.fire || SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_SOUTH) ||
-                  axis(gamepad_, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 0.5f;
+                  raw_axis(gamepad_, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kTriggerDown;
         in.bomb = in.bomb || SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_NORTH) ||
                   SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
         in.special = in.special || SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_EAST) ||
-                     axis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 0.5f;
+                     raw_axis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerDown;
     }
     in.move = in.move.clamped(1.0f);
     in.fire_pressed = edges_.fire_pressed;
@@ -133,6 +269,11 @@ PlayerInput Input::sample() const {
     in.bomb_pressed = edges_.bomb_pressed;
     in.left_pressed = edges_.left_pressed;
     in.right_pressed = edges_.right_pressed;
+    in.up_pressed = edges_.up_pressed;
+    in.down_pressed = edges_.down_pressed;
+    in.pause_pressed = edges_.pause_pressed;
+    in.back_pressed = edges_.back_pressed;
+    in.start_pressed = edges_.start_pressed;
     return in;
 }
 

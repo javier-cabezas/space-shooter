@@ -56,4 +56,15 @@ struct Rect {
     return m >= period ? 0.0f : m + 0.0f;  // + 0.0f turns -0 into +0
 }
 
+/// A stick reading with a round dead zone, rescaled so output starts from zero at the zone's
+/// edge and full tilt still reaches 1 (a square per-axis zone snaps diagonals to the axes).
+[[nodiscard]] inline Vec2 apply_round_dead_zone(Vec2 raw, float dead_zone) {
+    const float len = raw.length();
+    if (dead_zone >= 1.0f || len <= dead_zone || len <= 0.0f) {
+        return {};
+    }
+    const float scaled = std::min((len - dead_zone) / (1.0f - dead_zone), 1.0f);
+    return raw * (scaled / len);
+}
+
 }  // namespace shooter

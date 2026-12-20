@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace shooter {
 
@@ -37,6 +38,8 @@ void World::start_run() {
     explosions_.clear();
     sparks_.clear();
     pickup_flashes_.clear();
+    rumble_.reset();
+    fire_held_over_ = special_held_over_ = false;
     power_ups_.clear();
     loadout_ = {};
     specials_ = {};
@@ -49,7 +52,8 @@ void World::start_run() {
     start_wave(start_wave_);
 }
 
-void World::tick(const PlayerInput& input) {
+void World::tick(const PlayerInput& raw_input) {
+    const PlayerInput input = unheld(raw_input);
     const auto dt = static_cast<float>(kTickSeconds);
     ++ticks_;
     background_.update(dt);
@@ -333,21 +337,67 @@ void World::destroy_asteroid(BackgroundSim::Asteroid& a) {
     maybe_drop(a.pos, kAsteroidDropChance);
 }
 
+void World::hold_buttons(const PlayerInput& held) {
+    fire_held_over_ = held.fire;
+    special_held_over_ = held.special;
+    specials_.lance_hold = 0.0f;
+    prev_input_ = held.without_edges();
+    prev_input_.fire = false;  // masked from the run's point of view, so never seen as held
+    prev_input_.special = false;
+}
+
+PlayerInput World::unheld(const PlayerInput& input) {
+    PlayerInput in = input;
+    // A release, or a fresh press latched since the last tick, ends a hold.
+    if (fire_held_over_) {
+        if (!input.fire || input.fire_pressed) {
+            fire_held_over_ = false;
+        } else {
+            in.fire = false;
+        }
+    }
+    if (special_held_over_) {
+        if (!input.special || input.special_pressed) {
+            special_held_over_ = false;
+            if (!input.special_pressed || input.special) {
+                in.special_released = false;  // letting go of the held-over button is no release
+            }
+        } else {
+            in.special = false;
+            in.special_released = false;
+        }
+    }
+    return in;
+}
+
+void World::rumble(Rumble r) {
+    if (!rumble_ || r.low + r.high > rumble_->low + rumble_->high) {
+        rumble_ = r;  // keep the strongest of the effects in one frame
+    }
+}
+
+std::optional<World::Rumble> World::take_rumble() {
+    return std::exchange(rumble_, std::nullopt);
+}
+
 bool World::damage_player(int damage) {
     if (!player_.alive() || player_.invulnerable()) {
         return false;
     }
     if (loadout_.shield_hits > 0) {
+        rumble({0.1f, 0.4f, 0.1f});
         --loadout_.shield_hits;
         player_.make_invulnerable(0.5f);  // a short grace so one burst can't strip the whole shield
         explode(player_.position(), 30.0f, 6);
         return false;
     }
+    rumble({0.45f, 0.6f, 0.18f});
     return player_.take_hit(damage);
 }
 
 void World::player_destroyed() {
     explode(player_.position(), 90.0f, 30);
+    rumble({1.0f, 0.8f, 0.5f});
     // Dying costs a weapon level and a thrust level; timed power-ups and the shield end.
     loadout_.weapon_level = std::max(loadout_.weapon_level - 1, 1);
     loadout_.rapid_timer = 0.0f;
@@ -589,6 +639,7 @@ void World::use_bomb() {
     }
     --loadout_.bombs;
     bomb_flash_ = kBombFlashSeconds;
+    rumble({0.8f, 0.3f, 0.35f});
     player_.make_invulnerable(1.0f);
     clear_enemy_shots();
     for (auto& e : enemies_) {
@@ -1077,6 +1128,7 @@ void World::defeat_boss() {
         score_ += static_cast<std::uint64_t>(kBossScore) * static_cast<std::uint64_t>(b.loop + 1);
     }
     explode(b.pos, 220.0f, 40);
+    rumble({1.0f, 1.0f, 0.8f});
     explode(b.pos + Vec2{-70.0f, 0.0f}, 120.0f, 16);
     explode(b.pos + Vec2{70.0f, 0.0f}, 120.0f, 16);
     clear_enemy_shots();

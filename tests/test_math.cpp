@@ -52,3 +52,21 @@ TEST_CASE("clamped with a non-positive length gives zero") {
     CHECK(Vec2{1.0f, 1.0f}.clamped(-1.0f) == Vec2{});
     CHECK(Vec2{1.0f, 1.0f}.clamped(0.0f) == Vec2{});
 }
+
+TEST_CASE("round stick dead zone: zero inside, rescaled outside, capped at full tilt") {
+    constexpr float dz = 0.2f;
+    CHECK(apply_round_dead_zone({0.1f, 0.1f}, dz).length() == 0.0f);
+    CHECK(apply_round_dead_zone({0.0f, 0.0f}, dz).length() == 0.0f);
+    CHECK(apply_round_dead_zone({1.0f, 0.0f}, 1.0f).length() == 0.0f);  // a zone of 1 or more: nothing gets out
+    // Just past the edge starts near zero, not at 0.2.
+    CHECK(apply_round_dead_zone({0.21f, 0.0f}, dz).x == Approx(0.0125f).margin(1e-4));
+    // Full tilt reaches 1, and a corner reading (length above 1) is capped, keeping its direction.
+    CHECK(apply_round_dead_zone({1.0f, 0.0f}, dz).x == Approx(1.0f));
+    const Vec2 corner = apply_round_dead_zone({1.0f, -1.0f}, dz);
+    CHECK(corner.length() == Approx(1.0f));
+    CHECK(corner.x == Approx(-corner.y));
+    // A diagonal just outside the zone keeps both axes (a square zone would drop one).
+    const Vec2 diag = apply_round_dead_zone({0.15f, 0.15f}, dz);
+    CHECK(diag.x > 0.0f);
+    CHECK(diag.y > 0.0f);
+}

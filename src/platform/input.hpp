@@ -2,9 +2,25 @@
 
 #include <SDL3/SDL.h>
 
+#include <vector>
+
 #include "game/player.hpp"
+#include "game/world.hpp"
 
 namespace shooter {
+
+/// Which button pictures to show in prompts: the keyboard's, or those of the pad in use.
+struct Prompts {
+    enum class Device { Keyboard, Gamepad };
+    enum class Family { Xbox, PlayStation, Nintendo, Generic };
+    Device device = Device::Keyboard;
+    Family family = Family::Xbox;
+    /// What is printed on the face buttons SDL calls south (fire / confirm), east (special / back)
+    /// and north (bomb). Nintendo pads swap A and B compared with Xbox ones.
+    SDL_GamepadButtonLabel south = SDL_GAMEPAD_BUTTON_LABEL_A;
+    SDL_GamepadButtonLabel east = SDL_GAMEPAD_BUTTON_LABEL_B;
+    SDL_GamepadButtonLabel north = SDL_GAMEPAD_BUTTON_LABEL_Y;
+};
 
 /// Collects keyboard and gamepad state into a PlayerInput each frame.
 class Input {
@@ -23,13 +39,30 @@ public:
     /// Forget the latched edges once a simulation tick has seen them.
     void consume_edges();
 
-private:
-    SDL_Gamepad* gamepad_ = nullptr;
-    PlayerInput edges_;  // only the *_pressed / *_released fields are used
-    bool left_trigger_down_ = false;   // analog triggers count as buttons past half travel
-    bool right_trigger_down_ = false;
+    /// True once after the pad in use was unplugged (the game pauses).
+    [[nodiscard]] bool take_pad_lost();
 
-    void open_pad(SDL_JoystickID id);
+    /// Button pictures for the device used last.
+    [[nodiscard]] const Prompts& prompts() const { return prompts_; }
+
+    /// Plays a rumble on the pad in use, if it has motors and the player is using it.
+    void rumble(const World::Rumble& r);
+    /// Stops any rumble still running (on pause, or when rumble is turned off).
+    void stop_rumble();
+
+private:
+    std::vector<SDL_Gamepad*> pads_;  // every connected pad, so any of them can take over
+    SDL_Gamepad* gamepad_ = nullptr;  // the one in use: the last to press a button
+    PlayerInput edges_;  // only the *_pressed / *_released fields are used
+    Prompts prompts_;
+    bool left_trigger_down_ = false;  // analog triggers count as buttons past half travel
+    bool right_trigger_down_ = false;
+    bool pad_lost_ = false;
+
+    void add_pad(SDL_JoystickID id);
+    void remove_pad(SDL_JoystickID id);
+    void activate(SDL_Gamepad* pad);
+    [[nodiscard]] SDL_Gamepad* find_pad(SDL_JoystickID id) const;
     [[nodiscard]] bool from_active_pad(SDL_JoystickID which) const;
 };
 

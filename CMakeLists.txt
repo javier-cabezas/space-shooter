@@ -36,6 +36,7 @@ add_library(shooter_core STATIC
     src/game/game.cpp
     src/game/demo_pilot.cpp
     src/game/waves.cpp
+    src/game/settings.cpp
 )
 target_include_directories(shooter_core PUBLIC src)
 target_link_libraries(shooter_core PUBLIC stb::stb)
@@ -48,6 +49,7 @@ add_executable(space_shooter
     src/platform/input.cpp
     src/platform/texture.cpp
     src/platform/renderer.cpp
+    src/platform/menus.cpp
 )
 target_link_libraries(space_shooter PRIVATE shooter_core SDL3::SDL3 stb::stb)
 shooter_set_warnings(space_shooter)
