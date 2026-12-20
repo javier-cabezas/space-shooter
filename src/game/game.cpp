@@ -1,6 +1,7 @@
 #include "game/game.hpp"
 
 #include <array>
+#include <cmath>
 
 namespace shooter {
 
@@ -17,6 +18,20 @@ constexpr std::array kOptionsMenu{Fullscreen, Rumble, Back};
 constexpr std::array kControlsMenu{Back};
 
 int axis_step(float v) { return v > kStickThreshold ? 1 : (v < -kStickThreshold ? -1 : 0); }
+
+/// -1, 0 or +1 along one axis: a tap steps at once, a held stick or key steps, then repeats.
+int nav_step(int tapped, float now, float before, float& repeat_timer, float dt) {
+    const int step = axis_step(now);
+    if (tapped != 0 || (step != 0 && step != axis_step(before))) {
+        repeat_timer = kRepeatDelay;  // fresh press: move at once
+        return tapped != 0 ? tapped : step;
+    }
+    if (step != 0 && (repeat_timer -= dt) <= 0.0f) {
+        repeat_timer = kRepeatDelay;  // held: repeat
+        return step;
+    }
+    return 0;
+}
 
 template <std::size_t N>
 int index_of(const std::array<Game::Action, N>& menu, Game::Action action) {
@@ -86,7 +101,7 @@ void Game::start_run(Hull hull, const PlayerInput& held) {
     // Each run gets its own seed so consecutive runs differ, but the sequence is reproducible.
     world_.emplace(hull, options_.seed + runs_ * 7919U, options_.start_wave);
     world_->set_auto_restart(options_.auto_restart);
-    world_->set_previous_input(held);  // a bomb held while confirming must not fire on tick 1
+    world_->hold_buttons(held);  // the confirming press must not also shoot, bomb or use the special
     ++runs_;
     go(Screen::Playing, held);
 }
@@ -101,10 +116,13 @@ void Game::go(Screen screen, const PlayerInput& input, int cursor) {
     repeat_x_ = repeat_y_ = kRepeatDelay;
 }
 
-void Game::pause() {
-    if (screen_ == Screen::Playing && world_ && !world_->run_finished()) {
-        go(Screen::Paused, prev_);
+bool Game::pause() {
+    if (screen_ != Screen::Playing || !world_ || world_->game_over()) {
+        return false;
     }
+    go(Screen::Paused, prev_);
+    armed_ = false;  // fire must be released (or pressed afresh) before it can confirm Resume
+    return true;
 }
 
 void Game::set_fullscreen(bool on) {
@@ -120,19 +138,6 @@ std::optional<World::Rumble> Game::take_rumble() {
     }
     auto r = world_->take_rumble();  // always drained, so turning rumble on never plays a stale one
     return settings_.rumble ? r : std::nullopt;
-}
-
-int Game::nav_step(int tapped, float now, float before, float& repeat_timer, float dt) const {
-    const int step = axis_step(now);
-    if (tapped != 0 || (step != 0 && step != axis_step(before))) {
-        repeat_timer = kRepeatDelay;  // fresh press: move at once
-        return tapped != 0 ? tapped : step;
-    }
-    if (step != 0 && (repeat_timer -= dt) <= 0.0f) {
-        repeat_timer = kRepeatDelay;  // held: repeat
-        return step;
-    }
-    return 0;
 }
 
 bool Game::confirm_pressed(const PlayerInput& input) const {
@@ -153,7 +158,7 @@ void Game::confirm(Action action, const PlayerInput& input) {
             break;
         case Quit: quit_ = true; break;
         case Resume:
-            world_->set_previous_input(input);  // the confirming press must not also fire
+            world_->hold_buttons(input);  // nor the one that resumes
             go(Screen::Playing, input);
             break;
         case Restart:
@@ -180,7 +185,7 @@ void Game::confirm(Action action, const PlayerInput& input) {
 
 void Game::back(const PlayerInput& input) {
     switch (screen_) {
-        case Screen::Title: cursor_ = index_of(kTitleMenu, Quit); break;  // Back again would confirm it
+        case Screen::Title: cursor_ = index_of(kTitleMenu, Quit); break;  // confirm then quits
         case Screen::Select: go(Screen::Title, input); break;
         case Screen::Paused: confirm(Resume, input); break;
         case Screen::GameOver: cursor_ = index_of(kGameOverMenu, QuitToTitle); break;
@@ -208,25 +213,36 @@ void Game::tick_select(const PlayerInput& input, float dt) {
 }
 
 void Game::tick_menu(const PlayerInput& input, float dt) {
-    const auto items = menu();
-    const int count = static_cast<int>(items.size());
-    const int tapped = input.down_pressed ? 1 : (input.up_pressed ? -1 : 0);
-    if (const int dir = nav_step(tapped, input.move.y, prev_.move.y, repeat_y_, dt); dir != 0) {
-        cursor_ = (cursor_ + dir + count) % count;
-    }
-    const Action current = items[static_cast<std::size_t>(cursor_)];
-    // Left and right flip a toggle too.
-    const int side = input.right_pressed ? 1 : (input.left_pressed ? -1 : 0);
-    const int side_step = nav_step(side, input.move.x, prev_.move.x, repeat_x_, dt);
-    if (side_step != 0 && (current == Fullscreen || current == Rumble)) {
-        confirm(current, input);
-        return;
+    if (screen_ == Screen::GameOver && screen_time_ < kGameOverMenuDelay) {
+        return;  // the menu isn't shown yet
     }
     if (screen_ == Screen::Paused && input.pause_pressed) {
         confirm(Resume, input);
-    } else if (input.back_pressed) {
+        return;
+    }
+    if (input.back_pressed) {
         back(input);
-    } else if (confirm_pressed(input)) {
+        return;
+    }
+    const auto items = menu();
+    const int count = static_cast<int>(items.size());
+    const int tapped = input.down_pressed ? 1 : (input.up_pressed ? -1 : 0);
+    const int dir = nav_step(tapped, input.move.y, prev_.move.y, repeat_y_, dt);
+    if (dir != 0) {
+        cursor_ = (cursor_ + dir + count) % count;
+        return;  // a step never also changes or confirms the line it lands on
+    }
+    const Action current = items[static_cast<std::size_t>(cursor_)];
+    if (confirm_pressed(input)) {
+        confirm(current, input);
+        return;
+    }
+    // Left and right flip a toggle too: once per push (no repeat), and only for a mostly
+    // sideways stick, so a diagonal on the way down the list doesn't flip what it passes.
+    const bool sideways = std::abs(input.move.x) > std::abs(input.move.y);
+    const bool side = input.left_pressed || input.right_pressed ||
+                      (sideways && axis_step(input.move.x) != 0 && axis_step(input.move.x) != axis_step(prev_.move.x));
+    if (side && (current == Fullscreen || current == Rumble)) {
         confirm(current, input);
     }
 }
@@ -244,7 +260,7 @@ void Game::tick(const PlayerInput& input) {
     switch (screen_) {
         case Screen::Select: tick_select(input, dt); break;
         case Screen::Playing:
-            if (input.pause_pressed && !world_->run_finished()) {
+            if (input.pause_pressed && !world_->game_over()) {
                 go(Screen::Paused, input);
                 break;
             }

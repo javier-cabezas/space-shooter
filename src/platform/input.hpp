@@ -45,8 +45,10 @@ public:
     /// Button pictures for the device used last.
     [[nodiscard]] const Prompts& prompts() const { return prompts_; }
 
-    /// Plays a rumble on the pad in use, if it has motors.
+    /// Plays a rumble on the pad in use, if it has motors and the player is using it.
     void rumble(const World::Rumble& r);
+    /// Stops any rumble still running (on pause, or when rumble is turned off).
+    void stop_rumble();
 
 private:
     std::vector<SDL_Gamepad*> pads_;  // every connected pad, so any of them can take over

@@ -131,9 +131,10 @@ public:
     /// When off, the run stays finished after game over instead of restarting (the game
     /// returns to ship select).
     void set_auto_restart(bool on) { auto_restart_ = on; }
-    /// Seeds press/release detection, so a button already held when the run starts
-    /// (for example the one that confirmed the ship) doesn't count as a fresh press.
-    void set_previous_input(const PlayerInput& input) { prev_input_ = input.without_edges(); }
+    /// Buttons held as the run starts or resumes (the press that confirmed a menu line) are
+    /// ignored until released or pressed afresh: no shot, bomb or special from the menu press,
+    /// and a Rail Lance charge is dropped so letting go can't fire the beam.
+    void hold_buttons(const PlayerInput& held);
     [[nodiscard]] bool run_finished() const { return run_finished_; }
     /// The strongest rumble asked for since the last call, if any; clears it.
     [[nodiscard]] std::optional<Rumble> take_rumble();
@@ -188,6 +189,9 @@ private:
     /// Returns the damage actually dealt (none while invulnerable, capped at phase thresholds).
     float damage_boss(float damage);
     void defeat_boss();
+    void rumble(Rumble r);
+    /// The input with buttons held over from a menu masked out (see hold_buttons()).
+    [[nodiscard]] PlayerInput unheld(const PlayerInput& input);
     void fire_orb(Vec2 pos, Vec2 vel, bool big);
     void fire_ring(Vec2 pos, int count, float offset, float speed, bool big);
     void fire_fan(Vec2 pos, int count, float spread_deg, float speed, bool big);
@@ -216,8 +220,9 @@ private:
     float bomb_flash_ = 0.0f;
     bool auto_restart_ = true;
     bool run_finished_ = false;
+    bool fire_held_over_ = false;     // see hold_buttons()
+    bool special_held_over_ = false;
     std::optional<Rumble> rumble_;
-    void rumble(Rumble r);
     std::uint64_t ticks_ = 0;
     std::uint64_t score_ = 0;
     int lives_ = kStartLives;

@@ -2,9 +2,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <numbers>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "platform/render_util.hpp"
 #include "platform/renderer.hpp"
@@ -185,15 +188,30 @@ void Renderer::draw_keycap(std::string_view text, float left, float y) {
 }
 
 void Renderer::draw_pill(std::string_view text, float left, float y) {
-    const float w = text_width(text, kPromptPixel) + 16.0f;
     const float r = kCapHeight * 0.5f;
+    const float w = std::max(text_width(text, kPromptPixel) + 16.0f, 2.0f * r);
+    // One convex fan (two half circles joined), so no part is blended twice.
+    constexpr int kHalf = 12;
     const SDL_FColor body = fcolor(30, 32, 44, 0.92f);
-    fill_circle({left + r, y}, r, body);
-    fill_circle({left + w - r, y}, r, body);
-    const SDL_FRect mid{left + r, y - r, w - 2.0f * r, kCapHeight};
-    SDL_SetRenderDrawColor(sdl_, 30, 32, 44, 235);
-    SDL_RenderFillRect(sdl_, &mid);
-    draw_text(text, {left + 8.0f, y - 7.0f}, kPromptPixel, kText);
+    const Vec2 c{left + w * 0.5f, y};
+    std::array<SDL_Vertex, 2 * (kHalf + 1) + 1> v{};
+    v[0] = {{c.x, c.y}, body, {0.0f, 0.0f}};
+    for (int i = 0; i <= kHalf; ++i) {
+        const float a = std::numbers::pi_v<float> * (0.5f + static_cast<float>(i) / kHalf);  // left side, top to bottom
+        v[static_cast<std::size_t>(i) + 1] = {{left + r + std::cos(a) * r, y - std::sin(a) * r}, body, {0.0f, 0.0f}};
+        const float b = std::numbers::pi_v<float> * (-0.5f + static_cast<float>(i) / kHalf);  // right side, bottom to top
+        v[static_cast<std::size_t>(i) + kHalf + 2] = {{left + w - r + std::cos(b) * r, y - std::sin(b) * r}, body,
+                                                      {0.0f, 0.0f}};
+    }
+    constexpr int kRim = 2 * (kHalf + 1);
+    std::array<int, kRim * 3> idx{};
+    for (int i = 0; i < kRim; ++i) {
+        idx[static_cast<std::size_t>(i) * 3] = 0;
+        idx[static_cast<std::size_t>(i) * 3 + 1] = i + 1;
+        idx[static_cast<std::size_t>(i) * 3 + 2] = (i + 1) % kRim + 1;
+    }
+    SDL_RenderGeometry(sdl_, nullptr, v.data(), static_cast<int>(v.size()), idx.data(), static_cast<int>(idx.size()));
+    draw_text(text, {c.x - text_width(text, kPromptPixel) * 0.5f, y - 7.0f}, kPromptPixel, kText);
 }
 
 // ---------------------------------------------------------------- prompts
@@ -202,14 +220,15 @@ float Renderer::button_width(PromptButton button, const Prompts& prompts, bool t
     if (prompts.device == Prompts::Device::Keyboard) {
         return text_width(key_name(button), kPromptPixel) + 12.0f;
     }
+    const auto pill = [](std::string_view text) { return std::max(text_width(text, kPromptPixel) + 16.0f, kCapHeight); };
     if (button == PB::Pause) {
-        return text_width(pause_name(prompts.family), kPromptPixel) + 16.0f;
+        return pill(pause_name(prompts.family));
     }
     if (button == PB::Move) {
-        return text_width("STICK", kPromptPixel) + 16.0f;
+        return pill("STICK");
     }
     if (trigger) {
-        return text_width(trigger_name(button, prompts.family), kPromptPixel) + 16.0f;
+        return pill(trigger_name(button, prompts.family));
     }
     return 2.0f * kFaceRadius;
 }
@@ -272,6 +291,9 @@ float Renderer::draw_button(PromptButton button, float left, float y, const Prom
 void Renderer::draw_prompt_row(std::initializer_list<Prompt> items, float y, const Prompts& prompts) {
     constexpr float kGap = 8.0f;    // between a button and its label
     constexpr float kSpace = 26.0f;  // between prompts
+    if (items.size() == 0) {
+        return;
+    }
     float total = 0.0f;
     for (const auto& [button, label] : items) {
         total += button_width(button, prompts) + kGap + text_width(label, kPromptPixel) + kSpace;
@@ -325,7 +347,6 @@ void Renderer::draw_menu_list(const Game& game, float top, float spacing) {
 }
 
 void Renderer::draw_title(const Game& game, float time_seconds, const Prompts& prompts) {
-    const float t = game.screen_time();
     // The name, with a warm glow behind it.
     draw_tinted("fx_glow", {World::kWidth * 0.5f, 168.0f}, 16.0f, {1.0f, 0.55f, 0.25f}, 0.22f);
     draw_text_centered("SPACE", 110.0f, 9.0f, kTitle);
@@ -344,10 +365,7 @@ void Renderer::draw_title(const Game& game, float time_seconds, const Prompts& p
     }
 
     draw_menu_list(game, 440.0f, 44.0f);
-    const float fade = std::clamp(t / 0.6f, 0.0f, 1.0f);
-    if (fade > 0.0f) {
-        draw_prompt_row({{PB::Confirm, "SELECT"}, {PB::Move, "MOVE"}}, 670.0f, prompts);
-    }
+    draw_prompt_row({{PB::Confirm, "SELECT"}, {PB::Move, "MOVE"}}, 670.0f, prompts);
 }
 
 void Renderer::draw_pause(const Game& game, const Prompts& prompts) {
@@ -361,14 +379,14 @@ void Renderer::draw_pause(const Game& game, const Prompts& prompts) {
 void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
     const World& w = game.world();
     // Fade in over the GAME OVER banner the run already shows.
-    const float a = std::clamp(game.screen_time() / 0.5f, 0.0f, 1.0f);
+    const float a = std::clamp(game.screen_time() / Game::kGameOverMenuDelay, 0.0f, 1.0f);
     dim(0.5f * a);
     draw_text_centered("GAME OVER", World::kHeight * 0.42f, 6.0f, kTitle);  // the run's banner, above the dim
     const auto alpha = to_byte(a);
     draw_text_centered(std::format("SCORE {:07}", w.score()), 372.0f, 3.0f, {kText.r, kText.g, kText.b, alpha});
     draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), 406.0f, 2.0f,
                        {kDimText.r, kDimText.g, kDimText.b, alpha});
-    if (a >= 1.0f) {
+    if (game.screen_time() >= Game::kGameOverMenuDelay) {  // the menu takes input from then on too
         draw_menu_list(game, 470.0f, 42.0f);
         draw_prompt_row({{PB::Confirm, "SELECT"}}, 610.0f, prompts);
     }

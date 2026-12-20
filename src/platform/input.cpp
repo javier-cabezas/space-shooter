@@ -32,16 +32,20 @@ float raw_axis(SDL_Gamepad* pad, SDL_GamepadAxis a) {
     return static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f;
 }
 
-/// The left stick with a round dead zone, rescaled so movement starts from zero at its edge
-/// and full tilt still reaches 1 (a square per-axis dead zone snaps diagonals to the axes).
 Vec2 stick(SDL_Gamepad* pad) {
-    const Vec2 v{raw_axis(pad, SDL_GAMEPAD_AXIS_LEFTX), raw_axis(pad, SDL_GAMEPAD_AXIS_LEFTY)};
-    const float len = v.length();
-    if (len < kDeadZone) {
-        return {};
-    }
-    const float scaled = std::min((len - kDeadZone) / (1.0f - kDeadZone), 1.0f);
-    return v * (scaled / len);
+    return apply_round_dead_zone({raw_axis(pad, SDL_GAMEPAD_AXIS_LEFTX), raw_axis(pad, SDL_GAMEPAD_AXIS_LEFTY)},
+                                 kDeadZone);
+}
+
+bool is_bound_key(SDL_Scancode k) {
+    return is_fire_key(k) || is_special_key(k) || is_bomb_key(k) || is_left_key(k) || is_right_key(k) ||
+           is_up_key(k) || is_down_key(k) || is_pause_key(k) || is_back_key(k);
+}
+
+/// Axes the game reads: the left stick and the triggers (a drifting right stick doesn't count).
+bool is_used_axis(Uint8 axis) {
+    return axis == SDL_GAMEPAD_AXIS_LEFTX || axis == SDL_GAMEPAD_AXIS_LEFTY ||
+           axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
 }
 
 Prompts::Family family_of(SDL_Gamepad* pad) {
@@ -108,7 +112,8 @@ void Input::remove_pad(SDL_JoystickID id) {
         return;
     }
     gamepad_ = nullptr;
-    pad_lost_ = true;
+    // Pause only if the player was using it: an idle pad switching off mid-run is no reason.
+    pad_lost_ = prompts_.device == Prompts::Device::Gamepad;
     if (!pads_.empty()) {
         activate(pads_.front());  // carry on with another connected pad
     } else {
@@ -133,11 +138,17 @@ SDL_Gamepad* Input::find_pad(SDL_JoystickID id) const {
     return it == pads_.end() ? nullptr : *it;
 }
 
+void Input::stop_rumble() {
+    if (gamepad_ != nullptr) {
+        SDL_RumbleGamepad(gamepad_, 0, 0, 0);
+    }
+}
+
 bool Input::take_pad_lost() { return std::exchange(pad_lost_, false); }
 
 void Input::rumble(const World::Rumble& r) {
-    if (gamepad_ == nullptr) {
-        return;
+    if (gamepad_ == nullptr || prompts_.device != Prompts::Device::Gamepad) {
+        return;  // don't rattle a pad lying on the desk while playing on the keyboard
     }
     auto motor = [](float v) { return static_cast<Uint16>(std::clamp(v, 0.0f, 1.0f) * 65535.0f); };
     SDL_RumbleGamepad(gamepad_, motor(r.low), motor(r.high), static_cast<Uint32>(std::max(r.seconds, 0.0f) * 1000.0f));
@@ -160,8 +171,10 @@ void Input::handle_event(const SDL_Event& event) {
 
     // Latch edges so a tap that starts and ends between two ticks still counts.
     if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-        prompts_.device = Prompts::Device::Keyboard;
         const SDL_Scancode k = event.key.scancode;
+        if (is_bound_key(k)) {
+            prompts_.device = Prompts::Device::Keyboard;  // not F11, Alt-Tab or media keys
+        }
         edges_.fire_pressed = edges_.fire_pressed || is_fire_key(k);
         edges_.special_pressed = edges_.special_pressed || is_special_key(k);
         edges_.bomb_pressed = edges_.bomb_pressed || is_bomb_key(k);
@@ -200,7 +213,7 @@ void Input::handle_event(const SDL_Event& event) {
     } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && from_active_pad(event.gaxis.which)) {
         const float value = static_cast<float>(event.gaxis.value) / 32767.0f;
         const bool down = value > kTriggerDown;
-        if (std::abs(value) > kTriggerDown) {
+        if (std::abs(value) > kTriggerDown && is_used_axis(event.gaxis.axis)) {
             prompts_.device = Prompts::Device::Gamepad;
         }
         if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {

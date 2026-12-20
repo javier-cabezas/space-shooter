@@ -1,3 +1,4 @@
+#include <cmath>
 #include <optional>
 
 #include <catch2/catch_test_macros.hpp>
@@ -70,6 +71,20 @@ Game playing(Hull hull = Hull::Lance) {
     Game game({.seed = 2, .start_hull = hull});
     REQUIRE(game.screen() == Screen::Playing);
     return game;
+}
+
+void wait_for_game_over_menu(Game& game) {
+    for (int i = 0; i < static_cast<int>(Game::kGameOverMenuDelay * 120.0f) + 1; ++i) {
+        game.tick({});
+    }
+}
+
+void hit_player(World& w) {
+    Bullet b;
+    b.kind = BulletKind::EnemyOrb;
+    b.radius = 5.0f;
+    b.pos = w.player().position();
+    w.add_bullet(b);
 }
 
 void lose_run(Game& game, const PlayerInput& in) {
@@ -190,19 +205,35 @@ TEST_CASE("fire held from the title must be released before it launches a ship")
     CHECK(game.screen() == Screen::Playing);
 }
 
-TEST_CASE("the fire press that confirms a ship doesn't also use a bomb or special") {
+TEST_CASE("buttons held through the ship confirm don't shoot, bomb or use the special") {
     Game game({.seed = 5});
     tap_fire(game);
+    game.tick({});
+    PlayerInput right;
+    right.right_pressed = true;
+    game.tick(right);  // Aegis: its special goes off on a press
+    game.tick({});
     PlayerInput in;
     in.fire = true;
-    in.bomb = true;  // held through the confirm
+    in.bomb = true;
+    in.special = true;  // all held through the confirm
     game.tick(in);
     REQUIRE(game.screen() == Screen::Playing);
+    REQUIRE(game.world().hull() == Hull::Aegis);
+    game.world().set_spawning(false);
+    game.world().loadout().special_charge = 1.0f;
     const int bombs = game.world().loadout().bombs;
     for (int i = 0; i < 10; ++i) {
         game.tick(in);
     }
     CHECK(game.world().loadout().bombs == bombs);
+    CHECK(game.world().specials().dome_timer == 0.0f);
+    CHECK(game.world().bullets().empty());
+    // Let go and press again: now they work.
+    game.tick({});
+    game.tick(in);
+    CHECK(game.world().loadout().bombs == bombs - 1);
+    CHECK(game.world().specials().dome_timer > 0.0f);
 }
 
 TEST_CASE("a start hull skips the menus") {
@@ -263,10 +294,12 @@ TEST_CASE("restart from the pause menu begins a fresh run with the same hull") {
     }
     game.tick(escape());
     game.tick({});
-    choose(game, Action::Restart);
+    choose(game, Action::Restart);  // the confirm tick starts the run, the release tick runs it once
     REQUIRE(game.screen() == Screen::Playing);
     CHECK(game.world().hull() == Hull::Wisp);
-    CHECK(game.world().ticks() <= 2);
+    CHECK(game.world().ticks() == 1);
+    CHECK(game.world().score() == 0);
+    CHECK(game.world().wave().number == 1);
 }
 
 TEST_CASE("quit to title from the pause menu ends the run") {
@@ -280,14 +313,92 @@ TEST_CASE("quit to title from the pause menu ends the run") {
 
 TEST_CASE("pause() only pauses a run in progress") {
     Game title({});
-    title.pause();
+    CHECK_FALSE(title.pause());
     CHECK(title.screen() == Screen::Title);
 
     Game game = playing();
-    game.pause();
+    CHECK(game.pause());
     CHECK(game.screen() == Screen::Paused);
-    game.pause();  // already paused: stays
+    CHECK_FALSE(game.pause());  // already paused: stays
     CHECK(game.screen() == Screen::Paused);
+}
+
+TEST_CASE("after pause(), fire still held must be released before it resumes") {
+    Game game = playing();
+    PlayerInput held;
+    held.fire = true;
+    game.tick(held);
+    REQUIRE(game.pause());
+    for (int i = 0; i < 10; ++i) {
+        game.tick(held);
+    }
+    CHECK(game.screen() == Screen::Paused);
+    game.tick({});
+    game.tick(held);
+    CHECK(game.screen() == Screen::Playing);
+}
+
+TEST_CASE("no pausing during the game-over countdown") {
+    Game game = playing();
+    game.world().set_spawning(false);
+    for (int guard = 0; guard < 20000 && !game.world().game_over(); ++guard) {
+        if (game.world().player().alive() && !game.world().player().invulnerable()) {
+            hit_player(game.world());
+        }
+        game.tick({});
+    }
+    REQUIRE(game.world().game_over());
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK_FALSE(game.pause());
+    game.tick(escape());
+    CHECK(game.screen() == Screen::Playing);
+}
+
+TEST_CASE("resuming with B (also the special) doesn't fire the special") {
+    SECTION("Aegis with a full meter") {
+        Game game = playing(Hull::Aegis);
+        game.world().set_spawning(false);
+        game.world().loadout().special_charge = 1.0f;
+        game.tick(escape());
+        game.tick({});
+        PlayerInput b = back();
+        b.special = true;
+        b.special_pressed = true;
+        game.tick(b);
+        REQUIRE(game.screen() == Screen::Playing);
+        PlayerInput held;
+        held.special = true;
+        for (int i = 0; i < 30; ++i) {
+            game.tick(held);
+        }
+        CHECK(game.world().specials().dome_timer == 0.0f);
+        CHECK(game.world().loadout().special_charge == 1.0f);
+    }
+    SECTION("Lance with a charged Rail Lance") {
+        Game game = playing(Hull::Lance);
+        game.world().set_spawning(false);
+        game.world().loadout().special_charge = 1.0f;
+        PlayerInput held;
+        held.special = true;
+        for (int i = 0; i < static_cast<int>(World::kLanceChargeSeconds * 120.0f) + 5; ++i) {
+            game.tick(held);
+        }
+        REQUIRE(game.world().specials().lance_hold >= World::kLanceChargeSeconds);
+        PlayerInput pause_held = escape();
+        pause_held.special = true;
+        game.tick(pause_held);
+        REQUIRE(game.screen() == Screen::Paused);
+        PlayerInput b = back();
+        b.special = true;
+        game.tick(b);
+        REQUIRE(game.screen() == Screen::Playing);
+        game.tick(held);
+        PlayerInput release;
+        release.special_released = true;
+        game.tick(release);
+        CHECK(game.world().specials().beam_timer == 0.0f);
+        CHECK(game.world().loadout().special_charge == 1.0f);
+    }
 }
 
 // ---------------------------------------------------------------- options and controls
@@ -302,6 +413,18 @@ TEST_CASE("options from the pause menu go back to the pause menu, over the run")
     game.tick(back());
     CHECK(game.screen() == Screen::Paused);
     CHECK(game.menu()[static_cast<std::size_t>(game.cursor())] == Action::OpenOptions);
+}
+
+TEST_CASE("controls from the pause menu go back to the pause menu") {
+    Game game = playing();
+    game.tick(escape());
+    game.tick({});
+    choose(game, Action::OpenControls);
+    REQUIRE(game.screen() == Screen::Controls);
+    CHECK(game.over_run());
+    game.tick(escape());
+    CHECK(game.screen() == Screen::Paused);
+    CHECK(game.menu()[static_cast<std::size_t>(game.cursor())] == Action::OpenControls);
 }
 
 TEST_CASE("controls from the title go back to the title") {
@@ -332,11 +455,43 @@ TEST_CASE("options toggle with fire or left and right, and report each change") 
     CHECK_FALSE(game.settings().rumble);
     CHECK(game.settings_version() == v0 + 2);
 
+    // Held right: one flip, no repeat.
+    PlayerInput hold_right;
+    hold_right.move = {1.0f, 0.0f};
+    for (int i = 0; i < 120; ++i) {
+        game.tick(hold_right);
+    }
+    CHECK(game.settings().rumble);
+    CHECK(game.settings_version() == v0 + 3);
+    game.tick({});
+    game.tick(right);  // flip back off for the rest of the test
+    REQUIRE_FALSE(game.settings().rumble);
+    const auto v1 = game.settings_version();
+    REQUIRE(v1 == v0 + 4);
+
     game.set_fullscreen(false);  // F11
     CHECK_FALSE(game.settings().fullscreen);
-    CHECK(game.settings_version() == v0 + 3);
+    CHECK(game.settings_version() == v1 + 1);
     game.set_fullscreen(false);  // no change, no report
-    CHECK(game.settings_version() == v0 + 3);
+    CHECK(game.settings_version() == v1 + 1);
+}
+
+TEST_CASE("a diagonal stick moving down the options doesn't flip what it passes") {
+    Game game({});
+    choose(game, Action::OpenOptions);
+    REQUIRE(game.cursor() == 0);
+    const Settings before = game.settings();
+    PlayerInput diagonal;
+    diagonal.move = {0.6f, 0.7f};  // past the step threshold on both axes
+    game.tick(diagonal);
+    CHECK(game.cursor() == 1);
+    CHECK(game.settings() == before);
+    game.tick({});
+    PlayerInput both = back();
+    both.right_pressed = true;  // Back wins over a flip in the same tick
+    game.tick(both);
+    CHECK(game.screen() == Screen::Title);
+    CHECK(game.settings() == before);
 }
 
 // ---------------------------------------------------------------- game over
@@ -349,6 +504,9 @@ TEST_CASE("after game over the run stays behind a menu: retry, change hull or ti
     CHECK(game.over_run());
     CHECK(game.world().game_over());
 
+    tap_fire(game);  // too soon: the menu isn't showing yet
+    CHECK(game.screen() == Screen::GameOver);
+    wait_for_game_over_menu(game);
     tap_fire(game);  // Retry
     REQUIRE(game.screen() == Screen::Playing);
     CHECK(game.world().hull() == Hull::Aegis);
@@ -356,8 +514,18 @@ TEST_CASE("after game over the run stays behind a menu: retry, change hull or ti
 
     lose_run(game, {});
     REQUIRE(game.screen() == Screen::GameOver);
+    wait_for_game_over_menu(game);
     choose(game, Action::ChangeHull);
     CHECK(game.screen() == Screen::Select);
+    CHECK_FALSE(game.has_world());
+}
+
+TEST_CASE("quit to title from the game-over menu") {
+    Game game = playing();
+    lose_run(game, {});
+    wait_for_game_over_menu(game);
+    choose(game, Action::QuitToTitle);
+    CHECK(game.screen() == Screen::Title);
     CHECK_FALSE(game.has_world());
 }
 
@@ -367,7 +535,7 @@ TEST_CASE("after game over with fire held, only a fresh press confirms") {
     held.fire = true;
     lose_run(game, held);
     REQUIRE(game.screen() == Screen::GameOver);
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < static_cast<int>(Game::kGameOverMenuDelay * 120.0f) + 10; ++i) {
         game.tick(held);
     }
     CHECK(game.screen() == Screen::GameOver);
@@ -383,7 +551,7 @@ TEST_CASE("after game over, a direction held from the run waits before stepping"
     held.move = {0.0f, 1.0f};
     lose_run(game, held);
     REQUIRE(game.screen() == Screen::GameOver);
-    for (int i = 0; i < 20; ++i) {  // under the 0.25 s repeat delay
+    for (int i = 0; i < static_cast<int>(Game::kGameOverMenuDelay * 120.0f) + 20; ++i) {  // under the 0.25 s repeat
         game.tick(held);
     }
     CHECK(game.cursor() == 0);
@@ -397,6 +565,7 @@ TEST_CASE("Back on game over moves to Quit to title instead of leaving") {
     Game game = playing();
     lose_run(game, {});
     REQUIRE(game.screen() == Screen::GameOver);
+    wait_for_game_over_menu(game);
     game.tick(back());
     CHECK(game.screen() == Screen::GameOver);
     CHECK(game.menu()[static_cast<std::size_t>(game.cursor())] == Action::QuitToTitle);
@@ -412,16 +581,60 @@ TEST_CASE("hits rumble the pad, unless rumble is off") {
             game.tick({});  // spawn protection wears off
         }
         CHECK_FALSE(game.take_rumble());
-        Bullet b;
-        b.kind = BulletKind::EnemyOrb;
-        b.radius = 5.0f;
-        b.pos = game.world().player().position();
-        game.world().add_bullet(b);
+        hit_player(game.world());
         game.tick({});
         const auto r = game.take_rumble();
         CHECK(r.has_value() == on);
         CHECK_FALSE(game.take_rumble());  // taken once
     }
+}
+
+TEST_CASE("a rumble asked for while rumble is off is dropped, not saved for later") {
+    Game game({.seed = 2, .start_hull = Hull::Lance, .settings = {.fullscreen = false, .rumble = false}});
+    game.world().set_spawning(false);
+    for (int i = 0; i < 400; ++i) {
+        game.tick({});
+    }
+    hit_player(game.world());
+    game.tick({});
+    CHECK_FALSE(game.take_rumble());
+    // Turn rumble on from the pause menu: nothing stale comes out.
+    game.tick(escape());
+    game.tick({});
+    choose(game, Action::OpenOptions);
+    game.tick(down());
+    game.tick({});
+    tap_fire(game);
+    REQUIRE(game.settings().rumble);
+    CHECK_FALSE(game.take_rumble());
+}
+
+TEST_CASE("the strongest rumble of a tick wins, and bombs rumble too") {
+    World w(Hull::Lance, 4);
+    w.set_spawning(false);
+    for (int i = 0; i < 400; ++i) {
+        w.tick({});
+    }
+    (void)w.take_rumble();
+    w.player().take_hit(w.player().hp() - 1);  // one hull point left: the next hit kills
+    for (int i = 0; i < 400; ++i) {
+        w.tick({});
+    }
+    (void)w.take_rumble();
+    hit_player(w);
+    w.tick({});
+    const auto death = w.take_rumble();
+    REQUIRE(death);
+    CHECK(death->low == 1.0f);  // the death, not the hit that caused it
+
+    World b(Hull::Lance, 4);
+    b.set_spawning(false);
+    PlayerInput bomb;
+    bomb.bomb_pressed = true;
+    b.tick(bomb);
+    const auto r = b.take_rumble();
+    REQUIRE(r);
+    CHECK(r->low > 0.5f);
 }
 
 // ---------------------------------------------------------------- settings file
@@ -433,4 +646,12 @@ TEST_CASE("settings round-trip and survive junk") {
     const Settings odd = parse_settings("# comment\nnonsense\nvolume=7\n fullscreen = on \r\nrumble=maybe\n");
     CHECK(odd.fullscreen);
     CHECK(odd.rumble);  // unreadable value keeps the default
+
+    CHECK_FALSE(parse_settings("rumble=false").rumble);
+    CHECK_FALSE(parse_settings("rumble=OFF").rumble);
+    CHECK(parse_settings("Fullscreen=TRUE").fullscreen);
+    CHECK(parse_settings("fullscreen=").fullscreen == Settings{}.fullscreen);  // empty: default
+    CHECK(parse_settings("fullscreen=1\nfullscreen=0\n").fullscreen == false);  // the last one wins
+    CHECK(parse_settings("fullscreen=1  # set by hand\n").fullscreen);           // trailing comment
+    CHECK(parse_settings("\xEF\xBB\xBF" "fullscreen=1\n").fullscreen);            // BOM from a Windows editor
 }

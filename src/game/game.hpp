@@ -45,8 +45,13 @@ public:
 
     void tick(const PlayerInput& input);
 
-    /// Pause a run in progress (window lost focus, gamepad unplugged). Does nothing elsewhere.
-    void pause();
+    /// Pause a run in progress (window lost focus, gamepad unplugged). Does nothing elsewhere,
+    /// including the game-over countdown. Returns true if it paused; the caller should then drop
+    /// input edges latched this frame, so a press made as the window lost focus can't resume.
+    bool pause();
+
+    /// Seconds the game-over screen waits before its menu shows and takes input.
+    static constexpr float kGameOverMenuDelay = 0.5f;
 
     [[nodiscard]] Screen screen() const { return screen_; }
     [[nodiscard]] Hull selected() const { return selected_; }
@@ -85,8 +90,6 @@ private:
     void back(const PlayerInput& input);
     void tick_select(const PlayerInput& input, float dt);
     void tick_menu(const PlayerInput& input, float dt);
-    /// -1, 0 or +1 along one axis: taps step at once, a held stick or key steps, then repeats.
-    [[nodiscard]] int nav_step(int tapped, float now, float before, float& repeat_timer, float dt) const;
     [[nodiscard]] bool confirm_pressed(const PlayerInput& input) const;
 
     Options options_;
@@ -99,8 +102,8 @@ private:
     BackgroundSim menu_background_;
     PlayerInput prev_;
     float screen_time_ = 0.0f;
-    float repeat_x_ = 0.0f;
-    float repeat_y_ = 0.0f;
+    float repeat_x_ = 0.0f;  // ship select
+    float repeat_y_ = 0.0f;  // menu lines
     int cursor_ = 0;
     std::uint64_t runs_ = 0;
     bool armed_ = false;  // fire must be released once on a screen before it can confirm

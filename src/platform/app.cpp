@@ -92,6 +92,7 @@ bool save_screenshot(SDL_Renderer* renderer, const std::filesystem::path& path) 
 std::string settings_path() {
     char* dir = SDL_GetPrefPath("SpaceShooter", "space-shooter");
     if (dir == nullptr) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "no settings folder, settings won't be kept: %s", SDL_GetError());
         return {};
     }
     std::string path = std::string(dir) + "settings.cfg";
@@ -111,9 +112,12 @@ Settings load_settings(const std::string& path) {
 }
 
 void save_settings(const std::string& path, const Settings& settings) {
+    if (path.empty()) {
+        return;  // already reported by settings_path()
+    }
     const std::string text = format_settings(settings);
-    if (path.empty() || !SDL_SaveFile(path.c_str(), text.data(), text.size())) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot save settings: %s", SDL_GetError());
+    if (!SDL_SaveFile(path.c_str(), text.data(), text.size())) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot save settings to %s: %s", path.c_str(), SDL_GetError());
     }
 }
 
@@ -130,7 +134,10 @@ int run_app(const AppOptions& options) {
     const bool headless = options.max_frames.has_value();
     const bool keep_settings = !headless && !options.demo;
     const std::string prefs = keep_settings ? settings_path() : std::string{};
-    Settings settings = keep_settings ? load_settings(prefs) : Settings{};
+    // What the file holds. --fullscreen applies to this session only and is never written back
+    // unless the player changes fullscreen themselves.
+    Settings saved = keep_settings ? load_settings(prefs) : Settings{};
+    Settings settings = saved;
     settings.fullscreen = settings.fullscreen || options.fullscreen;
 
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
@@ -159,7 +166,7 @@ int run_app(const AppOptions& options) {
 
     Input input;
     // The demo autopilot needs a hull straight away and restarts after game over;
-    // a normal session starts on the ship-select screen unless --hull was given.
+    // a normal session starts on the title menu unless --hull was given.
     Game::Options game_options;
     game_options.seed = options.seed;
     game_options.start_hull = options.demo ? options.hull.value_or(Hull::Lance) : options.hull;
@@ -168,7 +175,9 @@ int run_app(const AppOptions& options) {
     game_options.settings = settings;
     Game game(game_options);
     std::uint32_t settings_seen = game.settings_version();
+    bool applied_fullscreen = settings.fullscreen;
     bool cursor_hidden = false;
+    bool was_playing = false;
     FixedStep clock(World::kTickSeconds);
     // Smoke runs use a fixed frame time so they are deterministic and fast.
     const auto frame_limit = static_cast<std::uint64_t>(std::max(options.max_frames.value_or(0), 0));
@@ -187,12 +196,15 @@ int run_app(const AppOptions& options) {
             } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
                        event.key.scancode == SDL_SCANCODE_F11) {
                 game.set_fullscreen(!game.settings().fullscreen);
-            } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && !headless) {
-                game.pause();  // alt-tab or a notification: don't let the run carry on unseen
+            } else if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED) &&
+                       !headless && game.pause()) {
+                // Alt-Tab or a notification: don't let the run carry on unseen. Presses latched
+                // in the same frame must not resume it straight away.
+                input.consume_edges();
             }
         }
-        if (input.take_pad_lost()) {
-            game.pause();
+        if (input.take_pad_lost() && game.pause()) {
+            input.consume_edges();
         }
         const std::uint64_t now = SDL_GetTicksNS();
         const double frame_dt = headless ? 1.0 / 60.0 : static_cast<double>(now - last) * 1e-9;
@@ -201,8 +213,14 @@ int run_app(const AppOptions& options) {
         // Edges go to the first tick that runs, then are dropped, so a tap fires once.
         PlayerInput sampled = input.sample();
         clock.advance(frame_dt, [&](double) {
-            const bool autopilot = options.demo && game.has_world();
-            game.tick(autopilot ? demo_input(game.world()) : sampled);
+            // The autopilot flies; the player's keys still pause it and drive every menu.
+            if (options.demo && game.screen() == Game::Screen::Playing) {
+                PlayerInput in = demo_input(game.world());
+                in.pause_pressed = sampled.pause_pressed;
+                game.tick(in);
+            } else {
+                game.tick(sampled);
+            }
             sampled = sampled.without_edges();
             input.consume_edges();
         });
@@ -211,18 +229,39 @@ int run_app(const AppOptions& options) {
         }
         if (game.settings_version() != settings_seen) {
             settings_seen = game.settings_version();
-            SDL_SetWindowFullscreen(window.get(), game.settings().fullscreen);
+            const Settings& now_set = game.settings();
+            if (now_set.fullscreen != applied_fullscreen) {
+                applied_fullscreen = now_set.fullscreen;
+                saved.fullscreen = now_set.fullscreen;  // the player chose it: keep it
+                if (!SDL_SetWindowFullscreen(window.get(), now_set.fullscreen)) {
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "fullscreen change failed: %s", SDL_GetError());
+                }
+            }
+            if (!now_set.rumble) {
+                input.stop_rumble();
+            }
+            saved.rumble = now_set.rumble;
             if (keep_settings) {
-                save_settings(prefs, game.settings());
+                save_settings(prefs, saved);
             }
         }
+        // Pausing or leaving a run cuts a long rumble short.
+        const bool playing = game.screen() == Game::Screen::Playing;
+        if (was_playing && !playing) {
+            input.stop_rumble();
+        }
+        was_playing = playing;
         if (game.quit_requested()) {
             running = false;
         }
         // The mouse does nothing in the game: hide the pointer while flying.
-        if (const bool hide = game.screen() == Game::Screen::Playing; hide != cursor_hidden && !headless) {
-            cursor_hidden = hide;
-            hide ? SDL_HideCursor() : SDL_ShowCursor();
+        if (playing != cursor_hidden && !headless) {
+            cursor_hidden = playing;
+            if (playing) {
+                SDL_HideCursor();
+            } else {
+                SDL_ShowCursor();
+            }
         }
         renderer->draw(game, static_cast<float>(elapsed), input.prompts());
         if (want_screenshot && frame + 1 == frame_limit) {
