@@ -4,11 +4,12 @@
 //
 // Each sprite is named after its file stem. See src/assets/atlas_manifest.hpp.
 //
-// Paths: on Windows the executable embeds a UTF-8 active-code-page manifest
+// Paths: on Windows (MSVC or clang-cl; MinGW is not supported) the executable embeds a UTF-8 active-code-page manifest
 // (utf8.manifest), so argv arrives as UTF-8 there too. Every path goes through
 // path_from_utf8/path_to_utf8 and std::fstream, never stb's narrow fopen.
 
 #include <charconv>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -35,7 +36,7 @@ bool read_file(const std::filesystem::path& path, std::vector<unsigned char>& by
         return false;
     }
     const auto size = std::filesystem::file_size(path, ec);
-    if (ec || size > static_cast<std::uintmax_t>(std::numeric_limits<int>::max())) {
+    if (ec || size == 0 || size > static_cast<std::uintmax_t>(std::numeric_limits<int>::max())) {
         return false;
     }
     std::ifstream in(path, std::ios::binary);

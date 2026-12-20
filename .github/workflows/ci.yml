@@ -24,7 +24,7 @@ jobs:
           - preset: linux-gcc-release
             compiler: g++-14
           - preset: linux-clang-release
-            compiler: clang-20  # in Ubuntu 24.04's own noble-updates archive
+            compiler: clang-20 libstdc++-14-dev  # noble-updates; <print> needs libstdc++ 14
     steps:
       - uses: actions/checkout@v4
 
