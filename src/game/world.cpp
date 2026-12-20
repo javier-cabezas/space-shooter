@@ -759,6 +759,8 @@ void World::start_wave(int n) {
     wave_.plan = make_wave(wave_.number, rng_);
     wave_.difficulty = difficulty(wave_.number);
     wave_.next_group = 0;
+    wave_.calm = false;
+    wave_.breather_done = false;
     wave_.phase = wave_.plan.boss ? WavePhase::BossWarning : WavePhase::Intro;
     wave_.timer = wave_.plan.boss ? kBossWarningSeconds : kWaveIntroSeconds;
 }
@@ -776,6 +778,12 @@ void World::update_waves(float dt) {
         case WavePhase::Spawning: {
             const auto& groups = w.plan.groups;
             while (w.timer <= 0.0f && w.next_group < groups.size()) {
+                if (groups[w.next_group].breather && !w.breather_done) {
+                    w.phase = WavePhase::Breather;
+                    w.timer = kBreatherWait;
+                    w.calm = false;
+                    return;
+                }
                 spawn_formation(groups[w.next_group].formation, groups[w.next_group].x);
                 ++w.next_group;
                 if (w.next_group < groups.size()) {
@@ -788,6 +796,24 @@ void World::update_waves(float dt) {
             }
             break;
         }
+        case WavePhase::Breather:
+            if (!w.calm) {
+                const bool clear = std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead; });
+                if (clear || w.timer <= 0.0f) {
+                    // A guaranteed pickup drifts in while the second half lines up. The two
+                    // draws are separate statements so every compiler makes them in this order.
+                    w.calm = true;
+                    w.timer = kBreatherSeconds;
+                    const PowerUpKind kind = roll_power_up(rng_);
+                    const float x = rng_.range(kWidth * 0.3f, kWidth * 0.7f);
+                    add_power_up(kind, {x, kBreatherPickupY});
+                }
+            } else if (w.timer <= 0.0f) {
+                w.breather_done = true;
+                w.phase = WavePhase::Spawning;
+                w.timer = 0.0f;
+            }
+            break;
         case WavePhase::Clearing: {
             const bool clear = std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead; });
             if (clear || w.timer <= 0.0f) {

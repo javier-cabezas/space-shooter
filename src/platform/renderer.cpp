@@ -435,6 +435,10 @@ void Renderer::draw_banners(const World& world) {
             draw_text_centered("DREADNOUGHT DESTROYED", kUiHeight * 0.36f + 56.0f, 2.5f,
                                {255, 190, 120, to_byte(a)});
         }
+    } else if (w.phase == World::WavePhase::Breather && w.calm) {
+        // The second half is about to come in.
+        const float a = std::clamp(std::min((World::kBreatherSeconds - w.timer) / 0.3f, w.timer / 0.4f), 0.0f, 1.0f);
+        draw_text_centered("INCOMING", kUiHeight * 0.36f, 4.0f, {255, 200, 140, to_byte(a)});
     } else if (w.phase == World::WavePhase::BossWarning) {
         const float blink = std::fmod(w.timer, 0.5f) > 0.2f ? 1.0f : 0.35f;
         draw_text_centered("WARNING", kUiHeight * 0.36f, 7.0f, {255, 70, 60, to_byte(blink)});

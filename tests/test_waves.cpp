@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -89,7 +91,7 @@ TEST_CASE("the difficulty curve rises and levels off") {
         CHECK(d.enemy_hp <= 3.0f);
         CHECK(d.fire_interval >= 0.55f);
         CHECK(d.shot_speed <= 1.5f);
-        CHECK(d.group_gap >= 0.9f);
+        CHECK(d.group_gap >= 1.1f);
         prev = d;
     }
     CHECK(difficulty(5).loop == 0);
@@ -134,6 +136,7 @@ TEST_CASE("wave plans are deterministic") {
             CHECK(pa.groups[i].formation == pb.groups[i].formation);
             CHECK(pa.groups[i].x == pb.groups[i].x);
             CHECK(pa.groups[i].delay == pb.groups[i].delay);
+            CHECK(pa.groups[i].breather == pb.groups[i].breather);
         }
     }
 }
@@ -165,10 +168,14 @@ TEST_CASE("formations spawn their whole group above the screen") {
         w.set_spawning(false);
         w.spawn_formation(f.formation, World::kWidth * 0.5f);
         REQUIRE_FALSE(w.enemies().empty());
+        // formation_half_width covers every member, plus the weave for drones.
+        const float half = formation_half_width(f.formation);
         for (const auto& e : w.enemies()) {
             CHECK(e.pos.y < 0.0f);
             CHECK(e.pos.x > 0.0f);
             CHECK(e.pos.x < World::kWidth);
+            const float weave = e.kind == EnemyKind::Drone ? 46.0f : 0.0f;
+            CHECK(std::abs(e.pos.x - World::kWidth * 0.5f) + e.spec().radius + weave <= half + 1e-3f);
         }
     }
 }
@@ -691,4 +698,264 @@ TEST_CASE("an unshot tank pair crosses, firing, before the wave times out") {
     CHECK(w.enemies().empty());
     CHECK(static_cast<float>(ticks) / 120.0f < World::kClearTimeout);
     CHECK(fired_late);
+}
+
+TEST_CASE("waves last long enough, and longer as the run goes on") {
+    // The demo pilot, kept alive, flies waves 1 to 9 on a few seeds. It clears waves faster than
+    // most players, so these are floors for what a player sees as much as targets.
+    struct Band {
+        int first;
+        int last;
+        float min_seconds;
+        float max_seconds;
+    };
+    constexpr std::array<Band, 3> kBands{{{1, 2, 18.0f, 32.0f}, {3, 4, 20.0f, 38.0f}, {6, 9, 22.0f, 50.0f}}};
+    float early = 0.0f;  // total seconds in waves 1-2, over all seeds
+    float late = 0.0f;   // and in waves 6-9
+    int early_count = 0;
+    int late_count = 0;
+    for (const std::uint64_t seed : {1u, 2u, 3u, 4u}) {
+        World w(Hull::Lance, seed);
+        int wave = w.wave().number;
+        int start = 0;
+        for (int t = 0; t < 120 * 600 && w.wave().number <= 9; ++t) {
+            w.player().make_invulnerable(1.0f);
+            w.tick(demo_input(w));
+            if (w.wave().number == wave) {
+                continue;
+            }
+            const float seconds = static_cast<float>(t - start) / 120.0f;
+            for (const Band& b : kBands) {
+                if (wave >= b.first && wave <= b.last) {
+                    INFO("seed " << seed << ", wave " << wave << ": " << seconds << " s");
+                    CHECK(seconds >= b.min_seconds);
+                    CHECK(seconds <= b.max_seconds);
+                }
+            }
+            if (wave <= 2) {
+                early += seconds;
+                ++early_count;
+            } else if (wave >= 6) {
+                late += seconds;
+                ++late_count;
+            }
+            wave = w.wave().number;
+            start = t;
+        }
+        REQUIRE(wave == 10);  // got through all nine
+    }
+    // On average a late wave runs well past an early one.
+    CHECK(late / static_cast<float>(late_count) > 1.2f * early / static_cast<float>(early_count));
+}
+
+TEST_CASE("each wave has two halves, the second opening with its signature formation") {
+    Rng rng(5);
+    for (int n = 1; n <= 30; ++n) {
+        if (is_boss_wave(n)) {
+            continue;
+        }
+        INFO("wave " << n);
+        const WavePlan plan = make_wave(n, rng);
+        const auto breathers = std::ranges::count_if(plan.groups, &WaveGroup::breather);
+        REQUIRE(breathers == 1);
+        const auto it = std::ranges::find_if(plan.groups, &WaveGroup::breather);
+        CHECK(it != plan.groups.begin());  // there is a first half
+        CHECK(it->delay == 0.0f);
+        // The signature is the latest unlock: nothing unlocked later was affordable instead.
+        const auto spec = std::ranges::find(kFormations, it->formation, &FormationSpec::formation);
+        REQUIRE(spec != kFormations.end());
+        for (const auto& f : kFormations) {
+            if (f.min_wave <= n) {
+                CHECK((f.min_wave <= spec->min_wave || f.cost > difficulty(n).budget));
+            }
+        }
+        if (std::next(it) != plan.groups.end()) {
+            CHECK(std::next(it)->delay > 0.0f);  // nothing enters alongside the signature
+        }
+    }
+}
+
+TEST_CASE("from wave 4, formations can enter side by side without overlapping") {
+    int pairs = 0;
+    for (std::uint64_t seed = 1; seed <= 200; ++seed) {  // many seeds, so rare pairings come up
+        Rng rng(seed);
+        for (int n = 1; n <= 20; ++n) {
+            if (is_boss_wave(n)) {
+                continue;
+            }
+            const WavePlan plan = make_wave(n, rng);
+            for (std::size_t i = 1; i < plan.groups.size(); ++i) {
+                const WaveGroup& g = plan.groups[i];
+                if (g.delay > 0.0f || g.breather) {
+                    continue;
+                }
+                INFO("seed " << seed << ", wave " << n << ", group " << i);
+                CHECK(n >= kPairFromWave);
+                const WaveGroup& prev = plan.groups[i - 1];
+                const float gap = std::abs(g.x - prev.x) - formation_half_width(g.formation) -
+                                  formation_half_width(prev.formation);
+                CHECK(gap >= 10.0f - 1e-3f);
+                CHECK_FALSE(prev.breather);  // the signature formation enters on its own
+                CHECK((i < 2 || prev.delay > 0.0f));  // never three at once
+                const auto heavy = [](Formation f) { return f == Formation::TankEscort || f == Formation::TankPair; };
+                CHECK_FALSE((heavy(g.formation) && heavy(prev.formation)));
+                ++pairs;
+            }
+        }
+    }
+    CHECK(pairs > 0);
+}
+
+namespace {
+
+/// Flies wave `n` with an invulnerable, idle ship until the breather starts.
+World world_at_breather(int n) {
+    World w(Hull::Lance, 3);
+    w.background().asteroids().clear();
+    w.start_wave(n);
+    for (int guard = 0; guard < 120 * 60 && w.wave().phase != World::WavePhase::Breather; ++guard) {
+        w.player().make_invulnerable(1.0f);
+        w.tick({});
+    }
+    return w;
+}
+
+bool any_alive(const World& w) {
+    return std::ranges::any_of(w.enemies(), [](const Enemy& e) { return !e.dead; });
+}
+
+/// The breather's pickup, on the tick it appears: brand new, at its height, mid-field.
+bool has_breather_pickup(const World& w) {
+    return std::ranges::any_of(w.power_ups(), [](const PowerUp& p) {
+        return p.age == 0.0f && p.pos.y == Catch::Approx(World::kBreatherPickupY) && p.pos.x >= World::kWidth * 0.3f &&
+               p.pos.x <= World::kWidth * 0.7f;
+    });
+}
+
+}  // namespace
+
+TEST_CASE("the breather waits for the first half, drops a pickup, then brings the second") {
+    World w = world_at_breather(2);
+    REQUIRE(w.wave().phase == World::WavePhase::Breather);
+    CHECK_FALSE(w.wave().calm);
+    CHECK(any_alive(w));  // the first half is still here
+    // The pilot clears the screen: the calm starts and a pickup comes in.
+    int guard = 0;
+    for (; guard < ticks_for(World::kBreatherWait) && !w.wave().calm; ++guard) {
+        w.player().make_invulnerable(1.0f);
+        w.tick(demo_input(w));
+    }
+    REQUIRE(w.wave().calm);
+    CHECK(guard < ticks_for(World::kBreatherWait) - 2);  // cleared, not timed out
+    CHECK_FALSE(any_alive(w));
+    CHECK(has_breather_pickup(w));
+    const std::size_t spawned = w.wave().next_group;
+    run(w, ticks_for(World::kBreatherSeconds));
+    CHECK(w.wave().phase != World::WavePhase::Breather);
+    CHECK(w.wave().breather_done);
+    CHECK(w.wave().next_group > spawned);  // the signature formation is in
+}
+
+TEST_CASE("the breather moves on after a while even if the first half lingers") {
+    World w = world_at_breather(2);
+    REQUIRE(w.wave().phase == World::WavePhase::Breather);
+    w.spawn_formation(Formation::TankEscort, World::kWidth * 0.5f);  // a straggler that takes a long time
+    for (int i = 0; i < ticks_for(World::kBreatherWait) - 3; ++i) {
+        w.player().make_invulnerable(1.0f);
+        w.tick({});
+    }
+    CHECK_FALSE(w.wave().calm);  // still waiting
+    for (int i = 0; i < 4 && !w.wave().calm; ++i) {
+        w.tick({});
+    }
+    REQUIRE(w.wave().calm);
+    CHECK(any_alive(w));  // it timed out with the tank still there
+    run(w, ticks_for(World::kBreatherSeconds));
+    CHECK(w.wave().breather_done);
+}
+
+TEST_CASE("starting a wave mid-breather starts it cleanly") {
+    enum class Stage { Waiting, Calm, SecondHalf };
+    for (const Stage stage : {Stage::Waiting, Stage::Calm, Stage::SecondHalf}) {
+        for (const int next : {3, 5, 7}) {  // a normal wave, a boss wave, a later one
+            INFO("stage " << static_cast<int>(stage) << ", next wave " << next);
+            World w = world_at_breather(2);
+            REQUIRE(w.wave().phase == World::WavePhase::Breather);
+            if (stage != Stage::Waiting) {
+                for (int g = 0; g < ticks_for(World::kBreatherWait) && !w.wave().calm; ++g) {
+                    w.player().make_invulnerable(1.0f);
+                    w.tick({});
+                }
+                REQUIRE(w.wave().calm);
+            }
+            if (stage == Stage::SecondHalf) {
+                for (int g = 0; g < ticks_for(World::kBreatherSeconds); ++g) {
+                    w.player().make_invulnerable(1.0f);
+                    w.tick({});
+                }
+                REQUIRE(w.wave().breather_done);
+            }
+            w.start_wave(next);
+            CHECK(w.wave().number == next);
+            CHECK_FALSE(w.wave().calm);
+            CHECK_FALSE(w.wave().breather_done);
+            CHECK(w.wave().next_group == 0);
+            CHECK(w.wave().phase == (is_boss_wave(next) ? World::WavePhase::BossWarning : World::WavePhase::Intro));
+        }
+    }
+}
+
+TEST_CASE("the signature formation is the latest affordable unlock") {
+    auto sig = [](int number, int budget) {
+        const FormationSpec* f = signature_formation(number, budget);
+        REQUIRE(f != nullptr);
+        return *f;
+    };
+    CHECK(sig(1, 100).formation == Formation::DroneColumn);  // ties go to the costlier
+    CHECK(sig(1, 3).formation == Formation::DartPair);       // or what fits
+    CHECK(sig(4, 100).formation == Formation::TankEscort);
+    CHECK(sig(4, 9).min_wave == 3);  // the tank escort doesn't fit: wave 3's unlock
+    CHECK(sig(4, 9).cost == 5);
+    CHECK(sig(9, 100).formation == Formation::TankPair);
+    CHECK(signature_formation(9, 2) == nullptr);    // nothing that cheap
+    CHECK(signature_formation(0, 100) == nullptr);  // no wave 0
+}
+
+TEST_CASE("a game over freezes the breather, and a restart resets it") {
+    for (const bool restart : {false, true}) {
+        INFO("auto-restart " << restart);
+        World w = world_at_breather(2);
+        REQUIRE(w.wave().phase == World::WavePhase::Breather);
+        w.set_auto_restart(restart);
+        // Lose every life to point-blank shots. The waves carry on between lives.
+        for (int guard = 0; guard < 120 * 120 && !w.game_over(); ++guard) {
+            if (w.player().alive() && !w.player().invulnerable()) {
+                Bullet b;
+                b.kind = BulletKind::EnemyOrb;
+                b.radius = 5.0f;
+                b.pos = w.player().position();
+                w.add_bullet(b);
+            }
+            w.tick({});
+        }
+        REQUIRE(w.game_over());
+        const World::WaveState frozen = w.wave();
+        const std::size_t pickups = w.power_ups().size();
+        run(w, ticks_for(World::kGameOverDelay) - 2);  // nothing moves while the run is over
+        CHECK(w.wave().number == frozen.number);
+        CHECK(w.wave().phase == frozen.phase);
+        CHECK(w.wave().calm == frozen.calm);
+        CHECK(w.wave().breather_done == frozen.breather_done);
+        CHECK(w.wave().timer == frozen.timer);
+        CHECK(w.power_ups().size() <= pickups);  // no breather pickup while it's over
+        run(w, 4);
+        if (restart) {  // a new run from its first wave, with no breather state left over
+            CHECK(w.wave().number == 1);
+            CHECK(w.wave().phase == World::WavePhase::Intro);
+            CHECK_FALSE(w.wave().calm);
+            CHECK_FALSE(w.wave().breather_done);
+        } else {
+            CHECK(w.run_finished());
+        }
+    }
 }

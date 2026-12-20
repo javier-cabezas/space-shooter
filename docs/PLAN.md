@@ -71,8 +71,10 @@ Ideas from play-testing Phase 4. Each one gets a short design pass before it is 
 design pass for all five, with the order they are built in, is the "Space Shooter roadmap:
 design pass" doc.
 
-- **Longer waves.** Make waves last a bit longer before the next wave banner (for example by
-  raising the per-wave budget or adding a second spawning pass).
+- [x] **Longer waves.** The budget rose to 22 + 8 per wave (capped at 130), each wave comes in
+  two halves with a breather, a guaranteed pickup and a signature formation between them, and
+  from wave 4 two formations can enter side by side. A test flies the demo pilot through waves
+  1 to 9 and keeps each wave inside its length band.
 - **More enemy types.** Add new enemies with their own movement and attack patterns, new
   sprites in the locked painted style, and new formations for them in the wave table.
 - [x] **A larger window with more playable area.** The field grew from 480 x 720 to 600 x 900
