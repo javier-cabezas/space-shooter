@@ -102,19 +102,22 @@ design pass" doc.
     pilot's spares (up to 20), fitted or scrapped on the loadout screen.
   - [ ] Loadout rework, from playing the parts build:
     - [ ] Dock at the hangar mid-run: at the same stops as traders (after a boss, and now and
-      then after a wave), the pilot can also open the hangar and refit with the parts found so
-      far, then fly on with the run, instead of having to quit and start over.
+      then after a wave), the pilot can also open the hangar and refit with their spares and
+      the parts found in the run's hold or bought so far, then fly on with the run, instead of
+      having to quit and start over.
     - [ ] A ship view to pick slots: the ship drawn with each part slot marked on it (core,
       wings, engine, plating, reactor, shield emitter, the two module bays) and the part fitted
       in each, chosen on the ship rather than from a list of slot names.
-    - [ ] Spares easier to browse and compare: a smaller font so each slot's spares show as a
-      list at once, with every stat of the selected spare side by side with what is fitted.
+    - [ ] Spares easier to browse and compare: smaller fonts across the loadout so each slot's
+      spares show as a list at once, with every stat of the selected spare side by side with
+      the fitted part's, and the ship's totals with each.
     - [ ] A picture and a description for every part: an icon in the locked art style and a
-      line of flavour text, shown on the loadout, the trader and the crate pickup.
+      short description of what it does, shown on the loadout and the trader, with the icon
+      and name in a notice when a crate is collected.
   - [ ] Loot: rarities and affixes, a larger cargo hold, the result screen, dismantling.
   - [ ] Pilot experience, levels and a skill tree per class.
   - [ ] Relics, fleet sets, artifacts, the stash and the trader.
-  - [ ] Art: part icons, crates, and visual tiers per part slot on each ship.
+  - [ ] Art: crate sprites per rarity, and visual tiers per part slot on each ship.
   - [ ] A fourth class, the Smuggler: a new hull frame and a cloak special.
   - [ ] Moving items and salvage between pilots.
   - [ ] Difficulty tiers after level 30.
