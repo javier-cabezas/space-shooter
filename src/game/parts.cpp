@@ -12,8 +12,8 @@ namespace {
 
 using enum PartStat;
 
-/// The stats each kind can carry (the design doc's "main stats" and "can also roll" for the
-/// stats the game has so far).
+/// The stats each kind can carry, of those the game has so far (docs/design/RPG.md, "Ship
+/// parts").
 bool kind_carries(PartKind kind, PartStat stat) {
     switch (kind) {
         case PartKind::Core: return stat == Damage || stat == FireRate;

@@ -86,8 +86,8 @@ design pass" doc.
   background layers are drawn at the field size, and the window opens sized to the display.
 - [ ] **RPG progression.** Pilots are characters built on a hull frame (a class), upgraded
   through ship parts, carried artifacts and pilot skills, in the spirit of Diablo's classes and
-  loot. The design, in build order, is the "Space Shooter RPG design: pilots, ship parts and
-  items" doc.
+  loot. The design, what is built and what is planned, is
+  [`docs/design/RPG.md`](design/RPG.md), kept in step with the code.
   - [x] Hangar: buy or refund Speed, Armour, Firepower and Special levels up to each frame's
     caps (`src/game/hangar.hpp`), and pick a paint scheme and engine colour. Salvage from kills
     and bosses is banked at the end of a run. Runs start at wave 1 until the story sets where

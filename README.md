@@ -80,6 +80,8 @@ Every fifth wave the Dreadnought arrives and fights in three phases, one per thi
 with a breather between them. It comes back stronger each time round.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
+- RPG design (pilots, ship parts, loot, what is built and what is planned):
+  [docs/design/RPG.md](docs/design/RPG.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in
   [docs/design/SHIPS.md](docs/design/SHIPS.md)
 - Round 1 concept art: [docs/design/round1](docs/design/round1) (three directions: neon vector,
