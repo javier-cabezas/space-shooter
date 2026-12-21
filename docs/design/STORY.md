@@ -134,10 +134,10 @@ one.**
 | Ilse Kovar, 53, warden of the Reserve | 5, the Dredge | To have guarded something | Hunts you because she thinks you emptied the vault | Learns it was always empty, and stops the hunt herself |
 | Lucasta Hale, 44 | 6, the House Edge | Her crew back | As well as you do | Folds, and joins you |
 
-**Stroud** is what the Tally would be with a person behind it who did not care. He is the only
-character who understands the whole situation, he could have told people, and he saw a bargain. He
-is charming, he remembers everybody's name, and he has never once raised his voice. From region 6
-he hunts Pell for the signature.
+**Stroud** is what the Tally would be with a person behind it who did not care. Pell, Gus and Dov
+kept the secret because they were afraid of what it would do. Stroud kept it because he saw a
+bargain. He is charming, he remembers everybody's name, and he has never once raised his voice.
+From region 6 he hunts Pell for the signature.
 
 **Constance is not the villain.** She is the voice against you for eight regions because she keeps
 her word, and the one who could release her broke his. She has refused Stroud's letters for eleven
