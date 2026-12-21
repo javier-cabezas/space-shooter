@@ -426,7 +426,8 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
         // Quick --hull run: simple game-over overlay.
         dim(0.5f * a);
         const float banner = kUiHeight * 0.42f;
-        draw_text_centered("GAME OVER", banner, 6.0f, kTitle);
+        const bool won = w.mission_won();
+        draw_text_centered(won ? "MISSION COMPLETE" : "GAME OVER", banner, won ? 4.5f : 6.0f, kTitle);
         const auto alpha = to_byte(a);
         draw_text_centered(std::format("SCORE {:07}", w.score()), banner + 70.0f, 3.0f,
                            {kText.r, kText.g, kText.b, alpha});
@@ -448,8 +449,14 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
     const auto alpha = to_byte(a);
     const SDL_Color heading_col = res.mission_cleared ? SDL_Color{120, 230, 145, alpha} : SDL_Color{kTitle.r, kTitle.g, kTitle.b, alpha};
     draw_text_centered(res.mission_cleared ? "MISSION COMPLETE" : "MISSION FAILED", 54.0f, 3.5f, heading_col);
-    draw_text_centered(std::format("SCORE {:07}   WAVE {}   BOSSES {}", res.score, res.wave, res.bosses), 90.0f, 1.7f,
-                       {kText.r, kText.g, kText.b, alpha});
+    // A mission says which one it was, and why it was lost; the endless run how far it got.
+    std::string summary = std::format("SCORE {:07}   WAVE {}   BOSSES {}", res.score, res.wave, res.bosses);
+    if (res.mission != nullptr) {
+        const std::string_view why = mission_loss_text(res.loss);
+        summary = why.empty() ? std::format("{}   SCORE {:07}", res.mission->name, res.score)
+                              : std::format("{} - {}", res.mission->name, why);
+    }
+    draw_text_centered(summary, 90.0f, 1.7f, {kText.r, kText.g, kText.b, alpha});
     draw_text_centered(std::format("SALVAGE +{}   XP +{}", res.salvage, res.xp), 112.0f, 2.0f,
                        {kHighlight.r, kHighlight.g, kHighlight.b, alpha});
     const int lv_gained = std::max(0, res.level_after - res.level_before);
@@ -698,18 +705,18 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
 
     // The ship as it will fly: its paint, its engine colour.
     draw_showcase(hull, outfit, {kUiWidth * 0.5f, 164.0f}, 1.55f, time_seconds);
-    draw_text_centered(std::format("SALVAGE {}", pilot->salvage), 236.0f, 2.2f, kHighlight);
+    draw_text_centered(std::format("SALVAGE {}", pilot->salvage), 230.0f, 2.2f, kHighlight);
 
-    constexpr float kTop = 268.0f;
-    constexpr float kSpacing = 32.0f;
+    constexpr float kTop = 262.0f;
+    constexpr float kSpacing = 30.0f;
     constexpr float kLabelX = kUiLeft + 36.0f;
     constexpr float kValueX = kUiLeft + 186.0f;
     const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
     for (int i = 0; i < Game::kHangarRows; ++i) {
         const auto row = static_cast<Row>(i);
         const bool on = row == game.hangar_row();
-        const float y = row == Row::Launch ? kTop + static_cast<float>(i) * kSpacing + 8.0f
-                                           : kTop + static_cast<float>(i) * kSpacing;
+        const bool flies = row == Row::Missions || row == Row::Launch;
+        const float y = kTop + static_cast<float>(i) * kSpacing + (flies ? 6.0f : 0.0f);
         if (on) {
             draw_highlight(y - 5.0f, y + 20.0f, pulse);
         }
@@ -742,8 +749,11 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
                 draw_text(std::format("< {} >", value), {kValueX, y}, 2.2f, on ? kHighlight : kText);
                 break;
             }
+            case Row::Missions:
+                draw_text_centered("MISSIONS", y - 2.0f, 2.8f, on ? kHighlight : kText);
+                break;
             case Row::Launch:
-                draw_text_centered("LAUNCH", y - 2.0f, kMenuPixel, on ? kHighlight : kText);
+                draw_text_centered("ENDLESS RUN", y - 2.0f, 2.8f, on ? kHighlight : kText);
                 break;
         }
     }
@@ -757,13 +767,14 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
         case Row::Skills: hint = "SPEND SKILL POINTS OR RESPEC FOR SALVAGE"; break;
         case Row::Paint: hint = "PAINT SCHEME"; break;
         case Row::Engine: hint = "ENGINE TRAIL COLOUR"; break;
-        case Row::Launch: hint = "SALVAGE XP AND LOOT DROP IN FLIGHT"; break;
+        case Row::Missions: hint = "SHORT FLIGHTS WITH AN OBJECTIVE AND AN END"; break;
+        case Row::Launch: hint = "FLY UNTIL YOU DROP OR END IT AFTER A BOSS"; break;
     }
     draw_text_centered(hint, 632.0f, 1.8f, kDimText);
     if (game.hangar_row() == Row::Launch) {
         draw_prompt_row({{PB::Confirm, "LAUNCH"}, {PB::Back, "BACK"}}, 672.0f, prompts);
     } else if (game.hangar_row() == Row::Loadout || game.hangar_row() == Row::Cargo ||
-               game.hangar_row() == Row::Skills) {
+               game.hangar_row() == Row::Skills || game.hangar_row() == Row::Missions) {
         draw_prompt_row({{PB::Confirm, "OPEN"}, {PB::Back, "BACK"}}, 672.0f, prompts);
     } else {
         draw_prompt_row({{PB::Confirm, "NEXT"}, {PB::Move, "CHANGE"}, {PB::Back, "BACK"}}, 672.0f, prompts);
@@ -1399,6 +1410,50 @@ void Renderer::draw_skills(const Game& game, const Prompts& prompts) {
     draw_prompt_row({{PB::Confirm, "RANK UP"}, {PB::Back, "HANGAR"}}, 672.0f, prompts);
 }
 
+void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
+    draw_text_centered("MISSIONS", 30.0f, 4.0f, kTitle);
+    draw_text_centered("REGION 1  LAST CALL", 70.0f, 1.8f, kDimText);
+    constexpr float kTop = 104.0f;
+    constexpr float kRow = 54.0f;
+    constexpr float kX = kUiLeft + 24.0f;
+    constexpr float kWidth = 432.0f;
+    const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
+    const auto list = missions();
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const MissionSpec& m = list[i];
+        const bool on = static_cast<int>(i) == game.cursor();
+        const float y = kTop + static_cast<float>(i) * kRow;
+        const SDL_FRect frame{kX, y, kWidth, kRow - 10.0f};
+        if (on) {
+            draw_highlight(frame.y, frame.y + frame.h, pulse);
+        }
+        SDL_SetRenderDrawColor(sdl_, 255, 196, 128, static_cast<Uint8>(on ? 170 : 50));
+        SDL_RenderRect(sdl_, &frame);
+        draw_text(m.name, {kX + 14.0f, y + 15.0f}, 2.0f, on ? kHighlight : kText);
+        const std::string_view kind = mission_kind_name(m.kind);
+        draw_text(kind, {kX + kWidth - 14.0f - text_width(kind, 1.6f), y + 16.0f}, 1.6f,
+                  m.kind == MissionKind::Boss ? SDL_Color{240, 120, 105, 255} : SDL_Color{165, 220, 255, 235});
+    }
+
+    const MissionSpec& m = game.highlighted_mission();
+    const SDL_FRect panel{kX, kTop + static_cast<float>(list.size()) * kRow + 8.0f, kWidth, 178.0f};
+    draw_panel(panel);
+    const float x = panel.x + 16.0f;
+    const float width = panel.w - 32.0f;
+    float y = draw_text_wrapped(m.briefing, {x, panel.y + 18.0f}, width, 1.8f, kText, 18.0f);
+    y += 14.0f;
+    draw_text("OBJECTIVE", {x, y}, 1.5f, kDimText);
+    draw_text_wrapped(mission_objective(m), {x, y + 15.0f}, width, 1.8f, kHighlight, 18.0f);
+    std::string reward = "A PART";
+    if (m.salvage > 0) {
+        reward += std::format("  {} SALVAGE", m.salvage);
+    }
+    reward += std::format("  {} XP", m.xp);
+    draw_text("REWARD", {x, panel.y + panel.h - 42.0f}, 1.5f, kDimText);
+    draw_text(reward, {x, panel.y + panel.h - 27.0f}, 1.8f, kText);
+    draw_prompt_row({{PB::Confirm, "FLY"}, {PB::Back, "HANGAR"}}, 672.0f, prompts);
+}
+
 void Renderer::draw_trader(const Game& game, const Prompts& prompts) {
     const World& world = game.world();
     const Pilot* pilot = game.pilot();
@@ -1666,7 +1721,8 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
     } else {
         // No planet behind the pilot screens, the hangar, the loadout, cargo or skills.
         const bool pilot_screen = game.screen() == S::Pilots || game.screen() == S::Create || game.screen() == S::Hangar ||
-                                  game.screen() == S::Loadout || game.screen() == S::Cargo || game.screen() == S::Skills;
+                                  game.screen() == S::Loadout || game.screen() == S::Cargo || game.screen() == S::Skills ||
+                                  game.screen() == S::Missions;
         draw_menu_backdrop(game, time_seconds, !pilot_screen);
     }
     if (game.screen() == S::Playing) {
@@ -1681,6 +1737,7 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
         case S::Loadout: draw_loadout(game, prompts); break;
         case S::Cargo: draw_cargo(game, prompts); break;
         case S::Skills: draw_skills(game, prompts); break;
+        case S::Missions: draw_missions(game, prompts); break;
         case S::Trader: draw_trader(game, prompts); break;
         case S::Playing: break;
         case S::Paused: draw_pause(game, prompts); break;

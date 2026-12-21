@@ -36,6 +36,7 @@ add_library(shooter_core STATIC
     src/game/game.cpp
     src/game/demo_pilot.cpp
     src/game/waves.cpp
+    src/game/mission.cpp
     src/game/settings.cpp
     src/game/hangar.cpp
     src/game/parts.cpp
@@ -111,6 +112,13 @@ if(SPACE_SHOOTER_BUILD_TESTS)
              COMMAND space_shooter --demo --frames 600 --seed 7)
     set_tests_properties(smoke_run PROPERTIES
         ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+    # The missions that draw things of their own: a station, tabs and bills, and rings.
+    foreach(mission opening_hours the_tab two_drink_minimum)
+        add_test(NAME smoke_${mission}
+                 COMMAND space_shooter --demo --mission ${mission} --frames 420 --seed 7)
+        set_tests_properties(smoke_${mission} PROPERTIES
+            ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+    endforeach()
     # The title menu (drawn on the scaled UI card) renders, and a headless screenshot is one
     # pixel per game unit, even when --fullscreen is passed.
     set(smoke_title_png "${CMAKE_CURRENT_BINARY_DIR}/smoke_title.png")

@@ -1,7 +1,9 @@
 # Story: Collateral
 
-This file is the story of record, chosen by Javier on 2026-12-21. **Nothing here is built yet.**
-The order it gets built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for
+This file is the story of record, chosen by Javier on 2026-12-21. **Built so far:** six region 1
+missions as plain flights (The Reading of the Will, Opening Hours, The Tab, Two Drink Minimum,
+Last Orders and First Reminder), with a one-line briefing each. The characters, the map and
+everything else are still to come. The order it gets built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for
 pilots, parts and loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file
 changes in the same PR.
 

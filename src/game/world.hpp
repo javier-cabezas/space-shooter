@@ -9,6 +9,7 @@
 #include "game/boss.hpp"
 #include "game/combat.hpp"
 #include "game/hangar.hpp"
+#include "game/mission.hpp"
 #include "game/player.hpp"
 #include "game/skills.hpp"
 #include "game/waves.hpp"
@@ -68,6 +69,7 @@ public:
     static constexpr float kLancerRange = 150.0f;       // it drifts at most this far from where it entered
     static constexpr float kLancerLeaveSeconds = 18.0f;
     static constexpr float kWaveIntroSeconds = 2.0f;    // "WAVE N" banner before the first group
+    static constexpr float kMissionIntroSeconds = 4.0f;  // a mission's name and objective, before its first wave
     static constexpr float kBossWarningSeconds = 3.0f;  // warning banner before the boss enters
     // The next wave comes even if stragglers remain, and enemies stop firing at this age. It was
     // 30 s on the 720-unit field and grows with the field, so a tank can still cross unshot.
@@ -118,6 +120,7 @@ public:
 
     struct WaveState {
         int number = 0;
+        int threat = 1;  // the wave of the endless run it is as hard as (its own number there)
         WavePhase phase = WavePhase::Intro;
         float timer = 0.0f;  // seconds left in Intro/BossWarning/Clearing/Breather, or until the next group
         std::size_t next_group = 0;
@@ -126,6 +129,7 @@ public:
         WavePlan plan;
         Difficulty difficulty;
         bool boss_defeated = false;  // this wave follows a boss that was just destroyed
+        float intro = 0.0f;          // how long its banner shows
     };
 
     /// Everything the player has picked up or charged during the run.
@@ -202,6 +206,16 @@ public:
           std::int64_t base_xp = 0);
 
     void tick(const PlayerInput& input);
+
+    /// Flies `spec` from its first wave instead of the endless run. Call it before the first
+    /// tick; the spec must outlive the world (those in missions() do).
+    void begin_mission(const MissionSpec& spec);
+    /// The mission being flown, or nothing in the endless run.
+    [[nodiscard]] const std::optional<MissionState>& mission() const { return mission_; }
+    [[nodiscard]] std::optional<MissionState>& mission() { return mission_; }
+    [[nodiscard]] bool mission_won() const {
+        return mission_ && mission_->outcome == MissionState::Outcome::Won;
+    }
 
     [[nodiscard]] const Player& player() const { return player_; }
     [[nodiscard]] Player& player() { return player_; }
@@ -374,6 +388,14 @@ private:
     void resolve_collisions();
     void update_effects(float dt);
     void update_waves(float dt);
+    /// After a wave: the next one, or the end of a mission's script.
+    void next_wave();
+    void update_mission(float dt);
+    void update_station(Station& s, float dt);
+    void update_rings(MissionState& m, float dt);
+    void update_tabs(MissionState& m, float dt);
+    void win_mission();
+    void lose_mission(MissionState::Loss loss);
     void update_boss(float dt);
     void move_boss(Boss& b, float dt);
     void boss_attack(Boss& b, float dt);
@@ -446,6 +468,7 @@ private:
     int start_wave_ = 1;
     WaveState wave_;
     std::optional<Boss> boss_;
+    std::optional<MissionState> mission_;
     bool boss_beaten_ = false;  // the last boss was destroyed rather than cleared away
     float respawn_timer_ = 0.0f;
     float game_over_timer_ = 0.0f;

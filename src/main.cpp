@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "core/utf8_path.hpp"
+#include "game/mission.hpp"
 #include "platform/app.hpp"
 
 namespace {
@@ -36,7 +37,7 @@ std::filesystem::path find_assets() {
 }
 
 void usage() {
-    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--wave N] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
+    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--wave N] [--mission ID] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
 }
 
 }  // namespace
@@ -73,6 +74,16 @@ int main(int argc, char* argv[]) {
                 return 2;
             }
             options.start_wave = *wave;
+        } else if (arg == "--mission" && has_value) {
+            options.mission = shooter::find_mission(args[++i]);
+            if (options.mission == nullptr) {
+                usage();
+                SDL_Log("missions:");
+                for (const shooter::MissionSpec& m : shooter::missions()) {
+                    SDL_Log("  %.*s", static_cast<int>(m.id.size()), m.id.data());
+                }
+                return 2;
+            }
         } else if (arg == "--screenshot" && has_value) {
             options.screenshot = shooter::path_from_utf8(args[++i]);  // SDL_main gives UTF-8 argv
         } else if (arg == "--frames" && has_value) {

@@ -35,6 +35,10 @@ _spec = importlib.util.spec_from_file_location("gen_dock", os.path.join(_here, "
 gd = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gd)
 
+_spec = importlib.util.spec_from_file_location("gen_mission", os.path.join(_here, "gen_mission.py"))
+gm = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gm)
+
 ROOT = os.path.normpath(os.path.join(_here, "..", ".."))
 SRC_DIR = os.path.join(ROOT, "assets", "src")
 SPRITES_DIR = os.path.join(SRC_DIR, "sprites")
@@ -133,6 +137,9 @@ def main():
     for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "dock_beacon*.svg")):
         os.remove(old)
     for name, text in gd.all_dock_sprites().items():
+        write(SPRITES_DIR, name, text)
+    # What the campaign's missions put on the field: the station, the tabs and the bills.
+    for name, text in gm.all_mission_sprites().items():
         write(SPRITES_DIR, name, text)
     for name in ge.NEW_ENEMIES + ["mine"]:
         write(SPRITES_DIR, name, sprite_svg(name, ge.r2))

@@ -100,6 +100,13 @@ grid, and a glowing landing reticle (`dock_beacon` in teal-cyan for mid-run stop
 `dock_beacon_boss` in emerald-gold after a boss). In play, the renderer animates sequential
 pylon strobes and frames a translucent `TRADER DOCK` nameplate above the pad.
 
+## Mission sprites
+
+`tools/art/gen_mission.py` draws what only missions show. Halfway station (`station_halfway`, 360 x
+72 units) lies along the bottom edge of the field in the same lit plating as the ships. A `tab` is
+a gold token stamped with a glass and a `bill` a tilted red sheet with a cross, 30 units each, so the two can be
+told apart by shape as well as colour. The rings of a Hold mission are drawn by the renderer.
+
 ## Pipeline
 
 ```

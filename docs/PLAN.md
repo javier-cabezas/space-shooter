@@ -148,7 +148,8 @@ its own, and the next starts only after Javier has played it.
 
 - [x] **1. Story lock** (PR 20). The story, cast, regions, mission list and endings on paper.
 - [ ] **2. Missions.** A mission has a kind, scripted waves, an objective and an end. The endless
-  run stays as its own mode.
+  run stays as its own mode. Six region 1 missions, one of each kind built so far: Waves, Defend,
+  Catch, Hold, Race and Boss.
 - [ ] **3. The map.** A star chart with the first handful of missions, unlocking, replay at any
   time, and progress saved per pilot.
 - [ ] **4. Telling the story.** Portrait briefings, radio lines in flight, reply choices and the
@@ -191,4 +192,5 @@ PR 19 showed what the campaign has to fix:
 - **Difficulty goes flat.** The wave budget stops growing at wave 15 and enemy hit points at wave
   26, so later regions rely on new enemies and fine print.
 - **Runs are short.** Ten waves with two bosses take 4 to 7 minutes, so a 12 minute mission needs
-  objectives, not only more waves.
+  objectives, not only more waves. The six missions of step 2 also take the demo pilot only 2 to 5
+  minutes each, well under the table above. Step 5 has to lengthen them or change the table.
