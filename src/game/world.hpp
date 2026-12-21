@@ -168,7 +168,8 @@ public:
     [[nodiscard]] const std::vector<PickupFlash>& pickup_flashes() const { return pickup_flashes_; }
     [[nodiscard]] const std::vector<PowerUp>& power_ups() const { return power_ups_; }
     [[nodiscard]] const std::vector<Crate>& crates() const { return crates_; }
-    /// Parts collected or bought this run: kept when the run ends.
+    /// Parts collected from crates this run: kept when the run ends. (Bought parts go
+    /// straight to the pilot.)
     [[nodiscard]] const std::vector<Part>& found() const { return found_; }
     /// How many parts this run may keep (the pilot's free spare places); 0 for no pilot.
     void set_cargo_room(int room) { cargo_room_ = room; }

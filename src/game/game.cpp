@@ -128,8 +128,9 @@ void Game::bank_salvage() {
     last_parts_ = 0;
     if (Pilot* p = current(); p != nullptr) {
         add_salvage(p->salvage, last_salvage_);
-        last_parts_ = bought_ + stow_parts(p->spares, world_->found());
-        if (last_salvage_ > 0 || last_parts_ > 0) {
+        const int stowed = stow_parts(p->spares, world_->found());
+        last_parts_ = bought_ + stowed;  // bought parts were saved when they were bought
+        if (last_salvage_ > 0 || stowed > 0) {
             touch(*slot_);
         }
     }

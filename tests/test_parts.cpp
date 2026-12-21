@@ -1,6 +1,7 @@
 // Ship parts: what each carries, how they add up and change the ship in play, crates found in
 // flight, the hold, and traders between waves.
 
+#include <algorithm>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -327,9 +328,9 @@ TEST_CASE("a reactor adds bombs, and a salvage scanner salvage") {
 
     World plain = quiet(stock_outfit(Hull::Lance));
     World scanned = quiet(with_part(standard_part(PartKind::Module, 1, 3)));  // +30%
-    for (int i = 0; i < 10; ++i) {
-        kill(plain, EnemyKind::Tank);
-        kill(scanned, EnemyKind::Tank);
+    for (int i = 0; i < 10; ++i) {  // fighters: 3 salvage each, 0.9 more with the scanner
+        kill(plain, EnemyKind::Fighter);
+        kill(scanned, EnemyKind::Fighter);
     }
     REQUIRE(plain.salvage() > 0);
     CHECK(scanned.salvage() == plain.salvage() + plain.salvage() * 30 / 100);
@@ -519,19 +520,51 @@ TEST_CASE("fire held as the trader opens buys nothing until it is pressed again"
     game.tick({});
     tap(game, fire());
     CHECK(game.pilot()->spares.size() == 1);
+
+    // Leaving with fire still held doesn't shoot until it is pressed again.
+    while (game.trader_line() < static_cast<int>(game.world().trader_offers().size())) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    game.world().player().make_invulnerable(10.0f);
+    game.tick(fire());  // Leave
+    REQUIRE(game.screen() == Screen::Playing);
+    // Shots fired this tick (the run's older shots are still in flight).
+    const auto fresh = [&] {
+        return std::ranges::count_if(game.world().bullets(), [](const Bullet& b) {
+            return b.from_player() && b.age < 1.5f * static_cast<float>(World::kTickSeconds);
+        });
+    };
+    std::ptrdiff_t fired = 0;
+    for (int i = 0; i < 30; ++i) {
+        game.tick(held);
+        fired += fresh();
+    }
+    CHECK(fired == 0);
+    game.tick({});
+    game.tick(fire());
+    fired = fresh();
+    for (int i = 0; i < 5; ++i) {
+        game.tick(held);
+        fired += fresh();
+    }
+    CHECK(fired > 0);
 }
 
 TEST_CASE("a trader sometimes stops by after an ordinary wave") {
     int met = 0;
+    std::uint64_t met_seed = 0;
     for (std::uint64_t seed = 1; seed <= 12; ++seed) {
         World w(Hull::Lance, seed, 1);
         w.set_loot(true);
-        met += trader_before(w, 3) ? 1 : 0;
+        if (trader_before(w, 3)) {
+            ++met;
+            met_seed = seed;
+        }
     }
-    CHECK(met > 0);
+    REQUIRE(met > 0);
     CHECK(met < 12);  // a chance, not every wave
 
-    World off(Hull::Lance, 1, 1);
+    World off(Hull::Lance, met_seed, 1);  // the same run, with no pilot
     CHECK_FALSE(trader_before(off, 3));
 }
 
@@ -554,6 +587,7 @@ TEST_CASE("crates and traders draw from their own dice, so a run plays out the s
     }
     CHECK(traded);
     CHECK(dropped);
+    CHECK(without.crates().empty());
     CHECK(with.wave().number == without.wave().number);
     CHECK(with.score() == without.score());
     CHECK(with.enemies().size() == without.enemies().size());
@@ -645,4 +679,5 @@ TEST_CASE("a run with no pilot meets no traders and keeps no parts") {
     beat_boss(game);
     CHECK(game.screen() == Screen::Playing);
     CHECK(game.world().wave().number == 6);
+    CHECK(game.world().crates().empty());  // no boss crates either
 }

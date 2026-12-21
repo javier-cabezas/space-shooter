@@ -31,7 +31,8 @@ Parts are never sold in the hangar. In flight, downed enemies sometimes drop a p
 two. Flying through a crate puts its part in the run's hold, which holds as many parts as the
 pilot has room for. A trader stops by after every boss and, now and then, after other waves:
 the run waits while you look at three parts, paid for with this run's salvage first and then
-the pilot's banked salvage. Parts found or bought go to the pilot's spares when the run ends.
+the pilot's banked salvage. A bought part joins the pilot's spares at once; parts found go
+there when the run ends.
 
 Every kill and every boss pays salvage, which is banked to the pilot when the run ends. Each
 pilot is saved in `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder, next to

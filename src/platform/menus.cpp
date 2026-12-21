@@ -707,7 +707,8 @@ void Renderer::draw_trader(const Game& game, const Prompts& prompts) {
     const bool refused = flashing(game.refused());
     draw_text_centered(std::format("SALVAGE {} + {} BANKED", world.salvage(), wallet), 164.0f, 2.0f,
                        refused && !world.cargo_full() ? kRefused : kHighlight);
-    draw_text_centered(world.cargo_full() ? std::string("HOLD FULL") : std::format("HOLD {} FOUND", world.found().size()),
+    const std::size_t aboard = (pilot != nullptr ? pilot->spares.size() : 0) + world.found().size();
+    draw_text_centered(world.cargo_full() ? std::string("HOLD FULL") : std::format("HOLD {}/{}", aboard, kMaxSpares),
                        188.0f, 2.0f, world.cargo_full() ? (refused ? kRefused : kWorse) : kDimText);
 
     const auto& offers = world.trader_offers();
