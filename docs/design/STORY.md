@@ -215,8 +215,8 @@ something real.
   town takes on a share of what the others owe, so nobody needs a lender. *The price:* the bar.
   Halfway's deed goes on the table as the shared guarantee, the one thing you wanted to keep. It is
   never a quiet neighbourhood place again: it is where the towns argue, for good. *Stroud* gets a
-  stool at the bar and a share like anybody, and has to learn to owe people. It opens if you finished
-  six of the eight missions marked **Town** below.
+  stool at the bar and a share like anybody, and has to learn to owe people. It opens if you
+  finished six of the eight missions marked **Town** below.
 
 Each ending closes with one short flight of its own, on top of the 120. In all three Constance
 sees the sky, and the reason differs. After any ending every mission stays open, with the crew's
@@ -571,8 +571,8 @@ Settled on 2026-12-21:
 - All classes share one story. Each has a companion with five missions of its own.
 - Ordinary enemies are mostly machines. **The main villains are human.**
 - The map is a star chart of linked missions. Free flight stays a separate roadmap item.
-- A region's boss opens after 10 of its other 14 missions, except in region 5. (The required missions
-  in regions 6 and 8 were added after the villain review.)
+- A region's boss opens after 10 of its other 14 missions, except in region 5. The missions
+  that must be among the ten in regions 6 and 8 were added later, after the villain review.
 
 ## Left open
 
