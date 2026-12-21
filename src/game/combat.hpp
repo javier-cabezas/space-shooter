@@ -40,6 +40,7 @@ struct Bullet {
     bool homing = false;  // Wisp bolts and missiles steer toward the nearest enemy
     bool grazed = false;  // enemy shot that already charged the Wisp's meter by a near miss
     bool charges_special = true;  // false for shots made by a special, so specials can't refill themselves
+    bool crit = false;    // primary shot rolled a critical hit
     bool dead = false;
 
     static constexpr float kMaxLifetime = 8.0f;  // seconds; nothing should outlive this on screen
@@ -209,13 +210,13 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
     switch (k) {
         case EnemyKind::Tank:
         case EnemyKind::Warden:
-        case EnemyKind::Lancer: return 0.10f;
+        case EnemyKind::Lancer: return 0.04f;
         case EnemyKind::Fighter:
         case EnemyKind::Splitter:
-        case EnemyKind::Sower: return 0.04f;
+        case EnemyKind::Sower: return 0.015f;
         case EnemyKind::Drone:
         case EnemyKind::Dart:
-        case EnemyKind::Mine: return 0.01f;
+        case EnemyKind::Mine: return 0.004f;
     }
     return 0.0f;
 }

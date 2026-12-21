@@ -68,22 +68,27 @@ kind decides which stats it can carry, so a plating never adds fire rate.
 
 | Slot | Stats it can carry | Ship cap |
 | --- | --- | --- |
-| Weapon core | Damage, fire rate | +100%, +60% |
-| Wings | Handling, speed | +100%, +40% |
-| Engine | Speed, handling | (shared with wings) |
-| Plating | Hull points | +6 |
-| Reactor | Special charge, bombs | +100%, +3 |
-| Shield emitter | Shield layers, shield recharge | 3, +75% |
-| Module (2) | Pickup range, salvage find | 120 units, +100% |
+| Weapon core | Damage, fire rate, crit chance, crit damage, special charge | +100%, +60%, +50%, +150%, +100% |
+| Wings | Handling, speed, graze radius, dodge, pickup range | +100%, +40%, +24 units, +30%, +120 units |
+| Engine | Speed, handling, dodge, special charge, pickup range | (shared with wings/core/module) |
+| Plating | Hull points, armour (damage reduction), shield recharge, handling, salvage find | +6, +40%, +75%, +100%, +100% |
+| Reactor | Special charge, bombs, damage, fire rate, item find | +100%, +3, +100%, +60%, +100% |
+| Shield emitter | Shield layers, shield recharge, hull points, armour, pickup range | 3, +75%, +6, +40%, +120 units |
+| Module (2) | Pickup range, salvage find, item find, special charge, speed | 120 units, +100%, +100%, +100%, +40% |
 
 Reactor bombs add to both the bombs a run starts with (2) and the bomb bay's size (5). A shield
 layer takes a hit for the hull and comes back after each life; a lost layer recharges
 in 12 s, faster with the recharge stat. Pickup range draws power-ups and part crates in from
-beside the ship.
+beside the ship. Crit chance lets primary shots deal critical hits (`1.5x + crit damage %`),
+dodge gives a chance to evade an incoming hit, armour (damage reduction) accumulates across
+hits to deflect hull damage, graze radius widens the near-miss special charge ring (and
+enables grazing for any class), and item find raises both crate drop chances and rarity rolls.
 
-Every part found or sold today is Standard, from one of eight lines, in Mk I to Mk III.
+Parts come from eight lines with item levels `1` to `30` (`part_mark`: Mk I at lv 1–5, Mk II at
+lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, `Tuned`,
+`Prototype`). Base stats for Standard parts by mark:
 
-| Line | Slot | Mk I | Mk II | Mk III |
+| Line | Slot | Mk I (lv 1–5) | Mk II (lv 6–12) | Mk III (lv 13–30) |
 | --- | --- | --- | --- | --- |
 | Plasma Core | Core | +10% damage | +20% damage, +5% fire rate | +30% damage, +10% fire rate |
 | Swept Wings | Wings | +15% handling | +30% handling, +3% speed | +45% handling, +6% speed |
@@ -94,33 +99,42 @@ Every part found or sold today is Standard, from one of eight lines, in Mk I to 
 | Tractor Module | Module | +40 pickup | +80 pickup | +120 pickup |
 | Salvage Scanner | Module | +10% salvage | +20% salvage | +30% salvage |
 
-- **Stock parts:** a new ship has a stock part in each slot that adds nothing, no shield
-  emitter and two empty module bays.
-- **Prices:** a trader asks 80, 200 or 450 salvage for Mk I, II or III. Scrapping a spare gives
-  a quarter of that, rounded down (20, 50 or 112).
+- **Stock parts:** a new ship has a stock part in each slot that adds nothing (level 0), no
+  shield emitter and two empty module bays.
+- **Line key & saves:** pilot saves are version 3 (`Pilot::kVersion = 3`). Every non-stock part
+  saves its canonical `line` key (`plasma_core`, etc.) alongside its `rarity`, item `level`,
+  `name` and stats. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels
+  (1, 6, 13) and fills in the line key from the part name.
+- **Prices and dismantling by rarity:** a part's base price rises smoothly with item level
+  (80 at lv 1, 200 at lv 6, 450 at lv 13, up to 1045 at lv 30) and is multiplied by rarity
+  (`Scrap` 0.5x, `Standard` 1x, `Tuned` 1.75x, `Prototype` 3x). Dismantling pays a rising share
+  of value by rarity (`Scrap` 20% min 10, `Standard` 25%, `Tuned` 35%, `Prototype` 50%).
 - **Pictures and descriptions:** every line and every stock part has a 40-unit icon in the
   locked art style (`tools/art/gen_parts.py`, see `docs/art/STYLE.md`, "Part icons") and a
-  short description. Both show on the loadout and at the trader; the notice when a crate is
-  collected shows the icon and name.
-- **Spares:** a pilot keeps up to 20 parts that aren't fitted.
+  short description. Both show on the loadout, cargo hold and trader; the notice when a crate
+  is collected shows the icon and rarity-coloured name.
+- **Cargo hold (8 x 3 grid):** a pilot keeps up to 24 parts in an 8 x 3 cargo grid
+  (`kCargoCols = 8`, `kCargoRows = 3`, `kMaxSpares = 24`).
 
-**The loadout** (`src/platform/menus.cpp`, `draw_loadout`)
+**The loadout and cargo hold** (`src/platform/menus.cpp`, `draw_loadout`, `draw_cargo`)
 
-- The ship is drawn with a marker on each slot. A marker shows the fitted part's icon, its mark
-  and how many spares fit it. The stick or arrows move round the ship.
-- The panel below describes the fitted part, shows its stats and previews the spares that fit.
-- Confirm opens the slot's spares as a list. Each stat of the highlighted spare is shown beside
-  the fitted part's and beside the ship's total before and after (green better, red worse).
-  Confirm fits it: the replaced part goes back to the spares, unless it is stock. Bomb scraps
-  it.
-- Start on a gamepad launches a run from the loadout, as from the hangar (or flies on when
-  docked).
+- **Loadout:** the ship is drawn with a marker on each slot showing the fitted part's icon,
+  rarity colour, item level and how many cargo parts fit it. Confirm opens matching parts as a
+  list with the currently equipped part's name and side-by-side stat comparisons against both
+  the fitted part and the ship's totals (green better, red worse). Confirm fits it; Bomb
+  dismantles it. Start on a gamepad launches a run (or flies on when docked).
+- **Cargo hold:** opened from the Hangar (`CARGO`) or at any time with `I` / `Tab` (`LB` / `L1`
+  on gamepad) from Hangar, Loadout, Trader, Pause, or in flight (pausing the run, stowing found
+  loot into cargo, and refitting on return). Shows the 8 x 3 visual grid with rarity-bordered
+  cells and item levels, the currently equipped part's name, and side-by-side stat comparisons.
+  Confirm fits the highlighted part into its slot (or the first empty module bay); Bomb
+  dismantles it. The bulk-dismantle bar under the grid dismantles all `Scrap`, `Standard` or
+  `Tuned` parts at once with a salvage preview (`Prototype` parts are never bulk-dismantled).
 
 **Planned**
 
-- More stats per slot, rolled as affixes: crit chance, crit damage and pierce on cores; graze
-  radius on wings; trail damage and dodge on engines; damage reduction and ram damage on
-  plating; shield on pickup on emitters; item find and a helper drone on modules.
+- More niche affix mechanics: pierce on cores, trail damage on engines, ram damage on plating,
+  shield on pickup on emitters, and a helper drone on modules.
 - The loadout shows where each stat comes from (class, parts, skills).
 - **Visible on the ship:** each slot gets 3 visual tiers in the locked style (for example
   plain, reinforced and prototype plating), picked by the fitted part's rarity: 6 slots, 3
@@ -131,77 +145,78 @@ Every part found or sold today is Standard, from one of eight lines, in Mk I to 
 **Built** (`src/game/world.cpp`, `src/game/combat.hpp`, `src/game/game.cpp`)
 
 - **Part crates.** A kill sometimes drops a crate that falls and sways like a power-up, glowing
-  by mark (Mk I pale, Mk II blue, Mk III amber):
+  in its **rarity colour** (grey Scrap, white Standard, blue Tuned, yellow Prototype) and
+  showing its item level (`L1`..`L30`):
 
-  | Enemy | Crate chance |
+  | Enemy | Base crate chance (scaled by Item Find) |
   | --- | --- |
-  | Tank, warden, lancer | 10% |
-  | Fighter, splitter, sower | 4% |
-  | Drone, dart, mine | 1% |
+  | Tank, warden, lancer | 4% |
+  | Fighter, splitter, sower | 1.5% |
+  | Drone, dart, mine | 0.4% |
 
-  Every boss drops 2 crates of Mk II or better. A found part is any kind and line. Mk II grows
-  likelier from wave 1 and Mk III from wave 7.
+  Every boss drops 2 crates rolled 2 waves deeper (`min_level = 6`), guaranteeing **at least one
+  Prototype** and a second crate of `Tuned` or better. Item level tracks wave depth (±1,
+  clamped 1..30) and rarity weights shift upward with wave depth and `ItemFind`.
 - **The hold.** Flying through a crate puts its part in the run's hold. The hold has room for
-  20 minus the pilot's spares. While it is full, crates show grey and pass by, so the pilot
-  chooses what to carry. A notice with the part's icon and name shows each part collected.
-- **Keeping what a run finds.** When a run ends (game over, quitting, restarting or closing the
-  game), its salvage is banked and the hold's parts join the spares, as far as there is room.
-- **Salvage** is the currency. A kill pays one salvage per full 100 points of the enemy's
-  score, and a boss pays 60 x (loop + 1): 60 for the first boss, 120 for the second, and so on.
-  A salvage scanner adds its percentage. Scrapping spares also pays.
-- **Traders.** A trader stops by after every boss and after 25% of other waves; the run waits
-  while the trader is open. A trader brings 3 parts rolled 3 waves deeper than the current one
-  (Mk II or better after a boss). They are paid for with the run's salvage first, then the
-  pilot's bank. A bought part goes straight to the spares, saved at once, and takes its room in
-  the hold. Traders, like crates, only come on pilot runs, and roll from their own dice so a
-  run's waves play out the same with or without them.
+  `24` minus the pilot's occupied cargo cells. While full, crates show grey and pass by. A
+  rarity-coloured notice with the part's icon and name shows each part collected.
+- **Mission result screen and keeping loot.** When a run ends (game over, extracting via
+  `END MISSION` after a boss, quitting, restarting or closing the game), its salvage is banked
+  and the hold's parts join the cargo grid as far as there is room. On pilot runs, the result
+  screen shows `MISSION COMPLETE` (when a boss was beaten or extracted) or `MISSION FAILED`,
+  score, wave reached, bosses defeated, salvage banked, a rarity tally and the top parts kept
+  with icons and rarity colours, then leads to Retry, Hangar, Change Pilot or Title.
+- **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
+  pays one salvage per full 100 points of the enemy's score, and a boss pays 60 x (loop + 1):
+  60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage.
+  Dismantling parts in Loadout or Cargo also pays, scaling up with rarity.
+- **Traders (optional docking beacon).** After every boss and after 10% of other waves (at
+  least 2 waves apart), an optional **docking beacon** (`TRADER` / `DOCK`) drifts slowly down
+  the opposite horizontal lane of the field (never pulled by a Tractor Module). Flying into the
+  beacon opens the trader while the run waits; steering past lets it drift away without
+  interrupting flight. A trader brings 3 parts rolled 3 waves deeper than the current one
+  (`Standard` or better normally; `Tuned` or better and level 6+ after a boss). Highlighting
+  an offer compares its stats directly against the currently equipped part (with per-stat
+  diffs, not global ship totals). Purchases spend the run's salvage first, then the pilot's
+  bank, and go straight to cargo. After defeating a boss, the trader also offers `END MISSION`
+  after `LEAVE` to extract cleanly to the result screen.
 - **Docking mid-run.** At a trader stop, HANGAR opens the loadout with the run still waiting.
-  The hold's parts move to the spares and are saved. They keep their room in the hold;
-  scrapping a spare, or fitting one into a slot that held a stock part, frees room. Back
-  returns to the trader, and Start on a gamepad flies on. The ship takes its new parts once, as
-  the stop ends: hull damage taken stays taken (never below one point), and shield layers and
-  bombs change by what the stop changed in all.
+  The hold's parts move to cargo and are saved. Dismantling a spare, or fitting one into a
+  stock slot, frees room. Back returns to the trader, and Start on a gamepad flies on. The ship
+  takes its new parts once, as the stop ends: hull damage taken stays taken (never below one
+  point), and shield layers and bombs change by what the stop changed in all.
 - Parts are never sold in the hangar between runs.
 
 **Planned**
 
-- Rarities and affixes, item level by depth, and item find (see Items and artifacts).
-- Bigger drop odds for better rarities; each boss drops at least one Prototype.
-- The cargo grid in place of the 20-part hold (see Carried artifacts).
-- **Dismantling** that pays more for higher rarities, in the hangar's cargo and stash tab
-  (scrapping a spare for a quarter of its price is built).
 - **Trader:** sealed crates bought blind for one slot, like Kadala in Diablo 3.
 - **Stash:** a store in the hangar for parts not in use, per pilot.
-- **Missions:** a mission is a run of waves ending in a boss (5 waves today). Finishing one
-  gives an experience bonus and a reward crate. The story will give missions places and names.
+- **Missions:** experience bonuses and reward crates when finishing a mission (once pilot XP is
+  built). The story will give missions places and names.
 
 ## Items and artifacts
 
-**Built**
+**Built** (`src/game/parts.hpp`, `src/game/parts.cpp`)
 
-- The `Rarity` type and its save key exist (`scrap`, `standard`, `tuned`, `prototype`,
-  `fleet_set`, `relic`), but only Standard parts drop or are sold. A part's level is its mark,
-  1 to 3; stock parts are level 0.
+Every found or bought part has a slot, a saved `line` key, an item level (`1` to `30`) and a
+rarity. Item level comes from wave depth and sets both base tier and affix tier (4 tiers:
+lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow and dismantle payout:
+
+| Rarity | Colour | Affixes | Status | Example name |
+| --- | --- | --- | --- | --- |
+| Scrap | Grey | 0, lower base stats | Built | DENTED ALLOY PLATING |
+| Standard | White | 0 | Built | PLASMA CORE MK II |
+| Tuned | Blue | 1 to 2 (prefix and/or suffix) | Built | OVERCLOCKED PLASMA CORE OF THE COMET |
+| Prototype | Yellow | 3 to 5, two-word random name | Built | EMBER LATTICE |
+| Fleet set | Green | Fixed, plus set bonuses | Planned (step 6) | Graveyard Fleet Engine (2 of 4) |
+| Relic | Orange | Fixed, plus one unique power | Planned (step 6) | Heart of the Dreadnought |
+
+- **Affixes:** prefix and suffix pools per slot (`kPrefixes`, `kSuffixes`), each with 4 tiers
+  rising with item level. Tuned parts draw 1 to 2 affixes and combine prefix/suffix into the
+  part name; Prototypes draw 3 to 5 distinct affixes and get a two-word random name.
 
 **Planned**
 
-Every item will have a slot, an item level and a rarity. The item level comes from how deep in
-the run it dropped and sets how high its stats can roll. Rarity sets how many affixes it
-carries and how its name and crate glow look.
-
-| Rarity | Colour | Affixes | Diablo analogue | Example name |
-| --- | --- | --- | --- | --- |
-| Scrap | Grey | 0, lower base stats | Inferior | Dented Plating |
-| Standard | White | 0 | Normal | Plasma Core |
-| Tuned | Blue | 1 to 2 | Magic | Overclocked Plasma Core of the Comet |
-| Prototype | Yellow | 3 to 5, random name | Rare | Ember Lattice (Prototype plating) |
-| Fleet set | Green | Fixed, plus set bonuses | Set | Graveyard Fleet Engine (2 of 4) |
-| Relic | Orange | Fixed, plus one unique power | Unique and legendary | Heart of the Dreadnought |
-
-- **Affixes:** a prefix and a suffix pool per slot, each with a tier that rises with item
-  level, for example "Overclocked" (+fire rate) and "of the Comet" (+speed). Prototypes draw
-  several and get a two-word random name. Parts will then need a saved line key instead of the
-  line being read from the name.
 - **Relics** are alien or wreck artifacts with a power no affix gives. About 20 to start, a few
   class-only. Examples by slot:
 
@@ -218,10 +233,9 @@ carries and how its name and crate glow look.
 - **Fleet sets** are 3 to 4 pieces from one lost fleet, with bonuses at 2 pieces and at the
   full set. For example, the Graveyard Fleet: 2 pieces give +1 hull point per wave survived
   without a hit; 4 pieces make destroyed enemies fire their last shot back at their own side.
-- **Carried artifacts** go in the cargo hold, not a slot, like Diablo 2's charms: a grid of
-  8 x 3 cells, each artifact 1 to 3 cells tall, giving passive bonuses (star charts for item
-  find, a salvaged black box for experience). Carrying more artifacts leaves less room for
-  loot.
+- **Carried artifacts** occupy 1 to 3 vertical cells in the 8 x 3 cargo grid, giving passive
+  bonuses (star charts for item find, a salvaged black box for experience) at the cost of cargo
+  space for loot.
 - **Sockets** (crystals set into a part, like gems and runes) are left for later.
 
 ## Pilot experience and skills
@@ -262,22 +276,26 @@ flowchart LR
     Pilots -- new pilot --> Create["Create pilot<br/>class, name, paint, trail"]
     Create -- back --> Pilots
     Create -- create --> Hangar
-    Pilots -- select --> Hangar["Hangar<br/>loadout, paint, trail, launch"]
+    Pilots -- select --> Hangar["Hangar<br/>loadout, cargo, paint, trail, launch"]
     Hangar -- back --> Pilots
     Hangar <--> Loadout
+    Hangar <--> Cargo["Cargo<br/>8x3 grid, bulk dismantle"]
     Hangar -- launch --> Flight["In flight<br/>crates, salvage"]
     Loadout -- Start --> Flight
+    Cargo -- Start --> Flight
     Flight -- pause --> Paused
+    Flight <-- I / Tab / LB --> Cargo
     Paused -- resume or restart --> Flight
     Paused -- quit to title --> Title
     Paused <--> Options
     Paused <--> Controls
-    Flight -- trader stop --> Trader["Trader<br/>3 parts"]
+    Flight -- dock beacon --> Trader["Trader<br/>3 parts"]
     Trader -- leave --> Flight
     Trader -- HANGAR --> Docked["Loadout, docked"]
+    Trader -- END MISSION after boss --> GameOver
     Docked -- back --> Trader
     Docked -- Start --> Flight
-    Flight -- game over --> GameOver["Game over<br/>salvage and parts banked"]
+    Flight -- game over --> GameOver["Result screen<br/>salvage and loot banked"]
     GameOver -- retry --> Flight
     GameOver -- hangar --> Hangar
     GameOver -- change pilot --> Pilots
@@ -285,15 +303,13 @@ flowchart LR
 ```
 
 "Loadout, docked" is the loadout screen during a trader stop. A run that ends in any way (game
-over, a restart or quitting from the pause menu, or closing the game) banks its salvage and
-parts first.
+over, extracting via END MISSION after a boss, a restart or quitting from the pause menu, or
+closing the game) banks its salvage and parts first.
 
 **Planned**
 
-The hangar becomes the hub between missions, with a tab each for the loadout, cargo and stash
-(with dismantling), and skills. Parts are still bought only at trader stops in flight. A
-mission ends on a result screen (experience, level ups, loot, salvage banked) whether the boss
-went down or the pilot did, then returns to the hangar.
+The hangar adds tabs for the stash and skills (once experience is built), and the result screen
+adds experience and level ups. Parts are still bought only at trader stops in flight.
 
 ## Build order
 
@@ -306,8 +322,8 @@ Each step is a PR that is playable on its own.
    replaced the stat levels from the hangar of PR 11.
 3. **Loadout rework** (done, PR 15). Docking at trader stops, the ship view, the spares list
    with comparisons, and an icon and description for every part.
-4. **Loot.** Rarities and affixes, the cargo grid, the mission result screen and dismantling by
-   rarity.
+4. **Loot** (done, PR 18). Rarities and affixes, the cargo grid, the mission result screen and
+   dismantling by rarity.
 5. **Experience and skills.** Levels, the three skill trees and respec.
 6. **Relics, sets, artifacts, the stash and sealed crates at the trader.**
 7. **Art.** Crate sprites per rarity, 3 visual tiers per slot on each ship, and the Smuggler's

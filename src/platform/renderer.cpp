@@ -349,8 +349,9 @@ void Renderer::draw_hud(const World& world) {
         }
         SDL_RenderFillRect(sdl_, &r);
     }
-    // Wave number under the score.
+    // Wave number and live run salvage under the score.
     draw_text(std::format("WAVE {}", world.wave().number), {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
+    draw_text(std::format("SALVAGE {}", world.salvage()), {12.0f, 59.0f}, 1.6f, {255, 196, 128, 230});
     // Lives: small hull icons, in the hull's paint.
     const std::string_view ship = paint_sprite(p.hull(), world.outfit().paint);
     for (int i = 0; i < world.lives(); ++i) {
@@ -402,16 +403,17 @@ void Renderer::draw_hud(const World& world) {
         const float fade_in = std::clamp(it->age / 0.15f, 0.0f, 1.0f);
         const float fade_out = std::clamp((World::FoundNotice::kSeconds - it->age) / 0.5f, 0.0f, 1.0f);
         const float a = std::min(fade_in, fade_out);
+        const auto rgb = rarity_rgb(it->part.rarity);
         const std::string text = std::format("FOUND {}", it->part.name);
-        constexpr float kPixel = 1.6f;
-        const float w = static_cast<float>(text.size()) * 6.0f * kPixel + 34.0f;
+        constexpr float kPixel = 1.5f;
+        const float w = std::min(static_cast<float>(text.size()) * 6.0f * kPixel + 34.0f, kUiWidth - 16.0f);
         const SDL_FRect box{(kUiWidth - w) * 0.5f, ny, w, 26.0f};
-        SDL_SetRenderDrawColor(sdl_, 8, 10, 20, to_byte(0.75f * a));
+        SDL_SetRenderDrawColor(sdl_, 8, 10, 20, to_byte(0.8f * a));
         SDL_RenderFillRect(sdl_, &box);
-        SDL_SetRenderDrawColor(sdl_, 255, 196, 128, to_byte(0.6f * a));
+        SDL_SetRenderDrawColor(sdl_, rgb[0], rgb[1], rgb[2], to_byte(0.75f * a));
         SDL_RenderRect(sdl_, &box);
         draw_sprite(part_icon(it->part), {box.x + 15.0f, box.y + 13.0f}, 22.0f / 40.0f, 0.0f, a);
-        draw_text(text, {box.x + 30.0f, box.y + 8.0f}, kPixel, {255, 214, 160, to_byte(a)});
+        draw_text(text, {box.x + 30.0f, box.y + 8.0f}, kPixel, {rgb[0], rgb[1], rgb[2], to_byte(a)});
         ny += 30.0f;
     }
     if (world.game_over()) {
@@ -482,6 +484,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     draw_background(world.background(), time_seconds);
     const World::Specials& sp = world.specials();
 
+    draw_dock_beacon(world);
     draw_power_ups(world);
     draw_crates(world);
 
@@ -694,20 +697,19 @@ void Renderer::draw_power_ups(const World& world) {
 }
 
 void Renderer::draw_crates(const World& world) {
-    // A crate: a dark box with a bright rim and its mark, in a glow coloured by its mark, with a
-    // turning beacon frame around it. Greyed while the hold is full, as it passes by.
-    constexpr std::array<SDL_Color, kMaxMark> kMarkColours{SDL_Color{205, 220, 245, 255}, SDL_Color{110, 205, 255, 255},
-                                                         SDL_Color{255, 190, 80, 255}};
+    // A crate: a dark box with a bright rim and item level, in a glow coloured by its rarity,
+    // with a turning beacon frame around it. Greyed while the cargo hold is full.
     const bool full = world.cargo_full();
     for (const auto& c : world.crates()) {
         const Vec2 at = c.pos + Vec2{0.0f, std::sin(c.age * 2.4f) * 2.0f};
         const float pulse = 0.85f + 0.15f * std::sin(c.age * 5.0f);
-        const int mark = std::clamp(c.part.level, 1, kMaxMark);
-        const SDL_Color colour = full ? SDL_Color{130, 130, 130, 255} : kMarkColours[static_cast<std::size_t>(mark - 1)];
+        const auto rgb = rarity_rgb(c.part.rarity);
+        const SDL_Color colour = full ? SDL_Color{130, 130, 130, 255} : SDL_Color{rgb[0], rgb[1], rgb[2], 255};
         const Tint3 tint{static_cast<float>(colour.r) / 255.0f, static_cast<float>(colour.g) / 255.0f,
                          static_cast<float>(colour.b) / 255.0f};
         if (!full) {
-            draw_tinted("fx_glow", at, 3.2f * pulse, tint, 0.45f);
+            const float glow_scale = c.part.rarity == Rarity::Prototype ? 3.8f : 3.2f;
+            draw_tinted("fx_glow", at, glow_scale * pulse, tint, 0.48f);
         }
         // The beacon: a diamond frame that turns and breathes around the box.
         const float spin = c.age * 1.6f;
@@ -728,10 +730,74 @@ void Renderer::draw_crates(const World& world) {
         SDL_RenderRect(sdl_, &box);
         const SDL_FRect inner{box.x + 2.0f, box.y + 2.0f, box.w - 4.0f, box.h - 4.0f};
         SDL_RenderRect(sdl_, &inner);
-        const std::string text(static_cast<std::size_t>(mark), 'I');
-        const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * 2.0f;
-        draw_text(text, {at.x - w * 0.5f, at.y - 7.0f}, 2.0f, colour);
+        const std::string text = std::format("L{}", std::clamp(c.part.level, 1, kMaxItemLevel));
+        const float px = text.size() > 2 ? 1.5f : 1.8f;
+        const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * px;
+        draw_text(text, {at.x - w * 0.5f, at.y - 3.5f * px}, px, colour);
     }
+}
+
+void Renderer::draw_dock_beacon(const World& world) {
+    const auto& opt = world.dock_beacon();
+    if (!opt) {
+        return;
+    }
+    const World::DockBeacon& b = *opt;
+    const Vec2 at = b.pos + Vec2{0.0f, std::sin(b.age * 2.2f) * 2.0f};
+    const float pulse = 0.88f + 0.12f * std::sin(b.age * 4.2f);
+    const SDL_Color accent = b.after_boss ? SDL_Color{116, 242, 166, 255} : SDL_Color{84, 224, 212, 255};
+    const Tint3 tint{static_cast<float>(accent.r) / 255.0f, static_cast<float>(accent.g) / 255.0f,
+                     static_cast<float>(accent.b) / 255.0f};
+
+    // Soft ambient docking bay aura and the painted hard-surface buoy sprite.
+    draw_tinted("fx_glow", at, 4.8f * pulse, tint, 0.28f);
+    draw_sprite(b.after_boss ? "dock_beacon_boss" : "dock_beacon", at, 1.0f);
+
+    // Subtle animated centre pad pulse and sequential cardinal pylon strobes.
+    draw_tinted("fx_glow", at, 1.45f * pulse, tint, 0.34f);
+    constexpr std::array<Vec2, 4> kPylons{{{0.0f, -36.2f}, {36.2f, 0.0f}, {0.0f, 36.2f}, {-36.2f, 0.0f}}};
+    const float phase = b.age * 3.0f;
+    for (std::size_t i = 0; i < kPylons.size(); ++i) {
+        const float wave = 0.5f + 0.5f * std::sin(phase - static_cast<float>(i) * 1.5707963f);
+        const float flare = wave * wave;
+        draw_tinted("fx_glow", at + kPylons[i], 0.7f + 0.7f * flare, {1.0f, 0.80f, 0.36f}, 0.25f + 0.45f * flare);
+    }
+
+    // Framed holographic sign plate above the buoy and a compact sub-tag below.
+    const auto draw_sign_plate = [&](std::string_view label, float cy, float px, SDL_Color text_col,
+                                     SDL_Color border_col, bool ticks) {
+        const float tw = (static_cast<float>(label.size()) * 6.0f - 1.0f) * px;
+        const float th = 7.0f * px;
+        const float pad_x = 8.0f;
+        const float pad_y = 4.0f;
+        const SDL_FRect box{at.x - tw * 0.5f - pad_x, cy - th * 0.5f - pad_y, tw + pad_x * 2.0f, th + pad_y * 2.0f};
+        SDL_SetRenderDrawColor(sdl_, 8, 14, 22, 215);
+        SDL_RenderFillRect(sdl_, &box);
+        SDL_SetRenderDrawColor(sdl_, border_col.r, border_col.g, border_col.b, 150);
+        SDL_RenderRect(sdl_, &box);
+        if (ticks) {
+            const float t = 4.0f;
+            SDL_SetRenderDrawColor(sdl_, border_col.r, border_col.g, border_col.b, 255);
+            const float x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h;
+            SDL_RenderLine(sdl_, x0, y0, x0 + t, y0);
+            SDL_RenderLine(sdl_, x0, y0, x0, y0 + t);
+            SDL_RenderLine(sdl_, x1, y0, x1 - t, y0);
+            SDL_RenderLine(sdl_, x1, y0, x1, y0 + t);
+            SDL_RenderLine(sdl_, x0, y1, x0 + t, y1);
+            SDL_RenderLine(sdl_, x0, y1, x0, y1 - t);
+            SDL_RenderLine(sdl_, x1, y1, x1 - t, y1);
+            SDL_RenderLine(sdl_, x1, y1, x1, y1 - t);
+        }
+        draw_text(label, {at.x - tw * 0.5f, cy - th * 0.5f}, px, text_col);
+        return box;
+    };
+
+    const SDL_FRect top = draw_sign_plate("TRADER DOCK", at.y - 54.0f, 1.4f, {255, 222, 145, 255}, accent, true);
+    SDL_SetRenderDrawColor(sdl_, accent.r, accent.g, accent.b, 175);
+    SDL_RenderLine(sdl_, at.x, top.y + top.h, at.x, at.y - 41.0f);
+
+    draw_sign_plate(b.after_boss ? "EXTRACT" : "FLY IN", at.y + 51.0f, 1.15f, accent,
+                    {accent.r, accent.g, accent.b, 200}, false);
 }
 
 void Renderer::draw_pickup_flashes(const World& world) {

@@ -541,15 +541,15 @@ TEST_CASE("the loadout fits a spare, keeps what it replaces, and is saved") {
     tap(game, fire());
     REQUIRE(game.choosing_spare());
     REQUIRE(game.offer() != nullptr);
-    CHECK(game.offer()->level == 1);
+    CHECK(part_mark(game.offer()->level) == 1);
     tap(game, key(&PlayerInput::down_pressed));
     REQUIRE(game.offer() != nullptr);
-    CHECK(game.offer()->level == 3);
+    CHECK(part_mark(game.offer()->level) == 3);
     tap(game, key(&PlayerInput::down_pressed));
-    CHECK(game.offer()->level == 1);
+    CHECK(part_mark(game.offer()->level) == 1);
     tap(game, key(&PlayerInput::up_pressed));
     REQUIRE(game.offer() != nullptr);
-    CHECK(game.offer()->level == 3);
+    CHECK(part_mark(game.offer()->level) == 3);
     // Back closes the list and stays on the slot.
     tap(game, key(&PlayerInput::back_pressed));
     CHECK(game.screen() == Screen::Loadout);
@@ -557,25 +557,25 @@ TEST_CASE("the loadout fits a spare, keeps what it replaces, and is saved") {
     CHECK(game.offer() == nullptr);
     tap(game, fire());
     tap(game, key(&PlayerInput::down_pressed));
-    REQUIRE(game.offer()->level == 3);
+    REQUIRE(part_mark(game.offer()->level) == 3);
 
     const auto version = game.pilot_version(0);
     tap(game, fire());  // install the Mk III; the stock core isn't kept
     CHECK_FALSE(game.choosing_spare());
     CHECK(game.offer() == nullptr);
-    CHECK(game.pilot()->outfit.parts.at(0).level == 3);
+    CHECK(part_mark(game.pilot()->outfit.parts.at(0).level) == 3);
     CHECK(game.pilot()->spares.size() == 2);
     CHECK(game.pilot_version(0) != version);
 
     // Swap back to the Mk I: now the Mk III goes into the spares.
     tap(game, fire());
     REQUIRE(game.offer() != nullptr);
-    REQUIRE(game.offer()->level == 1);
+    REQUIRE(part_mark(game.offer()->level) == 1);
     tap(game, fire());
-    CHECK(game.pilot()->outfit.parts.at(0).level == 1);
+    CHECK(part_mark(game.pilot()->outfit.parts.at(0).level) == 1);
     CHECK(game.pilot()->spares.size() == 2);
     CHECK(game.spares_for(0).size() == 1);
-    CHECK(game.pilot()->spares[game.spares_for(0)[0]].level == 3);
+    CHECK(part_mark(game.pilot()->spares[game.spares_for(0)[0]].level) == 3);
 
     tap(game, key(&PlayerInput::back_pressed));
     CHECK(game.screen() == Screen::Hangar);
@@ -627,7 +627,7 @@ TEST_CASE("scrapping the last spare of the list keeps the list open on the one a
     CHECK(game.choosing_spare());
     CHECK(game.spare_line() == 0);
     REQUIRE(game.offer() != nullptr);
-    CHECK(game.offer()->level == 2);
+    CHECK(part_mark(game.offer()->level) == 2);
 }
 
 TEST_CASE("a spare only goes in a slot of its own kind") {

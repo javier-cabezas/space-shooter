@@ -97,9 +97,22 @@ Game flying(const Pilot& pilot, std::uint64_t seed = 3) {
     return game;
 }
 
-/// Brings in the wave-5 boss and brings it down, ticking the game until something other than
-/// play shows (the trader) or the next wave has begun.
-void beat_boss(Game& game, const PlayerInput& held = {}) {
+/// Flies the ship into the active docking beacon while holding `held`, until the trader opens.
+void dock_at_beacon(Game& game, const PlayerInput& held = {}) {
+    World& w = game.world();
+    for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing && w.dock_beacon().has_value(); ++guard) {
+        PlayerInput in = held;
+        const Vec2 delta = w.dock_beacon()->pos - w.player().position();
+        in.move.x = std::clamp(delta.x / 20.0f, -1.0f, 1.0f);
+        in.move.y = std::clamp(delta.y / 20.0f, -1.0f, 1.0f);
+        w.player().make_invulnerable(10.0f);
+        game.tick(in);
+    }
+}
+
+/// Brings in the wave-5 boss and brings it down; when `dock` is true, flies into the spawned
+/// docking beacon so the trader opens.
+void beat_boss(Game& game, const PlayerInput& held = {}, bool dock = true) {
     World& w = game.world();
     w.background().asteroids().clear();
     w.start_wave(5);
@@ -118,6 +131,9 @@ void beat_boss(Game& game, const PlayerInput& held = {}) {
     for (int guard = 0; guard < 4000 && game.screen() == Screen::Playing && w.wave().number == 5; ++guard) {
         game.tick(held);
     }
+    if (dock && w.dock_beacon().has_value()) {
+        dock_at_beacon(game, held);
+    }
 }
 
 /// Takes the player's lives down by one: shields off, hit until the ship is lost.
@@ -133,13 +149,13 @@ void lose_life(World& w) {
     REQUIRE_FALSE(w.player().alive());
 }
 
-/// Ticks a run with traders on until a trader stops by or wave `last` begins, with the ship out
-/// of harm's way. True if a trader came.
+/// Ticks a run with traders on until a docking beacon appears or wave `last` begins, with the
+/// ship out of harm's way. True if a trader beacon appeared.
 bool trader_before(World& w, int last) {
     for (int guard = 0; guard < 200000 && w.wave().number < last; ++guard) {
         w.player().make_invulnerable(10.0f);
         w.tick({});
-        if (w.take_trader()) {
+        if (w.dock_beacon().has_value()) {
             return true;
         }
     }
@@ -161,7 +177,7 @@ TEST_CASE("each part carries only its kind's stats, within each stat's most") {
                 const Part p = standard_part(kind, line, mark);
                 INFO(p.name);
                 CHECK(p.kind == kind);
-                CHECK(p.level == mark);
+                CHECK(part_mark(p.level) == mark);
                 CHECK(clean_part_name(p.name) == p.name);  // every letter is in the font
                 CHECK(names.insert(p.name).second);
                 bool adds = false;
@@ -211,7 +227,7 @@ TEST_CASE("the ship's stats are its parts added up, each capped") {
     CHECK(capped.get(PartStat::FireRate) == 0);
 }
 
-TEST_CASE("found parts are any kind, and deeper waves find better marks") {
+TEST_CASE("found parts are any kind, and deeper waves find better item levels and marks") {
     Rng rng(42);
     std::set<PartKind> kinds;
     int early_mk3 = 0;
@@ -219,14 +235,14 @@ TEST_CASE("found parts are any kind, and deeper waves find better marks") {
     for (int i = 0; i < 3000; ++i) {
         const Part early = roll_part(rng, 1);
         kinds.insert(early.kind);
-        early_mk3 += early.level == 3 ? 1 : 0;
+        early_mk3 += part_mark(early.level) == 3 ? 1 : 0;
         CHECK(early.level >= 1);
-        late_mk3 += roll_part(rng, 20).level == 3 ? 1 : 0;
-        CHECK(roll_part(rng, 1, 2).level >= 2);
+        late_mk3 += part_mark(roll_part(rng, 20).level) == 3 ? 1 : 0;
+        CHECK(roll_part(rng, 1, kMarkLevels[2]).level >= kMarkLevels[2]);
     }
     CHECK(kinds.size() == static_cast<std::size_t>(kPartKinds));
     CHECK(early_mk3 == 0);
-    CHECK(late_mk3 > 300);
+    CHECK(late_mk3 > 2500);
 }
 
 // ---------------------------------------------------------------- in play
@@ -561,7 +577,7 @@ TEST_CASE("fire held as the trader opens buys nothing until it is pressed again"
 TEST_CASE("a trader sometimes stops by after an ordinary wave") {
     int met = 0;
     std::uint64_t met_seed = 0;
-    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+    for (std::uint64_t seed = 1; seed <= 30; ++seed) {
         World w(Hull::Lance, seed, 1);
         w.set_loot(true);
         if (trader_before(w, 3)) {
@@ -570,7 +586,7 @@ TEST_CASE("a trader sometimes stops by after an ordinary wave") {
         }
     }
     REQUIRE(met > 0);
-    CHECK(met < 12);  // a chance, not every wave
+    CHECK(met < 30);  // a chance, not every wave
 
     World off(Hull::Lance, met_seed, 1);  // the same run, with no pilot
     CHECK_FALSE(trader_before(off, 3));
@@ -590,12 +606,13 @@ TEST_CASE("crates and traders draw from their own dice, so a run plays out the s
             w->player().make_invulnerable(10.0f);
             w->tick(hold);
         }
-        traded = with.take_trader() || traded;
+        traded = traded || with.dock_beacon().has_value();
         dropped = dropped || !with.crates().empty();
     }
     CHECK(traded);
     CHECK(dropped);
     CHECK(without.crates().empty());
+    CHECK_FALSE(without.dock_beacon().has_value());
     CHECK(with.wave().number == without.wave().number);
     CHECK(with.score() == without.score());
     CHECK(with.enemies().size() == without.enemies().size());
@@ -864,7 +881,7 @@ TEST_CASE("the hangar opens at a trader stop: the hold's parts can be fitted and
     tap(game, fire());
     REQUIRE(game.offer() != nullptr);
     tap(game, fire());
-    REQUIRE(game.pilot()->outfit.parts.at(3).level == 3);
+    REQUIRE(part_mark(game.pilot()->outfit.parts.at(3).level) == 3);
     CHECK(w.ticks() == ticks);  // the run waited
 
     // Back goes to the trader, on the hangar line; the ship takes its parts as the stop ends.
@@ -879,7 +896,7 @@ TEST_CASE("the hangar opens at a trader stop: the hold's parts can be fitted and
     REQUIRE(game.screen() == Screen::Loadout);
     tap(game, key(&PlayerInput::start_pressed));
     CHECK(game.screen() == Screen::Playing);
-    CHECK(w.outfit().parts.at(3).level == 3);
+    CHECK(part_mark(w.outfit().parts.at(3).level) == 3);
     CHECK(w.player().max_hp() == hp + 3);
     game.bank_salvage();
     CHECK(game.last_parts() == 1);  // the plating, stowed while docked
@@ -967,8 +984,8 @@ TEST_CASE("docking twice at one stop and swapping a part back gains nothing") {
     swap(4);
     swap(3);  // and back again
     swap(4);
-    REQUIRE(game.pilot()->outfit.parts.at(3).level == 3);
-    REQUIRE(game.pilot()->outfit.parts.at(4).level == 3);
+    REQUIRE(part_mark(game.pilot()->outfit.parts.at(3).level) == 3);
+    REQUIRE(part_mark(game.pilot()->outfit.parts.at(4).level) == 3);
     CHECK(w.player().max_hp() == max_hp);  // nothing is taken until the stop ends
     CHECK(w.player().hp() == hurt);
     swap(3);  // one real change: the Mk I plating goes in
@@ -979,8 +996,347 @@ TEST_CASE("docking twice at one stop and swapping a part back gains nothing") {
     }
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Playing);
-    CHECK(w.outfit().parts.at(3).level == 1);
+    CHECK(part_mark(w.outfit().parts.at(3).level) == 1);
     CHECK(w.player().max_hp() == max_hp - 2);
     CHECK(w.player().hp() == hurt);
     CHECK(w.loadout().bombs == 0);
 }
+
+// ---------------------------------------------------------------- Step 4: Loot
+
+TEST_CASE("rarities scale stats, names, line keys, prices and dismantle payouts") {
+    Rng rng(12345);
+    const auto stat_sum = [](const Part& p) {
+        int sum = 0;
+        for (const auto& spec : kPartStats) {
+            sum += p.stat(spec.stat);
+        }
+        return sum;
+    };
+    const auto nonzero_stats = [](const Part& p) {
+        int count = 0;
+        for (const auto& spec : kPartStats) {
+            if (p.stat(spec.stat) > 0) {
+                ++count;
+            }
+        }
+        return count;
+    };
+
+    for (int k = 0; k < kPartKinds; ++k) {
+        const auto kind = static_cast<PartKind>(k);
+        for (int line = 0; line < part_lines(kind); ++line) {
+            const Part scrap = roll_part_with_rarity(rng, kind, line, 10, Rarity::Scrap);
+            const Part std_p = roll_part_with_rarity(rng, kind, line, 10, Rarity::Standard);
+            const Part tuned = roll_part_with_rarity(rng, kind, line, 10, Rarity::Tuned);
+            const Part proto = roll_part_with_rarity(rng, kind, line, 10, Rarity::Prototype);
+
+            CHECK(scrap.line == std_p.line);
+            CHECK(tuned.line == std_p.line);
+            CHECK(proto.line == std_p.line);
+            CHECK(part_icon(proto) == part_icon(std_p));  // icon stays bound via line key despite random name
+            CHECK(clean_part_name(scrap.name) == scrap.name);
+            CHECK(clean_part_name(tuned.name) == tuned.name);
+            CHECK(clean_part_name(proto.name) == proto.name);
+
+            CHECK(stat_sum(scrap) < stat_sum(std_p));
+            CHECK(stat_sum(tuned) > stat_sum(std_p));
+            CHECK(stat_sum(proto) > stat_sum(std_p));
+            CHECK(nonzero_stats(proto) >= 3);
+
+            CHECK(part_value(scrap) < part_value(std_p));
+            CHECK(part_value(std_p) < part_value(tuned));
+            CHECK(part_value(tuned) < part_value(proto));
+
+            CHECK(scrap_value(scrap) < scrap_value(std_p));
+            CHECK(scrap_value(std_p) < scrap_value(tuned));
+            CHECK(scrap_value(tuned) < scrap_value(proto));
+        }
+    }
+}
+
+TEST_CASE("bosses guarantee at least one Prototype crate and Item Find boosts drop rate and rarity") {
+    Pilot pilot = new_pilot(Hull::Lance, "HUNTER");
+    Game game = flying(pilot, 77);
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    const auto& crates = game.world().crates();
+    REQUIRE(crates.size() >= static_cast<std::size_t>(World::kBossCrates));
+    const bool has_proto = std::ranges::any_of(crates, [](const World::Crate& c) {
+        return c.part.rarity == Rarity::Prototype;
+    });
+    CHECK(has_proto);
+    for (const auto& c : crates) {
+        CHECK(static_cast<int>(c.part.rarity) >= static_cast<int>(Rarity::Tuned));
+    }
+
+    // Item Find boosts rarity rolls.
+    Rng rng_base(500);
+    Rng rng_mf(500);
+    int base_rare = 0;
+    int mf_rare = 0;
+    for (int i = 0; i < 2000; ++i) {
+        const Part a = roll_part(rng_base, 5, 1, Rarity::Scrap, 0);
+        const Part b = roll_part(rng_mf, 5, 1, Rarity::Scrap, 100);
+        if (a.rarity == Rarity::Tuned || a.rarity == Rarity::Prototype) {
+            ++base_rare;
+        }
+        if (b.rarity == Rarity::Tuned || b.rarity == Rarity::Prototype) {
+            ++mf_rare;
+        }
+    }
+    CHECK(mf_rare > base_rare + 250);
+}
+
+TEST_CASE("combat affix stats work in play: crit, dodge, damage reduction and graze radius") {
+    // CritChance (50%) + CritDamage (+100% -> 2.5x) produces crits.
+    Part crit_core = standard_part(PartKind::Core, 0, 1);
+    crit_core.stat(PartStat::CritChance) = 50;
+    crit_core.stat(PartStat::CritDamage) = 100;
+    World w_crit = quiet(with_part(crit_core, Hull::Lance), Hull::Lance);
+    int crits = 0;
+    int total = 0;
+    for (int i = 0; i < 120; ++i) {
+        w_crit.tick(fire());
+        for (const Bullet& b : w_crit.bullets()) {
+            if (b.from_player() && b.age < 1.5f * static_cast<float>(World::kTickSeconds)) {
+                ++total;
+                if (b.crit) {
+                    ++crits;
+                    CHECK(b.damage == Catch::Approx(primary_weapon(Hull::Lance).damage * 1.1f * 2.5f));
+                }
+            }
+        }
+    }
+    REQUIRE(total > 20);
+    CHECK(crits > 0);
+    CHECK(crits < total);
+
+    // DamageReduction (50% capped at 40%) deflects hull hits deterministically every 3rd hit (40, 80, 120 -> deflect).
+    Part armour_plate = standard_part(PartKind::Plating, 0, 1);
+    armour_plate.stat(PartStat::DamageReduction) = 40;
+    World w_dr = quiet(with_part(armour_plate, Hull::Aegis), Hull::Aegis);
+    const int hp0 = w_dr.player().hp();
+    int lost = 0;
+    for (int i = 0; i < 5; ++i) {
+        for (int wait = 0; wait < 300 && w_dr.player().invulnerable(); ++wait) {
+            w_dr.tick({});
+        }
+        const int before = w_dr.player().hp();
+        hit_player(w_dr);
+        lost += before - w_dr.player().hp();
+    }
+    CHECK(hp0 - w_dr.player().hp() == lost);
+    CHECK(lost == 3);  // 5 hits at 40% DR -> 2 deflected, 3 landed
+
+    // Dodge (30%) evades some hits over many trials.
+    Part dodge_eng = standard_part(PartKind::Engine, 0, 1);
+    dodge_eng.stat(PartStat::Dodge) = 30;
+    World w_dodge = quiet(with_part(dodge_eng, Hull::Aegis), Hull::Aegis);
+    int evaded = 0;
+    for (int i = 0; i < 40; ++i) {
+        w_dodge.player().heal(10);
+        for (int wait = 0; wait < 300 && w_dodge.player().invulnerable(); ++wait) {
+            w_dodge.tick({});
+        }
+        const int before = w_dodge.player().hp();
+        hit_player(w_dodge);
+        if (w_dodge.player().hp() == before) {
+            ++evaded;
+        }
+    }
+    CHECK(evaded > 2);
+    CHECK(evaded < 40);
+
+    // GrazeRadius enables grazing on Lance and widens the ring.
+    Part graze_wings = standard_part(PartKind::Wings, 0, 1);
+    graze_wings.stat(PartStat::GrazeRadius) = 20;
+    World w_graze = quiet(with_part(graze_wings, Hull::Lance), Hull::Lance);
+    for (int wait = 0; wait < 500 && w_graze.player().invulnerable(); ++wait) {
+        w_graze.tick({});
+    }
+    Bullet near;
+    near.kind = BulletKind::EnemyOrb;
+    near.radius = 4.0f;
+    near.pos = w_graze.player().position() + Vec2{30.0f, 0.0f};  // beyond default graze (16 + 4 + 4 = 24), within +20
+    w_graze.add_bullet(near);
+    w_graze.tick({});
+    CHECK(w_graze.loadout().special_charge > 0.0f);
+}
+
+TEST_CASE("the 8x3 cargo grid installs parts, dismantles individually and bulk-dismantles by rarity") {
+    Pilot pilot = new_pilot(Hull::Lance, "QUARTERMASTER");
+    Rng rng(17);
+    const Part scrap1 = roll_part_with_rarity(rng, PartKind::Plating, 0, 4, Rarity::Scrap);
+    const Part scrap2 = roll_part_with_rarity(rng, PartKind::Engine, 0, 5, Rarity::Scrap);
+    const Part std1 = roll_part_with_rarity(rng, PartKind::Module, 0, 6, Rarity::Standard);
+    const Part tuned1 = roll_part_with_rarity(rng, PartKind::Module, 1, 8, Rarity::Tuned);
+    const Part proto1 = roll_part_with_rarity(rng, PartKind::Core, 0, 14, Rarity::Prototype);
+    pilot.spares = {scrap1, scrap2, std1, tuned1, proto1};
+
+    Game::Options options;
+    options.roster.pilots[0] = pilot;
+    Game game(options);
+    tap(game, fire());  // Title -> Pilots
+    tap(game, fire());  // Pilots -> Hangar (on Launch)
+    REQUIRE(game.screen() == Screen::Hangar);
+    while (game.hangar_row() != Game::HangarRow::Cargo) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    tap(game, fire());
+    REQUIRE(game.screen() == Screen::Cargo);
+    CHECK(game.cursor() == 0);
+    REQUIRE(game.cargo_part() != nullptr);
+    CHECK(*game.cargo_part() == scrap1);
+
+    // Move to std1 (cell 2) and tuned1 (cell 3): installing two modules fills bay 1 then bay 2.
+    tap(game, key(&PlayerInput::right_pressed));
+    tap(game, key(&PlayerInput::right_pressed));
+    REQUIRE(game.cargo_part() != nullptr);
+    CHECK(*game.cargo_part() == std1);
+    tap(game, fire());  // fits into module bay 1 (slot 6)
+    CHECK(game.pilot()->outfit.parts.at(6) == std1);
+    // std1 left cargo, so cell 2 now holds tuned1.
+    REQUIRE(game.cargo_part() != nullptr);
+    CHECK(*game.cargo_part() == tuned1);
+    tap(game, fire());  // fits into empty module bay 2 (slot 7)
+    CHECK(game.pilot()->outfit.parts.at(7) == tuned1);
+    REQUIRE(game.pilot()->spares.size() == 3);  // scrap1, scrap2, proto1
+
+    // Step down from row 0 -> row 1 -> row 2 -> bulk dismantle row (Scrap button).
+    tap(game, key(&PlayerInput::down_pressed));
+    tap(game, key(&PlayerInput::down_pressed));
+    tap(game, key(&PlayerInput::down_pressed));
+    REQUIRE(game.on_cargo_dismantle());
+    CHECK(game.cargo_dismantle_rarity() == Rarity::Scrap);
+    const std::int64_t expected_salvage = scrap_value(scrap1) + scrap_value(scrap2);
+    tap(game, fire());  // bulk dismantle all Scrap
+    CHECK(game.pilot()->salvage == expected_salvage);
+    REQUIRE(game.pilot()->spares.size() == 1);
+    CHECK(game.pilot()->spares[0] == proto1);  // Prototype is untouched
+
+    // Trying to bulk dismantle Scrap again when none remain is refused.
+    tap(game, fire());
+    CHECK(game.refused() < 0.1f);
+}
+
+TEST_CASE("extracting after a boss opens the mission result screen with salvage and loot") {
+    Pilot pilot = new_pilot(Hull::Aegis, "EXTRACTOR");
+    pilot.salvage = 500;
+    Game game = flying(pilot, 23);
+    World& w = game.world();
+    Rng loot_rng(11);
+    const Part found = roll_part_with_rarity(loot_rng, PartKind::Core, 0, 9, Rarity::Tuned);
+    w.add_crate(found, w.player().position());
+    game.tick({});
+    REQUIRE(w.found().size() == 1);
+
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    REQUIRE(game.trader_can_extract());
+
+    // Step to END MISSION (hangar + 2) and confirm.
+    while (game.trader_line() != game.trader_hangar_line() + 2) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    tap(game, fire());
+    REQUIRE(game.screen() == Screen::GameOver);
+    const Game::RunResult& res = game.last_result();
+    CHECK(res.mission_cleared);
+    CHECK(res.bosses == 1);
+    CHECK(res.salvage > 0);
+    REQUIRE(res.loot.size() == 1);
+    CHECK(res.loot[0] == found);
+    CHECK(game.pilot()->spares.size() == 1);
+    CHECK(game.pilot()->salvage == 500 + res.salvage);
+
+    // Confirming immediately (default cursor is Hangar on extraction) returns to Hangar.
+    tap(game, fire());
+    CHECK(game.screen() == Screen::Hangar);
+}
+
+TEST_CASE("the docking beacon is optional: flight continues uninterrupted and skipping lets it drift past") {
+    Pilot pilot = new_pilot(Hull::Lance, "DRIFTER");
+    pilot.outfit.parts.at(6) = standard_part(PartKind::Module, 0, 3);  // Tractor Module Mk III (+120 pickup)
+    Game game = flying(pilot, 31);
+    beat_boss(game, {}, /*dock=*/false);
+
+    // Beating the boss spawns a docking beacon without yanking the player out of flight.
+    REQUIRE(game.screen() == Screen::Playing);
+    World& w = game.world();
+    REQUIRE(w.dock_beacon().has_value());
+    CHECK(w.dock_beacon()->after_boss);
+    const float spawn_x = w.dock_beacon()->pos.x;
+
+    // Holding position on the opposite side: Tractor Module must not pull the beacon horizontally,
+    // and letting it drift off the bottom skips the trader cleanly without opening Screen::Trader.
+    for (int i = 0; i < 4000 && w.dock_beacon().has_value(); ++i) {
+        w.player().make_invulnerable(10.0f);
+        game.tick({});
+        CHECK(game.screen() == Screen::Playing);
+        if (w.dock_beacon().has_value()) {
+            CHECK(w.dock_beacon()->pos.x == Catch::Approx(spawn_x));
+        }
+    }
+    CHECK(game.screen() == Screen::Playing);
+    CHECK_FALSE(w.dock_beacon().has_value());
+    CHECK(w.trader_offers().empty());
+}
+
+TEST_CASE("the cargo key opens and closes the cargo hold from flight, pause, loadout and trader") {
+    Pilot pilot = new_pilot(Hull::Lance, "STOWER");
+    Game game = flying(pilot, 41);
+    World& w = game.world();
+    Rng rng(13);
+    const Part found_core = roll_part_with_rarity(rng, PartKind::Core, 0, 12, Rarity::Tuned);
+    const Part found_scrap = roll_part_with_rarity(rng, PartKind::Plating, 0, 3, Rarity::Scrap);
+    w.add_crate(found_core, w.player().position());
+    game.tick({});
+    w.add_crate(found_scrap, w.player().position());
+    game.tick({});
+    REQUIRE(w.found().size() == 2);
+
+    // Press Cargo key mid-flight: pauses run over the battlefield and stows found loot into Cargo.
+    tap(game, key(&PlayerInput::cargo_pressed));
+    REQUIRE(game.screen() == Screen::Cargo);
+    CHECK(game.over_run());
+    CHECK(game.cargo_return() == Screen::Playing);
+    REQUIRE(game.pilot()->spares.size() == 2);
+    CHECK(w.found().empty());
+
+    // Fit the Tuned core (cell 0) and dismantle the Scrap plating (now cell 0 after stock core dropped).
+    tap(game, fire());
+    CHECK(game.pilot()->outfit.parts.at(0) == found_core);
+    REQUIRE(game.pilot()->spares.size() == 1);
+    tap(game, key(&PlayerInput::bomb_pressed));
+    CHECK(game.pilot()->spares.empty());
+    CHECK(game.pilot()->salvage == scrap_value(found_scrap));
+
+    // Pressing Cargo key again resumes flight, refitting the ship and restoring cargo room.
+    tap(game, key(&PlayerInput::cargo_pressed));
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(game.world().stats().get(PartStat::Damage) == found_core.stat(PartStat::Damage));
+    CHECK_FALSE(game.world().cargo_full());
+
+    // Works from Pause too, returning to Pause when closed.
+    tap(game, key(&PlayerInput::pause_pressed));
+    REQUIRE(game.screen() == Screen::Paused);
+    tap(game, key(&PlayerInput::cargo_pressed));
+    REQUIRE(game.screen() == Screen::Cargo);
+    CHECK(game.cargo_return() == Screen::Paused);
+    tap(game, key(&PlayerInput::cargo_pressed));
+    CHECK(game.screen() == Screen::Paused);
+    tap(game, key(&PlayerInput::back_pressed));
+    REQUIRE(game.screen() == Screen::Playing);
+
+    // Works from Trader too, returning to Trader when closed.
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    tap(game, key(&PlayerInput::cargo_pressed));
+    REQUIRE(game.screen() == Screen::Cargo);
+    CHECK(game.cargo_return() == Screen::Trader);
+    tap(game, key(&PlayerInput::back_pressed));
+    CHECK(game.screen() == Screen::Trader);
+}
+
+

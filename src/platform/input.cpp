@@ -27,6 +27,7 @@ bool is_up_key(SDL_Scancode k) { return k == SDL_SCANCODE_UP || k == SDL_SCANCOD
 bool is_down_key(SDL_Scancode k) { return k == SDL_SCANCODE_DOWN || k == SDL_SCANCODE_S; }
 bool is_pause_key(SDL_Scancode k) { return k == SDL_SCANCODE_ESCAPE || k == SDL_SCANCODE_P; }
 bool is_back_key(SDL_Scancode k) { return k == SDL_SCANCODE_ESCAPE || k == SDL_SCANCODE_BACKSPACE; }
+bool is_cargo_key(SDL_Scancode k) { return k == SDL_SCANCODE_I || k == SDL_SCANCODE_TAB; }
 
 float raw_axis(SDL_Gamepad* pad, SDL_GamepadAxis a) {
     return static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f;
@@ -39,7 +40,7 @@ Vec2 stick(SDL_Gamepad* pad) {
 
 bool is_bound_key(SDL_Scancode k) {
     return is_fire_key(k) || is_special_key(k) || is_bomb_key(k) || is_left_key(k) || is_right_key(k) ||
-           is_up_key(k) || is_down_key(k) || is_pause_key(k) || is_back_key(k);
+           is_up_key(k) || is_down_key(k) || is_pause_key(k) || is_back_key(k) || is_cargo_key(k);
 }
 
 /// Axes the game reads: the left stick and the triggers (a drifting right stick doesn't count).
@@ -186,6 +187,7 @@ void Input::handle_event(const SDL_Event& event) {
         edges_.down_pressed = edges_.down_pressed || is_down_key(k);
         edges_.pause_pressed = edges_.pause_pressed || is_pause_key(k);
         edges_.back_pressed = edges_.back_pressed || is_back_key(k);
+        edges_.cargo_pressed = edges_.cargo_pressed || is_cargo_key(k);
     } else if (event.type == SDL_EVENT_KEY_UP) {
         edges_.special_released = edges_.special_released || is_special_key(event.key.scancode);
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && from_active_pad(event.gbutton.which)) {
@@ -198,6 +200,7 @@ void Input::handle_event(const SDL_Event& event) {
                 break;
             case SDL_GAMEPAD_BUTTON_NORTH:
             case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: edges_.bomb_pressed = true; break;
+            case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: edges_.cargo_pressed = true; break;
             case SDL_GAMEPAD_BUTTON_DPAD_LEFT: edges_.left_pressed = true; break;
             case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: edges_.right_pressed = true; break;
             case SDL_GAMEPAD_BUTTON_DPAD_UP: edges_.up_pressed = true; break;
@@ -274,6 +277,7 @@ PlayerInput Input::sample() const {
     in.pause_pressed = edges_.pause_pressed;
     in.back_pressed = edges_.back_pressed;
     in.start_pressed = edges_.start_pressed;
+    in.cargo_pressed = edges_.cargo_pressed;
     return in;
 }
 

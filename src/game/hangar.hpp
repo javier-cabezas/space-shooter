@@ -151,6 +151,13 @@ void add_salvage(std::int64_t& wallet, std::int64_t delta);
 bool install_spare(Outfit& outfit, std::vector<Part>& spares, int slot, std::size_t index);
 /// Scraps spare `index` for its scrap value. False if there is no such spare.
 bool scrap_spare(std::vector<Part>& spares, std::int64_t& wallet, std::size_t index);
+/// How many spares of `rarity` are in cargo and the salvage dismantling them would pay.
+[[nodiscard]] std::pair<int, std::int64_t> preview_dismantle_by_rarity(const std::vector<Part>& spares,
+                                                                       Rarity rarity);
+/// Dismantles every spare of `rarity`, banking the salvage into `wallet`. Returns how many
+/// parts were dismantled (and stores the salvage paid in `gained` if given).
+int dismantle_by_rarity(std::vector<Part>& spares, std::int64_t& wallet, Rarity rarity,
+                        std::int64_t* gained = nullptr);
 /// Puts `found` into `spares` while there is room (kMaxSpares); returns how many went in.
 int stow_parts(std::vector<Part>& spares, const std::vector<Part>& found);
 

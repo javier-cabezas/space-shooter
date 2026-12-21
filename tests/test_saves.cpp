@@ -165,7 +165,7 @@ TEST_CASE("a slot file that can't be read, isn't a pilot or is from a newer game
     const fs::path garbage = dir.path() / "pilots" / "slot2.cfg";
     const fs::path newer = dir.path() / "pilots" / "slot3.cfg";
     write(garbage, "\x01\x02 not a pilot");
-    write(newer, "version=3\nname=NOVA\nclass=lance\n");
+    write(newer, std::format("version={}\nname=NOVA\nclass=lance\n", Pilot::kVersion + 1));
     fs::create_directory(dir.path() / "pilots" / "slot4.cfg");  // unreadable
 
     const LoadedRoster loaded = load_roster(dir.path());

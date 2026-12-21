@@ -44,6 +44,7 @@ void World::fit_out() {
     loadout_.shield_hits = stats_.get(PartStat::Shield);
     shield_timer_ = 0.0f;
     salvage_carry_ = 0;
+    armour_carry_ = 0;
 }
 
 std::vector<Part> World::take_found() {
@@ -105,7 +106,11 @@ void World::start_run() {
     found_.clear();
     found_notices_.clear();
     trader_offers_.clear();
+    dock_beacon_.reset();
     trader_pending_ = false;
+    trader_after_boss_ = false;
+    last_trader_wave_ = -10;
+    bosses_defeated_ = 0;
     fit_out();
     specials_ = {};
     prev_input_ = {};
@@ -180,6 +185,7 @@ void World::tick(const PlayerInput& raw_input) {
     resolve_collisions();
     update_power_ups(dt);
     update_crates(dt);
+    update_dock_beacon(dt);
     update_effects(dt);
 
     // Enemies made this tick (mines, a splitter's darts) join before the waves look at who is
@@ -199,6 +205,8 @@ void World::tick(const PlayerInput& raw_input) {
 void World::fire_primary() {
     const PrimaryWeapon& w = primary_weapon(hull_);
     const Vec2 muzzle = player_.position() + Vec2{0.0f, -22.0f};
+    const int crit_chance = stats_.get(PartStat::CritChance);
+    const float crit_mult = 1.5f + static_cast<float>(stats_.get(PartStat::CritDamage)) / 100.0f;
     for (const Muzzle& m : primary_volley(hull_, loadout_.weapon_level)) {
         Bullet b;
         b.kind = w.kind;
@@ -206,6 +214,10 @@ void World::fire_primary() {
         b.vel = from_angle(m.angle_deg * kDegToRad, w.speed);
         b.radius = w.radius;
         b.damage = w.damage * stats_.scale(PartStat::Damage);
+        if (crit_chance > 0 && rng_.unit() * 100.0f < static_cast<float>(crit_chance)) {
+            b.crit = true;
+            b.damage *= crit_mult;
+        }
         b.homing = w.homing;
         bullets_.push_back(b);
     }
@@ -626,6 +638,14 @@ bool World::damage_player(int damage) {
     if (!player_.alive() || player_.invulnerable()) {
         return false;
     }
+    const int dodge = stats_.get(PartStat::Dodge);
+    if (dodge > 0 && rng_.unit() * 100.0f < static_cast<float>(dodge)) {
+        player_.make_invulnerable(0.25f);
+        for (int i = 0; i < 4; ++i) {
+            sparks_.push_back({player_.position(), {rng_.range(-120.0f, 120.0f), rng_.range(-120.0f, 120.0f)}, 0.0f, 0.25f});
+        }
+        return false;
+    }
     if (loadout_.shield_hits > 0) {
         rumble({0.1f, 0.4f, 0.1f});
         --loadout_.shield_hits;
@@ -633,6 +653,20 @@ bool World::damage_player(int damage) {
         player_.make_invulnerable(0.5f);  // a short grace so one burst can't strip the whole shield
         explode(player_.position(), 30.0f, 6);
         return false;
+    }
+    const int dr = stats_.get(PartStat::DamageReduction);
+    if (dr > 0 && damage > 0) {
+        armour_carry_ += dr * damage;
+        while (armour_carry_ >= 100 && damage > 0) {
+            armour_carry_ -= 100;
+            --damage;
+        }
+        if (damage <= 0) {
+            rumble({0.15f, 0.35f, 0.1f});
+            player_.make_invulnerable(0.35f);
+            explode(player_.position(), 24.0f, 5);
+            return false;
+        }
     }
     rumble({0.45f, 0.6f, 0.18f});
     return player_.take_hit(damage);
@@ -692,6 +726,12 @@ void World::resolve_collisions() {
                         add_charge(std::min(b.damage, e.hp) * kChargePerDamage);
                     }
                     damage_enemy(e, b.damage);
+                    if (b.crit) {
+                        for (int s = 0; s < 3; ++s) {
+                            sparks_.push_back(
+                                {b.pos, {rng_.range(-110.0f, 110.0f), rng_.range(-110.0f, 110.0f)}, 0.0f, 0.25f});
+                        }
+                    }
                     break;
                 }
             }
@@ -704,6 +744,12 @@ void World::resolve_collisions() {
                     const float dealt = damage_boss(b.damage);
                     if (b.charges_special) {
                         add_charge(dealt * kChargePerDamage);
+                    }
+                    if (b.crit) {
+                        for (int s = 0; s < 3; ++s) {
+                            sparks_.push_back(
+                                {b.pos, {rng_.range(-110.0f, 110.0f), rng_.range(-110.0f, 110.0f)}, 0.0f, 0.25f});
+                        }
                     }
                 } else {
                     sparks_.push_back({b.pos, {rng_.range(-60.0f, 60.0f), 60.0f}, 0.0f, 0.25f});  // armour deflects it
@@ -733,15 +779,16 @@ void World::resolve_collisions() {
                 b.charges_special = false;
                 continue;
             }
+            const int extra_graze = stats_.get(PartStat::GrazeRadius);
             if (player_hittable() && circles_overlap(b.pos, b.radius, p, player_r)) {
                 b.dead = true;
                 if (damage_player(1)) {
                     player_destroyed();
                 }
-            } else if (hull_ == Hull::Wisp && !b.grazed && player_hittable() &&
-                       circles_overlap(b.pos, b.radius, p, player_r + kGrazeDistance)) {
+            } else if ((hull_ == Hull::Wisp || extra_graze > 0) && !b.grazed && player_hittable() &&
+                       circles_overlap(b.pos, b.radius, p, player_r + kGrazeDistance + static_cast<float>(extra_graze))) {
                 // Only a real near miss counts: not shots passing through while invulnerable.
-                b.grazed = true;  // a near miss charges Phase Drift
+                b.grazed = true;  // a near miss charges the special meter
                 add_charge(kGrazeCharge);
             }
         }
@@ -957,8 +1004,9 @@ void World::add_crate(const Part& part, Vec2 pos) {
 }
 
 void World::maybe_drop_part(Vec2 pos, float chance) {
-    if (loot_ && game_over_timer_ <= 0.0f && loot_rng_.unit() < chance) {
-        add_crate(roll_part(loot_rng_, wave_.number), pos);
+    const float effective = std::clamp(chance * stats_.scale(PartStat::ItemFind), 0.0f, 1.0f);
+    if (loot_ && game_over_timer_ <= 0.0f && loot_rng_.unit() < effective) {
+        add_crate(roll_part(loot_rng_, wave_.number, 1, Rarity::Scrap, stats_.get(PartStat::ItemFind)), pos);
     }
 }
 
@@ -986,20 +1034,54 @@ void World::update_crates(float dt) {
     std::erase_if(found_notices_, [](const FoundNotice& n) { return n.age >= FoundNotice::kSeconds; });
 }
 
+void World::update_dock_beacon(float dt) {
+    if (!dock_beacon_) {
+        return;
+    }
+    dock_beacon_->age += dt;
+    dock_beacon_->pos.y += DockBeacon::kDriftSpeed * dt;
+    // Never tractored in: the pilot chooses to fly into the docking pad or steer past it.
+    if (player_.alive() && game_over_timer_ <= 0.0f && dock_beacon_->age >= DockBeacon::kDockDelay &&
+        circles_overlap(dock_beacon_->pos, DockBeacon::kRadius, player_.position(),
+                        player_.spec().hitbox_radius + 8.0f)) {
+        trader_after_boss_ = dock_beacon_->after_boss;
+        dock_beacon_.reset();
+        trader_pending_ = true;
+        return;
+    }
+    if (dock_beacon_->pos.y > kHeight + 48.0f) {
+        dock_beacon_.reset();
+        trader_offers_.clear();
+        trader_after_boss_ = false;
+    }
+}
+
 void World::wave_ended(bool boss_beaten) {
-    // A pilot waiting to respawn still meets the trader; one with no lives left doesn't.
+    // A pilot waiting to respawn still gets the docking beacon; one with no lives left doesn't.
     if (!loot_ || game_over_timer_ > 0.0f || lives_ <= 0) {
         return;
     }
-    if (!boss_beaten && loot_rng_.unit() >= kTraderChance) {
-        return;
+    if (!boss_beaten) {
+        if (dock_beacon_.has_value() || wave_.number - last_trader_wave_ < kTraderCooldownWaves) {
+            return;
+        }
+        if (loot_rng_.unit() >= kTraderChance) {
+            return;
+        }
     }
     trader_offers_.clear();
+    const int min_level = boss_beaten ? kMarkLevels[2] : 1;
+    const Rarity min_rarity = boss_beaten ? Rarity::Tuned : Rarity::Standard;
+    const int mf = stats_.get(PartStat::ItemFind);
     for (int i = 0; i < kTraderOffers; ++i) {
         // A trader's stock runs a little ahead of what the wave drops.
-        trader_offers_.push_back(roll_part(loot_rng_, wave_.number + 3, boss_beaten ? 2 : 1));
+        trader_offers_.push_back(roll_part(loot_rng_, wave_.number + 3, min_level, min_rarity, mf));
     }
-    trader_pending_ = true;
+    last_trader_wave_ = wave_.number;
+    trader_after_boss_ = boss_beaten;
+    // Spawn on the opposite horizontal lane so the player never docks by accident.
+    const float x = player_.position().x > kWidth * 0.5f ? kWidth * 0.24f : kWidth * 0.76f;
+    dock_beacon_ = DockBeacon{{x, 24.0f}, 0.0f, boss_beaten};
 }
 
 bool World::take_trader() {
@@ -1546,6 +1628,7 @@ void World::defeat_boss() {
     const Boss b = *boss_;
     boss_.reset();
     boss_beaten_ = true;
+    ++bosses_defeated_;
     for (auto& e : enemies_) {
         if (e.minion && !e.dead) {
             e.dead = true;  // its escorts go down with it
@@ -1557,8 +1640,12 @@ void World::defeat_boss() {
         earn_salvage(static_cast<std::int64_t>(kBossSalvage) * (b.loop + 1));
     }
     if (loot_ && game_over_timer_ <= 0.0f) {
+        const int mf = stats_.get(PartStat::ItemFind);
         for (int i = 0; i < kBossCrates; ++i) {
-            add_crate(roll_part(loot_rng_, wave_.number, 2), b.pos + Vec2{(static_cast<float>(i) - 0.5f) * 60.0f, 0.0f});
+            // Every boss guarantees at least one Prototype; the second crate is Tuned or better.
+            const Rarity floor = i == 0 ? Rarity::Prototype : Rarity::Tuned;
+            add_crate(roll_part(loot_rng_, wave_.number + 2, kMarkLevels[2], floor, mf),
+                      b.pos + Vec2{(static_cast<float>(i) - 0.5f) * 60.0f, 0.0f});
         }
     }
     explode(b.pos, 220.0f, 40);

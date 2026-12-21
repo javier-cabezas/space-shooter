@@ -114,7 +114,10 @@ design pass" doc.
     - [x] A picture and a description for every part: an icon in the locked art style and a
       short description of what it does, shown on the loadout and the trader, with the icon
       and name in a notice when a crate is collected.
-  - [ ] Loot: rarities and affixes, a larger cargo hold, the result screen, dismantling.
+  - [x] Loot: rarities (`Scrap`, `Standard`, `Tuned`, `Prototype`) and prefix/suffix affixes
+    (including crit chance/damage, graze radius, dodge, armour mitigation and item find),
+    item levels (1–30), an 8 x 3 cargo grid (24 cells) with bulk dismantling by rarity,
+    guaranteed Prototype boss drops, boss mission extraction and the mission result screen.
   - [ ] Pilot experience, levels and a skill tree per class.
   - [ ] Relics, fleet sets, artifacts, the stash and the trader.
   - [ ] Art: crate sprites per rarity, and visual tiers per part slot on each ship.

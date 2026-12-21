@@ -57,6 +57,38 @@ bool scrap_spare(std::vector<Part>& spares, std::int64_t& wallet, std::size_t in
     return true;
 }
 
+std::pair<int, std::int64_t> preview_dismantle_by_rarity(const std::vector<Part>& spares, Rarity rarity) {
+    int count = 0;
+    std::int64_t total = 0;
+    for (const Part& part : spares) {
+        if (part.rarity == rarity) {
+            ++count;
+            total += scrap_value(part);
+        }
+    }
+    return {count, total};
+}
+
+int dismantle_by_rarity(std::vector<Part>& spares, std::int64_t& wallet, Rarity rarity, std::int64_t* gained) {
+    int removed = 0;
+    std::int64_t total = 0;
+    std::erase_if(spares, [&](const Part& part) {
+        if (part.rarity != rarity) {
+            return false;
+        }
+        ++removed;
+        total += scrap_value(part);
+        return true;
+    });
+    if (total > 0) {
+        add_salvage(wallet, total);
+    }
+    if (gained != nullptr) {
+        *gained = total;
+    }
+    return removed;
+}
+
 int stow_parts(std::vector<Part>& spares, const std::vector<Part>& found) {
     int stowed = 0;
     for (const Part& part : found) {

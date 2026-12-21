@@ -96,6 +96,7 @@ std::span<const Game::Action> Game::menu() const {
         case Screen::Create:
         case Screen::Hangar:
         case Screen::Loadout:
+        case Screen::Cargo:
         case Screen::Playing:
         case Screen::Trader: break;
     }
@@ -115,20 +116,36 @@ bool Game::over_run() const {
         case Screen::Create:
         case Screen::Hangar:
         case Screen::Loadout: break;
+        case Screen::Cargo:
+            return has_world() &&
+                   (cargo_return_ == Screen::Playing || cargo_return_ == Screen::Paused ||
+                    cargo_return_ == Screen::Trader || docked_);
     }
     return false;
 }
 
-void Game::bank_salvage() {
+void Game::bank_salvage(bool extracted) {
     if (banked_ || !world_) {
         return;
     }
     banked_ = true;
     last_salvage_ = world_->salvage();
     last_parts_ = 0;
+    last_result_ = {};
+    last_result_.score = world_->score();
+    last_result_.wave = world_->wave().number;
+    last_result_.bosses = world_->bosses_defeated();
+    last_result_.salvage = last_salvage_;
+    last_result_.mission_cleared = extracted || world_->bosses_defeated() > 0;
     if (Pilot* p = current(); p != nullptr) {
         add_salvage(p->salvage, last_salvage_);
-        const int stowed = stow_parts(p->spares, world_->found());
+        const auto& found = world_->found();
+        const int stowed = stow_parts(p->spares, found);
+        last_result_.loot = run_loot_;
+        for (int i = 0; i < stowed; ++i) {
+            last_result_.loot.push_back(found[static_cast<std::size_t>(i)]);
+        }
+        last_result_.lost = static_cast<int>(found.size()) - stowed;
         last_parts_ = kept_ + stowed;  // parts bought or stowed while docked were saved then
         if (last_salvage_ > 0 || stowed > 0) {
             touch(*slot_);
@@ -145,6 +162,7 @@ void Game::start_run(const PlayerInput& held) {
                    p != nullptr ? p->outfit : stock_outfit(hull));
     banked_ = false;
     kept_ = 0;
+    run_loot_.clear();
     docked_ = false;
     world_->set_auto_restart(options_.auto_restart);
     if (p != nullptr) {
@@ -267,6 +285,7 @@ void Game::back(const PlayerInput& input) {
                 go(Screen::Hangar, input, static_cast<int>(HangarRow::Loadout));
             }
             break;
+        case Screen::Cargo: close_cargo(input, false); break;
         case Screen::Paused: confirm(Resume, input); break;
         case Screen::GameOver: cursor_ = index_of(kGameOverMenu, QuitToTitle); break;
         case Screen::Options:
@@ -490,6 +509,10 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         go(Screen::Loadout, input, 0);
         return;
     }
+    if (confirmed && row == HangarRow::Cargo) {
+        open_cargo(input);
+        return;
+    }
     if (confirmed) {
         dx = 1;  // confirm steps to the next paint or engine colour
     }
@@ -511,6 +534,7 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
             break;
         }
         case HangarRow::Loadout:
+        case HangarRow::Cargo:
         case HangarRow::Launch: break;  // left and right do nothing here
     }
 }
@@ -652,18 +676,180 @@ void Game::close_spares() {
     fresh_panel();
 }
 
-void Game::dock(const PlayerInput& input) {
+Rarity Game::cargo_dismantle_rarity() const {
+    constexpr std::array<Rarity, kDismantleButtons> kOrder{Rarity::Scrap, Rarity::Standard, Rarity::Tuned};
+    const int idx = std::clamp(cursor_ - kMaxSpares, 0, kDismantleButtons - 1);
+    return kOrder[static_cast<std::size_t>(idx)];
+}
+
+const Part* Game::cargo_part() const {
+    const Pilot* p = pilot();
+    if (screen_ != Screen::Cargo || p == nullptr || cursor_ < 0 || cursor_ >= kMaxSpares) {
+        return nullptr;
+    }
+    const auto i = static_cast<std::size_t>(cursor_);
+    return i < p->spares.size() ? &p->spares[i] : nullptr;
+}
+
+int Game::cargo_install_slot(const Part& part) const {
+    const Pilot* p = pilot();
+    if (part.kind == PartKind::Module) {
+        // Fit into the first empty module bay when one is free, else replace bay 1.
+        if (p != nullptr && p->outfit.parts.at(6).level > 0 && p->outfit.parts.at(7).level == 0) {
+            return 7;
+        }
+        return 6;
+    }
+    for (int i = 0; i < kPartSlots; ++i) {
+        if (slot_kind(i) == part.kind) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+void Game::tick_cargo(const PlayerInput& input, float dt) {
+    refused_ += dt;
+    Pilot* p = current();
+    if (p == nullptr || input.back_pressed || input.cargo_pressed) {
+        close_cargo(input, false);
+        return;
+    }
+    if (input.start_pressed) {
+        if (cargo_return_ == Screen::Playing || cargo_return_ == Screen::Paused || docked_) {
+            close_cargo(input, true);
+        } else {
+            start_run(input);
+        }
+        return;
+    }
+    const auto [dx, dy] = nav(input, dt);
+    if (dx != 0 || dy != 0) {
+        if (cursor_ >= kMaxSpares) {
+            const int btn = cursor_ - kMaxSpares;
+            if (dy != 0) {
+                constexpr std::array<int, kDismantleButtons> kReturnCols{1, 4, 6};
+                const int col = kReturnCols[static_cast<std::size_t>(std::clamp(btn, 0, kDismantleButtons - 1))];
+                const int row = dy < 0 ? kCargoRows - 1 : 0;
+                cursor_ = row * kCargoCols + col;
+            } else {
+                cursor_ = kMaxSpares + (btn + dx + kDismantleButtons) % kDismantleButtons;
+            }
+        } else {
+            const int row = cursor_ / kCargoCols;
+            const int col = cursor_ % kCargoCols;
+            if (dy != 0) {
+                const int next_row = row + dy;
+                if (next_row < 0 || next_row >= kCargoRows) {
+                    const int btn = col < 3 ? 0 : (col < 6 ? 1 : 2);
+                    cursor_ = kMaxSpares + btn;
+                } else {
+                    cursor_ = next_row * kCargoCols + col;
+                }
+            } else {
+                cursor_ = row * kCargoCols + (col + dx + kCargoCols) % kCargoCols;
+            }
+        }
+        refused_ = 1e9f;
+    }
+
+    if (cursor_ >= kMaxSpares) {
+        if (confirm_pressed(input)) {
+            if (dismantle_by_rarity(p->spares, p->salvage, cargo_dismantle_rarity()) > 0) {
+                touch(*slot_);
+            } else {
+                refused_ = 0.0f;  // nothing of that rarity to dismantle
+            }
+        }
+        return;
+    }
+
+    const auto idx = static_cast<std::size_t>(cursor_);
+    if (confirm_pressed(input)) {
+        if (idx < p->spares.size()) {
+            const int slot = cargo_install_slot(p->spares[idx]);
+            if (install_spare(p->outfit, p->spares, slot, idx)) {
+                touch(*slot_);
+            }
+        } else {
+            refused_ = 0.0f;
+        }
+        return;
+    }
+    if (input.bomb_pressed) {
+        if (idx < p->spares.size() && scrap_spare(p->spares, p->salvage, idx)) {
+            touch(*slot_);
+        } else {
+            refused_ = 0.0f;
+        }
+    }
+}
+
+void Game::stow_run_found() {
     Pilot* p = current();
     if (p == nullptr || !world_) {
         return;
     }
-    // What the hold has found joins the spares now, so it can be fitted before flying on.
     const std::vector<Part> found = world_->take_found();
     const int stowed = stow_parts(p->spares, found);
+    for (int i = 0; i < stowed; ++i) {
+        run_loot_.push_back(found[static_cast<std::size_t>(i)]);
+    }
     kept_ += stowed;
     if (stowed > 0) {
         touch(*slot_);
     }
+}
+
+void Game::open_cargo(const PlayerInput& input) {
+    if (current() == nullptr) {
+        return;
+    }
+    cargo_return_ = screen_;
+    cargo_return_cursor_ = cursor_;
+    if (screen_ == Screen::Playing || screen_ == Screen::Paused || screen_ == Screen::Trader) {
+        stow_run_found();
+    }
+    if (screen_ == Screen::Trader) {
+        docked_ = true;
+    }
+    go(Screen::Cargo, input, 0);
+}
+
+void Game::close_cargo(const PlayerInput& input, bool fly_on) {
+    const Pilot* p = pilot();
+    if (p != nullptr && world_) {
+        world_->set_cargo_room(kMaxSpares - static_cast<int>(p->spares.size()));
+    }
+    if (cargo_return_ == Screen::Playing || (fly_on && (cargo_return_ == Screen::Paused || docked_))) {
+        docked_ = false;
+        leave_stop(input);
+        return;
+    }
+    if (cargo_return_ == Screen::Paused) {
+        if (p != nullptr && world_) {
+            world_->refit(p->outfit);
+        }
+        go(Screen::Paused, input, cargo_return_cursor_);
+        return;
+    }
+    if (cargo_return_ == Screen::Trader) {
+        undock(input, false);
+        return;
+    }
+    if (cargo_return_ == Screen::Loadout) {
+        go(Screen::Loadout, input, cargo_return_cursor_);
+        return;
+    }
+    go(Screen::Hangar, input, static_cast<int>(HangarRow::Cargo));
+}
+
+void Game::dock(const PlayerInput& input) {
+    if (current() == nullptr || !world_) {
+        return;
+    }
+    // What the hold has found joins the spares now, so it can be fitted before flying on.
+    stow_run_found();
     go(Screen::Loadout, input, 0);
     docked_ = true;
 }
@@ -698,10 +884,13 @@ int Game::trader_hangar_line() const {
     return world_ ? static_cast<int>(world_->trader_offers().size()) : 0;
 }
 
+bool Game::trader_can_extract() const { return world_ && world_->trader_after_boss(); }
+
 void Game::tick_trader(const PlayerInput& input, float dt) {
     refused_ += dt;
     const int hangar = trader_hangar_line();
-    const int lines = hangar + 2;  // the offers, then the hangar, then Leave
+    const bool can_extract = trader_can_extract();
+    const int lines = hangar + (can_extract ? 3 : 2);  // offers, Hangar, Leave [, End Mission]
     cursor_ = std::min(cursor_, lines - 1);
     const bool leave = input.back_pressed || input.pause_pressed || input.start_pressed;
     if (const int dy = nav(input, dt).second; dy != 0) {
@@ -711,8 +900,14 @@ void Game::tick_trader(const PlayerInput& input, float dt) {
     if (!leave && !confirm_pressed(input)) {
         return;
     }
-    if (leave || cursor_ == lines - 1) {
+    if (leave || cursor_ == hangar + 1) {
         leave_stop(input);
+        return;
+    }
+    if (can_extract && cursor_ == hangar + 2) {
+        bank_salvage(true);
+        go(Screen::GameOver, input, index_of(kGameOverMenu, OpenHangar));
+        screen_time_ = kGameOverMenuDelay;  // intentional extraction: menu responds at once
         return;
     }
     Pilot* p = current();
@@ -728,6 +923,7 @@ void Game::tick_trader(const PlayerInput& input, float dt) {
     if (auto part = world_->buy_offer(static_cast<std::size_t>(cursor_), p != nullptr ? p->salvage : none)) {
         if (p != nullptr) {
             // Paid for and stowed at once, so a save never has one without the other.
+            run_loot_.push_back(*part);
             p->spares.push_back(std::move(*part));
             ++kept_;
             touch(*slot_);
@@ -783,11 +979,21 @@ void Game::tick(const PlayerInput& input) {
     if (!over_run()) {
         menu_background_.update(dt);
     }
+    const bool can_open_cargo = input.cargo_pressed && current() != nullptr &&
+                                (screen_ == Screen::Hangar || screen_ == Screen::Loadout ||
+                                 screen_ == Screen::Trader || screen_ == Screen::Paused ||
+                                 (screen_ == Screen::Playing && world_ && !world_->game_over()));
+    if (can_open_cargo) {
+        open_cargo(input);
+        prev_ = input.without_edges();
+        return;
+    }
     switch (screen_) {
         case Screen::Pilots: tick_pilots(input, dt); break;
         case Screen::Create: tick_create(input, dt); break;
         case Screen::Hangar: tick_hangar(input, dt); break;
         case Screen::Loadout: tick_loadout(input, dt); break;
+        case Screen::Cargo: tick_cargo(input, dt); break;
         case Screen::Playing:
             if (input.pause_pressed && !world_->game_over()) {
                 go(Screen::Paused, input);

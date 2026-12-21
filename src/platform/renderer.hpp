@@ -44,7 +44,7 @@ public:
     [[nodiscard]] static Tint3 hull_accent(Hull hull);
 
     /// The buttons a prompt can show; each is drawn as the keyboard key or the pad's own button.
-    enum class PromptButton { Confirm, Back, Fire, Special, Bomb, Pause, Move };
+    enum class PromptButton { Confirm, Back, Fire, Special, Bomb, Cargo, Pause, Move };
     using Prompt = std::pair<PromptButton, std::string_view>;
 
 private:
@@ -57,6 +57,7 @@ private:
                      SDL_BlendMode blend);
     void draw_power_ups(const World& world);
     void draw_crates(const World& world);
+    void draw_dock_beacon(const World& world);
     void draw_pickup_flashes(const World& world);
     void draw_layer(SDL_Texture* tex, float scroll, float alpha = 1.0f, bool mirror = false);
     /// Additive, colour-modulated sprite (shots, explosions, sparks).
@@ -68,7 +69,13 @@ private:
     void draw_world(const World& world, float time_seconds);
     void draw_hangar(const Game& game, float time_seconds, const Prompts& prompts);
     void draw_loadout(const Game& game, const Prompts& prompts);
+    void draw_cargo(const Game& game, const Prompts& prompts);
     void draw_trader(const Game& game, const Prompts& prompts);
+    /// Side-by-side stat table comparing `candidate` against the part fitted in `slot`.
+    /// Names the currently equipped part; when `show_ship_totals` is false, compares directly
+    /// against the equipped part with per-stat diffs instead of global ship totals.
+    void draw_part_comparison(const Parts& fitted_parts, int slot, const Part& candidate, float x, float y,
+                              bool show_ship_totals = true);
     /// A part's stats as one line: "+20% DAMAGE  +5% FIRE RATE".
     [[nodiscard]] static std::string part_summary(const Part& part, std::string_view gap = "  ");
     /// A part's picture, `size` units across.
