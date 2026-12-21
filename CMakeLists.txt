@@ -56,6 +56,16 @@ add_executable(space_shooter
     src/platform/menus.cpp
 )
 target_link_libraries(space_shooter PRIVATE shooter_core SDL3::SDL3 stb::stb)
+target_compile_definitions(space_shooter PRIVATE
+    "$<$<COMPILE_LANGUAGE:C,CXX>:SPACE_SHOOTER_VERSION=\"${PROJECT_VERSION}\">")
+if(WIN32)
+    set(SPACE_SHOOTER_ICON_ICO "${CMAKE_CURRENT_SOURCE_DIR}/assets/baked/icon.ico")
+    set(SPACE_SHOOTER_RC "${CMAKE_CURRENT_BINARY_DIR}/generated/space_shooter.rc")
+    configure_file(src/platform/space_shooter.rc.in "${SPACE_SHOOTER_RC}" @ONLY)
+    set_source_files_properties("${SPACE_SHOOTER_RC}" PROPERTIES
+        OBJECT_DEPENDS "${SPACE_SHOOTER_ICON_ICO}")
+    target_sources(space_shooter PRIVATE "${SPACE_SHOOTER_RC}")
+endif()
 shooter_set_warnings(space_shooter)
 set_target_properties(space_shooter PROPERTIES
     OUTPUT_NAME "space-shooter"
@@ -118,6 +128,9 @@ endif()
 install(TARGETS space_shooter RUNTIME DESTINATION .)
 install(DIRECTORY assets/baked DESTINATION assets)
 install(FILES LICENSE README.md DESTINATION .)
+if(UNIX AND NOT APPLE)
+    install(FILES packaging/space-shooter.desktop DESTINATION .)
+endif()
 set(CPACK_PACKAGE_NAME "space-shooter")
 set(CPACK_PACKAGE_FILE_NAME "space-shooter-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}")
 if(WIN32)

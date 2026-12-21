@@ -23,7 +23,12 @@
 #include "game/world.hpp"
 #include "platform/input.hpp"
 #include "platform/renderer.hpp"
+#include "platform/texture.hpp"
 #include "stb_image_write.h"
+
+#ifndef SPACE_SHOOTER_VERSION
+#define SPACE_SHOOTER_VERSION "0.1.0"
+#endif
 
 namespace shooter {
 
@@ -48,9 +53,32 @@ struct WindowDeleter {
 struct RendererDeleter {
     void operator()(SDL_Renderer* r) const { SDL_DestroyRenderer(r); }
 };
-struct SurfaceDeleter {
-    void operator()(SDL_Surface* s) const { SDL_DestroySurface(s); }
-};
+
+void set_window_icon(SDL_Window* window, const std::filesystem::path& asset_dir) {
+    auto icon = load_surface(asset_dir / "icon.png");
+    if (!icon) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "window icon not loaded: %s", icon.error().c_str());
+        return;
+    }
+    // Attach smaller baked sizes so X11, Wayland and Windows use crisp icons without downscaling.
+    for (const char* name : {"icon_64.png", "icon_32.png", "icon_16.png"}) {
+        const std::filesystem::path path = asset_dir / name;
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec)) {
+            continue;
+        }
+        if (auto alt = load_surface(path)) {
+            if (!SDL_AddSurfaceAlternateImage(icon->get(), alt->get())) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot attach %s: %s", name, SDL_GetError());
+            }
+        } else {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot load %s: %s", name, alt.error().c_str());
+        }
+    }
+    if (!SDL_SetWindowIcon(window, icon->get())) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot set window icon: %s", SDL_GetError());
+    }
+}
 
 struct IoSink {
     SDL_IOStream* io;
@@ -68,12 +96,12 @@ void write_to_io(void* context, void* data, int size) {
 
 bool save_screenshot(SDL_Renderer* renderer, const std::filesystem::path& path) {
     const std::string name = path_to_utf8(path);
-    std::unique_ptr<SDL_Surface, SurfaceDeleter> raw(SDL_RenderReadPixels(renderer, nullptr));
+    SurfacePtr raw(SDL_RenderReadPixels(renderer, nullptr));
     if (!raw) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "screenshot failed: %s", SDL_GetError());
         return false;
     }
-    std::unique_ptr<SDL_Surface, SurfaceDeleter> rgba(SDL_ConvertSurface(raw.get(), SDL_PIXELFORMAT_RGBA32));
+    SurfacePtr rgba(SDL_ConvertSurface(raw.get(), SDL_PIXELFORMAT_RGBA32));
     if (!rgba) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "screenshot conversion failed: %s", SDL_GetError());
         return false;
@@ -149,6 +177,8 @@ std::pair<int, int> initial_window_size(bool headless) {
 }  // namespace
 
 int run_app(const AppOptions& options) {
+    // Set desktop metadata before SDL_Init so Wayland app_id and OS taskbars match the .desktop file.
+    SDL_SetAppMetadata("Space Shooter", SPACE_SHOOTER_VERSION, "space-shooter");
     const SdlSession sdl;
     if (!sdl.ok()) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_Init failed: %s", SDL_GetError());
@@ -182,6 +212,9 @@ int run_app(const AppOptions& options) {
     if (!window) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_CreateWindow failed: %s", SDL_GetError());
         return 1;
+    }
+    if (!headless) {
+        set_window_icon(window.get(), options.asset_dir);
     }
     const std::unique_ptr<SDL_Renderer, RendererDeleter> sdl_renderer(SDL_CreateRenderer(window.get(), nullptr));
     if (!sdl_renderer) {
