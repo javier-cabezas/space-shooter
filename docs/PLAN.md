@@ -147,7 +147,7 @@ be flown again at any time. The story, cast and mission list are in
 its own, and the next starts only after Javier has played it.
 
 - [x] **1. Story lock** (PR 20). The story, cast, regions, mission list and endings on paper.
-- [ ] **2. Missions.** A mission has a kind, scripted waves, an objective and an end. The endless
+- [x] **2. Missions** (PR 21). A mission has a kind, scripted waves, an objective and an end. The endless
   run stays as its own mode. Six region 1 missions, one of each kind built so far: Waves, Defend,
   Catch, Hold, Race and Boss.
 - [ ] **3. The map.** A star chart with the first handful of missions, unlocking, replay at any
