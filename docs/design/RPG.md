@@ -58,6 +58,8 @@ and alien relics.
   are Contraband (a bigger cargo hold, item find, better trader prices), Tricks (longer cloak,
   decoys, dropped mines) and Gunrunner (side-mounted scatter guns).
 - **Class items:** most parts fit any class; some relics and set pieces are class-only.
+- **Classes in the story:** each class has a job in the crew and a companion with five missions of
+  its own (see [`STORY.md`](STORY.md)).
 
 ## Ship parts
 
@@ -198,8 +200,10 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 - **Trader:** sealed crates bought blind for one slot, like Kadala in Diablo 3.
 - **Stash:** a store in the hangar for parts not in use, per pilot.
-- **Missions:** reward crates when finishing a mission; the story will give missions places
-  and names.
+- **Missions:** reward crates when finishing a mission. The 120 missions on a pilot's map, their
+  places and names are in [`STORY.md`](STORY.md).
+- **Known drops:** the map shows which relics and set pieces a region can drop, so replaying a
+  mission is a hunt for something in particular.
 
 ## Items and artifacts
 
@@ -215,8 +219,8 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 | Standard | White | 0 | Built | PLASMA CORE MK II |
 | Tuned | Blue | 1 to 2 (prefix and/or suffix) | Built | OVERCLOCKED PLASMA CORE OF THE COMET |
 | Prototype | Yellow | 3 to 5, two-word random name | Built | EMBER LATTICE |
-| Fleet set | Green | Fixed, plus set bonuses | Planned (step 6) | Graveyard Fleet Engine (2 of 4) |
-| Relic | Orange | Fixed, plus one unique power | Planned (step 6) | Heart of the Dreadnought |
+| Fleet set | Green | Fixed, plus set bonuses | Planned (step 6) | Defaulters Engine (2 of 4) |
+| Relic | Orange | Fixed, plus one unique power | Planned (step 6) | Heart of the Final Notice |
 
 - **Affixes:** prefix and suffix pools per slot (`kPrefixes`, `kSuffixes`), each with 4 tiers
   rising with item level. Tuned parts draw 1 to 2 affixes and combine prefix/suffix into the
@@ -233,12 +237,12 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
   | Wings | Swallow Vanes: hard turns leave a burst of shots |
   | Engine | Comet Tail: the engine trail burns enemies it touches |
   | Plating | Mirror Lattice: 10% of orbs that hit bounce back |
-  | Reactor | Heart of the Dreadnought: the special is full after each boss phase |
-  | Shield emitter | Supernova Seed: once a wave, dying sets off a bomb instead |
+  | Reactor | Heart of the Final Notice: the special is full after each boss phase |
+  | Shield emitter | Time at the Bar: once a wave, dying sets off a bomb instead |
   | Module | Navigator's Compass: shows the next drop on the map |
 
 - **Fleet sets** are 3 to 4 pieces from one lost fleet, with bonuses at 2 pieces and at the
-  full set. For example, the Graveyard Fleet: 2 pieces give +1 hull point per wave survived
+  full set. For example, the Defaulters: 2 pieces give +1 hull point per wave survived
   without a hit; 4 pieces make destroyed enemies fire their last shot back at their own side.
 - **Carried artifacts** occupy 1 to 3 vertical cells in the 8 x 3 cargo grid, giving passive
   bonuses (star charts for item find, a salvaged black box for experience) at the cost of cargo

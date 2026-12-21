@@ -127,8 +127,9 @@ design pass" doc.
   - [ ] A fourth class, the Smuggler: a new hull frame and a cloak special.
   - [ ] Moving items and salvage between pilots.
   - [ ] Difficulty tiers after level 30.
-- **A story.** A narrative that frames the campaign. The setting, characters, stakes and how
-  story beats are told are settled in its design pass.
+- **A story and a campaign map.** The story is settled: *Collateral*, a heist caper about a bar, a
+  crew and a lender that went bankrupt sixty years ago. It is written up in
+  [`docs/design/STORY.md`](design/STORY.md) and built in the steps under "Campaign" below.
 - [ ] **Balance pass over all skills and weapons.** Comes after the story and the enemies'
   capabilities are defined, so everything is tuned against the real fights. Skill, weapon and
   part numbers stay as built until then. Known case to look at: a maxed Rail Lance build hits a
@@ -137,3 +138,57 @@ design pass" doc.
   that read as a turn in depth, not only a sideways slide.
 - **Turning, not only scrolling up.** Let the ship turn left and right so the flight is no
   longer only vertical, with a map of the area.
+
+## Campaign
+
+Eight regions of 15 missions on a 2D map, about 60 hours to see everything. A beaten mission can
+be flown again at any time. The story, cast and mission list are in
+[`docs/design/STORY.md`](design/STORY.md). Each step is one or a few pull requests, playable on
+its own, and the next starts only after Javier has played it.
+
+- [x] **1. Story lock.** The story, cast, regions, mission list and endings on paper.
+- [ ] **2. Missions.** A mission has a kind, scripted waves, an objective and an end. The endless
+  run stays as its own mode.
+- [ ] **3. The map.** A star chart with the first handful of missions, unlocking, replay at any
+  time, and progress saved per pilot.
+- [ ] **4. Telling the story.** Portrait briefings, radio lines in flight, reply choices and the
+  Statement. The font gains a comma and an apostrophe.
+- [ ] **5. Region 1, complete.** All 15 missions and the boss. Mission times are recorded on the
+  player's own PC only. **Checkpoint:** is it fun, and is 60 hours realistic?
+- [ ] **6. Regions 2 and 3.** New bosses, the repo tug, the meter and the first fine print, with
+  relics and fleet sets.
+- [ ] **7. Regions 4 and 5.** The notary, compound interest and the empty vault.
+- [ ] **8. Class missions and the Smuggler.** Five missions per class with its companion.
+- [ ] **9. Regions 6 to 8.** The last act and the endings.
+- [ ] **10. Balance pass** over weapons, skills, parts and levels (see Roadmap notes), then a full
+  playthrough to check the length.
+
+### Where sixty hours come from
+
+A target to test against real play, not a promise. It counts one pilot's map of 120 missions.
+
+| Activity | Count | Minutes per flight | Flights each | Hours |
+| --- | --- | --- | --- | --- |
+| Story missions | 40 | 12 | 1.5 | 12.0 |
+| Bosses | 8 | 15 | 3 | 6.0 |
+| Character missions | 40 | 10 | 1.4 | 9.3 |
+| Contracts | 24 | 10 | 1.5 | 6.0 |
+| Hidden missions | 8 | 12 | 2 | 3.2 |
+| Replays | 60 | 10 | 1 | 10.0 |
+| Hangar, skills and traders | 252 stops | 2.5 | | 10.5 |
+| Briefings and the map | 120 | 1.5 | | 3.0 |
+| **Total** | | | | **60** |
+
+If region 1 takes much less than seven hours to clear, the other seven change before they are
+built. Levelling up is never required to continue the story.
+
+Timing the demo pilot (kept alive, stock ships, 40 waves, two seeds per class) on the build of
+PR 19 showed what the campaign has to fix:
+
+- **Levels run out too soon.** At its measured rate, level 30 comes after roughly 70 minutes in a
+  Phantom or Striker and under 3 hours in a Vanguard. Step 5 stretches the curve roughly and
+  step 10 settles it.
+- **Difficulty goes flat.** The wave budget stops growing at wave 15 and enemy hit points at wave
+  26, so later regions rely on new enemies and fine print.
+- **Runs are short.** Ten waves with two bosses take 4 to 7 minutes, so a 12 minute mission needs
+  objectives, not only more waves.
