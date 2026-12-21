@@ -10,7 +10,8 @@ changes in the same PR.
 You inherit a bar on a failing space station, its regulars, and a debt with its own battle
 fleet. The lender is the Tally. It does not want you dead, because dead people do not pay. You
 and the regulars decide to rob it, one vault at a time, until you open the biggest vault of all
-and find that the Tally has been bankrupt for sixty years.
+and find that the Tally has been bankrupt for sixty years. One man already knew, and he has been
+waiting to buy everything you love for nothing.
 
 **The question:** what is a promise worth when the only thing holding everyone together is what
 they owe?
@@ -33,7 +34,8 @@ These facts explain things the player already does:
 | --- | --- |
 | You are shot down and try again | The Tally tows debtors home and adds the towing to the bill |
 | Any beaten mission can be replayed | The Tally restocks whatever you rob within the day. It is policy |
-| Enemies are machines | Collection craft fly themselves. The Tally hires local people only to serve papers, by automatic writ, and none of them has ever met anyone from Head Office |
+| Ordinary enemies are machines, villains are people | Collection craft fly themselves. The people in charge are Receivers: locals licensed by automatic writ to run a region for a cut. None of them has ever met anyone from Head Office |
+| Beaten villains come back | Nobody is killed. A beaten Receiver is towed home and billed, like you |
 | Traders take salvage, not money | Dov says he is allergic to notes. He guessed the truth years ago, and even the Tally pays him in seized goods |
 | Parts come from combat and from traders, never a station shop | Repossessed goods. You are repossessing them back |
 | The trader's pad and HANGAR stop | Dov's landing pads, one favour each |
@@ -75,9 +77,13 @@ What really happened, so that every mission can be written against it.
    So he filed his own death certificate from the vault's terminal and stayed, living on supplies
    that drones still deliver for a staff that left long ago. He knew a debt passes to the heir. He
    had forgotten that he once made you his heir, on a napkin.
-6. In region 6 you stake a page of the Reserve's ledgers at Lucasta's table. When she sells you
-   out, the buyers read it. That is how the news gets out, so the run on the bank is partly your
-   doing.
+6. **Cornelius Stroud**, the Receiver of Safe Harbour, worked out the truth eleven years ago. He
+   told nobody. He has been turning worthless notes into salvage ever since, and keeping up the
+   dinners of creditors who do not exist. When the notes die, he will be the only one who can buy
+   anything. To own the Tally outright he needs one signature, a liquidator's.
+7. In region 6 you stake a page of the Reserve's ledgers at Lucasta's table, and she sells you out
+   to Stroud. The page is the proof he was missing. He publishes it, on the day that suits him. So
+   the run on the bank is his crime, and partly your doing.
 
 **Clues to plant early,** so the twists are fair but not obvious:
 
@@ -91,7 +97,8 @@ What really happened, so that every mission can be written against it.
 | 3 | The couriers carry stamped paper, not bullion | Pell says the real reserve stays on ice |
 | 4 | A vault addresses Pell as an officer who is late for an appointment | He blames a clerical echo |
 | 4 | Somebody has forced a hatch with a bar-tap wrench | Teddy calls it amateur work |
-| 4 | The creditors at the grand dinner are all mannequins | A trap, or the rich being odd |
+| 4 | The creditors at Stroud's grand dinner are all mannequins | A trap, or the rich being odd |
+| 4 | Stroud, who owns a bank vault, will only be paid in salvage | He calls it an old habit |
 | 5 | Nobody has read Nine Percent's reports for years | It is hurt, and you comfort it |
 
 The urn is knocked over in region 5. It is full of packing gravel.
@@ -106,14 +113,35 @@ The urn is knocked over in region 5. It is full of packing gravel.
 | Nine Percent | Collection drone who defected | To understand gifts | Charges interest on kindness | Still reports your position, out of politeness | Gives something and does not write it down |
 | Lucasta Hale, 44 | Rival captain of the House Edge | To retire undefeated | Cannot leave a table | Her crew of thirty is held against her debts | Folds a winning hand for you |
 | Teddy Blanc, 38 | Safecracker | One perfect job | Vain | Her hands have shaken for a year | Ruins a beautiful lock to save people, then opens the last door by knocking |
-| Anselm Boateng, 60 | The bar's doorman | To be forgiven | Apologises instead of explaining | He was the local bailiff who served the 41 | Serves one last paper, on the Tally |
+| Anselm Boateng, 60 | The bar's doorman | To be forgiven | Apologises instead of explaining | He was the local bailiff who served the 41 | Serves one last paper, on Stroud |
 | Wick, 16 | Thief who returns things | To belong somewhere | Tests people by robbing them | She was listed as collateral at birth, for 11400 | Deletes her own entry |
 | Dov Marchetti, 55 | Trader, owner of the pads | To be owed favours, never money | Sells to both sides | Knew the Tally was hollow and kept its fleet in spare parts anyway | Stops hedging |
 | Gus Tarrant, 66 | Dead, for tax purposes | To come home | Runs from the conversation | He is alive in the vault | Washes glasses for a very long time |
 | Constance Imber, 84 | The Adjuster | To be relieved at nine | Follows every rule | She is the entire Tally | Goes outside |
 
-There is no villain to kill. Constance is the antagonist for eight regions because she keeps
-her word, and the one who could release her broke his.
+### The villains
+
+The machines you shoot down belong to people, and those people are who you are really fighting.
+Each region has a human villain with a face, a voice and a ship. **Cornelius Stroud is the main
+one.**
+
+| Villain | Region and ship | Wants | How they fight you | What becomes of them |
+| --- | --- | --- | --- | --- |
+| Basil Crabbe, 49, the Receiver of Halfway | 1, First Reminder | To be promoted | Proud of a flagship he is only borrowing | Loses the licence, and becomes the bar's worst regular |
+| Philippa Grice, 62, auctioneer | 2, the Broker. Returns in 7 | A price on everything | Sells your own ship's parts while you are flying it | Finds out what she would fetch |
+| Otto Pym, 57, tollmaster | 3, the Gate. Returns in 7 | Exact change | Never breaks a rule, and never asks who wrote it | Opens the gate for free, once, and cannot stop |
+| **Cornelius Stroud, 58, the Receiver of Safe Harbour** | 4, Safe Harbour. Gives the orders in 7. Flies the Final Notice in 8 | To own the Margin | Kind, generous and never in a hurry. He offers you a job, and means it | Ends up owing more than anyone |
+| Ilse Kovar, 53, warden of the Reserve | 5, the Dredge | To have guarded something | Hunts you because she thinks you emptied the vault | Learns it was always empty, and stops the hunt herself |
+| Lucasta Hale, 44 | 6, the House Edge | Her crew back | As well as you do | Folds, and joins you |
+
+**Stroud** is what the Tally would be with a person behind it who did not care. He is the only
+character who understands the whole situation, he could have told people, and he saw a bargain. He
+is charming, he remembers everybody's name, and he has never once raised his voice. From region 6
+he hunts Pell for the signature.
+
+**Constance is not the villain.** She is the voice against you for eight regions because she keeps
+her word, and the one who could release her broke his. She has refused Stroud's letters for eleven
+years, on the correct form.
 
 ### How each one talks
 
@@ -130,6 +158,11 @@ Every voice has one rule, so a line is recognisable without a portrait.
 | Wick | Lists what she took | `ONE DOCK PASS. ONE IGNITION KEY. HALF A MINT. YOU LEAVE YOUR LATCH OPEN.` / `I AM WORTH 11400. I CHECKED.` |
 | Dov | Answers with a price | `FOUR HUNDRED. FIVE IF YOU ASK WHERE IT CAME FROM. THREE IF YOU DO NOT.` / `NO NOTES. THEY GIVE ME A RASH.` |
 | Gus | Makes light of it to dodge the question | `I WAS GOING TO CALL. THEN I WAS DEAD. IT GOT AWAY FROM ME.` / `IT WAS THE ONLY PLACE THEY NEVER CHECK.` |
+| Stroud | Always the host. Every threat is an offer | `YOU ARE MY GUEST. GUESTS NEVER ASK WHAT THINGS COST.` / `I AM NOT ANGRY. I HAVE SIMPLY BOUGHT YOUR AIR.` |
+| Crabbe | Quotes his own title | `YOU ARE ADDRESSING A RECEIVER. SECOND CLASS.` |
+| Grice | Everything is a bid | `ONE CARELESS PILOT. SOLD AS SEEN. DO I HEAR FIFTY?` |
+| Pym | Counts | `THAT IS NINE. THE TOLL IS TEN. I CAN WAIT.` |
+| Kovar | Reports to nobody, in full | `TWENTY YEARS. NOTHING MISSING. UNTIL YOU.` |
 | Constance | Forms and procedure, until they slip | `TRANSFERRING YOU TO COLLECTIONS. PLEASE HOLD. HELLO. THIS IS COLLECTIONS.` / `PLEASE HOLD. PLEASE. DO HOLD.` |
 
 ### Rules for the comedy
@@ -139,25 +172,29 @@ Sixty hours is a long time to stay funny, so the jokes have limits.
 - One joke per exchange, and then somebody wants something.
 - A joke is never repeated. A running gag has to change each time it comes back.
 - Nobody jokes about being hurt, and nobody jokes in the last mission of regions 4 to 7.
+- The villains are funny because they are sincere. Stroud is never the butt of a joke until region
+  8.
 - When a character stops using their rule, something is wrong. That is the signal to the player.
 - Your pilot answers with one of two short replies. Neither is ever the wrong one.
 
 ## Endings
 
 At the end Pell and Constance finally sit down, and you are the only other person in the room.
-Each ending gives something real and costs something real.
+Stroud is beaten by then, and what he owes is settled along with everyone else's. Each ending gives
+something real and costs something real.
 
-- **Close the account.** Pell signs. Every debt ends, and the money is gone for good. *The price:* the
-  Margin shrinks. The long-haul air tankers stop, Safe Harbour empties, and Halfway turns off half
-  its lights to get through the lean years. Honest, free and hard. Always available.
+- **Close the account.** Pell signs. Every debt ends, and the money is gone for good. *The price:*
+  the Margin shrinks. The long-haul air tankers stop, Safe Harbour empties, and Halfway turns off
+  half its lights to get through the lean years. Honest, free and hard. Always available.
 - **Keep the books open.** You take Constance's chair and declare the notes good again. People
-  believe it because it is you, and everyone stays safe. *The price:* you. The map screen moves from the bar to her office, the crew visits when it
-  can, and the last line of your last Statement is in your own handwriting. Always available.
+  believe it because it is you, and everyone stays safe. *The price:* you. The map screen moves
+  from the bar to her office, the crew visits when it can, and the last line of your last
+  Statement is in your own handwriting. Always available.
 - **Split the tab.** What people do at the end of a night. Each town takes on a share of what the
   others owe, so nobody needs the Tally. *The price:* the bar. Halfway's deed goes on the table as
   the shared guarantee, the one thing you wanted to keep. It is never a quiet neighbourhood place
-  again: it is where the towns argue, for good. It opens if you finished six of the eight missions
-  marked **Town** below.
+  again: it is where the towns argue, for good. Stroud gets a share of the debt, like anybody. It
+  opens if you finished six of the eight missions marked **Town** below.
 
 Each ending closes with one short flight of its own, on top of the 120. In all three Constance
 sees the sky, and the reason differs. After any ending every mission stays open, with the crew's
@@ -189,7 +226,7 @@ regulars and find out what you have inherited.
 | **Story:** The Tab | Catch | Regulars pay what they owe Gus by throwing it out of moving ships |
 | **Story:** Nine Percent | Tow | Bring in a damaged collection drone that keeps thanking you, itemised |
 | **Story:** A Small Job | Crack | Rob one collection barge. It goes well, which worries Mags |
-| **Boss:** First Reminder | Boss | The Final Notice arrives. Beat it and the repairs go on your bill |
+| **Boss:** First Reminder | Boss | Basil Crabbe brings the Final Notice in person. Beat him and the repairs go on your bill |
 | **Character:** Gus Kept a List | Catch | **Town.** Finish the favours Gus promised people |
 | **Character:** Plan C | Race | Mags times your escape route before she tells you what it is for |
 | **Character:** The Usual | Escort | Fetch a bottle for Pell. It is sixty years old. He puts it with the other one |
@@ -210,9 +247,9 @@ and she is in hock.
 | **Story:** Window Shopping | Quiet | Photograph three auction lots without being noticed |
 | **Story:** Stripped | Bare | Your parts are seized. Start on stock and win them back in flight |
 | **Story:** Teddy Blanc's Hands | Escort | Get Teddy out. She asks you to fly gently and will not say why |
-| **Story:** Going Twice | Catch | Steal a lot in the middle of the auction while the bidders shoot |
+| **Story:** Going Twice | Catch | Steal a lot in the middle of Philippa Grice's auction while the bidders shoot |
 | **Story:** Lot Forty-One | Hold | Copy a list of 41 names. Mags goes quiet when she sees it |
-| **Boss:** The Broker | Boss | A crane barge that lifts a part off your ship. Hit the arm to get it back |
+| **Boss:** The Broker | Boss | Grice's crane barge lifts a part off your ship and opens the bidding. Hit the arm to get it back |
 | **Character:** Dov Is Allergic | Haul | Move Dov's stock before the auditors count it |
 | **Character:** Exact Return | Chase | **Town.** Wick gives forty people back things they had forgotten losing |
 | **Character:** Fair Market Value | Tow | Nine Percent tries to buy a present and asks what it should cost |
@@ -230,12 +267,12 @@ and that someone keeps getting there first.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** Exact Change | Race | Run nine gates that open only between volleys |
+| **Story:** Exact Change | Race | Run Otto Pym's nine gates, which open only between volleys |
 | **Story:** Follow the Money | Tail | Stay behind a courier without being seen |
 | **Story:** Heavy Paper | Tow | Steal its crates. They are full of stamped paper. Pell says the real reserve stays on ice |
 | **Story:** Lovely Vault | Crack | Lucasta Hale got there first. She left the door |
 | **Story:** Rush Hour | Escort | Take a convoy of toll dodgers through at once |
-| **Boss:** The Gate | Boss | Two halves of a fortress that open only to fire |
+| **Boss:** The Gate | Boss | Pym's own fortress: two halves that open only to fire |
 | **Character:** A Gentleman's Wager | Race | Race Lucasta. She cheats, and tells you how |
 | **Character:** The Regular Route | Decoy | **Town.** Mags visits one of the 41. Keep an audit sweep off her berth |
 | **Character:** Politeness | Hold | Trace who keeps reporting your position. It is Nine Percent, and it is sorry |
@@ -252,21 +289,21 @@ and that someone keeps getting there first.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** The Guest List | Quiet | Arrive as somebody else |
+| **Story:** The Guest List | Quiet | Arrive as somebody else. Cornelius Stroud greets you by your real name, and shows you to a table |
 | **Story:** Dress Rehearsal | Tail | Shadow a patrol yacht through its checkpoints and copy the timing |
 | **Story:** The Real Thing | Crack | Mags's drawings are twenty years old. Teddy makes up the rest as you fly |
 | **Story:** Clause Nineteen | Hold | Keep Pell in range of the vault while he reads it the rules. It knows his name |
 | **Story:** Combination | Defend | Teddy works on the door by hand. Keep the patrols off her |
-| **Boss:** Safe Harbour | Boss | The vault itself: three rings turning against each other |
+| **Boss:** Safe Harbour | Boss | Stroud turns the vault on you: three rings moving against each other. He loses gracefully, which is worrying |
 | **Character:** Teddy Does Not Practise | Hold | Her hands. She tells you, and nobody else |
-| **Character:** The Good Table | Escort | Anselm takes the crew to dinner in uniform. It is the wrong uniform |
+| **Character:** The Good Table | Escort | Anselm takes the crew to dinner in the wrong uniform. Stroud sends over a bottle, and an offer |
 | **Character:** Thirty Chairs | Decoy | **Town.** Lucasta's crew is not allowed to leave her ship. Get their letters home |
 | **Character:** What Wick Took | Chase | She stole her own file |
 | **Character:** Class | Class | The third job with your companion |
 | **Contract:** House Wine | Waves | No power-ups |
 | **Contract:** Dead Bolt | Crack | One mistake locks it |
 | **Contract:** Room Service | Haul | Deliver without a scratch on it |
-| **Hidden:** The Creditors' Ball | Disarm | Take the guns off a gala yacht. Every guest at the table is a mannequin |
+| **Hidden:** The Creditors' Ball | Disarm | Take the guns off Stroud's gala yacht. Every guest at the table is a mannequin |
 
 ### 5. The Reserve
 
@@ -280,11 +317,11 @@ in that order. The four marked *after* open once you are home.
 | Mission | Kind | What happens |
 | --- | --- | --- |
 | **Story:** Courtesy Call | Dark | Cross an unlit trench past sleeping sentries while the Adjuster talks. She does not mention money |
-| **Story:** Seven of You | Decoy | Every regular who can fly pretends to be you |
+| **Story:** Seven of You | Decoy | Every regular who can fly pretends to be you. Ilse Kovar checks all seven |
 | **Story:** Thirty Metres of Door | Crack | The perfect job. Teddy's hands shake on the last lock, so you hold it steady together |
 | **Story:** The Folding Chair | Quiet | The vault is empty except for Gus. The only mission in the region without a shot |
 | **Story:** Paperwork | Tow | Escape with sixty years of ledgers in tow. Drop the line to dodge, then hook it again |
-| **Boss:** The Dredge | Boss | The Reserve's own ice cutter, digging after you as you leave |
+| **Boss:** The Dredge | Boss | Kovar's ice cutter, digging after you. She thinks you emptied the vault |
 | **Character:** So a Dead Man | Escort | *After.* Take Gus home. He is funny the whole way, until the dock is in sight |
 | **Character:** Whose Debt | Defend | *After.* Mags tells you. She has a plan for how to, and drops it |
 | **Character:** One Drink | Hold | *After.* Pell tells you. It takes him most of the night |
@@ -304,14 +341,14 @@ will not plan, Gus will not talk about it, and Lucasta is offered a deal.
 | --- | --- | --- |
 | **Story:** House Rules | Bare | Buy a seat with the only stake you have: one page of the ledgers |
 | **Story:** All In | Race | Race Lucasta through a live battle |
-| **Story:** An Hour Ago | Defend | She has sold you, and calls to tell you the odds. The buyers read the page |
+| **Story:** An Hour Ago | Defend | Lucasta has sold you to Stroud, and calls to tell you the odds. He gets the page |
 | **Story:** Thirty Names | Disarm | Free her crew without sinking the ship they are locked in |
 | **Story:** Nobody's Plan | Chase | Wick steals one thing from everyone and leaves it all on the same table at Halfway |
 | **Boss:** The House Edge | Boss | Lucasta, flying as well as you. She uses every class's special |
 | **Character:** The Forty-One | Defend | **Town.** They already knew. They have been paying Mags back in drinks |
 | **Character:** The Paper I Served | Disarm | Anselm explains, for once, and does not apologise |
 | **Character:** Hedge | Decoy | Dov picks a side. It costs him the pads |
-| **Character:** The Stool Is Empty | Dark | Search the unlit lane to Head Office. Pell is parked in it, not moving |
+| **Character:** The Stool Is Empty | Dark | Search the unlit lane to Head Office. Find Pell before Stroud's people do |
 | **Character:** Class | Class | The last job with your companion |
 | **Contract:** House Rake | Waves | Every wave raises the reward and what you lose |
 | **Contract:** Under the Felt | Dark | The lane is hidden until you pay for a look |
@@ -320,17 +357,17 @@ will not plan, Gus will not talk about it, and Lucasta is offered a deal.
 
 ### 7. The Run
 
-*Everywhere you have been, all at once.* The page has been read. Every note in the Margin is
-worthless, and everyone finds out in the same hour.
+*Everywhere you have been, all at once.* Stroud has published the page. Every note in the Margin
+is worthless, everyone finds out in the same hour, and he is the only one still buying.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
 | **Story:** The Queue | Defend | Hold a line of frightened ships together while Pell, at last, tells people what to do |
-| **Story:** No Refunds | Disarm | Panicked creditors are seizing whatever they can. These ships have people in them |
+| **Story:** No Refunds | Disarm | Panicked creditors seize whatever they can while Stroud buys it from them. These ships have people in them |
 | **Story:** Good Neighbours | Tow | Two towns fight over a water barge. Tow it to both of them while they cut at your line |
 | **Story:** The Price of Air | Crack | Halfway's air is behind a beautiful lock. Teddy breaks it with a hammer |
 | **Story:** Moving Day | Escort | Get everyone off the station. Gus tries to stay behind, and Mags goes back for him |
-| **Boss:** Repossession | Boss | Two tugs are towing Halfway away. Cut the lines |
+| **Boss:** Repossession | Boss | Grice and Pym are towing Halfway away for Stroud. Cut the lines |
 | **Character:** 1.00 | Decoy | Nine Percent draws fire away from a stranger and does not send a bill |
 | **Character:** Signed Off | Crack | Break into the registry barge so Wick can delete entry 11400 herself |
 | **Character:** The Jar on the Bar | Catch | **Town.** Mags stops charging. People keep paying anyway |
@@ -351,10 +388,10 @@ worthless, and everyone finds out in the same hour.
 | **Story:** Please Hold | Race | She tries to keep you on the line. The maze is her switchboard |
 | **Story:** Everyone Takes a Lane | Defend | Each friend you kept holds one lane |
 | **Story:** The Night Shift | Quiet | One floor lit. One coat on the hook. Nobody else |
-| **Story:** Sixty Years Late | Escort | Take Pell to his nine o'clock |
-| **Boss:** Final Notice | Boss | By the rules it must fight until the meeting starts. Last until nine, or bring nine closer |
+| **Story:** Sixty Years Late | Escort | Take Pell to his nine o'clock, with Stroud right behind you |
+| **Boss:** Final Notice | Boss | Stroud has taken the helm to stop the meeting. Last until nine, or bring nine closer |
 | **Character:** The Last Door | Crack | Teddy knocks |
-| **Character:** Serving Papers | Tail | Anselm serves the Tally |
+| **Character:** Serving Papers | Tail | Anselm serves Stroud in person, and does not apologise |
 | **Character:** Fold | Decoy | Lucasta loses on purpose, in public |
 | **Character:** What Are You Having | Hold | Gus and Mags finally have the conversation. Stay in range or the line drops |
 | **Character:** Window Seat | Disarm | Shoot the frozen shutters off one lit window |
@@ -407,8 +444,9 @@ plus their own scripts, foes and dialogue.
 
 ## Enemies
 
-The eight built enemies keep their behaviour and gain a job at the Tally. The sprites stay: rust
-red and oxide green is what a fleet looks like after sixty years without a repaint.
+These are the machines. The eight built enemies keep their behaviour and gain a job at the Tally.
+The sprites stay: rust red and oxide green is what a fleet looks like after sixty years without a
+repaint.
 
 | Today | At the Tally | What it is there to do |
 | --- | --- | --- |
@@ -447,16 +485,18 @@ outline, not from an icon.
 
 ## Bosses
 
-| Region | Boss | What is different about it | Rule that keeps it fair |
-| --- | --- | --- | --- |
-| 1 | First Reminder | The Final Notice: the Dreadnought as it is built today | |
-| 2 | The Broker | A crane takes a part off your ship; shoot the arm to win it back | The part always comes back, win or lose. In stock parts it takes weapon levels instead |
-| 3 | The Gate | Two halves, open only while firing | There is always a safe lane with a shot at the gap |
-| 4 | Safe Harbour | Three turning rings whose gaps have to line up | Shoot the brakes to stop a ring where you want it |
-| 5 | The Dredge | An ice cutter that fills the lane with debris, while you tow the ledgers | Drop the line whenever you need to move |
-| 6 | The House Edge | A person, using the rail beam, the dome, the blink and the cloak | A larger ship, a colour for each move, and never a beam straight out of the cloak |
-| 7 | Repossession | Two tugs above and Halfway below, being dragged up the screen | The station stays out of the lane you dodge in |
-| 8 | Final Notice | Every weapon it has had. Last until nine o'clock | Each weapon destroyed moves the clock on, so strong ships win sooner and tough ships outlast it |
+Every boss has a person at the controls who talks to you during the fight.
+
+| Region | Boss | Who | What is different about it | Rule that keeps it fair |
+| --- | --- | --- | --- | --- |
+| 1 | First Reminder | Basil Crabbe | The Final Notice: the Dreadnought as it is built today | None needed |
+| 2 | The Broker | Philippa Grice | A crane takes a part off your ship; shoot the arm to win it back | The part always comes back, win or lose. In stock parts it takes weapon levels instead |
+| 3 | The Gate | Otto Pym | Two halves, open only while firing | There is always a safe lane with a shot at the gap |
+| 4 | Safe Harbour | Cornelius Stroud | Three turning rings whose gaps have to line up | Shoot the brakes to stop a ring where you want it |
+| 5 | The Dredge | Ilse Kovar | An ice cutter that fills the lane with debris, while you tow the ledgers | Drop the line whenever you need to move |
+| 6 | The House Edge | Lucasta Hale | Uses the rail beam, the dome, the blink and the cloak | A larger ship, a colour for each move, and never a beam straight out of the cloak |
+| 7 | Repossession | Grice and Pym | Two tugs above and Halfway below, being dragged up the screen | The station stays out of the lane you dodge in |
+| 8 | Final Notice | Cornelius Stroud | Every weapon it has had. Last until nine o'clock | Each weapon destroyed moves the clock on, so strong ships win sooner and tough ships outlast it |
 
 ## Classes, skills and loot
 
@@ -497,18 +537,19 @@ becomes **Heart of the Final Notice**, and Supernova Seed becomes **Time at the 
   answers after three seconds of hold music.
 - The game font has no comma or apostrophe today. Both are added with the briefings.
 
-## Working defaults
+## Agreed with Javier
 
-These came with the story options and were not discussed, so any of them can still change:
+Settled on 2026-12-21:
 
+- Seeing everything takes about 60 hours, and reaching an ending about 45.
 - The pilot is named by the player and answers with one of two short replies.
 - All classes share one story. Each has a companion with five missions of its own.
-- Enemies are mostly machines. Ships with a crew are named and rare.
+- Ordinary enemies are mostly machines. **The main villains are human.**
 - The map is a star chart of linked missions. Free flight stays a separate roadmap item.
 - A region's boss opens after 10 of its other 14 missions, except in region 5.
 
 ## Left open
 
-- Portrait style, shown to Javier as options before any are drawn.
+- Portrait style for the crew and the villains, shown to Javier as options before any are drawn.
 - Whether voices get short synthesised sounds, decided together with sound and music.
 - The Smuggler's frame has to exist before its five missions can be played.
