@@ -91,6 +91,15 @@ engine plumes and cobalt laser bolts. `export_game_art.py` writes `assets/src/ic
 `assets/baked/icon.ico` (16 to 256 px) embedded into the Windows executable.
 `docs/design/icon/app_icon.png` shows the icon at each size on dark and light backgrounds.
 
+## Docking beacons
+
+Optional in-flight trader and extraction stops (`tools/art/gen_dock.py`) are 84-unit octagonal
+orbital docking pads in the same upper-left-lit brushed steel style: four riveted diagonal
+clamps, four amber cardinal beacon pylons, industrial hazard stripes framing a recessed deck
+grid, and a glowing landing reticle (`dock_beacon` in teal-cyan for mid-run stops,
+`dock_beacon_boss` in emerald-gold after a boss). In play, the renderer animates sequential
+pylon strobes and frames a translucent `TRADER DOCK` nameplate above the pad.
+
 ## Pipeline
 
 ```

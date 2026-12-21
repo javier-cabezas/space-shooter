@@ -31,6 +31,9 @@ _spec.loader.exec_module(gp)
 _spec = importlib.util.spec_from_file_location("gen_icon", os.path.join(_here, "gen_icon.py"))
 gi = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gi)
+_spec = importlib.util.spec_from_file_location("gen_dock", os.path.join(_here, "gen_dock.py"))
+gd = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gd)
 
 ROOT = os.path.normpath(os.path.join(_here, "..", ".."))
 SRC_DIR = os.path.join(ROOT, "assets", "src")
@@ -125,6 +128,11 @@ def main():
     for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "part_*.svg")):
         os.remove(old)
     for name, text in gp.all_icons().items():
+        write(SPRITES_DIR, name, text)
+    # In-flight orbital docking beacons (normal trader stop and post-boss extraction stop).
+    for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "dock_beacon*.svg")):
+        os.remove(old)
+    for name, text in gd.all_dock_sprites().items():
         write(SPRITES_DIR, name, text)
     for name in ge.NEW_ENEMIES + ["mine"]:
         write(SPRITES_DIR, name, sprite_svg(name, ge.r2))
