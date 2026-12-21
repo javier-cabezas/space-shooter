@@ -186,6 +186,7 @@ private:
     std::uint64_t names_offered_ = 0;
     int offer_index_ = -1;  // into spares_for(slot); -1 shows the installed part
     int last_parts_ = 0;
+    int bought_ = 0;  // parts bought from traders this run, already in the spares
     std::int64_t last_salvage_ = 0;
     bool banked_ = true;  // the current run's salvage is with its pilot (or there is no run)
     float refused_ = 1e9f;

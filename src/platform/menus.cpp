@@ -570,7 +570,7 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
         switch (row) {
             case Row::Loadout:
                 draw_text("LOADOUT", {kLabelX, y}, 2.5f, label_color);
-                draw_text(std::format("{} SPARES", pilot->spares.size()), {kValueX, y}, 2.5f, on ? kHighlight : kText);
+                draw_text(pilot->spares.size() == 1 ? std::string("1 SPARE") : std::format("{} SPARES", pilot->spares.size()), {kValueX, y}, 2.5f, on ? kHighlight : kText);
                 break;
             case Row::Paint:
             case Row::Engine: {
@@ -703,10 +703,12 @@ void Renderer::draw_trader(const Game& game, const Prompts& prompts) {
     draw_panel({kUiLeft + 24.0f, 88.0f, 432.0f, 560.0f});
     draw_text_centered("TRADER", 108.0f, 5.0f, kTitle);
     const std::int64_t wallet = pilot != nullptr ? pilot->salvage : 0;
+    // A refusal flashes what stood in the way: the full hold, or else the salvage.
+    const bool refused = flashing(game.refused());
     draw_text_centered(std::format("SALVAGE {} + {} BANKED", world.salvage(), wallet), 164.0f, 2.0f,
-                       flashing(game.refused()) ? kRefused : kHighlight);
+                       refused && !world.cargo_full() ? kRefused : kHighlight);
     draw_text_centered(world.cargo_full() ? std::string("HOLD FULL") : std::format("HOLD {} FOUND", world.found().size()),
-                       188.0f, 2.0f, world.cargo_full() ? kWorse : kDimText);
+                       188.0f, 2.0f, world.cargo_full() ? (refused ? kRefused : kWorse) : kDimText);
 
     const auto& offers = world.trader_offers();
     const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
@@ -721,7 +723,7 @@ void Renderer::draw_trader(const Game& game, const Prompts& prompts) {
             draw_highlight(y - 8.0f, y + 66.0f, pulse);
         }
         const std::int64_t price = part_value(part);
-        const bool afford = price <= world.salvage() + wallet;
+        const bool afford = price - std::min(price, std::max<std::int64_t>(world.salvage(), 0)) <= wallet;
         draw_text(part.name, {kX, y}, 2.5f, on ? kHighlight : kText);
         draw_text(std::format("{}  COST {}", upper(std::string(kind_key(part.kind))), price), {kX, y + 26.0f}, 2.0f,
                   afford ? kDimText : kWorse);
@@ -911,8 +913,9 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
     if (game.over_run()) {
         draw_world(game.world(), time_seconds);
     } else {
-        // No planet behind the pilot screens or the hangar.
-        const bool pilot_screen = game.screen() == S::Pilots || game.screen() == S::Create || game.screen() == S::Hangar;
+        // No planet behind the pilot screens, the hangar or the loadout.
+        const bool pilot_screen = game.screen() == S::Pilots || game.screen() == S::Create || game.screen() == S::Hangar ||
+                                  game.screen() == S::Loadout;
         draw_menu_backdrop(game, time_seconds, !pilot_screen);
     }
     if (game.screen() == S::Playing) {

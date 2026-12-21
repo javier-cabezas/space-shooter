@@ -80,7 +80,7 @@ inline constexpr int kRarities = 6;
 struct Part {
     PartKind kind = PartKind::Core;
     Rarity rarity = Rarity::Standard;
-    int level = 0;  // the stock part is level 0; the hangar sells Mk I to Mk III
+    int level = 0;  // the stock part is level 0; parts found or bought are Mk I to Mk III
     std::string name;
     std::array<int, kPartStatCount> stats{};
 

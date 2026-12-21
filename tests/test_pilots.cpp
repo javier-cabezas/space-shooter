@@ -205,6 +205,20 @@ TEST_CASE("a pilot from before parts gets what its levels cost back, and stock p
     CHECK(again->salvage == p->salvage);
 }
 
+TEST_CASE("a spare whose kind can't be read is dropped, and only a version 1 pilot is refunded levels") {
+    const auto p = parse_pilot(
+        "version=2\nclass=lance\nname=NOVA\nsalvage=10\n"
+        "speed=3\narmour=2\n"                                    // not a version 2 field: ignored
+        "spare1.level=2\nspare1.hull_points=2\n"                 // no kind line
+        "spare2.kind=hull\nspare2.level=2\nspare2.hull_points=2\n"  // no such kind
+        "spare3.kind=plating\nspare3.level=2\nspare3.hull_points=2\n");
+    REQUIRE(p.has_value());
+    CHECK(p->salvage == 10);
+    REQUIRE(p->spares.size() == 1);
+    CHECK(p->spares.front().kind == PartKind::Plating);
+    CHECK(p->spares.front().stat(PartStat::HullPoints) == 2);
+}
+
 TEST_CASE("hand-edited parts are clamped, and a part keeps only the stats its kind carries") {
     const auto p = parse_pilot(
         "class=lance\nname=NOVA\n"

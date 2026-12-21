@@ -98,12 +98,14 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     std::optional<std::int64_t> salvage;
     std::vector<std::pair<std::string, std::string>> fields;
     bool known_version = true;
+    std::int64_t version = 1;  // a file with no version line is taken as the first
     for_each_key_value(text, [&](std::string_view key, std::string_view value) {
         if (key == "version") {
             // A pilot from a newer game (or a damaged number) is never read, so it is never
             // saved over: the slot is locked instead.
             const auto v = read_number(value);
             known_version = v && *v >= 1 && *v <= Pilot::kVersion;
+            version = v.value_or(0);
         } else if (key == "class") {
             hull = read_class(value);
         } else if (key == "name") {
@@ -123,6 +125,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     p.salvage = salvage.value_or(0);
     Upgrades levels;  // a version 1 pilot's stat levels, refunded now that parts replace them
     std::array<std::optional<Part>, kMaxSpares> spares{};
+    std::array<bool, kMaxSpares> spare_kind{};  // a spare whose kind can't be read is dropped, never guessed
     for (const auto& [field, value] : fields) {
         if (read_outfit_field(p.outfit, field, value)) {
             continue;
@@ -132,13 +135,19 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             if (!part) {
                 part.emplace();  // its kind line says what it is; lines may come in any order
             }
-            read_part_value(*part, spare->second, value);
-        } else if (const auto number = read_number(value)) {
-            read_level_field(levels, *hull, field, *number);
+            const bool read = read_part_value(*part, spare->second, value);
+            if (spare->second == "kind") {
+                spare_kind[spare->first] = read;
+            }
+        } else if (version == 1) {  // only a version 1 pilot has stat levels to refund
+            if (const auto number = read_number(value)) {
+                read_level_field(levels, *hull, field, *number);
+            }
         }
     }
-    for (auto& part : spares) {
-        if (part && part->level > 0) {  // a spare is a found part, never a stock one
+    for (std::size_t i = 0; i < spares.size(); ++i) {
+        auto& part = spares[i];
+        if (part && spare_kind[i] && part->level > 0) {  // a spare is a found part, never a stock one
             fit_stats(*part);
             if (part->name.empty()) {
                 part->name = standard_part(part->kind, 0, part->level).name;

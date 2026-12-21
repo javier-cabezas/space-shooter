@@ -27,7 +27,7 @@ bool kind_carries(PartKind kind, PartStat stat) {
     return false;
 }
 
-/// One line the hangar sells: its name and what each mark carries.
+/// One line of parts found in flight or sold by traders: its name and what each mark carries.
 struct Line {
     PartKind kind;
     std::string_view name;
@@ -58,7 +58,7 @@ constexpr std::array<std::string_view, kRarities> kRarityKeys{"scrap", "standard
                                                               "relic"};
 
 /// The characters the bitmap font draws, for part names.
-constexpr std::string_view kPartNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -:.'";
+constexpr std::string_view kPartNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -:.";
 
 constexpr std::array<std::string_view, kPartKinds> kKindKeys{"core",    "wings",  "engine", "plating",
                                                              "reactor", "shield", "module"};
@@ -133,7 +133,7 @@ Part roll_part(Rng& rng, int wave, int min_mark) {
         std::min(static_cast<int>(rng.unit() * static_cast<float>(kPartKinds)), kPartKinds - 1));
     const int lines = part_lines(kind);
     const int line = std::min(static_cast<int>(rng.unit() * static_cast<float>(lines)), lines - 1);
-    // Mk II grows likelier from the first wave, Mk III from the sixth.
+    // Mk II grows likelier from the first wave, Mk III from the seventh.
     const auto depth = static_cast<float>(std::max(wave, 1) - 1);
     const float mk3 = std::clamp((depth - 5.0f) * 0.04f, 0.0f, 0.3f);
     const float mk2 = std::clamp(0.15f + depth * 0.05f, 0.0f, 0.6f);
@@ -198,9 +198,10 @@ bool read_part_value(Part& part, std::string_view field, std::string_view value)
         for (std::size_t k = 0; k < kKindKeys.size(); ++k) {
             if (kKindKeys[k] == lower) {
                 part.kind = static_cast<PartKind>(k);
+                return true;
             }
         }
-        return true;
+        return false;  // an unknown kind: the part stays as it was
     }
     if (field == "name") {
         if (std::string name = clean_part_name(value); !name.empty()) {

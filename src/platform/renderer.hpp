@@ -75,7 +75,7 @@ private:
     void draw_ship_stats(Hull hull, const ShipStats& stats, float top);
     /// A ship as it will fly, its engine lit, gently bobbing, for the hangar and new-pilot screens.
     void draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds);
-    /// One stat as rating segments with its upgrades and the room left to its cap.
+    /// One stat of a hull frame as rating segments, out of the most any frame has.
     void draw_stat_bar(Hull hull, Stat stat, Vec2 at);
     static constexpr int kStatSegments = 5;  // the highest rating any frame has
     /// The soft bar behind the highlighted line of a menu, from `y0` to `y1`.

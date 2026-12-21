@@ -1,6 +1,7 @@
 #include "game/world.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <cmath>
 #include <numbers>
 #include <utility>
@@ -42,17 +43,16 @@ void World::fit_out() {
     loadout_.bombs = kStartBombs + stats_.get(PartStat::Bombs);
     loadout_.shield_hits = stats_.get(PartStat::Shield);
     shield_timer_ = 0.0f;
-    salvage_carry_ = 0.0f;
+    salvage_carry_ = 0;
 }
 
 int World::max_bombs() const { return kMaxBombs + stats_.get(PartStat::Bombs); }
 
 void World::earn_salvage(std::int64_t amount) {
-    // Salvage find adds its percentage; the fractions carry over so small kills still count.
-    salvage_carry_ += static_cast<float>(amount) * static_cast<float>(stats_.get(PartStat::SalvageFind)) / 100.0f;
-    const float whole = std::floor(salvage_carry_);
-    salvage_carry_ -= whole;
-    salvage_ += amount + static_cast<std::int64_t>(whole);
+    // Salvage find adds its percentage; the hundredths carry over so small kills still count.
+    const std::int64_t hundredths = salvage_carry_ + amount * stats_.get(PartStat::SalvageFind);
+    salvage_carry_ = hundredths % 100;
+    add_salvage(salvage_, amount + hundredths / 100);
 }
 
 void World::recharge_shield(float dt) {
@@ -934,7 +934,7 @@ void World::add_crate(const Part& part, Vec2 pos) {
 }
 
 void World::maybe_drop_part(Vec2 pos, float chance) {
-    if (game_over_timer_ <= 0.0f && loot_rng_.unit() < chance) {
+    if (loot_ && game_over_timer_ <= 0.0f && loot_rng_.unit() < chance) {
         add_crate(roll_part(loot_rng_, wave_.number), pos);
     }
 }
@@ -959,7 +959,8 @@ void World::update_crates(float dt) {
 }
 
 void World::wave_ended(bool boss_beaten) {
-    if (!traders_ || game_over_timer_ > 0.0f || !player_.alive()) {
+    // A pilot waiting to respawn still meets the trader; one with no lives left doesn't.
+    if (!loot_ || game_over_timer_ > 0.0f || lives_ <= 0) {
         return;
     }
     if (!boss_beaten && loot_rng_.unit() >= kTraderChance) {
@@ -979,20 +980,26 @@ bool World::take_trader() {
     return pending;
 }
 
-bool World::buy_offer(std::size_t index, std::int64_t& wallet) {
+std::optional<Part> World::buy_offer(std::size_t index, std::int64_t& wallet) {
     if (index >= trader_offers_.size() || cargo_full()) {
-        return false;
+        return std::nullopt;
     }
     const std::int64_t price = part_value(trader_offers_[index]);
-    if (price > salvage_ + std::max<std::int64_t>(wallet, 0)) {
-        return false;
+    const std::int64_t from_run = std::min(price, std::max<std::int64_t>(salvage_, 0));
+    const std::int64_t from_bank = price - from_run;
+    if (from_bank > wallet) {  // from_bank is never negative, so a negative wallet can't pay either
+        return std::nullopt;
     }
-    const std::int64_t from_run = std::min(price, salvage_);
     salvage_ -= from_run;
-    add_salvage(wallet, -(price - from_run));
-    found_.push_back(std::move(trader_offers_[index]));
+    if (from_bank > 0) {
+        add_salvage(wallet, -from_bank);
+    }
+    // The part goes straight to the buyer, so it is saved with what it cost; it takes its room
+    // in the hold all the same.
+    --cargo_room_;
+    Part bought = std::move(trader_offers_[index]);
     trader_offers_.erase(trader_offers_.begin() + static_cast<std::ptrdiff_t>(index));
-    return true;
+    return bought;
 }
 
 void World::apply_power_up(PowerUpKind kind) {
@@ -1521,7 +1528,7 @@ void World::defeat_boss() {
         score_ += static_cast<std::uint64_t>(kBossScore) * static_cast<std::uint64_t>(b.loop + 1);
         earn_salvage(static_cast<std::int64_t>(kBossSalvage) * (b.loop + 1));
     }
-    if (game_over_timer_ <= 0.0f) {
+    if (loot_ && game_over_timer_ <= 0.0f) {
         for (int i = 0; i < kBossCrates; ++i) {
             add_crate(roll_part(loot_rng_, wave_.number, 2), b.pos + Vec2{(static_cast<float>(i) - 0.5f) * 60.0f, 0.0f});
         }

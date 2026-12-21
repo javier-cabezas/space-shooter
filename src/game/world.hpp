@@ -173,15 +173,18 @@ public:
     /// How many parts this run may keep (the pilot's free spare places); 0 for no pilot.
     void set_cargo_room(int room) { cargo_room_ = room; }
     [[nodiscard]] bool cargo_full() const { return static_cast<int>(found_.size()) >= cargo_room_; }
-    /// Whether traders stop by between waves (runs with a pilot).
-    void set_traders(bool on) { traders_ = on; }
+    /// Whether this run finds parts: kills and bosses drop crates and traders stop by between
+    /// waves. Only a pilot's runs do; a run with no pilot has nowhere to keep them.
+    void set_loot(bool on) { loot_ = on; }
     /// True once when a trader has arrived (after a boss, and now and then after a wave); the
     /// game then shows the trader while the run waits.
     [[nodiscard]] bool take_trader();
     [[nodiscard]] const std::vector<Part>& trader_offers() const { return trader_offers_; }
-    /// Buys trader offer `index` with this run's salvage first, then `wallet` (the pilot's).
-    /// False if there is no such offer, no room in the hold or not enough salvage.
-    bool buy_offer(std::size_t index, std::int64_t& wallet);
+    /// Buys trader offer `index` with this run's salvage first, then `wallet` (the pilot's), and
+    /// hands it over: the caller stows it with the wallet, so the two are saved together. It
+    /// still takes a place in the hold. Nothing if there is no such offer, no room in the hold
+    /// or not enough salvage.
+    [[nodiscard]] std::optional<Part> buy_offer(std::size_t index, std::int64_t& wallet);
     /// Drops a part crate at `pos` (tests use it; kills and bosses drop them too).
     void add_crate(const Part& part, Vec2 pos);
     [[nodiscard]] const Loadout& loadout() const { return loadout_; }
@@ -322,7 +325,7 @@ private:
     std::vector<Part> trader_offers_;
     Rng loot_rng_;  // its own stream, so parts never change what else a seed plays out
     int cargo_room_ = 0;
-    bool traders_ = false;
+    bool loot_ = false;
     bool trader_pending_ = false;
     Loadout loadout_;
     Specials specials_;
@@ -336,7 +339,7 @@ private:
     std::uint64_t ticks_ = 0;
     std::uint64_t score_ = 0;
     std::int64_t salvage_ = 0;
-    float salvage_carry_ = 0.0f;  // salvage find's fractions, not yet a whole piece
+    std::int64_t salvage_carry_ = 0;  // salvage find's hundredths, not yet a whole piece
     float shield_timer_ = 0.0f;   // towards the emitter's next layer
     int lives_ = kStartLives;
     std::uint64_t run_ticks_ = 0;

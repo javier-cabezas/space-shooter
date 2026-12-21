@@ -204,7 +204,6 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
     return kPowerUps[static_cast<std::size_t>(k)];
 }
 
-/// Chance that a destroyed enemy of this kind drops a power-up.
 /// The chance a kill drops a part crate: the tougher the enemy, the likelier.
 [[nodiscard]] constexpr float part_drop_chance(EnemyKind k) {
     switch (k) {
@@ -221,6 +220,7 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
     return 0.0f;
 }
 
+/// Chance that a destroyed enemy of this kind drops a power-up.
 [[nodiscard]] constexpr float drop_chance(EnemyKind k) {
     switch (k) {
         case EnemyKind::Drone: return 0.05f;

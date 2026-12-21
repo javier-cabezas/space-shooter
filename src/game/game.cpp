@@ -128,7 +128,7 @@ void Game::bank_salvage() {
     last_parts_ = 0;
     if (Pilot* p = current(); p != nullptr) {
         add_salvage(p->salvage, last_salvage_);
-        last_parts_ = stow_parts(p->spares, world_->found());
+        last_parts_ = bought_ + stow_parts(p->spares, world_->found());
         if (last_salvage_ > 0 || last_parts_ > 0) {
             touch(*slot_);
         }
@@ -143,10 +143,11 @@ void Game::start_run(const PlayerInput& held) {
     world_.emplace(hull, options_.seed + runs_ * 7919U, options_.start_wave,
                    p != nullptr ? p->outfit : stock_outfit(hull));
     banked_ = false;
+    bought_ = 0;
     world_->set_auto_restart(options_.auto_restart);
     if (p != nullptr) {
         world_->set_cargo_room(kMaxSpares - static_cast<int>(p->spares.size()));
-        world_->set_traders(!options_.auto_restart);
+        world_->set_loot(!options_.auto_restart);
     }
     world_->hold_buttons(held);  // the confirming press must not also shoot, bomb or use the special
     ++runs_;
@@ -557,12 +558,15 @@ void Game::tick_loadout(const PlayerInput& input, float dt) {
             touch(*slot_);
         }
         offer_index_ = -1;
+        repeat_x_ = kRepeatDelay;  // a direction held through the press waits before browsing on
         return;
     }
     if (showing && input.bomb_pressed) {
-        scrap_spare(p->spares, p->salvage, fits[static_cast<std::size_t>(offer_index_)]);
-        touch(*slot_);
+        if (scrap_spare(p->spares, p->salvage, fits[static_cast<std::size_t>(offer_index_)])) {
+            touch(*slot_);
+        }
         offer_index_ = -1;
+        repeat_x_ = kRepeatDelay;
         return;
     }
     if (confirmed) {
@@ -599,8 +603,11 @@ void Game::tick_trader(const PlayerInput& input, float dt) {
     }
     Pilot* p = current();
     std::int64_t none = 0;
-    if (world_->buy_offer(static_cast<std::size_t>(cursor_), p != nullptr ? p->salvage : none)) {
+    if (auto part = world_->buy_offer(static_cast<std::size_t>(cursor_), p != nullptr ? p->salvage : none)) {
         if (p != nullptr) {
+            // Paid for and stowed at once, so a save never has one without the other.
+            p->spares.push_back(std::move(*part));
+            ++bought_;
             touch(*slot_);
         }
     } else {
