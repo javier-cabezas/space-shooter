@@ -13,7 +13,8 @@
 namespace shooter {
 
 // Pilots: the characters the player creates and keeps. Each flies one class of ship (a hull
-// frame), has a name, a look, upgrades and their own salvage, and is saved in a file of its own.
+// frame), has a name, a look, installed parts and their own salvage, and is saved in a file of
+// its own.
 
 /// How many pilots can be kept, one save slot each.
 inline constexpr int kPilotSlots = 6;
@@ -25,10 +26,11 @@ inline constexpr std::string_view kNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 [[nodiscard]] std::string_view class_name(Hull hull);
 
 struct Pilot {
-    static constexpr int kVersion = 1;
+    static constexpr int kVersion = 2;  // 2: parts replace the stat levels of 1
     std::string name;
     Hull hull = Hull::Lance;
     Outfit outfit = stock_outfit(Hull::Lance);
+    std::vector<Part> spares;  // parts found or bought and not installed, at most kMaxSpares
     std::int64_t salvage = 0;
 
     bool operator==(const Pilot&) const = default;
@@ -49,8 +51,9 @@ struct Pilot {
 [[nodiscard]] std::string format_pilot(const Pilot& pilot);
 
 /// The pilots a hangar.cfg from before pilots becomes: one for each hull that was upgraded or
-/// repainted, keeping its outfit, named after the hull. The unspent salvage goes to the first;
-/// with no hull touched but salvage left, a Lance pilot carries it. Nothing at all: no pilots.
+/// repainted, keeping its look, named after the hull, with stock parts and what its levels
+/// cost refunded. The unspent salvage goes to the first; with no hull touched but salvage
+/// left, a Lance pilot carries it. Nothing at all: no pilots.
 [[nodiscard]] std::vector<Pilot> migrate_profile(const Profile& profile);
 
 /// Every save slot: a pilot, or empty. A locked slot holds a file that couldn't be read or

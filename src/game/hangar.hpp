@@ -6,15 +6,28 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "game/parts.hpp"
 #include "game/player.hpp"
 
 namespace shooter {
 
-// The hangar: what each hull has been built up to, and how it looks. Kept between games.
+// The hangar: a ship's installed parts and how it looks. Kept between games, per pilot.
 
-/// How far each stat can be raised, per hull (as ratings: the frame decides how far it grows,
-/// so a Lance can become very fast but never very tough). In Hull and Stat order.
+// ---- The stat levels of PR 11, replaced by parts. Kept only to read old saves and refund what
+// ---- their levels cost.
+
+/// Levels bought per stat (0: as built).
+struct Upgrades {
+    std::array<int, kStatCount> levels{};
+
+    [[nodiscard]] constexpr int level(Stat s) const { return levels[static_cast<std::size_t>(s)]; }
+    constexpr int& level(Stat s) { return levels[static_cast<std::size_t>(s)]; }
+    bool operator==(const Upgrades&) const = default;
+};
+
+/// How far each stat could be raised, per hull, as ratings. In Hull and Stat order.
 inline constexpr std::array<std::array<int, kStatCount>, 3> kStatCaps{{
     {8, 4, 6, 8},  // Lance: speed, armour, firepower, special
     {4, 8, 8, 6},  // Aegis
@@ -48,9 +61,14 @@ static_assert([] {
                                                                          : 0;
 }
 
-// What a level does in play (speed is in Player::kSpeedPerUpgrade, armour is a hull point).
-inline constexpr float kFirepowerPerUpgrade = 0.1f;  // primary weapon damage
-inline constexpr float kSpecialPerUpgrade = 0.15f;   // how fast the special meter fills
+/// Salvage spent on levels: what they are refunded for.
+[[nodiscard]] std::int64_t invested(const Upgrades& levels);
+/// Reads an old `speed`, `armour`, `firepower` or `special` level into `levels`, clamped for
+/// `hull`. False if `field` is none of them.
+bool read_level_field(Upgrades& levels, Hull hull, std::string_view field, std::int64_t value);
+[[nodiscard]] std::string_view stat_name(Stat s);
+
+// ---- Now.
 
 /// Paint schemes, all in the locked art style. Paint 0 is the hull's factory finish.
 inline constexpr std::array<std::string_view, 4> kPaints{"FACTORY", "GRAPHITE", "SAND", "IVORY"};
@@ -59,22 +77,24 @@ inline constexpr std::array<std::string_view, 4> kTrails{"AMBER", "BLUE", "GREEN
 inline constexpr std::array<std::string_view, kTrails.size()> kTrailSprites{"fx_flame", "fx_flame_blue", "fx_flame_green",
                                                                "fx_flame_violet"};
 
-/// One hull as the player has built it.
+/// A ship as the player has built it: its parts and its look.
 struct Outfit {
-    Upgrades upgrades;
+    Parts parts = stock_parts();
     int paint = 0;
     int trail = 0;
 
-    [[nodiscard]] int rating(Hull h, Stat s) const { return base_rating(h, s) + upgrades.level(s); }
     bool operator==(const Outfit&) const = default;
 };
 
-/// A hull as it leaves the factory: no upgrades, its own paint and engine colour.
-[[nodiscard]] constexpr Outfit stock_outfit(Hull h) {
+/// A hull as it leaves the factory: stock parts, its own paint and engine colour.
+[[nodiscard]] inline Outfit stock_outfit(Hull h) {
     Outfit o;
     o.trail = h == Hull::Wisp ? 1 : 0;  // the Wisp has always burned blue
     return o;
 }
+
+/// Whether two outfits look the same (paint and engine colour), whatever their parts.
+[[nodiscard]] inline bool same_look(const Outfit& a, const Outfit& b) { return a.paint == b.paint && a.trail == b.trail; }
 
 /// Atlas sprites for each hull in each paint scheme, in Hull then paint order.
 inline constexpr std::array<std::array<std::string_view, kPaints.size()>, kHulls.size()> kPaintSprites{{
@@ -110,35 +130,37 @@ static_assert([] {
 /// The most salvage the wallet holds: far beyond what upgrades cost, and it fits the screen.
 inline constexpr std::int64_t kMaxSalvage = 999'999'999;
 
-/// The hangar as PR 11 saved it (hangar.cfg): one wallet and one outfit per hull. Read only to
-/// turn it into pilots (see migrate_profile in pilot.hpp).
+/// The hangar as PR 11 saved it (hangar.cfg): one wallet, and per hull a look and stat levels.
+/// Read only to turn it into pilots (see migrate_profile in pilot.hpp).
 struct Profile {
     std::int64_t salvage = 0;  // one wallet for all three hulls
     std::array<Outfit, 3> hulls{stock_outfit(Hull::Lance), stock_outfit(Hull::Aegis), stock_outfit(Hull::Wisp)};
+    std::array<Upgrades, 3> levels{};
 
     [[nodiscard]] const Outfit& outfit(Hull h) const { return hulls[static_cast<std::size_t>(h)]; }
     Outfit& outfit(Hull h) { return hulls[static_cast<std::size_t>(h)]; }
+    [[nodiscard]] const Upgrades& upgrades(Hull h) const { return levels[static_cast<std::size_t>(h)]; }
+    Upgrades& upgrades(Hull h) { return levels[static_cast<std::size_t>(h)]; }
     bool operator==(const Profile&) const = default;
 };
 
 /// Adds (or with a negative `delta`, takes) salvage, keeping `wallet` within [0, kMaxSalvage].
 void add_salvage(std::int64_t& wallet, std::int64_t delta);
-/// Buys the next level of `stat` on a `hull` ship if it is below the cap and `wallet` can pay.
-bool buy_upgrade(Outfit& outfit, std::int64_t& wallet, Hull hull, Stat stat);
-/// Sells the top level of `stat` back for what it cost, so a ship can be rebuilt freely.
-bool refund_upgrade(Outfit& outfit, std::int64_t& wallet, Stat stat);
-/// Salvage spent on a hull's upgrades so far.
-[[nodiscard]] std::int64_t invested(const Outfit& outfit);
+/// Installs spare `index` in `slot` and keeps the part it replaces as a spare (a stock part is
+/// simply taken out). False, and nothing changes, if there is no such spare or it doesn't fit.
+bool install_spare(Outfit& outfit, std::vector<Part>& spares, int slot, std::size_t index);
+/// Scraps spare `index` for its scrap value. False if there is no such spare.
+bool scrap_spare(std::vector<Part>& spares, std::int64_t& wallet, std::size_t index);
+/// Puts `found` into `spares` while there is room (kMaxSpares); returns how many went in.
+int stow_parts(std::vector<Part>& spares, const std::vector<Part>& found);
 
 /// Reads a hangar.cfg. Unknown keys and bad lines are skipped and out-of-range values are
 /// clamped, so a damaged or hand-edited file never stops the game.
 [[nodiscard]] Profile parse_profile(std::string_view text);
-/// Reads one outfit field (`speed`, `armour`, `firepower`, `special`, `paint`, `trail`) into
-/// `outfit`, clamped for `hull`. False if `field` is none of them.
-bool read_outfit_field(Outfit& outfit, Hull hull, std::string_view field, std::int64_t value);
-/// The outfit as `<prefix><field>=<value>` lines, one per field.
-[[nodiscard]] std::string format_outfit(const Outfit& outfit, std::string_view prefix);
-
-[[nodiscard]] std::string_view stat_name(Stat s);
+/// Reads one outfit field (`paint`, `trail` or a part's `<slot>.<field>`) into `outfit`,
+/// clamped. False if `field` is none of them.
+bool read_outfit_field(Outfit& outfit, std::string_view field, std::string_view value);
+/// The outfit as `<field>=<value>` lines.
+[[nodiscard]] std::string format_outfit(const Outfit& outfit);
 
 }  // namespace shooter

@@ -56,6 +56,7 @@ private:
     void draw_region(const AtlasRegion& region, Vec2 centre, float scale, float angle_deg, float alpha,
                      SDL_BlendMode blend);
     void draw_power_ups(const World& world);
+    void draw_crates(const World& world);
     void draw_pickup_flashes(const World& world);
     void draw_layer(SDL_Texture* tex, float scroll, float alpha = 1.0f, bool mirror = false);
     /// Additive, colour-modulated sprite (shots, explosions, sparks).
@@ -66,11 +67,17 @@ private:
     void draw_banners(const World& world);
     void draw_world(const World& world, float time_seconds);
     void draw_hangar(const Game& game, float time_seconds, const Prompts& prompts);
+    void draw_loadout(const Game& game, const Prompts& prompts);
+    void draw_trader(const Game& game, const Prompts& prompts);
+    /// A part's stats as one line: "+20% DAMAGE  +5% FIRE RATE".
+    [[nodiscard]] static std::string part_summary(const Part& part);
+    /// The ship's stats with parts: what each comes to, highlighted where parts add to it.
+    void draw_ship_stats(Hull hull, const ShipStats& stats, float top);
     /// A ship as it will fly, its engine lit, gently bobbing, for the hangar and new-pilot screens.
     void draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds);
-    /// One stat as rating segments with its upgrades and the room left to its cap.
-    void draw_stat_bar(Hull hull, Stat stat, int level, Vec2 at);
-    static constexpr int kStatSegments = 8;  // the highest cap any hull has
+    /// One stat of a hull frame as rating segments, out of the most any frame has.
+    void draw_stat_bar(Hull hull, Stat stat, Vec2 at);
+    static constexpr int kStatSegments = 5;  // the highest rating any frame has
     /// The soft bar behind the highlighted line of a menu, from `y0` to `y1`.
     void draw_highlight(float y0, float y1, float pulse);
 

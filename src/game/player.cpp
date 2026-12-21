@@ -20,8 +20,8 @@ std::optional<Hull> parse_hull(std::string_view text) {
     return std::nullopt;
 }
 
-Player::Player(Hull hull, Vec2 start, const Upgrades& upgrades)
-    : hull_(hull), upgrades_(upgrades), pos_(start), hp_(max_hp()) {}
+Player::Player(Hull hull, Vec2 start, const ShipStats& stats)
+    : hull_(hull), stats_(stats), pos_(start), hp_(max_hp()) {}
 
 bool Player::take_hit(int damage) {
     if (!alive() || invulnerable() || damage <= 0) {
@@ -61,18 +61,18 @@ bool Player::tick_weapon(bool fire_held, float cooldown, float dt) {
 }
 
 float Player::max_speed() const {
-    // Speed rating 1..5 maps to 180..340 units/s; each thrust level adds 12%, and each
-    // speed upgrade from the hangar 6%.
+    // Speed rating 1..5 maps to 180..340 units/s; each thrust level adds 12%, and the engine
+    // and wings their percentage.
     const float base = 140.0f + 40.0f * static_cast<float>(spec().speed);
-    return base * (1.0f + 0.12f * static_cast<float>(thrust_level_)) *
-           (1.0f + kSpeedPerUpgrade * static_cast<float>(upgrades_.level(Stat::Speed)));
+    return base * (1.0f + 0.12f * static_cast<float>(thrust_level_)) * stats_.scale(PartStat::Speed);
 }
 
 void Player::update(const PlayerInput& input, float dt, const Rect& bounds) {
     const Vec2 stick = input.move.clamped(1.0f);
     const Vec2 target = stick * max_speed();
     // Critically damped-ish response: heavier hulls take longer to reach full speed.
-    const float response = 6.0f + 3.0f * static_cast<float>(spec().speed);
+    // Handling from the wings and engine makes it quicker.
+    const float response = (6.0f + 3.0f * static_cast<float>(spec().speed)) * stats_.scale(PartStat::Handling);
     const float k = 1.0f - std::exp(-response * dt);
     vel_ += (target - vel_) * k;
     pos_ += vel_ * dt;

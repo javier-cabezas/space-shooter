@@ -129,12 +129,14 @@ TEST_CASE("names keep to the letters the keyboard has") {
 TEST_CASE("a pilot file round-trips") {
     Pilot p = new_pilot(Hull::Aegis, "IRON WALL");
     p.salvage = 1234;
-    p.outfit.upgrades.level(Stat::Armour) = 3;
-    p.outfit.upgrades.level(Stat::Firepower) = 1;
+    p.outfit.parts.at(3) = standard_part(PartKind::Plating, 0, 3);
+    p.outfit.parts.at(7) = standard_part(PartKind::Module, 1, 2);
     p.outfit.paint = 2;
     p.outfit.trail = 3;
+    p.spares = {standard_part(PartKind::Shield, 0, 2), standard_part(PartKind::Module, 0, 1),
+                standard_part(PartKind::Core, 0, 3)};
     const std::string text = format_pilot(p);
-    CHECK(text.find("version=1") != std::string::npos);
+    CHECK(text.find("version=2") != std::string::npos);
     CHECK(text.find("class=aegis") != std::string::npos);
     const auto back = parse_pilot(text);
     REQUIRE(back.has_value());
@@ -148,7 +150,8 @@ TEST_CASE("a file that isn't a pilot is not read as one") {
     CHECK_FALSE(parse_pilot("class=boat\nname=NOVA\n").has_value());
     CHECK_FALSE(parse_pilot("class=lance\nname=###\n").has_value());
     // A pilot from a newer game, or with a damaged version, is never read (so never saved over).
-    CHECK_FALSE(parse_pilot("version=2\nclass=lance\nname=NOVA\n").has_value());
+    CHECK_FALSE(parse_pilot("version=3\nclass=lance\nname=NOVA\n").has_value());
+    CHECK(parse_pilot("version=2\nclass=lance\nname=NOVA\n").has_value());
     CHECK_FALSE(parse_pilot("version=0\nclass=lance\nname=NOVA\n").has_value());
     CHECK_FALSE(parse_pilot("version=one\nclass=lance\nname=NOVA\n").has_value());
     CHECK(parse_pilot("version=1\nclass=lance\nname=NOVA\n").has_value());
@@ -157,10 +160,12 @@ TEST_CASE("a file that isn't a pilot is not read as one") {
 TEST_CASE("a pilot file may name its class or its frame, and the last class line wins") {
     CHECK(parse_pilot("class=Phantom\nname=NOVA\n")->hull == Hull::Wisp);
     CHECK(parse_pilot("class=vanguard\nname=NOVA\n")->hull == Hull::Aegis);
-    const auto p = parse_pilot("class=lance\nname=NOVA\nspeed=9\nclass=aegis\n");
+    const auto p = parse_pilot("version=1\nclass=lance\nname=NOVA\nspeed=9\nclass=aegis\n");
     REQUIRE(p.has_value());
     CHECK(p->hull == Hull::Aegis);
-    CHECK(p->outfit.upgrades.level(Stat::Speed) == max_level(Hull::Aegis, Stat::Speed));  // clamped for the Aegis
+    Upgrades aegis;
+    aegis.level(Stat::Speed) = max_level(Hull::Aegis, Stat::Speed);  // clamped for the Aegis
+    CHECK(p->salvage == invested(aegis));
     CHECK(parse_pilot("class=lance\nname=NOVA\nsalvage=-50\n")->salvage == 0);
     CHECK_FALSE(parse_pilot("class=lance\nclass=boat\nname=NOVA\n").has_value());  // never the earlier line
 }
@@ -178,12 +183,69 @@ TEST_CASE("a hand-edited pilot file is clamped, whatever order its lines are in"
     REQUIRE(p.has_value());
     CHECK(p->name == "NOVA");
     CHECK(p->hull == Hull::Lance);
-    CHECK(p->outfit.upgrades.level(Stat::Speed) == max_level(Hull::Lance, Stat::Speed));
-    CHECK(p->outfit.upgrades.level(Stat::Armour) == 0);
+    CHECK(p->outfit.parts == stock_parts());
     CHECK(p->outfit.paint == static_cast<int>(kPaints.size()) - 1);
-    CHECK(p->salvage == kMaxSalvage);
+    CHECK(p->salvage == kMaxSalvage);  // the refund for the old speed levels can't pass the ceiling
     // A Wisp file with no trail line keeps the Wisp's own blue.
     CHECK(parse_pilot("class=wisp\nname=W\n")->outfit.trail == stock_outfit(Hull::Wisp).trail);
+}
+
+TEST_CASE("a pilot from before parts gets what its levels cost back, and stock parts") {
+    const auto p = parse_pilot(
+        "# Space Shooter pilot\nversion=1\nname=OLD HAND\nclass=lance\nsalvage=40\n"
+        "speed=2\narmour=1\nfirepower=0\nspecial=0\npaint=1\ntrail=2\n");
+    REQUIRE(p.has_value());
+    CHECK(p->salvage == 40 + 2 * kUpgradeCosts[0] + kUpgradeCosts[1]);
+    CHECK(p->outfit.parts == stock_parts());
+    CHECK(p->outfit.paint == 1);
+    CHECK(p->outfit.trail == 2);
+    // Saved again, it is a version 2 pilot with no levels to refund twice.
+    const auto again = parse_pilot(format_pilot(*p));
+    REQUIRE(again.has_value());
+    CHECK(again->salvage == p->salvage);
+}
+
+TEST_CASE("a spare whose kind can't be read is dropped, and only a version 1 pilot is refunded levels") {
+    const auto p = parse_pilot(
+        "version=2\nclass=lance\nname=NOVA\nsalvage=10\n"
+        "speed=3\narmour=2\n"                                    // not a version 2 field: ignored
+        "spare1.level=2\nspare1.hull_points=2\n"                 // no kind line
+        "spare2.kind=hull\nspare2.level=2\nspare2.hull_points=2\n"  // no such kind
+        "spare3.kind=plating\nspare3.level=2\nspare3.hull_points=2\n");
+    REQUIRE(p.has_value());
+    CHECK(p->salvage == 10);
+    REQUIRE(p->spares.size() == 1);
+    CHECK(p->spares.front().kind == PartKind::Plating);
+    CHECK(p->spares.front().stat(PartStat::HullPoints) == 2);
+}
+
+TEST_CASE("hand-edited parts are clamped, and a part keeps only the stats its kind carries") {
+    const auto p = parse_pilot(
+        "class=lance\nname=NOVA\n"
+        "plating.fire_rate=50\n"     // a plating never adds fire rate
+        "plating.hull_points=99\n"   // past the most a part carries
+        "core.damage=-5\n"
+        "core.level=9\n"
+        "core.name=  shiny   core #\n"
+        "module1.salvage_find=20\n"
+        "spare2.level=2\nspare2.kind=engine\nspare2.speed=12\nspare2.damage=40\n"  // any order
+        "spare1.kind=core\n"         // level 0: a stock part, never a spare
+        "spare30.kind=core\nspare30.level=1\n"  // past the last place
+        "spare3.kind=wings\nspare3.level=1\nspare3.handling=15\n");
+    REQUIRE(p.has_value());
+    const Parts& parts = p->outfit.parts;
+    CHECK(parts.at(3).stat(PartStat::FireRate) == 0);
+    CHECK(parts.at(3).stat(PartStat::HullPoints) == stat_spec(PartStat::HullPoints).max);
+    CHECK(parts.at(0).stat(PartStat::Damage) == 0);
+    CHECK(parts.at(0).level == kMaxMark);
+    CHECK(parts.at(0).name == "SHINY CORE");
+    CHECK(parts.at(6).stat(PartStat::SalvageFind) == 20);
+    REQUIRE(p->spares.size() == 2);
+    CHECK(p->spares[0].kind == PartKind::Engine);
+    CHECK(p->spares[0].stat(PartStat::Speed) == 12);
+    CHECK(p->spares[0].stat(PartStat::Damage) == 0);
+    CHECK_FALSE(p->spares[0].name.empty());
+    CHECK(p->spares[1].kind == PartKind::Wings);
 }
 
 // ---------------------------------------------------------------- from the old hangar
@@ -193,17 +255,19 @@ TEST_CASE("a hangar from before pilots becomes a pilot for each hull that was wo
 
     Profile old;
     old.salvage = 700;
-    old.outfit(Hull::Aegis).upgrades.level(Stat::Armour) = 2;
+    old.upgrades(Hull::Aegis).level(Stat::Armour) = 2;
+    old.upgrades(Hull::Wisp).level(Stat::Speed) = 1;
     old.outfit(Hull::Wisp).paint = 3;
     const auto pilots = migrate_profile(old);
     REQUIRE(pilots.size() == 2);
     CHECK(pilots[0].hull == Hull::Aegis);
     CHECK(pilots[0].name == "AEGIS");
-    CHECK(pilots[0].outfit == old.outfit(Hull::Aegis));
-    CHECK(pilots[0].salvage == 700);  // the unspent salvage goes to the first
+    CHECK(pilots[0].outfit == old.outfit(Hull::Aegis));  // its look, and stock parts
+    // What its levels cost comes back, and the unspent salvage goes to the first.
+    CHECK(pilots[0].salvage == kUpgradeCosts[0] + kUpgradeCosts[1] + 700);
     CHECK(pilots[1].hull == Hull::Wisp);
     CHECK(pilots[1].outfit == old.outfit(Hull::Wisp));
-    CHECK(pilots[1].salvage == 0);
+    CHECK(pilots[1].salvage == kUpgradeCosts[0]);
 
     Profile only_salvage;
     only_salvage.salvage = 90;

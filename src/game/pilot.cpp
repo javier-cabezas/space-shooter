@@ -1,6 +1,8 @@
 #include "game/pilot.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <format>
 #include <optional>
 #include <string>
@@ -20,6 +22,20 @@ constexpr std::array<std::string_view, 24> kCallsigns{
 };
 
 bool name_char(char c) { return kNameChars.find(c) != std::string_view::npos; }
+
+/// "spare<N>.<field>" (N from 1): the spare's index and the field.
+std::optional<std::pair<std::size_t, std::string_view>> spare_field(std::string_view key) {
+    constexpr std::string_view kPrefix = "spare";
+    const auto dot = key.find('.');
+    if (!key.starts_with(kPrefix) || dot == std::string_view::npos) {
+        return std::nullopt;
+    }
+    const auto n = read_number(key.substr(kPrefix.size(), dot - kPrefix.size()));
+    if (!n || *n < 1 || *n > kMaxSpares) {
+        return std::nullopt;
+    }
+    return std::pair{static_cast<std::size_t>(*n - 1), key.substr(dot + 1)};
+}
 
 /// A frame's name (lance) or a class's (striker), any case.
 std::optional<Hull> read_class(std::string_view text) {
@@ -80,14 +96,16 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     std::optional<Hull> hull;
     std::string name;
     std::optional<std::int64_t> salvage;
-    std::vector<std::pair<std::string, std::int64_t>> fields;
+    std::vector<std::pair<std::string, std::string>> fields;
     bool known_version = true;
+    std::int64_t version = 1;  // a file with no version line is taken as the first
     for_each_key_value(text, [&](std::string_view key, std::string_view value) {
         if (key == "version") {
             // A pilot from a newer game (or a damaged number) is never read, so it is never
             // saved over: the slot is locked instead.
             const auto v = read_number(value);
             known_version = v && *v >= 1 && *v <= Pilot::kVersion;
+            version = v.value_or(0);
         } else if (key == "class") {
             hull = read_class(value);
         } else if (key == "name") {
@@ -96,8 +114,8 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             if (const auto v = read_number(value)) {
                 salvage = std::clamp(*v, std::int64_t{0}, kMaxSalvage);
             }
-        } else if (const auto v = read_number(value)) {
-            fields.emplace_back(std::string(key), *v);  // outfit fields, read once the class is known
+        } else {
+            fields.emplace_back(std::string(key), std::string(value));  // read once the class is known
         }
     });
     if (!known_version || !hull || name.empty()) {
@@ -105,25 +123,62 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     }
     Pilot p = new_pilot(*hull, name);
     p.salvage = salvage.value_or(0);
+    Upgrades levels;  // a version 1 pilot's stat levels, refunded now that parts replace them
+    std::array<std::optional<Part>, kMaxSpares> spares{};
+    std::array<bool, kMaxSpares> spare_kind{};  // a spare whose kind can't be read is dropped, never guessed
     for (const auto& [field, value] : fields) {
-        read_outfit_field(p.outfit, *hull, field, value);
+        if (read_outfit_field(p.outfit, field, value)) {
+            continue;
+        }
+        if (const auto spare = spare_field(field)) {
+            auto& part = spares[spare->first];
+            if (!part) {
+                part.emplace();  // its kind line says what it is; lines may come in any order
+            }
+            const bool read = read_part_value(*part, spare->second, value);
+            if (spare->second == "kind") {
+                spare_kind[spare->first] = read;
+            }
+        } else if (version == 1) {  // only a version 1 pilot has stat levels to refund
+            if (const auto number = read_number(value)) {
+                read_level_field(levels, *hull, field, *number);
+            }
+        }
     }
+    for (std::size_t i = 0; i < spares.size(); ++i) {
+        auto& part = spares[i];
+        if (part && spare_kind[i] && part->level > 0) {  // a spare is a found part, never a stock one
+            fit_stats(*part);
+            if (part->name.empty()) {
+                part->name = standard_part(part->kind, 0, part->level).name;
+            }
+            p.spares.push_back(std::move(*part));
+        }
+    }
+    add_salvage(p.salvage, invested(levels));
     return p;
 }
 
 std::string format_pilot(const Pilot& pilot) {
-    return std::format("# Space Shooter pilot\nversion={}\nname={}\nclass={}\nsalvage={}\n{}", Pilot::kVersion,
-                       pilot.name, lower_ascii(hull_spec(pilot.hull).name), pilot.salvage,
-                       format_outfit(pilot.outfit, ""));
+    std::string out = std::format("# Space Shooter pilot\nversion={}\nname={}\nclass={}\nsalvage={}\n{}",
+                                  Pilot::kVersion, pilot.name, lower_ascii(hull_spec(pilot.hull).name), pilot.salvage,
+                                  format_outfit(pilot.outfit));
+    for (std::size_t i = 0; i < pilot.spares.size() && i < static_cast<std::size_t>(kMaxSpares); ++i) {
+        out += format_part(pilot.spares[i], std::format("spare{}", i + 1), true);
+    }
+    return out;
 }
 
 std::vector<Pilot> migrate_profile(const Profile& profile) {
     std::vector<Pilot> pilots;
     for (const auto& spec : kHulls) {
-        const Outfit& o = profile.outfit(spec.hull);
-        if (o != stock_outfit(spec.hull)) {
+        const Outfit& look = profile.outfit(spec.hull);
+        const Upgrades& levels = profile.upgrades(spec.hull);
+        if (!same_look(look, stock_outfit(spec.hull)) || levels != Upgrades{}) {
             Pilot p = new_pilot(spec.hull, spec.name);
-            p.outfit = o;
+            p.outfit.paint = look.paint;
+            p.outfit.trail = look.trail;
+            p.salvage = invested(levels);  // the levels are gone: what they cost comes back
             pilots.push_back(std::move(p));
         }
     }
@@ -131,7 +186,7 @@ std::vector<Pilot> migrate_profile(const Profile& profile) {
         pilots.push_back(new_pilot(Hull::Lance, hull_spec(Hull::Lance).name));
     }
     if (!pilots.empty()) {
-        pilots.front().salvage = std::clamp(profile.salvage, std::int64_t{0}, kMaxSalvage);
+        add_salvage(pilots.front().salvage, profile.salvage);
     }
     return pilots;
 }

@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstddef>
 #include <format>
+#include <utility>
 
 #include "game/key_value.hpp"
 
@@ -32,33 +34,44 @@ void add_salvage(std::int64_t& wallet, std::int64_t delta) {
     wallet = std::clamp(current + delta, std::int64_t{0}, kMaxSalvage);
 }
 
-bool buy_upgrade(Outfit& outfit, std::int64_t& wallet, Hull hull, Stat stat) {
-    int& level = outfit.upgrades.level(stat);
-    if (level >= max_level(hull, stat)) {
+bool install_spare(Outfit& outfit, std::vector<Part>& spares, int slot, std::size_t index) {
+    if (slot < 0 || slot >= kPartSlots || index >= spares.size() || spares[index].kind != slot_kind(slot)) {
         return false;
     }
-    const int cost = upgrade_cost(level);
-    if (wallet < cost) {
-        return false;
+    Part& installed = outfit.parts.at(slot);
+    if (installed.level > 0) {
+        std::swap(installed, spares[index]);
+    } else {
+        installed = std::move(spares[index]);  // a stock part isn't worth keeping
+        spares.erase(spares.begin() + static_cast<std::ptrdiff_t>(index));
     }
-    add_salvage(wallet, -cost);
-    ++level;
     return true;
 }
 
-bool refund_upgrade(Outfit& outfit, std::int64_t& wallet, Stat stat) {
-    int& level = outfit.upgrades.level(stat);
-    if (level <= 0) {
+bool scrap_spare(std::vector<Part>& spares, std::int64_t& wallet, std::size_t index) {
+    if (index >= spares.size()) {
         return false;
     }
-    --level;
-    add_salvage(wallet, upgrade_cost(level));
+    add_salvage(wallet, scrap_value(spares[index]));
+    spares.erase(spares.begin() + static_cast<std::ptrdiff_t>(index));
     return true;
 }
 
-std::int64_t invested(const Outfit& outfit) {
+int stow_parts(std::vector<Part>& spares, const std::vector<Part>& found) {
+    int stowed = 0;
+    for (const Part& part : found) {
+        if (spares.size() >= static_cast<std::size_t>(kMaxSpares)) {
+            break;
+        }
+        spares.push_back(part);
+        ++stowed;
+    }
+    return stowed;
+}
+
+std::int64_t invested(const Upgrades& levels) {
     std::int64_t total = 0;
-    for (const int level : outfit.upgrades.levels) {
+    for (const int level : levels.levels) {
         for (int l = 0; l < level; ++l) {
             total += upgrade_cost(l);
         }
@@ -66,33 +79,33 @@ std::int64_t invested(const Outfit& outfit) {
     return total;
 }
 
-bool read_outfit_field(Outfit& outfit, Hull hull, std::string_view field, std::int64_t value) {
-    // Every field is a small count: clamp in 64 bits so a huge value clamps like a small one.
-    const auto clamped = [&](int hi) { return static_cast<int>(std::clamp<std::int64_t>(value, 0, hi)); };
-    if (field == "paint") {
-        outfit.paint = clamped(static_cast<int>(kPaints.size()) - 1);
-        return true;
-    }
-    if (field == "trail") {
-        outfit.trail = clamped(static_cast<int>(kTrails.size()) - 1);
-        return true;
-    }
+bool read_level_field(Upgrades& levels, Hull hull, std::string_view field, std::int64_t value) {
     for (const Stat s : kStats) {
         if (field == lower_ascii(stat_name(s))) {
-            outfit.upgrades.level(s) = clamped(max_level(hull, s));
+            levels.level(s) = static_cast<int>(std::clamp<std::int64_t>(value, 0, max_level(hull, s)));
             return true;
         }
     }
     return false;
 }
 
-std::string format_outfit(const Outfit& outfit, std::string_view prefix) {
-    std::string out;
-    for (const Stat s : kStats) {
-        out += std::format("{}{}={}\n", prefix, lower_ascii(stat_name(s)), outfit.upgrades.level(s));
+bool read_outfit_field(Outfit& outfit, std::string_view field, std::string_view value) {
+    if (field == "paint" || field == "trail") {
+        const auto number = read_number(value);
+        if (!number) {
+            return true;  // a damaged number keeps the default
+        }
+        const int count = static_cast<int>(field == "paint" ? kPaints.size() : kTrails.size());
+        // Clamp in 64 bits so a huge value clamps like a small one.
+        (field == "paint" ? outfit.paint : outfit.trail) =
+            static_cast<int>(std::clamp<std::int64_t>(*number, 0, count - 1));
+        return true;
     }
-    out += std::format("{}paint={}\n{}trail={}\n", prefix, outfit.paint, prefix, outfit.trail);
-    return out;
+    return read_part_field(outfit.parts, field, value);
+}
+
+std::string format_outfit(const Outfit& outfit) {
+    return std::format("paint={}\ntrail={}\n{}", outfit.paint, outfit.trail, format_parts(outfit.parts));
 }
 
 Profile parse_profile(std::string_view text) {
@@ -110,9 +123,14 @@ Profile parse_profile(std::string_view text) {
             return;  // "version" and anything unknown
         }
         const auto hull = parse_hull(key.substr(0, dot));
-        const auto number = read_number(value);
-        if (hull && number) {
-            read_outfit_field(p.outfit(*hull), *hull, key.substr(dot + 1), *number);
+        if (!hull) {
+            return;
+        }
+        const std::string_view field = key.substr(dot + 1);
+        if (field == "paint" || field == "trail") {
+            read_outfit_field(p.outfit(*hull), field, value);
+        } else if (const auto number = read_number(value)) {
+            read_level_field(p.upgrades(*hull), *hull, field, *number);
         }
     });
     return p;

@@ -1,0 +1,683 @@
+// Ship parts: what each carries, how they add up and change the ship in play, crates found in
+// flight, the hold, and traders between waves.
+
+#include <algorithm>
+#include <cstdint>
+#include <set>
+#include <string>
+#include <vector>
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "core/rng.hpp"
+#include "game/game.hpp"
+#include "game/parts.hpp"
+
+using namespace shooter;
+
+namespace {
+
+using Screen = Game::Screen;
+
+PlayerInput fire() {
+    PlayerInput in;
+    in.fire = true;
+    in.fire_pressed = true;
+    return in;
+}
+
+PlayerInput key(bool PlayerInput::* edge) {
+    PlayerInput in;
+    in.*edge = true;
+    return in;
+}
+
+void tap(Game& game, const PlayerInput& in) {
+    game.tick(in);
+    game.tick({});
+}
+
+/// An outfit with `part` installed in the first slot of its kind.
+Outfit with_part(const Part& part, Hull hull = Hull::Lance) {
+    Outfit o = stock_outfit(hull);
+    for (int i = 0; i < kPartSlots; ++i) {
+        if (slot_kind(i) == part.kind) {
+            o.parts.at(i) = part;
+            break;
+        }
+    }
+    return o;
+}
+
+/// A quiet world: nothing spawns and no asteroids drift by.
+World quiet(const Outfit& outfit, Hull hull = Hull::Lance) {
+    World w(hull, 1, 1, outfit);
+    w.set_spawning(false);
+    w.background().asteroids().clear();
+    return w;
+}
+
+void kill(World& w, EnemyKind kind) {
+    w.spawn_enemy(kind, {300.0f, 300.0f});
+    Bullet b;
+    b.kind = BulletKind::Laser;
+    b.pos = {300.0f, 300.0f};
+    b.damage = 1000.0f;
+    w.add_bullet(b);
+    w.tick({});
+}
+
+void hit_player(World& w) {
+    Bullet b;
+    b.kind = BulletKind::EnemyOrb;
+    b.radius = 5.0f;
+    b.pos = w.player().position();
+    w.add_bullet(b);
+    w.tick({});
+}
+
+/// A game flying `pilot` (slot 1) from its hangar.
+Game flying(const Pilot& pilot, std::uint64_t seed = 3) {
+    Game::Options options;
+    options.seed = seed;
+    options.roster.pilots[0] = pilot;
+    Game game(options);
+    tap(game, fire());
+    tap(game, fire());
+    REQUIRE(game.screen() == Screen::Hangar);
+    tap(game, key(&PlayerInput::start_pressed));
+    REQUIRE(game.screen() == Screen::Playing);
+    return game;
+}
+
+/// Brings in the wave-5 boss and brings it down, ticking the game until something other than
+/// play shows (the trader) or the next wave has begun.
+void beat_boss(Game& game, const PlayerInput& held = {}) {
+    World& w = game.world();
+    w.background().asteroids().clear();
+    w.start_wave(5);
+    w.spawn_boss();
+    for (int guard = 0; guard < 2000 && w.boss()->state == Boss::State::Entering; ++guard) {
+        game.tick({});
+    }
+    w.boss()->hp = 1.0f;
+    w.boss()->phase = 2;
+    w.player().make_invulnerable(60.0f);
+    Bullet b;
+    b.kind = BulletKind::Laser;
+    b.pos = w.boss()->pos;
+    b.damage = 10.0f;
+    w.add_bullet(b);
+    for (int guard = 0; guard < 4000 && game.screen() == Screen::Playing && w.wave().number == 5; ++guard) {
+        game.tick(held);
+    }
+}
+
+/// Takes the player's lives down by one: shields off, hit until the ship is lost.
+void lose_life(World& w) {
+    w.loadout().shield_hits = 0;
+    for (int guard = 0; guard < 20 && w.player().alive(); ++guard) {
+        for (int wait = 0; wait < 1000 && w.player().invulnerable(); ++wait) {
+            w.tick({});
+        }
+        w.loadout().shield_hits = 0;
+        hit_player(w);
+    }
+    REQUIRE_FALSE(w.player().alive());
+}
+
+/// Ticks a run with traders on until a trader stops by or wave `last` begins, with the ship out
+/// of harm's way. True if a trader came.
+bool trader_before(World& w, int last) {
+    for (int guard = 0; guard < 200000 && w.wave().number < last; ++guard) {
+        w.player().make_invulnerable(10.0f);
+        w.tick({});
+        if (w.take_trader()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------- the parts
+
+TEST_CASE("each part carries only its kind's stats, within each stat's most") {
+    std::set<std::string> names;
+    for (int k = 0; k < kPartKinds; ++k) {
+        const auto kind = static_cast<PartKind>(k);
+        CHECK_FALSE(kind_stats(kind).empty());
+        CHECK(stock_part(kind).stats == std::array<int, kPartStatCount>{});
+        for (int line = 0; line < part_lines(kind); ++line) {
+            for (int mark = 1; mark <= kMaxMark; ++mark) {
+                const Part p = standard_part(kind, line, mark);
+                INFO(p.name);
+                CHECK(p.kind == kind);
+                CHECK(p.level == mark);
+                CHECK(clean_part_name(p.name) == p.name);  // every letter is in the font
+                CHECK(names.insert(p.name).second);
+                bool adds = false;
+                for (const auto& spec : kPartStats) {
+                    CHECK(p.stat(spec.stat) >= 0);
+                    CHECK(p.stat(spec.stat) <= spec.max);
+                    if (!carries(kind, spec.stat)) {
+                        CHECK(p.stat(spec.stat) == 0);
+                    }
+                    adds = adds || p.stat(spec.stat) > 0;
+                }
+                CHECK(adds);
+                if (mark > 1) {
+                    // A higher mark is never worse at anything, and costs more.
+                    const Part lower = standard_part(kind, line, mark - 1);
+                    for (const auto& spec : kPartStats) {
+                        CHECK(p.stat(spec.stat) >= lower.stat(spec.stat));
+                    }
+                    CHECK(part_value(p) > part_value(lower));
+                }
+            }
+        }
+    }
+    CHECK(part_lines(PartKind::Module) == 2);
+    CHECK(part_value(stock_part(PartKind::Core)) == 0);
+    CHECK(scrap_value(standard_part(PartKind::Core, 0, 2)) == kMarkPrices[2] / 4);
+}
+
+TEST_CASE("the ship's stats are its parts added up, each capped") {
+    CHECK(ship_stats(stock_parts()) == ShipStats{});
+    Parts parts = stock_parts();
+    parts.at(1) = standard_part(PartKind::Wings, 0, 3);   // +45% handling, +6% speed
+    parts.at(2) = standard_part(PartKind::Engine, 0, 3);  // +18% speed, +10% handling
+    parts.at(6) = standard_part(PartKind::Module, 1, 3);  // +30% salvage
+    parts.at(7) = standard_part(PartKind::Module, 1, 3);  // and again
+    const ShipStats s = ship_stats(parts);
+    CHECK(s.get(PartStat::Speed) == 24);
+    CHECK(s.get(PartStat::Handling) == 55);
+    CHECK(s.get(PartStat::SalvageFind) == 60);
+    CHECK(s.scale(PartStat::Speed) == Catch::Approx(1.24f));
+
+    // However the parts were made, no stat passes its most, and a kind's foreign stat is ignored.
+    parts.at(3).stat(PartStat::HullPoints) = 999;
+    parts.at(3).stat(PartStat::FireRate) = 50;
+    const ShipStats capped = ship_stats(parts);
+    CHECK(capped.get(PartStat::HullPoints) == stat_spec(PartStat::HullPoints).max);
+    CHECK(capped.get(PartStat::FireRate) == 0);
+}
+
+TEST_CASE("found parts are any kind, and deeper waves find better marks") {
+    Rng rng(42);
+    std::set<PartKind> kinds;
+    int early_mk3 = 0;
+    int late_mk3 = 0;
+    for (int i = 0; i < 3000; ++i) {
+        const Part early = roll_part(rng, 1);
+        kinds.insert(early.kind);
+        early_mk3 += early.level == 3 ? 1 : 0;
+        CHECK(early.level >= 1);
+        late_mk3 += roll_part(rng, 20).level == 3 ? 1 : 0;
+        CHECK(roll_part(rng, 1, 2).level >= 2);
+    }
+    CHECK(kinds.size() == static_cast<std::size_t>(kPartKinds));
+    CHECK(early_mk3 == 0);
+    CHECK(late_mk3 > 300);
+}
+
+// ---------------------------------------------------------------- in play
+
+TEST_CASE("a shield emitter starts each life shielded and recharges a lost layer") {
+    World w = quiet(with_part(standard_part(PartKind::Shield, 0, 3)));  // 2 layers, +25% recharge
+    CHECK(w.loadout().shield_hits == 2);
+    hit_player(w);
+    REQUIRE(w.loadout().shield_hits == 1);
+    CHECK(w.player().hp() == w.player().max_hp());
+    const float seconds = shield_recharge_seconds(w.stats());
+    CHECK(seconds == Catch::Approx(kShieldRechargeSeconds / 1.25f));
+    const auto ticks = static_cast<int>(seconds / static_cast<float>(World::kTickSeconds));
+    for (int i = 0; i < ticks - 5; ++i) {
+        w.tick({});
+    }
+    CHECK(w.loadout().shield_hits == 1);
+    for (int i = 0; i < 10; ++i) {
+        w.tick({});
+    }
+    CHECK(w.loadout().shield_hits == 2);
+    for (int i = 0; i < 2000; ++i) {
+        w.tick({});
+    }
+    CHECK(w.loadout().shield_hits == 2);  // never past the emitter's layers by itself
+
+    // A hit while a layer recharges starts the recharge over.
+    hit_player(w);
+    REQUIRE(w.loadout().shield_hits == 1);
+    for (int i = 0; i < ticks / 2; ++i) {
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.player().invulnerable());
+    hit_player(w);
+    REQUIRE(w.loadout().shield_hits == 0);
+    for (int i = 0; i < ticks * 9 / 10; ++i) {
+        w.tick({});
+    }
+    CHECK(w.loadout().shield_hits == 0);
+    for (int i = 0; i < ticks / 5; ++i) {
+        w.tick({});
+    }
+    CHECK(w.loadout().shield_hits == 1);
+
+    // Each new life starts with the emitter's layers up.
+    lose_life(w);
+    for (int i = 0; i < 2000 && !w.player().alive(); ++i) {
+        w.tick({});
+    }
+    REQUIRE(w.player().alive());
+    CHECK(w.loadout().shield_hits == 2);
+
+    // A stock ship has no shield to recharge.
+    World stock = quiet(stock_outfit(Hull::Lance));
+    CHECK(stock.loadout().shield_hits == 0);
+}
+
+TEST_CASE("a weapon core's fire rate fires more often") {
+    const auto shots = [](const Outfit& o) {
+        World w = quiet(o);
+        PlayerInput hold;
+        hold.fire = true;
+        int fired = 0;
+        for (int i = 0; i < 1200; ++i) {
+            const auto before = w.bullets().size();
+            w.tick(hold);
+            fired += w.bullets().size() > before ? 1 : 0;
+        }
+        return fired;
+    };
+    const int stock = shots(stock_outfit(Hull::Lance));
+    const int fast = shots(with_part(standard_part(PartKind::Core, 0, 3)));  // +10% fire rate
+    CHECK(fast > stock);
+    CHECK(static_cast<float>(fast) == Catch::Approx(static_cast<float>(stock) * 1.1f).margin(2.0f));
+}
+
+TEST_CASE("wings make the ship answer the stick sooner") {
+    const auto speed_after = [](const Outfit& o) {
+        World w = quiet(o);
+        PlayerInput right;
+        right.move = {1.0f, 0.0f};
+        for (int i = 0; i < 6; ++i) {
+            w.tick(right);
+        }
+        return w.player().velocity().x;
+    };
+    const float stock = speed_after(stock_outfit(Hull::Lance));
+    REQUIRE(stock > 0.0f);
+    CHECK(speed_after(with_part(standard_part(PartKind::Wings, 0, 3))) > stock * 1.2f);  // +45% handling
+}
+
+TEST_CASE("a reactor adds bombs, and a salvage scanner salvage") {
+    const World stock = quiet(stock_outfit(Hull::Lance));
+    const World built = quiet(with_part(standard_part(PartKind::Reactor, 0, 3)));
+    CHECK(built.loadout().bombs == stock.loadout().bombs + 1);
+    CHECK(built.max_bombs() == World::kMaxBombs + 1);
+    World stocked = quiet(with_part(standard_part(PartKind::Reactor, 0, 3)));
+    stocked.loadout().bombs = World::kMaxBombs;
+    stocked.add_power_up(PowerUpKind::Bomb, stocked.player().position());
+    for (int i = 0; i < 120 && !stocked.power_ups().empty(); ++i) {
+        stocked.tick({});
+    }
+    REQUIRE(stocked.power_ups().empty());
+    CHECK(stocked.loadout().bombs == World::kMaxBombs + 1);  // the reactor's extra bomb can be carried
+
+    World plain = quiet(stock_outfit(Hull::Lance));
+    World scanned = quiet(with_part(standard_part(PartKind::Module, 1, 3)));  // +30%
+    for (int i = 0; i < 10; ++i) {  // fighters: 3 salvage each, 0.9 more with the scanner
+        kill(plain, EnemyKind::Fighter);
+        kill(scanned, EnemyKind::Fighter);
+    }
+    REQUIRE(plain.salvage() > 0);
+    CHECK(scanned.salvage() == plain.salvage() + plain.salvage() * 30 / 100);
+}
+
+// ---------------------------------------------------------------- crates and the hold
+
+TEST_CASE("flying through a crate puts its part in the hold, while there is room") {
+    World w = quiet(stock_outfit(Hull::Lance));
+    w.set_cargo_room(1);
+    const Part part = standard_part(PartKind::Engine, 0, 2);
+    const Vec2 at = w.player().position();
+    w.add_crate(part, at);
+    w.tick({});
+    REQUIRE(w.found().size() == 1);
+    CHECK(w.found().front() == part);
+    CHECK(w.crates().empty());
+    CHECK(w.cargo_full());
+
+    // The hold is full: the next crate passes by and falls away.
+    w.add_crate(part, at);
+    for (int i = 0; i < 4000 && !w.crates().empty(); ++i) {
+        w.tick({});
+    }
+    CHECK(w.found().size() == 1);
+    CHECK(w.crates().empty());
+}
+
+TEST_CASE("kills drop part crates, the tougher the enemy the likelier") {
+    const auto crates_from = [](EnemyKind kind) {
+        World w = quiet(stock_outfit(Hull::Lance));  // no room in the hold: crates stay to be counted
+        w.set_loot(true);
+        std::size_t dropped = 0;
+        for (int i = 0; i < 200; ++i) {
+            const auto before = w.crates().size();
+            kill(w, kind);
+            dropped += w.crates().size() > before ? 1 : 0;
+        }
+        return dropped;
+    };
+    const auto tanks = crates_from(EnemyKind::Tank);
+    CHECK(tanks >= 8);  // 10% a kill
+    CHECK(tanks > crates_from(EnemyKind::Drone));
+
+    // A run with no pilot finds nothing.
+    World w = quiet(stock_outfit(Hull::Lance));
+    for (int i = 0; i < 100; ++i) {
+        kill(w, EnemyKind::Tank);
+    }
+    CHECK(w.crates().empty());
+}
+
+TEST_CASE("a tractor module draws crates in from beside the ship") {
+    for (const bool tractor : {false, true}) {
+        World w = quiet(tractor ? with_part(standard_part(PartKind::Module, 0, 3)) : stock_outfit(Hull::Lance));
+        w.set_cargo_room(5);
+        w.add_crate(standard_part(PartKind::Core, 0, 1), w.player().position() + Vec2{70.0f, -200.0f});
+        for (int i = 0; i < 4000 && !w.crates().empty(); ++i) {
+            w.tick({});
+        }
+        CHECK(w.found().size() == (tractor ? 1U : 0U));
+    }
+}
+
+TEST_CASE("a run's parts go to the pilot's spares when it ends, as far as there is room") {
+    Pilot pilot = new_pilot(Hull::Lance, "FINDER");
+    Game game = flying(pilot);
+    World& w = game.world();
+    w.set_spawning(false);
+    w.add_crate(standard_part(PartKind::Shield, 0, 1), w.player().position());
+    game.tick({});
+    REQUIRE(w.found().size() == 1);
+    game.bank_salvage();
+    CHECK(game.last_parts() == 1);
+    REQUIRE(game.pilot()->spares.size() == 1);
+    CHECK(game.pilot()->spares.front().kind == PartKind::Shield);
+
+    // A pilot with a full hold can't pick anything up.
+    pilot.spares.assign(kMaxSpares, standard_part(PartKind::Core, 0, 1));
+    Game full = flying(pilot);
+    CHECK(full.world().cargo_full());
+    full.world().add_crate(standard_part(PartKind::Shield, 0, 1), full.world().player().position());
+    full.tick({});
+    CHECK(full.world().found().empty());
+}
+
+// ---------------------------------------------------------------- traders
+
+TEST_CASE("a trader stops by after a boss, sells for this run's salvage and then the bank") {
+    Pilot pilot = new_pilot(Hull::Aegis, "BUYER");
+    pilot.salvage = 2000;
+    Game game = flying(pilot);
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    const World& w = game.world();
+    REQUIRE(w.trader_offers().size() == static_cast<std::size_t>(World::kTraderOffers));
+    for (const Part& p : w.trader_offers()) {
+        CHECK(p.level >= 2);  // after a boss, Mk II or better
+    }
+    const std::int64_t run = w.salvage();
+    REQUIRE(run > 0);
+    const Part first = w.trader_offers().front();
+    const std::int64_t price = part_value(first);
+    REQUIRE(price > run);
+    // The boss left its crates, Mk II or better, waiting for the run to go on.
+    REQUIRE(w.crates().size() >= static_cast<std::size_t>(World::kBossCrates));
+    for (const auto& c : w.crates()) {
+        CHECK(c.part.level >= 2);
+    }
+    const auto version = game.pilot_version(0);
+    tap(game, fire());  // buy the first
+    CHECK(w.trader_offers().size() == static_cast<std::size_t>(World::kTraderOffers) - 1);
+    // Paid for and stowed together, so the save marked for writing has both.
+    CHECK(w.found().empty());
+    REQUIRE(game.pilot()->spares.size() == 1);
+    CHECK(game.pilot()->spares.front() == first);
+    CHECK(w.salvage() == 0);
+    CHECK(game.pilot()->salvage == 2000 - (price - run));
+    CHECK(game.pilot_version(0) != version);
+
+    // Leave: back to the run, which carries on.
+    tap(game, key(&PlayerInput::back_pressed));
+    CHECK(game.screen() == Screen::Playing);
+    const auto ticks = game.world().ticks();
+    game.tick({});
+    CHECK(game.world().ticks() == ticks + 1);
+    game.bank_salvage();
+    CHECK(game.pilot()->spares.size() == 1);
+    CHECK(game.last_parts() == 1);  // bought parts count among the run's parts
+}
+
+TEST_CASE("a part the run's salvage covers leaves the bank alone, and a sold-out trader only says goodbye") {
+    Pilot pilot = new_pilot(Hull::Aegis, "RICH RUN");
+    pilot.salvage = 5000;
+    Game game = flying(pilot);
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    World& w = game.world();
+    // Buy the cheapest offer with run salvage alone.
+    std::size_t cheapest = 0;
+    for (std::size_t i = 1; i < w.trader_offers().size(); ++i) {
+        if (part_value(w.trader_offers()[i]) < part_value(w.trader_offers()[cheapest])) {
+            cheapest = i;
+        }
+    }
+    const std::int64_t price = part_value(w.trader_offers()[cheapest]);
+    while (w.salvage() < price) {
+        kill(w, EnemyKind::Tank);  // the run is frozen, but salvage can still be handed over this way
+    }
+    const std::int64_t run = w.salvage();
+    for (std::size_t i = 0; i < cheapest; ++i) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    tap(game, fire());
+    CHECK(w.salvage() == run - price);
+    CHECK(game.pilot()->salvage == 5000);
+
+    // Buy the rest from the top: the trader sells out and the cursor lands on Leave.
+    while (!w.trader_offers().empty()) {
+        while (game.trader_line() > 0) {
+            tap(game, key(&PlayerInput::up_pressed));
+        }
+        const auto left = w.trader_offers().size();
+        tap(game, fire());
+        REQUIRE(w.trader_offers().size() == left - 1);
+    }
+    CHECK(game.pilot()->spares.size() == static_cast<std::size_t>(World::kTraderOffers));
+    game.tick({});
+    CHECK(game.trader_line() == 0);
+    tap(game, fire());
+    CHECK(game.screen() == Screen::Playing);
+}
+
+TEST_CASE("fire held as the trader opens buys nothing until it is pressed again") {
+    Pilot pilot = new_pilot(Hull::Aegis, "TRIGGER");
+    pilot.salvage = 5000;
+    Game game = flying(pilot);
+    PlayerInput held;
+    held.fire = true;
+    beat_boss(game, held);
+    REQUIRE(game.screen() == Screen::Trader);
+    for (int i = 0; i < 30; ++i) {
+        game.tick(held);
+    }
+    CHECK(game.world().trader_offers().size() == static_cast<std::size_t>(World::kTraderOffers));
+    CHECK(game.pilot()->spares.empty());
+    game.tick({});
+    tap(game, fire());
+    CHECK(game.pilot()->spares.size() == 1);
+
+    // Leaving with fire still held doesn't shoot until it is pressed again.
+    while (game.trader_line() < static_cast<int>(game.world().trader_offers().size())) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    game.world().player().make_invulnerable(10.0f);
+    game.tick(fire());  // Leave
+    REQUIRE(game.screen() == Screen::Playing);
+    // Shots fired this tick (the run's older shots are still in flight).
+    const auto fresh = [&] {
+        return std::ranges::count_if(game.world().bullets(), [](const Bullet& b) {
+            return b.from_player() && b.age < 1.5f * static_cast<float>(World::kTickSeconds);
+        });
+    };
+    std::ptrdiff_t fired = 0;
+    for (int i = 0; i < 30; ++i) {
+        game.tick(held);
+        fired += fresh();
+    }
+    CHECK(fired == 0);
+    game.tick({});
+    game.tick(fire());
+    fired = fresh();
+    for (int i = 0; i < 5; ++i) {
+        game.tick(held);
+        fired += fresh();
+    }
+    CHECK(fired > 0);
+}
+
+TEST_CASE("a trader sometimes stops by after an ordinary wave") {
+    int met = 0;
+    std::uint64_t met_seed = 0;
+    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+        World w(Hull::Lance, seed, 1);
+        w.set_loot(true);
+        if (trader_before(w, 3)) {
+            ++met;
+            met_seed = seed;
+        }
+    }
+    REQUIRE(met > 0);
+    CHECK(met < 12);  // a chance, not every wave
+
+    World off(Hull::Lance, met_seed, 1);  // the same run, with no pilot
+    CHECK_FALSE(trader_before(off, 3));
+}
+
+TEST_CASE("crates and traders draw from their own dice, so a run plays out the same with or without them") {
+    World with(Hull::Lance, 11, 1);
+    World without(Hull::Lance, 11, 1);
+    with.set_loot(true);
+    with.set_cargo_room(kMaxSpares);
+    PlayerInput hold;
+    hold.fire = true;
+    bool traded = false;
+    bool dropped = false;
+    for (int i = 0; i < 120 * 240; ++i) {
+        for (World* w : {&with, &without}) {
+            w->player().make_invulnerable(10.0f);
+            w->tick(hold);
+        }
+        traded = with.take_trader() || traded;
+        dropped = dropped || !with.crates().empty();
+    }
+    CHECK(traded);
+    CHECK(dropped);
+    CHECK(without.crates().empty());
+    CHECK(with.wave().number == without.wave().number);
+    CHECK(with.score() == without.score());
+    CHECK(with.enemies().size() == without.enemies().size());
+    CHECK(with.power_ups().size() == without.power_ups().size());
+    CHECK(with.player().position().x == without.player().position().x);
+}
+
+TEST_CASE("the same seed gives the same traders, after a restart too") {
+    const auto offers = [](Game& game) {
+        beat_boss(game);
+        REQUIRE(game.screen() == Screen::Trader);
+        return game.world().trader_offers();
+    };
+    Game a = flying(new_pilot(Hull::Lance, "TWIN A"), 9);
+    Game b = flying(new_pilot(Hull::Lance, "TWIN B"), 9);
+    CHECK(offers(a) == offers(b));
+    // Both start a new run the same way: the next run's traders match too.
+    for (Game* g : {&a, &b}) {
+        tap(*g, key(&PlayerInput::back_pressed));
+        REQUIRE(g->screen() == Screen::Playing);
+        tap(*g, key(&PlayerInput::pause_pressed));
+        REQUIRE(g->screen() == Screen::Paused);
+    }
+    for (Game* g : {&a, &b}) {
+        tap(*g, key(&PlayerInput::down_pressed));  // Restart
+        tap(*g, fire());
+        REQUIRE(g->screen() == Screen::Playing);
+    }
+    CHECK(offers(a) == offers(b));
+}
+
+TEST_CASE("the trader refuses what can't be paid for, and the run waits while it is open") {
+    Game game = flying(new_pilot(Hull::Lance, "SKINT"));
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    const auto ticks = game.world().ticks();
+    for (int i = 0; i < 100; ++i) {
+        game.tick({});
+    }
+    CHECK(game.world().ticks() == ticks);  // the run waits
+    REQUIRE(part_value(game.world().trader_offers().front()) > game.world().salvage());
+    tap(game, fire());
+    CHECK(game.world().found().empty());
+    CHECK(game.refused() < 0.1f);
+    // Leave is the last line.
+    for (int i = 0; i < World::kTraderOffers; ++i) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    tap(game, fire());
+    CHECK(game.screen() == Screen::Playing);
+}
+
+TEST_CASE("the trader sells nothing into a full hold") {
+    Pilot pilot = new_pilot(Hull::Aegis, "HOARDER");
+    pilot.salvage = 5000;
+    pilot.spares.assign(kMaxSpares, standard_part(PartKind::Plating, 0, 1));
+    Game game = flying(pilot);
+    REQUIRE(game.world().cargo_full());
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    tap(game, fire());
+    CHECK(game.world().found().empty());
+    CHECK(game.world().trader_offers().size() == static_cast<std::size_t>(World::kTraderOffers));
+    CHECK(game.pilot()->salvage == 5000);
+    CHECK(game.refused() < 0.1f);
+}
+
+TEST_CASE("a bought part takes its place in the hold") {
+    Pilot pilot = new_pilot(Hull::Aegis, "LAST BAY");
+    pilot.salvage = 5000;
+    pilot.spares.assign(kMaxSpares - 1, standard_part(PartKind::Plating, 0, 1));
+    Game game = flying(pilot);
+    REQUIRE_FALSE(game.world().cargo_full());
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    tap(game, fire());
+    CHECK(game.pilot()->spares.size() == static_cast<std::size_t>(kMaxSpares));
+    CHECK(game.world().cargo_full());
+    const std::int64_t left = game.pilot()->salvage;
+    tap(game, fire());
+    CHECK(game.pilot()->spares.size() == static_cast<std::size_t>(kMaxSpares));
+    CHECK(game.pilot()->salvage == left);
+}
+
+TEST_CASE("a run with no pilot meets no traders and keeps no parts") {
+    Game game({.seed = 3, .start_hull = Hull::Aegis});
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(game.world().cargo_full());
+    beat_boss(game);
+    CHECK(game.screen() == Screen::Playing);
+    CHECK(game.world().wave().number == 6);
+    CHECK(game.world().crates().empty());  // no boss crates either
+}

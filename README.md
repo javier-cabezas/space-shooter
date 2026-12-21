@@ -17,12 +17,22 @@ Each class flies its own hull frame, with its own primary weapon and special:
 A pilot can be deleted from the pilots screen (bomb button, then confirm). Picking a pilot
 opens their hangar, where you fit out the ship before launching:
 
-- Upgrades: Speed (+6% top speed a level), Armour (+1 hull point), Firepower (+10% weapon
-  damage) and Special (+15% special charge). Each hull has its own cap per stat, shown as the
-  outlined slots on the bar. Levels cost 100, 200 and 350 salvage, and selling one refunds it
-  in full.
+- Loadout: the ship is built from six parts (weapon core, wings, engine, plating, reactor and
+  shield emitter) and two module bays. A new pilot flies stock parts. Every other part comes
+  from a run: spares are listed per slot, confirm fits the one shown (the part it replaces goes
+  back to the spares, unless it is stock) and the bomb button scraps it for a quarter of its
+  price. A pilot keeps up to 20 spares. The hangar shows the ship's stats with its parts added
+  up.
 - Paint (Factory, Graphite, Sand or Ivory) and engine trail colour (amber, blue, green or
   violet).
+
+Parts are never sold in the hangar. In flight, downed enemies sometimes drop a part crate
+(heavier enemies more often, deeper waves better marks, Mk I to Mk III), and every boss drops
+two. Flying through a crate puts its part in the run's hold, which holds as many parts as the
+pilot has room for. A trader stops by after every boss and, now and then, after other waves:
+the run waits while you look at three parts, paid for with this run's salvage first and then
+the pilot's banked salvage. A bought part joins the pilot's spares at once; parts found go
+there when the run ends.
 
 Every kill and every boss pays salvage, which is banked to the pilot when the run ends. Each
 pilot is saved in `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder, next to
@@ -32,7 +42,8 @@ the game is shown as unreadable and never overwritten. The first time the game s
 upgraded or repainted. The new files are written to `pilots.tmp` and only renamed to `pilots`
 once all of them are written, so an interrupted start changes nothing and is tried again
 (`hangar.cfg` is then renamed `hangar.cfg.old`). Demo and test runs never read or write any of
-these.
+these. A pilot saved before parts existed keeps its look and gets back in salvage what its
+old Speed, Armour, Firepower and Special levels cost.
 
 Damage you deal fills the special meter. Fight eight enemy types and collect eight
 power-ups: weapon spread, thrust, repair, shield, rapid fire, homing missiles, smart bombs
