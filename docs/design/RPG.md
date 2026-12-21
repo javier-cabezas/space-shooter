@@ -315,8 +315,8 @@ Each step is a PR that is playable on its own.
    replaced the stat levels from the hangar of PR 11.
 3. **Loadout rework** (done, PR 15). Docking at trader stops, the ship view, the spares list
    with comparisons, and an icon and description for every part.
-4. **Loot.** Rarities and affixes, the cargo grid, the mission result screen and dismantling by
-   rarity.
+4. **Loot** (done, PR 18). Rarities and affixes, the cargo grid, the mission result screen and
+   dismantling by rarity.
 5. **Experience and skills.** Levels, the three skill trees and respec.
 6. **Relics, sets, artifacts, the stash and sealed crates at the trader.**
 7. **Art.** Crate sprites per rarity, 3 visual tiers per slot on each ship, and the Smuggler's
