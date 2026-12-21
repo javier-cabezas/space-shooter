@@ -13,7 +13,7 @@ namespace shooter {
 
 // Ship parts: what is installed in each of a ship's six part slots and two module slots, and
 // what the ship's stats come to. A part's kind decides which stats it can carry, so a plating
-// never adds fire rate. The design is the "Space Shooter RPG design" doc, "Ship parts".
+// never adds fire rate. The design is docs/design/RPG.md, "Ship parts".
 
 enum class PartKind { Core, Wings, Engine, Plating, Reactor, Shield, Module };
 inline constexpr int kPartKinds = 7;

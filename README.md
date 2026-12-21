@@ -37,10 +37,11 @@ the run waits while you look at three parts, paid for with this run's salvage fi
 the pilot's banked salvage. A bought part joins the pilot's spares at once; parts found go
 there when the run ends. A notice with the part's icon shows each part as it is collected.
 At a trader stop you can also dock: HANGAR opens the loadout mid-run, with the hold's parts
-moved to the spares (they still take their room, and scrapping or fitting one while docked
-frees it), so you can refit. Back returns to the trader; Start on a gamepad flies on at once.
-The ship takes its new parts as the stop ends: hull damage taken stays taken, and the shield
-and bomb parts add or take away shield layers and bombs by what the stop changed in all.
+moved to the spares (they still take their room; scrapping a spare, or fitting one where a
+stock part was, frees it), so you can refit. Back returns to the trader; Start on a gamepad
+flies on at once. The ship takes its new parts as the stop ends: hull damage taken stays
+taken, and the shield and bomb parts add or take away shield layers and bombs by what the
+stop changed in all.
 
 Every kill and every boss pays salvage, which is banked to the pilot when the run ends. Each
 pilot is saved in `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder, next to
@@ -80,6 +81,8 @@ Every fifth wave the Dreadnought arrives and fights in three phases, one per thi
 with a breather between them. It comes back stronger each time round.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
+- RPG design (pilots, ship parts, loot, what is built and what is planned):
+  [docs/design/RPG.md](docs/design/RPG.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in
   [docs/design/SHIPS.md](docs/design/SHIPS.md)
 - Round 1 concept art: [docs/design/round1](docs/design/round1) (three directions: neon vector,
