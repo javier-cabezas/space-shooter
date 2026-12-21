@@ -75,9 +75,9 @@ float Player::max_speed() const {
     return base * (1.0f + 0.12f * static_cast<float>(thrust_level_)) * stats_.scale(PartStat::Speed);
 }
 
-void Player::update(const PlayerInput& input, float dt, const Rect& bounds) {
+void Player::update(const PlayerInput& input, float dt, const Rect& bounds, float speed_scale) {
     const Vec2 stick = input.move.clamped(1.0f);
-    const Vec2 target = stick * max_speed();
+    const Vec2 target = stick * (max_speed() * speed_scale);
     // Critically damped-ish response: heavier hulls take longer to reach full speed.
     // Handling from the wings and engine makes it quicker.
     const float response = (6.0f + 3.0f * static_cast<float>(spec().speed)) * stats_.scale(PartStat::Handling);

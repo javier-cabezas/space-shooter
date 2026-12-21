@@ -20,28 +20,30 @@ and alien relics.
   class's base plus what the fitted parts add.
 - **Parts come from combat and traders.** Enemies and bosses drop part crates in flight, and
   traders stop by between waves. Unwanted parts are scrapped for salvage.
-- **Pilots grow** (planned). Kills and finished missions give experience, and each level gives
-  a skill point for the class's skill tree.
+- **Pilots grow.** Kills and finished missions give experience up to level 30, and each level
+  gives a skill point for the class's three-branch skill tree.
 
 ## Pilots
 
-**Built** (`src/game/pilot.hpp`, `src/game/saves.hpp`)
+**Built** (`src/game/pilot.hpp`, `src/game/saves.hpp`, `src/game/skills.hpp`)
 
 - Up to 6 pilots, one save slot each. A pilot keeps its class, name, look (paint and engine
-  trail), fitted parts, spares and salvage.
+  trail), experience and level, invested skills, fitted parts, spares and salvage.
 - **Creating a pilot:** pick the class, type a name and pick the paint and engine trail. A name
   is up to 12 characters from `A-Z`, `0-9`, `-` and space, picked on an on-screen keyboard with
-  the pad or keys; a callsign is offered. A new pilot flies stock parts and has no salvage.
+  the pad or keys; a callsign is offered. A new pilot starts at level 1, flies stock parts and
+  has no salvage.
 - **Deleting a pilot:** bomb button on the pilots screen, then confirm.
-- **Saves:** each pilot is `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder.
-  Files are written safely (a temp file, then a rename). A file that can't be read, isn't a
-  pilot, or comes from a newer version locks its slot and is never overwritten. Demo and test
-  runs never read or write saves.
+- **Saves:** each pilot is `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder
+  (`Pilot::kVersion = 4`). Files are written safely (a temp file, then a rename). A file that
+  can't be read, isn't a pilot, or comes from a newer version locks its slot and is never
+  overwritten. Demo and test runs never read or write saves.
 - **From before pilots:** the first start with no `pilots` folder turns an old `hangar.cfg`
   into one pilot per hull that was upgraded or repainted (or one Lance pilot if only unspent
   salvage was left), then renames `hangar.cfg` to `hangar.cfg.old`. Each pilot keeps its look
   and gets back what its stat levels cost; the unspent salvage goes to the first. A v1 pilot
-  (stat levels, before parts) gets its levels refunded as salvage when loaded.
+  (stat levels, before parts) gets its levels refunded as salvage when loaded; v2 and v3
+  pilots load cleanly at level 1 with 0 XP and empty skill trees.
 
 | Class | Frame | Role | Special | Leans on |
 | --- | --- | --- | --- | --- |
@@ -52,7 +54,6 @@ and alien relics.
 
 **Planned**
 
-- Pilot level and skills (see Pilot experience and skills).
 - **The Smuggler:** a fourth class on a new frame in the locked art style. Its skill branches
   are Contraband (a bigger cargo hold, item find, better trader prices), Tricks (longer cloak,
   decoys, dropped mines) and Gunrunner (side-mounted scatter guns).
@@ -101,10 +102,12 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 - **Stock parts:** a new ship has a stock part in each slot that adds nothing (level 0), no
   shield emitter and two empty module bays.
-- **Line key & saves:** pilot saves are version 3 (`Pilot::kVersion = 3`). Every non-stock part
+- **Line key & saves:** pilot saves are version 4 (`Pilot::kVersion = 4`). Every non-stock part
   saves its canonical `line` key (`plasma_core`, etc.) alongside its `rarity`, item `level`,
-  `name` and stats. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels
-  (1, 6, 13) and fills in the line key from the part name.
+  `name` and stats; pilot `xp` and non-zero `skill.<key>=<rank>` entries are saved alongside
+  them. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels (1, 6, 13) and
+  fills in the line key from the part name; v2 and v3 saves default to level 1 (0 XP, empty
+  skills).
 - **Prices and dismantling by rarity:** a part's base price rises smoothly with item level
   (80 at lv 1, 200 at lv 6, 450 at lv 13, up to 1045 at lv 30) and is multiplied by rarity
   (`Scrap` 0.5x, `Standard` 1x, `Tuned` 1.75x, `Prototype` 3x). Dismantling pays a rising share
@@ -121,15 +124,17 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 - **Loadout:** the ship is drawn with a marker on each slot showing the fitted part's icon,
   rarity colour, item level and how many cargo parts fit it. Confirm opens matching parts as a
   list with the currently equipped part's name and side-by-side stat comparisons against both
-  the fitted part and the ship's totals (green better, red worse). Confirm fits it; Bomb
-  dismantles it. Start on a gamepad launches a run (or flies on when docked).
+  the fitted part and the ship's totals (including passive skill bonuses; green better, red
+  worse). Confirm fits it; Bomb dismantles it. Start on a gamepad launches a run (or flies on
+  when docked).
 - **Cargo hold:** opened from the Hangar (`CARGO`) or at any time with `I` / `Tab` (`LB` / `L1`
-  on gamepad) from Hangar, Loadout, Trader, Pause, or in flight (pausing the run, stowing found
-  loot into cargo, and refitting on return). Shows the 8 x 3 visual grid with rarity-bordered
-  cells and item levels, the currently equipped part's name, and side-by-side stat comparisons.
-  Confirm fits the highlighted part into its slot (or the first empty module bay); Bomb
-  dismantles it. The bulk-dismantle bar under the grid dismantles all `Scrap`, `Standard` or
-  `Tuned` parts at once with a salvage preview (`Prototype` parts are never bulk-dismantled).
+  on gamepad) from Hangar, Loadout, Skills, Trader, Pause, or in flight (pausing the run,
+  stowing found loot into cargo, and refitting on return). Shows the 8 x 3 visual grid with
+  rarity-bordered cells and item levels, the currently equipped part's name, and side-by-side
+  stat comparisons. Confirm fits the highlighted part into its slot (or the first empty module
+  bay); Bomb dismantles it. The bulk-dismantle bar under the grid dismantles all `Scrap`,
+  `Standard` or `Tuned` parts at once with a salvage preview (`Prototype` parts are never
+  bulk-dismantled).
 
 **Planned**
 
@@ -161,11 +166,13 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   `24` minus the pilot's occupied cargo cells. While full, crates show grey and pass by. A
   rarity-coloured notice with the part's icon and name shows each part collected.
 - **Mission result screen and keeping loot.** When a run ends (game over, extracting via
-  `END MISSION` after a boss, quitting, restarting or closing the game), its salvage is banked
-  and the hold's parts join the cargo grid as far as there is room. On pilot runs, the result
-  screen shows `MISSION COMPLETE` (when a boss was beaten or extracted) or `MISSION FAILED`,
-  score, wave reached, bosses defeated, salvage banked, a rarity tally and the top parts kept
-  with icons and rarity colours, then leads to Retry, Hangar, Change Pilot or Title.
+  `END MISSION` after a boss, quitting, restarting or closing the game), its salvage and
+  experience (kill XP plus mission clear bonuses) are banked and the hold's parts join the
+  cargo grid as far as there is room. On pilot runs, the result screen shows `MISSION COMPLETE`
+  (when a boss was beaten or extracted) or `MISSION FAILED`, score, wave reached, bosses
+  defeated, salvage and XP banked, any level-ups and skill points gained, an XP progress bar,
+  a rarity tally and the top parts kept with icons and rarity colours, then leads to Retry,
+  Hangar, Change Pilot or Title.
 - **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
   pays one salvage per full 100 points of the enemy's score, and a boss pays 60 x (loop + 1):
   60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage.
@@ -191,8 +198,8 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 - **Trader:** sealed crates bought blind for one slot, like Kadala in Diablo 3.
 - **Stash:** a store in the hangar for parts not in use, per pilot.
-- **Missions:** experience bonuses and reward crates when finishing a mission (once pilot XP is
-  built). The story will give missions places and names.
+- **Missions:** reward crates when finishing a mission; the story will give missions places
+  and names.
 
 ## Items and artifacts
 
@@ -240,28 +247,46 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 
 ## Pilot experience and skills
 
-**Built:** nothing yet.
+**Built** (`src/game/skills.hpp`, `src/game/skills.cpp`, `src/game/world.cpp`, `src/platform/menus.cpp`)
+
+- **Experience and levels (`1` to `30`):** kills award 10% of the enemy's score as XP (including
+  boss kills), and finishing a run after defeating at least one boss adds a mission XP bonus
+  (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). The level curve rises
+  smoothly (`xp_step(L) = 200 + 140*(L-1) + 20*(L-1)^2`, so level 2 needs 200 XP and level 30
+  needs ~203k cumulative XP). Each level-up awards 1 skill point (up to 29 points at level 30).
+- **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
+  salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.
+  Pilot cards on the Pilots screen show `LV <N>` and any unspent `+<K> PTS` badge; the Hangar
+  shows level, XP bar and `+<N> PTS READY` on the `SKILLS` row.
+- **Class skill trees (`3` branches x `6` tiers, ranks `1` to `5`):** deeper tiers unlock once
+  enough points sit in their branch (`kSkillTierReq`: `0`, `2`, `5`, `8`, `12`, `16`). Passive
+  bonuses combine with fitted parts via `combined_stats` (capped at each ship stat's maximum);
+  active mechanics trigger in combat.
+
+| Class | Branch | Skills (tiers 1 to 6) |
+| --- | --- | --- |
+| Striker | Rail mastery | Capacitor, Quick Charge, Wide Beam, Shield Breaker, Overcharge, Twin Lance |
+| Striker | Gunnery | Sharp Optics, Deadeye, High Velocity, Rapid Cycler, Shrapnel Kill, Triple Laser |
+| Striker | Afterburners | Thrusters, Gyro Jets, Slipstream, Kill Surge, Impulse Tap, Apex Velocity |
+| Vanguard | Bulwark | Dome Extender, Wide Dome, Counter Flak, Dome Charger, Repair Dome, Aegis Nova |
+| Vanguard | Fortress | Reinforced Hull, Reactive Plate, Shield Cap, Extra Layer, Field Repair, Unbreakable |
+| Vanguard | Broadside | Heavy Shells, Side Cannons, Ramming Prow, Ordnance Bay, Kinetic Charge, Full Salvo |
+| Phantom | Phase | Long Blink, Phase Cap, Ghost Frame, Phase Shift, Phase Mine, Blink Refund |
+| Phantom | Graze | Graze Field, Siphon Charge, Edge Rush, Razor Edge, Graze Salvage, Tempest Graze |
+| Phantom | Echoes | Homing Optics, Extra Echoes, Firing Echoes, Phantom Haste, Holo Decoy, Echo Swarm |
+
+- **Skills screen and respec:** opened from `SKILLS` in the Hangar, showing all three branches
+  side by side with rank pips, tier lock requirements (`REQ N`), a bottom detail panel with the
+  current and next rank's effects, and a `RESPEC ALL` bar. Resetting all spent points costs
+  `100 + 75 * (level - 1)` salvage (100 at level 1, rising with level).
+- **Saves (`Pilot::kVersion = 4`):** `xp` and non-zero `skill.<key>=<rank>` lines are stored in
+  each pilot's save file and sanitized on load so edited files cannot exceed legal ranks, tier
+  thresholds or total points.
 
 **Planned**
 
-Pilots earn experience from kills (a tenth of the enemy's score) and from finished missions, up
-to level 30. Each level gives 1 skill point. Each class has a tree of 3 branches with 6 skills
-each, ranks 1 to 5, and deeper skills unlock once enough points sit in their branch.
-
-| Class | Branch | Example skills |
-| --- | --- | --- |
-| Striker | Rail mastery | Faster Rail Lance charge, the beam pierces shields, a second beam at full charge |
-| Striker | Gunnery | Crit chance, a third laser at rank 5, shots that split on a kill |
-| Striker | Afterburners | Top speed, a short boost on a double tap, a speed burst after a kill |
-| Vanguard | Bulwark | Longer dome, reflected shots hit harder, the dome heals 1 hull point |
-| Vanguard | Fortress | More hull points, damage reduction, a repair over time between waves |
-| Vanguard | Broadside | Side cannons, ram damage, a bomb charge from blocked shots |
-| Phantom | Phase | Longer blink, shorter cooldown, a blink that leaves a mine |
-| Phantom | Graze | Wider graze ring, more charge per graze, a fire-rate boost while grazing |
-| Phantom | Echoes | More afterimages, afterimages that fire, a decoy that draws fire |
-
-A respec costs salvage and rises with level, so a build can change without making choices
-meaningless.
+- Skill tree for the Smuggler once the fourth class is added.
+- Difficulty tiers after level 30.
 
 ## Screens and flow
 
@@ -276,13 +301,16 @@ flowchart LR
     Pilots -- new pilot --> Create["Create pilot<br/>class, name, paint, trail"]
     Create -- back --> Pilots
     Create -- create --> Hangar
-    Pilots -- select --> Hangar["Hangar<br/>loadout, cargo, paint, trail, launch"]
+    Pilots -- select --> Hangar["Hangar<br/>loadout, cargo, skills, paint, trail, launch"]
     Hangar -- back --> Pilots
     Hangar <--> Loadout
     Hangar <--> Cargo["Cargo<br/>8x3 grid, bulk dismantle"]
-    Hangar -- launch --> Flight["In flight<br/>crates, salvage"]
+    Hangar <--> Skills["Skills<br/>3x6 tree, respec"]
+    Hangar -- launch --> Flight["In flight<br/>crates, salvage, XP"]
     Loadout -- Start --> Flight
     Cargo -- Start --> Flight
+    Skills -- Start --> Flight
+    Skills <-- I / Tab / LB --> Cargo
     Flight -- pause --> Paused
     Flight <-- I / Tab / LB --> Cargo
     Paused -- resume or restart --> Flight
@@ -295,7 +323,7 @@ flowchart LR
     Trader -- END MISSION after boss --> GameOver
     Docked -- back --> Trader
     Docked -- Start --> Flight
-    Flight -- game over --> GameOver["Result screen<br/>salvage and loot banked"]
+    Flight -- game over --> GameOver["Result screen<br/>salvage, XP, level-up and loot"]
     GameOver -- retry --> Flight
     GameOver -- hangar --> Hangar
     GameOver -- change pilot --> Pilots
@@ -304,12 +332,12 @@ flowchart LR
 
 "Loadout, docked" is the loadout screen during a trader stop. A run that ends in any way (game
 over, extracting via END MISSION after a boss, a restart or quitting from the pause menu, or
-closing the game) banks its salvage and parts first.
+closing the game) banks its salvage, experience and parts first.
 
 **Planned**
 
-The hangar adds tabs for the stash and skills (once experience is built), and the result screen
-adds experience and level ups. Parts are still bought only at trader stops in flight.
+The hangar adds a tab for the stash (step 6). Parts are still bought only at trader stops in
+flight.
 
 ## Build order
 

@@ -118,7 +118,10 @@ design pass" doc.
     (including crit chance/damage, graze radius, dodge, armour mitigation and item find),
     item levels (1–30), an 8 x 3 cargo grid (24 cells) with bulk dismantling by rarity,
     guaranteed Prototype boss drops, boss mission extraction and the mission result screen.
-  - [ ] Pilot experience, levels and a skill tree per class.
+  - [x] Pilot experience, levels and a skill tree per class: levels 1–30 from kill XP (10% of
+    enemy score) and boss/extraction bonuses, 1 skill point per level, three 3 x 6 class skill
+    trees (ranks 1–5) with passive stats and active combat mechanics, salvage-funded respec,
+    HUD XP bar and level-up toast, and v4 pilot saves (`src/game/skills.hpp`).
   - [ ] Relics, fleet sets, artifacts, the stash and the trader.
   - [ ] Art: crate sprites per rarity, and visual tiers per part slot on each ship.
   - [ ] A fourth class, the Smuggler: a new hull frame and a cloak special.

@@ -89,7 +89,7 @@ class Player {
 public:
     explicit Player(Hull hull, Vec2 start, const ShipStats& stats = {});
 
-    void update(const PlayerInput& input, float dt, const Rect& bounds);
+    void update(const PlayerInput& input, float dt, const Rect& bounds, float speed_scale = 1.0f);
 
     [[nodiscard]] const HullSpec& spec() const { return hull_spec(hull_); }
     [[nodiscard]] Hull hull() const { return hull_; }

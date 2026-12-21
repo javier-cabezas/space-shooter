@@ -349,9 +349,35 @@ void Renderer::draw_hud(const World& world) {
         }
         SDL_RenderFillRect(sdl_, &r);
     }
-    // Wave number and live run salvage under the score.
+    // Wave number, live run salvage, and pilot level/XP bar under the score.
     draw_text(std::format("WAVE {}", world.wave().number), {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
     draw_text(std::format("SALVAGE {}", world.salvage()), {12.0f, 59.0f}, 1.6f, {255, 196, 128, 230});
+    if (world.loot_enabled()) {
+        const std::int64_t total_xp = world.base_xp() + world.xp();
+        const int lv = pilot_level(total_xp);
+        draw_text(std::format("LV {}", lv), {12.0f, 75.0f}, 1.4f, {165, 220, 255, 230});
+        const float bar_x = 12.0f + (static_cast<float>(std::format("LV {}", lv).size()) * 6.0f + 1.0f) * 1.4f;
+        const SDL_FRect xp_bg{bar_x, 78.0f, 64.0f, 5.0f};
+        SDL_SetRenderDrawColor(sdl_, 24, 30, 44, 210);
+        SDL_RenderFillRect(sdl_, &xp_bg);
+        const SDL_FRect xp_fill{bar_x, 78.0f, 64.0f * level_progress(total_xp), 5.0f};
+        SDL_SetRenderDrawColor(sdl_, 120, 220, 255, 235);
+        SDL_RenderFillRect(sdl_, &xp_fill);
+    }
+    if (world.level_up_timer() > 0.0f) {
+        const float fade = std::clamp(world.level_up_timer() / 0.5f, 0.0f, 1.0f);
+        const Uint8 a = to_byte(fade);
+        const std::string banner = std::format("LEVEL UP! LV {}", world.level_up_level());
+        const float px = 2.2f;
+        const float tw = (static_cast<float>(banner.size()) * 6.0f - 1.0f) * px;
+        const float top_y = world.boss() ? 120.0f : 96.0f;
+        const SDL_FRect box{(kUiWidth - tw) * 0.5f - 14.0f, top_y, tw + 28.0f, 28.0f};
+        SDL_SetRenderDrawColor(sdl_, 12, 22, 18, to_byte(0.82f * fade));
+        SDL_RenderFillRect(sdl_, &box);
+        SDL_SetRenderDrawColor(sdl_, 130, 245, 165, a);
+        SDL_RenderRect(sdl_, &box);
+        draw_text(banner, {(kUiWidth - tw) * 0.5f, top_y + 7.0f}, px, {150, 255, 180, a});
+    }
     // Lives: small hull icons, in the hull's paint.
     const std::string_view ship = paint_sprite(p.hull(), world.outfit().paint);
     for (int i = 0; i < world.lives(); ++i) {
@@ -394,10 +420,9 @@ void Renderer::draw_hud(const World& world) {
     if (!world.game_over()) {
         draw_banners(world);
     }
-    // Parts just collected: the newest under the wave, each fading out.
+    // Parts just collected: the newest under the wave/boss/level-up block, each fading out.
     const auto& notices = world.found_notices();
-    // Below the boss's bar while one is up.
-    const float top = world.boss() ? 94.0f : 64.0f;
+    const float top = (world.boss() ? 120.0f : 94.0f) + (world.level_up_timer() > 0.0f ? 34.0f : 0.0f);
     float ny = top;
     for (auto it = notices.rbegin(); it != notices.rend() && ny < top + 76.0f; ++it) {
         const float fade_in = std::clamp(it->age / 0.15f, 0.0f, 1.0f);
@@ -435,19 +460,19 @@ void Renderer::draw_boss_bar(const World& world) {
                              : 1.0f;
     constexpr float kBarW = 300.0f;
     constexpr float kBarX = (kUiWidth - kBarW) * 0.5f;
-    const SDL_FRect bg{kBarX, 76.0f, kBarW, 8.0f};
+    const SDL_FRect bg{kBarX, 104.0f, kBarW, 8.0f};
     SDL_SetRenderDrawColor(sdl_, 30, 20, 30, 210);
     SDL_RenderFillRect(sdl_, &bg);
     const SDL_Color bar = boss->vulnerable() ? SDL_Color{230, 70, 80, 240} : SDL_Color{150, 110, 120, 240};
     SDL_SetRenderDrawColor(sdl_, bar.r, bar.g, bar.b, bar.a);
-    const SDL_FRect fill{kBarX, 76.0f, kBarW * boss->hp_fraction() * arrive, 8.0f};
+    const SDL_FRect fill{kBarX, 104.0f, kBarW * boss->hp_fraction() * arrive, 8.0f};
     SDL_RenderFillRect(sdl_, &fill);
     SDL_SetRenderDrawColor(sdl_, 10, 8, 12, 255);
     for (const float f : {1.0f / 3.0f, 2.0f / 3.0f}) {
-        const SDL_FRect notch{kBarX + kBarW * f - 1.0f, 76.0f, 2.0f, 8.0f};
+        const SDL_FRect notch{kBarX + kBarW * f - 1.0f, 104.0f, 2.0f, 8.0f};
         SDL_RenderFillRect(sdl_, &notch);
     }
-    draw_text("DREADNOUGHT", {kBarX, 64.0f}, 1.5f, {230, 160, 150, 230});
+    draw_text("DREADNOUGHT", {kBarX, 92.0f}, 1.5f, {230, 160, 150, 230});
 }
 
 void Renderer::draw_banners(const World& world) {
@@ -551,16 +576,33 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         if (sp.dome_timer > 0.0f) {
             const float fade = std::min(sp.dome_timer / 0.4f, 1.0f);  // fade out over the last 0.4 s
             const float pulse = 0.85f + 0.15f * std::sin(time_seconds * 14.0f);
-            // fx_glow is 24 units across; the dome is a full circle of kDomeRadius on the ship.
-            draw_tinted("fx_glow", p.position(), World::kDomeRadius * 2.0f / 24.0f * pulse,
+            // fx_glow is 24 units across; the dome scales with Wide Dome.
+            draw_tinted("fx_glow", p.position(), sp.dome_radius * 2.0f / 24.0f * pulse,
                         {1.0f, 0.72f, 0.3f}, 0.45f * fade);
         }
         if (sp.lance_hold > 0.0f) {
-            const float k = std::min(sp.lance_hold / World::kLanceChargeSeconds, 1.0f);
+            const float need = std::max(world.lance_charge_seconds(), 0.1f);
+            const float k = std::min(sp.lance_hold / need, 1.0f);
             const float pulse = k >= 1.0f ? 0.8f + 0.2f * std::sin(time_seconds * 30.0f) : 1.0f;
             draw_tinted("fx_glow", p.position() + Vec2{0.0f, -30.0f}, (0.4f + 1.6f * k) * pulse, accent,
                         0.5f + 0.5f * k);
         }
+    }
+    // Phantom Phase Mines: pulsing violet plasma charges waiting to detonate.
+    for (const auto& m : sp.phase_mines) {
+        const float pulse = 0.7f + 0.3f * std::sin(time_seconds * 26.0f);
+        draw_tinted("fx_glow", m.pos, 1.8f * pulse, {0.82f, 0.42f, 1.0f}, 0.85f);
+        draw_tinted("fx_glow", m.pos, 0.7f, {1.0f, 0.95f, 1.0f}, 0.95f);
+    }
+    // Phantom Holo Decoy: flickering holographic hull drawing enemy fire.
+    if (sp.decoy) {
+        const float fade = std::clamp(1.0f - sp.decoy->timer / std::max(sp.decoy->duration, 0.1f), 0.15f, 1.0f);
+        const float flicker = 0.65f + 0.35f * std::sin(time_seconds * 22.0f);
+        draw_tinted("fx_glow", sp.decoy->pos, 2.8f, {0.72f, 0.48f, 1.0f}, 0.35f * fade * flicker);
+        SDL_SetTextureColorModFloat(atlas_.get(), 0.75f, 0.55f, 1.0f);
+        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), sp.decoy->pos, 1.0f, 0.0f,
+                    0.75f * fade * flicker, SDL_BLENDMODE_ADD);
+        SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
     }
     for (const auto& a : sp.afterimages) {
         const float fade = 1.0f - a.age / World::Afterimage::kLifetime;
@@ -641,14 +683,24 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         }
     }
 
-    // Rail Lance: a full-height beam above the ship, narrowing as it fades.
+    // Rail Lance: full-height beam above the ship (plus Twin Lance flanking beams if unlocked).
     if (sp.beam_timer > 0.0f) {
         const float fade = sp.beam_timer / World::kBeamSeconds;
         const Tint3 accent = hull_accent(Hull::Lance);
-        draw_region_stretched("fx_laser", {sp.beam_x - 22.0f * fade, 0.0f, 44.0f * fade, sp.beam_bottom}, accent,
-                              0.8f * fade);
-        draw_region_stretched("fx_laser", {sp.beam_x - 7.0f * fade, 0.0f, 14.0f * fade, sp.beam_bottom},
-                              {1.0f, 1.0f, 1.0f}, fade);
+        const float width_scale = sp.beam_half_width / World::kBeamHalfWidth;
+        auto draw_beam = [&](float cx, float scale, float alpha) {
+            const float outer = 22.0f * scale * fade;
+            const float inner = 7.0f * scale * fade;
+            draw_region_stretched("fx_laser", {cx - outer, 0.0f, outer * 2.0f, sp.beam_bottom}, accent,
+                                  0.8f * fade * alpha);
+            draw_region_stretched("fx_laser", {cx - inner, 0.0f, inner * 2.0f, sp.beam_bottom}, {1.0f, 1.0f, 1.0f},
+                                  fade * alpha);
+        };
+        draw_beam(sp.beam_x, width_scale, 1.0f);
+        if (sp.twin_beam) {
+            draw_beam(sp.beam_x - 42.0f, width_scale * 0.65f, 0.85f);
+            draw_beam(sp.beam_x + 42.0f, width_scale * 0.65f, 0.85f);
+        }
     }
     if (world.bomb_flash() > 0.0f) {
         const float a = std::clamp(world.bomb_flash() / World::kBombFlashSeconds, 0.0f, 1.0f);

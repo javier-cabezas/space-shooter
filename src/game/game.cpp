@@ -97,6 +97,7 @@ std::span<const Game::Action> Game::menu() const {
         case Screen::Hangar:
         case Screen::Loadout:
         case Screen::Cargo:
+        case Screen::Skills:
         case Screen::Playing:
         case Screen::Trader: break;
     }
@@ -115,7 +116,8 @@ bool Game::over_run() const {
         case Screen::Pilots:
         case Screen::Create:
         case Screen::Hangar:
-        case Screen::Loadout: break;
+        case Screen::Loadout:
+        case Screen::Skills: break;
         case Screen::Cargo:
             return has_world() &&
                    (cargo_return_ == Screen::Playing || cargo_return_ == Screen::Paused ||
@@ -137,7 +139,14 @@ void Game::bank_salvage(bool extracted) {
     last_result_.bosses = world_->bosses_defeated();
     last_result_.salvage = last_salvage_;
     last_result_.mission_cleared = extracted || world_->bosses_defeated() > 0;
+    const std::int64_t bonus_xp = mission_xp_bonus(world_->bosses_defeated(), extracted);
+    const std::int64_t gained_xp = world_->xp() + bonus_xp;
+    last_result_.xp = gained_xp;
+    last_result_.xp_bonus = bonus_xp;
     if (Pilot* p = current(); p != nullptr) {
+        last_result_.level_before = p->level();
+        p->xp = std::min(p->xp + gained_xp, kMaxPilotXp);
+        last_result_.level_after = p->level();
         add_salvage(p->salvage, last_salvage_);
         const auto& found = world_->found();
         const int stowed = stow_parts(p->spares, found);
@@ -147,7 +156,7 @@ void Game::bank_salvage(bool extracted) {
         }
         last_result_.lost = static_cast<int>(found.size()) - stowed;
         last_parts_ = kept_ + stowed;  // parts bought or stowed while docked were saved then
-        if (last_salvage_ > 0 || stowed > 0) {
+        if (last_salvage_ > 0 || stowed > 0 || gained_xp > 0) {
             touch(*slot_);
         }
     }
@@ -159,7 +168,9 @@ void Game::start_run(const PlayerInput& held) {
     const Hull hull = p != nullptr ? p->hull : run_hull_;
     // Each run gets its own seed so consecutive runs differ, but the sequence is reproducible.
     world_.emplace(hull, options_.seed + runs_ * 7919U, options_.start_wave,
-                   p != nullptr ? p->outfit : stock_outfit(hull));
+                   p != nullptr ? p->outfit : stock_outfit(hull),
+                   p != nullptr ? p->skills : SkillRanks{},
+                   p != nullptr ? p->xp : std::int64_t{0});
     banked_ = false;
     kept_ = 0;
     run_loot_.clear();
@@ -286,6 +297,7 @@ void Game::back(const PlayerInput& input) {
             }
             break;
         case Screen::Cargo: close_cargo(input, false); break;
+        case Screen::Skills: go(Screen::Hangar, input, static_cast<int>(HangarRow::Skills)); break;
         case Screen::Paused: confirm(Resume, input); break;
         case Screen::GameOver: cursor_ = index_of(kGameOverMenu, QuitToTitle); break;
         case Screen::Options:
@@ -513,6 +525,11 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         open_cargo(input);
         return;
     }
+    if (confirmed && row == HangarRow::Skills) {
+        skill_branch_ = 0;
+        go(Screen::Skills, input, 0);
+        return;
+    }
     if (confirmed) {
         dx = 1;  // confirm steps to the next paint or engine colour
     }
@@ -535,6 +552,7 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         }
         case HangarRow::Loadout:
         case HangarRow::Cargo:
+        case HangarRow::Skills:
         case HangarRow::Launch: break;  // left and right do nothing here
     }
 }
@@ -785,6 +803,61 @@ void Game::tick_cargo(const PlayerInput& input, float dt) {
     }
 }
 
+void Game::tick_skills(const PlayerInput& input, float dt) {
+    refused_ += dt;
+    Pilot* p = current();
+    if (p == nullptr || input.back_pressed) {
+        back(input);
+        return;
+    }
+    if (input.start_pressed) {
+        start_run(input);
+        return;
+    }
+    const auto [dx, dy] = nav(input, dt);
+    if (dx != 0 || dy != 0) {
+        if (cursor_ >= kClassSkillCount) {
+            if (dy != 0) {
+                const int tier = dy < 0 ? kSkillsPerBranch - 1 : 0;
+                cursor_ = skill_index(std::clamp(skill_branch_, 0, kSkillBranches - 1), tier);
+            }
+        } else {
+            const int branch = cursor_ / kSkillsPerBranch;
+            const int tier = cursor_ % kSkillsPerBranch;
+            if (dy != 0) {
+                const int next_tier = tier + dy;
+                if (next_tier < 0 || next_tier >= kSkillsPerBranch) {
+                    skill_branch_ = branch;
+                    cursor_ = kClassSkillCount;  // Respec All button
+                } else {
+                    cursor_ = skill_index(branch, next_tier);
+                }
+            } else {
+                const int next_branch = (branch + dx + kSkillBranches) % kSkillBranches;
+                skill_branch_ = next_branch;
+                cursor_ = skill_index(next_branch, tier);
+            }
+        }
+        refused_ = 1e9f;
+    }
+    if (!confirm_pressed(input)) {
+        return;
+    }
+    if (cursor_ >= kClassSkillCount) {
+        if (respec_skills(p->level(), p->skills, p->salvage)) {
+            touch(*slot_);
+        } else {
+            refused_ = 0.0f;
+        }
+        return;
+    }
+    if (invest_skill(p->level(), p->skills, cursor_)) {
+        touch(*slot_);
+    } else {
+        refused_ = 0.0f;
+    }
+}
+
 void Game::stow_run_found() {
     Pilot* p = current();
     if (p == nullptr || !world_) {
@@ -828,7 +901,7 @@ void Game::close_cargo(const PlayerInput& input, bool fly_on) {
     }
     if (cargo_return_ == Screen::Paused) {
         if (p != nullptr && world_) {
-            world_->refit(p->outfit);
+            world_->refit(p->outfit, p->skills);
         }
         go(Screen::Paused, input, cargo_return_cursor_);
         return;
@@ -839,6 +912,10 @@ void Game::close_cargo(const PlayerInput& input, bool fly_on) {
     }
     if (cargo_return_ == Screen::Loadout) {
         go(Screen::Loadout, input, cargo_return_cursor_);
+        return;
+    }
+    if (cargo_return_ == Screen::Skills) {
+        go(Screen::Skills, input, cargo_return_cursor_);
         return;
     }
     go(Screen::Hangar, input, static_cast<int>(HangarRow::Cargo));
@@ -874,7 +951,7 @@ void Game::leave_stop(const PlayerInput& input) {
         return;
     }
     if (const Pilot* p = pilot(); p != nullptr) {
-        world_->refit(p->outfit);
+        world_->refit(p->outfit, p->skills);
     }
     world_->hold_buttons(input);  // the press that leaves must not also shoot
     go(Screen::Playing, input);
@@ -981,7 +1058,8 @@ void Game::tick(const PlayerInput& input) {
     }
     const bool can_open_cargo = input.cargo_pressed && current() != nullptr &&
                                 (screen_ == Screen::Hangar || screen_ == Screen::Loadout ||
-                                 screen_ == Screen::Trader || screen_ == Screen::Paused ||
+                                 screen_ == Screen::Skills || screen_ == Screen::Trader ||
+                                 screen_ == Screen::Paused ||
                                  (screen_ == Screen::Playing && world_ && !world_->game_over()));
     if (can_open_cargo) {
         open_cargo(input);
@@ -994,6 +1072,7 @@ void Game::tick(const PlayerInput& input) {
         case Screen::Hangar: tick_hangar(input, dt); break;
         case Screen::Loadout: tick_loadout(input, dt); break;
         case Screen::Cargo: tick_cargo(input, dt); break;
+        case Screen::Skills: tick_skills(input, dt); break;
         case Screen::Playing:
             if (input.pause_pressed && !world_->game_over()) {
                 go(Screen::Paused, input);

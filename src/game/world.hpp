@@ -10,6 +10,7 @@
 #include "game/combat.hpp"
 #include "game/hangar.hpp"
 #include "game/player.hpp"
+#include "game/skills.hpp"
 #include "game/waves.hpp"
 
 namespace shooter {
@@ -141,17 +142,49 @@ public:
     struct Afterimage {
         Vec2 pos;
         float age = 0.0f;
+        bool fired_second = false;
         static constexpr float kLifetime = 0.5f;
     };
 
-    /// State of the hull specials, for the simulation and for drawing.
+    struct PhaseMine {
+        Vec2 pos;
+        float timer = 0.6f;
+        float damage = 6.0f;
+        float radius = 63.0f;
+    };
+
+    struct HoloDecoy {
+        Vec2 pos;
+        float timer = 0.0f;
+        float duration = 2.0f;
+    };
+
+    /// State of the hull specials and active class skill effects, for simulation and drawing.
     struct Specials {
         float lance_hold = 0.0f;   // seconds the special has been held with a full meter
         float beam_timer = 0.0f;   // Rail Lance beam still visible
         float beam_x = 0.0f;
         float beam_bottom = 0.0f;
+        float beam_half_width = kBeamHalfWidth;
+        bool twin_beam = false;    // Striker Twin Lance flanking beams
         float dome_timer = 0.0f;   // Bulwark active
+        float dome_radius = kDomeRadius;
+        float kill_surge_timer = 0.0f;     // Striker Kill Surge speed burst
+        float impulse_timer = 0.0f;        // Striker Impulse Tap dash burst
+        float impulse_cooldown = 0.0f;
+        float tap_window = 0.0f;
+        int tap_dir_x = 0;
+        int tap_dir_y = 0;
+        float repair_dome_cooldown = 0.0f;  // Vanguard Repair Dome cooldown
+        int volley_count = 0;               // Vanguard Side Cannons counter
+        int blocked_shots = 0;              // Vanguard Kinetic Feedback counter
+        int wave_repair_counter = 0;        // Vanguard Field Repair counter
+        float graze_buff_timer = 0.0f;      // Phantom Edge Adrenaline / Razor Edge
+        int graze_salvage_counter = 0;      // Phantom Graze Salvage counter
+        int graze_bolt_counter = 0;         // Phantom Tempest Graze counter
         std::vector<Afterimage> afterimages;
+        std::vector<PhaseMine> phase_mines;
+        std::optional<HoloDecoy> decoy;
     };
 
     /// A gamepad rumble the platform layer may play: motor strengths 0..1 for a duration.
@@ -164,8 +197,9 @@ public:
     /// `first_wave` is where every run of this world begins, including restarts.
     /// A stock hull, as it leaves the factory.
     World(Hull hull, std::uint64_t seed, int first_wave = 1);
-    /// A hull as the player built it in the hangar.
-    World(Hull hull, std::uint64_t seed, int first_wave, const Outfit& outfit);
+    /// A hull as the player built it in the hangar, with optional pilot skills and starting XP.
+    World(Hull hull, std::uint64_t seed, int first_wave, const Outfit& outfit, const SkillRanks& skills = {},
+          std::int64_t base_xp = 0);
 
     void tick(const PlayerInput& input);
 
@@ -189,6 +223,17 @@ public:
     /// Refits the ship mid-run (docked at a trader stop): its stats follow the new parts, hull
     /// points lost stay lost, and shield layers and bombs gain or lose what the parts changed.
     void refit(const Outfit& outfit);
+    void refit(const Outfit& outfit, const SkillRanks& skills);
+    /// Pilot skills active for this run.
+    [[nodiscard]] const SkillRanks& skills() const { return skills_; }
+    /// Rail Lance charge duration in seconds (shortened by Striker's Quick Charge).
+    [[nodiscard]] float lance_charge_seconds() const;
+    /// Experience earned during this run, pilot's starting XP, and live level-up banner state.
+    [[nodiscard]] std::int64_t xp() const { return xp_; }
+    [[nodiscard]] std::int64_t base_xp() const { return base_xp_; }
+    [[nodiscard]] int current_pilot_level() const { return pilot_level(base_xp_ + xp_); }
+    [[nodiscard]] float level_up_timer() const { return level_up_timer_; }
+    [[nodiscard]] int level_up_level() const { return level_up_level_; }
     /// A part just collected from a crate, shown for a moment.
     struct FoundNotice {
         Part part;
@@ -286,6 +331,14 @@ private:
     /// Sets the run's starting bombs and shield from the parts, and clears what parts carry over.
     void fit_out();
     void earn_salvage(std::int64_t amount);
+    void earn_xp(std::int64_t amount);
+    template <typename SkillEnum>
+    [[nodiscard]] int skill(SkillEnum s) const {
+        return std::clamp(skills_[static_cast<std::size_t>(static_cast<int>(s))], 0, kMaxSkillRank);
+    }
+    void record_block();
+    void spawn_echo_swarm(Vec2 from, int count);
+    void update_skill_effects(const PlayerInput& input, float dt);
     void update_crates(float dt);
     void update_dock_beacon(float dt);
     void maybe_drop_part(Vec2 pos, float chance);
@@ -342,11 +395,13 @@ private:
 
     Hull hull_;
     Outfit outfit_;
+    SkillRanks skills_{};
     ShipStats stats_;
     Rng rng_;
     Player player_;
     BackgroundSim background_;
     std::vector<Bullet> bullets_;
+    std::vector<Bullet> bullet_births_;
     std::vector<Enemy> enemies_;
     std::vector<Enemy> births_;  // enemies made while enemies_ is being walked; they join at the end of the tick
     std::vector<Explosion> explosions_;
@@ -378,6 +433,10 @@ private:
     std::uint64_t score_ = 0;
     std::int64_t salvage_ = 0;
     std::int64_t salvage_carry_ = 0;  // salvage find's hundredths, not yet a whole piece
+    std::int64_t base_xp_ = 0;        // pilot's XP when this run started
+    std::int64_t xp_ = 0;             // XP earned during this run
+    float level_up_timer_ = 0.0f;
+    int level_up_level_ = 1;
     int armour_carry_ = 0;            // damage reduction's hundredths, deflects a hull point at 100
     float shield_timer_ = 0.0f;   // towards the emitter's next layer
     int lives_ = kStartLives;

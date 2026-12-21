@@ -9,12 +9,13 @@
 #include <vector>
 
 #include "game/hangar.hpp"
+#include "game/skills.hpp"
 
 namespace shooter {
 
 // Pilots: the characters the player creates and keeps. Each flies one class of ship (a hull
-// frame), has a name, a look, installed parts and their own salvage, and is saved in a file of
-// its own.
+// frame), has a name, a look, installed parts, skills, experience and their own salvage, and
+// is saved in a file of its own.
 
 /// How many pilots can be kept, one save slot each.
 inline constexpr int kPilotSlots = 6;
@@ -26,12 +27,17 @@ inline constexpr std::string_view kNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 [[nodiscard]] std::string_view class_name(Hull hull);
 
 struct Pilot {
-    static constexpr int kVersion = 3;  // 3: rarities, affixes, item levels and the 8x3 cargo grid
+    static constexpr int kVersion = 4;  // 4: pilot XP, levels and class skill trees
     std::string name;
     Hull hull = Hull::Lance;
     Outfit outfit = stock_outfit(Hull::Lance);
     std::vector<Part> spares;  // parts in the 8x3 cargo grid, at most kMaxSpares (24)
     std::int64_t salvage = 0;
+    std::int64_t xp = 0;
+    SkillRanks skills{};
+
+    [[nodiscard]] int level() const { return pilot_level(xp); }
+    [[nodiscard]] int unspent_skill_points() const { return available_skill_points(level(), skills); }
 
     bool operator==(const Pilot&) const = default;
 };

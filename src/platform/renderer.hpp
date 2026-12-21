@@ -70,12 +70,13 @@ private:
     void draw_hangar(const Game& game, float time_seconds, const Prompts& prompts);
     void draw_loadout(const Game& game, const Prompts& prompts);
     void draw_cargo(const Game& game, const Prompts& prompts);
+    void draw_skills(const Game& game, const Prompts& prompts);
     void draw_trader(const Game& game, const Prompts& prompts);
     /// Side-by-side stat table comparing `candidate` against the part fitted in `slot`.
     /// Names the currently equipped part; when `show_ship_totals` is false, compares directly
     /// against the equipped part with per-stat diffs instead of global ship totals.
-    void draw_part_comparison(const Parts& fitted_parts, int slot, const Part& candidate, float x, float y,
-                              bool show_ship_totals = true);
+    void draw_part_comparison(Hull hull, const Parts& fitted_parts, const SkillRanks& skills, int slot,
+                              const Part& candidate, float x, float y, bool show_ship_totals = true);
     /// A part's stats as one line: "+20% DAMAGE  +5% FIRE RATE".
     [[nodiscard]] static std::string part_summary(const Part& part, std::string_view gap = "  ");
     /// A part's picture, `size` units across.
