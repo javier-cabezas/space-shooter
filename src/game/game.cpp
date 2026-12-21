@@ -672,8 +672,7 @@ void Game::undock(const PlayerInput& input, bool fly_on) {
     docked_ = false;
     if (const Pilot* p = pilot(); p != nullptr && world_) {
         // Spares scrapped or fitted while docked free their room in the hold.
-        world_->set_cargo_room(kMaxSpares - static_cast<int>(p->spares.size()) -
-                               static_cast<int>(world_->found().size()));
+        world_->set_cargo_room(kMaxSpares - static_cast<int>(p->spares.size()));
     }
     if (fly_on) {
         leave_stop(input);
@@ -685,7 +684,10 @@ void Game::undock(const PlayerInput& input, bool fly_on) {
 void Game::leave_stop(const PlayerInput& input) {
     // The ship takes its new parts only as the stop ends, so however often it docks and swaps
     // there, the hull, shields and bombs change once, by what the stop changed in all.
-    if (const Pilot* p = pilot(); p != nullptr && world_) {
+    if (!world_) {
+        return;
+    }
+    if (const Pilot* p = pilot(); p != nullptr) {
         world_->refit(p->outfit);
     }
     world_->hold_buttons(input);  // the press that leaves must not also shoot

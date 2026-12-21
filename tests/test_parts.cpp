@@ -970,6 +970,7 @@ TEST_CASE("docking twice at one stop and swapping a part back gains nothing") {
     REQUIRE(game.pilot()->outfit.parts.at(3).level == 3);
     REQUIRE(game.pilot()->outfit.parts.at(4).level == 3);
     CHECK(w.player().max_hp() == max_hp);  // nothing is taken until the stop ends
+    CHECK(w.player().hp() == hurt);
     swap(3);  // one real change: the Mk I plating goes in
 
     // Leave: the stop changed the plating alone, and the last hull point stays.
