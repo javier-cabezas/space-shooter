@@ -25,14 +25,18 @@ bool outside_arena(Vec2 p, float margin) {
 
 World::World(Hull hull, std::uint64_t seed, int first_wave) : World(hull, seed, first_wave, stock_outfit(hull)) {}
 
-World::World(Hull hull, std::uint64_t seed, int first_wave, const Outfit& outfit)
+World::World(Hull hull, std::uint64_t seed, int first_wave, const Outfit& outfit, const SkillRanks& skills,
+             std::int64_t base_xp)
     : hull_(hull),
       outfit_(outfit),
-      stats_(ship_stats(outfit.parts)),
+      skills_(skills),
+      stats_(combined_stats(hull, outfit.parts, skills)),
       rng_(seed ^ 0x9e3779b97f4a7c15ULL),
       player_(hull, player_start(), stats_),
       background_(seed),
       loot_rng_(seed ^ 0xc2b2ae3d27d4eb4fULL),
+      base_xp_(std::clamp(base_xp, std::int64_t{0}, kMaxPilotXp)),
+      level_up_level_(pilot_level(base_xp_)),
       start_wave_(std::max(first_wave, 1)) {
     fit_out();
     start_wave(start_wave_);
@@ -54,10 +58,13 @@ std::vector<Part> World::take_found() {
     return out;
 }
 
-void World::refit(const Outfit& outfit) {
+void World::refit(const Outfit& outfit) { refit(outfit, skills_); }
+
+void World::refit(const Outfit& outfit, const SkillRanks& skills) {
     const ShipStats before = stats_;
     outfit_ = outfit;
-    stats_ = ship_stats(outfit.parts);
+    skills_ = skills;
+    stats_ = combined_stats(hull_, outfit.parts, skills_);
     player_.refit(stats_);
     const auto gained = [&](PartStat s) { return stats_.get(s) - before.get(s); };
     const int layers = gained(PartStat::Shield);
@@ -69,6 +76,11 @@ void World::refit(const Outfit& outfit) {
     }
 }
 
+float World::lance_charge_seconds() const {
+    const int quick = hull_ == Hull::Lance ? skill(StrikerSkill::QuickCharge) : 0;
+    return kLanceChargeSeconds * (1.0f - 0.12f * static_cast<float>(quick));
+}
+
 int World::max_bombs() const { return kMaxBombs + stats_.get(PartStat::Bombs); }
 
 void World::earn_salvage(std::int64_t amount) {
@@ -76,6 +88,53 @@ void World::earn_salvage(std::int64_t amount) {
     const std::int64_t hundredths = salvage_carry_ + amount * stats_.get(PartStat::SalvageFind);
     salvage_carry_ = hundredths % 100;
     add_salvage(salvage_, amount + hundredths / 100);
+}
+
+void World::earn_xp(std::int64_t amount) {
+    if (amount <= 0 || game_over_timer_ > 0.0f) {
+        return;
+    }
+    const int before = pilot_level(base_xp_ + xp_);
+    xp_ = std::min(xp_ + amount, kMaxPilotXp - base_xp_);
+    const int after = pilot_level(base_xp_ + xp_);
+    if (loot_ && after > before) {
+        level_up_level_ = after;
+        level_up_timer_ = 2.6f;
+    }
+}
+
+void World::record_block() {
+    if (hull_ != Hull::Aegis) {
+        return;
+    }
+    const int r = skill(VanguardSkill::KineticFeedback);
+    if (r <= 0) {
+        return;
+    }
+    ++specials_.blocked_shots;
+    const int need = 22 - 3 * r;
+    if (specials_.blocked_shots >= need) {
+        specials_.blocked_shots -= need;
+        loadout_.bombs = std::min(loadout_.bombs + 1, max_bombs());
+    }
+}
+
+void World::spawn_echo_swarm(Vec2 from, int count) {
+    if (count <= 0) {
+        return;
+    }
+    for (int i = 0; i < count; ++i) {
+        const float spread = count == 1 ? 0.0f : (static_cast<float>(i) / static_cast<float>(count - 1) - 0.5f) * 80.0f;
+        Bullet b;
+        b.kind = BulletKind::Bolt;
+        b.pos = from;
+        b.vel = from_angle(spread * kDegToRad, 520.0f);
+        b.radius = 4.0f;
+        b.damage = 1.8f * stats_.scale(PartStat::Damage);
+        b.homing = true;
+        b.charges_special = false;
+        bullets_.push_back(b);
+    }
 }
 
 void World::recharge_shield(float dt) {
@@ -94,6 +153,7 @@ void World::start_run() {
     player_ = Player(hull_, player_start(), stats_);
     player_.respawn(player_start());
     bullets_.clear();
+    bullet_births_.clear();
     enemies_.clear();
     births_.clear();
     explosions_.clear();
@@ -117,10 +177,80 @@ void World::start_run() {
     bomb_flash_ = 0.0f;
     score_ = 0;
     salvage_ = 0;
+    xp_ = 0;
+    level_up_timer_ = 0.0f;
+    level_up_level_ = pilot_level(base_xp_);
     lives_ = kStartLives;
     run_ticks_ = 0;
     respawn_timer_ = 0.0f;
     start_wave(start_wave_);
+}
+
+void World::update_skill_effects(const PlayerInput& input, float dt) {
+    level_up_timer_ = std::max(level_up_timer_ - dt, 0.0f);
+    specials_.kill_surge_timer = std::max(specials_.kill_surge_timer - dt, 0.0f);
+    specials_.impulse_timer = std::max(specials_.impulse_timer - dt, 0.0f);
+    specials_.impulse_cooldown = std::max(specials_.impulse_cooldown - dt, 0.0f);
+    specials_.tap_window = std::max(specials_.tap_window - dt, 0.0f);
+    specials_.repair_dome_cooldown = std::max(specials_.repair_dome_cooldown - dt, 0.0f);
+    specials_.graze_buff_timer = std::max(specials_.graze_buff_timer - dt, 0.0f);
+
+    // Striker Impulse Tap: double-tapping a cardinal direction triggers a short impulse burst.
+    if (hull_ == Hull::Lance && player_.alive() && game_over_timer_ <= 0.0f && skill(StrikerSkill::ImpulseTap) > 0) {
+        int tx = 0;
+        int ty = 0;
+        if (input.left_pressed) { tx = -1; }
+        else if (input.right_pressed) { tx = 1; }
+        if (input.up_pressed) { ty = -1; }
+        else if (input.down_pressed) { ty = 1; }
+        if (tx == 0 && ty == 0) {  // a flick of the analog stick counts as a tap
+            tx = static_cast<int>(input.flick.x);
+            ty = static_cast<int>(input.flick.y);
+        }
+        if (tx != 0 || ty != 0) {
+            if (specials_.tap_window > 0.0f && tx == specials_.tap_dir_x && ty == specials_.tap_dir_y &&
+                specials_.impulse_cooldown <= 0.0f) {
+                specials_.impulse_timer = 0.22f;
+                specials_.impulse_cooldown = 1.5f;
+                specials_.tap_window = 0.0f;
+            } else {
+                specials_.tap_dir_x = tx;
+                specials_.tap_dir_y = ty;
+                specials_.tap_window = 0.28f;
+            }
+        }
+    }
+
+    // Phantom Phase Mines: detonate after their brief fuse for area damage.
+    for (auto& mine : specials_.phase_mines) {
+        mine.timer -= dt;
+        if (mine.timer <= 0.0f) {
+            explode(mine.pos, mine.radius * 1.4f, 14);
+            for (auto& e : enemies_) {
+                if (!e.dead && e.targetable() && circles_overlap(mine.pos, mine.radius, e.pos, e.spec().radius)) {
+                    damage_enemy(e, mine.damage);
+                }
+            }
+            if (boss_ && boss_->targetable() && boss_->overlaps(mine.pos, mine.radius)) {
+                damage_boss(mine.damage);
+            }
+        }
+    }
+    std::erase_if(specials_.phase_mines, [](const PhaseMine& m) { return m.timer <= 0.0f; });
+
+    // Phantom Holo Decoy: draws enemy aimed shots while active, then unleashes Echo Swarm on expiry.
+    if (specials_.decoy) {
+        specials_.decoy->timer += dt;
+        if (specials_.decoy->timer >= specials_.decoy->duration) {
+            const Vec2 pos = specials_.decoy->pos;
+            specials_.decoy.reset();
+            if (hull_ == Hull::Wisp) {
+                if (const int swarm = skill(PhantomSkill::EchoSwarm); swarm > 0) {
+                    spawn_echo_swarm(pos, 2 + swarm);
+                }
+            }
+        }
+    }
 }
 
 void World::tick(const PlayerInput& raw_input) {
@@ -133,6 +263,7 @@ void World::tick(const PlayerInput& raw_input) {
         update_effects(dt);
         return;  // waiting for the game to leave this run
     }
+    update_skill_effects(input, dt);
     if (game_over_timer_ > 0.0f) {
         game_over_timer_ -= dt;
         if (game_over_timer_ <= 0.0f) {
@@ -152,11 +283,23 @@ void World::tick(const PlayerInput& raw_input) {
             loadout_.shield_hits = std::max(loadout_.shield_hits, stats_.get(PartStat::Shield));  // the emitter's layers
         }
         if (player_.alive()) {
-            player_.update(input, dt, play_bounds());
+            float speed_scale = 1.0f;
+            if (hull_ == Hull::Lance) {
+                if (specials_.kill_surge_timer > 0.0f) {
+                    speed_scale += 0.06f * static_cast<float>(skill(StrikerSkill::KillSurge));
+                }
+                if (specials_.impulse_timer > 0.0f) {
+                    speed_scale += 0.40f + 0.18f * static_cast<float>(skill(StrikerSkill::ImpulseTap));
+                }
+            }
+            player_.update(input, dt, play_bounds(), speed_scale);
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);
+            float fire_rate_scale = stats_.scale(PartStat::FireRate);
+            if (hull_ == Hull::Wisp && specials_.graze_buff_timer > 0.0f) {
+                fire_rate_scale *= 1.0f + 0.08f * static_cast<float>(skill(PhantomSkill::EdgeAdrenaline));
+            }
             const float cooldown = primary_weapon(hull_).cooldown *
-                                   (loadout_.rapid_timer > 0.0f ? kRapidCooldownScale : 1.0f) /
-                                   stats_.scale(PartStat::FireRate);
+                                   (loadout_.rapid_timer > 0.0f ? kRapidCooldownScale : 1.0f) / fire_rate_scale;
             if (player_.tick_weapon(input.fire || input.fire_pressed, cooldown, dt)) {
                 fire_primary();
             }
@@ -172,9 +315,39 @@ void World::tick(const PlayerInput& raw_input) {
 
     // Special timers run down even while the ship is dead, so effects finish cleanly.
     specials_.beam_timer = std::max(specials_.beam_timer - dt, 0.0f);
+    const float prev_dome = specials_.dome_timer;
     specials_.dome_timer = std::max(specials_.dome_timer - dt, 0.0f);
+    if (prev_dome > 0.0f && specials_.dome_timer <= 0.0f && hull_ == Hull::Aegis && player_.alive()) {
+        if (const int nova = skill(VanguardSkill::AegisNova); nova > 0) {
+            const int count = 4 + 2 * nova;
+            for (int i = 0; i < count; ++i) {
+                const float angle = (2.0f * std::numbers::pi_v<float> * static_cast<float>(i)) / static_cast<float>(count);
+                Bullet b;
+                b.kind = BulletKind::Flak;
+                b.pos = player_.position();
+                b.vel = {std::sin(angle) * 340.0f, -std::cos(angle) * 340.0f};
+                b.radius = 5.0f;
+                b.damage = 2.5f * stats_.scale(PartStat::Damage);
+                b.charges_special = false;
+                bullets_.push_back(b);
+            }
+        }
+    }
+    const int firing_echoes = hull_ == Hull::Wisp ? skill(PhantomSkill::FiringEchoes) : 0;
     for (auto& a : specials_.afterimages) {
         a.age += dt;
+        if (firing_echoes > 0 && !a.fired_second && a.age >= Afterimage::kLifetime * 0.4f) {
+            a.fired_second = true;
+            Bullet b;
+            b.kind = BulletKind::Bolt;
+            b.pos = a.pos + Vec2{0.0f, -14.0f};
+            b.vel = {0.0f, -520.0f};
+            b.radius = 4.0f;
+            b.damage = 1.5f * (1.0f + 0.15f * static_cast<float>(firing_echoes)) * stats_.scale(PartStat::Damage);
+            b.homing = true;
+            b.charges_special = false;
+            bullets_.push_back(b);
+        }
     }
     std::erase_if(specials_.afterimages, [](const Afterimage& a) { return a.age >= Afterimage::kLifetime; });
     bomb_flash_ = std::max(bomb_flash_ - dt, 0.0f);
@@ -205,21 +378,60 @@ void World::tick(const PlayerInput& raw_input) {
 void World::fire_primary() {
     const PrimaryWeapon& w = primary_weapon(hull_);
     const Vec2 muzzle = player_.position() + Vec2{0.0f, -22.0f};
-    const int crit_chance = stats_.get(PartStat::CritChance);
+    int crit_chance = stats_.get(PartStat::CritChance);
+    if (hull_ == Hull::Wisp && specials_.graze_buff_timer > 0.0f) {
+        crit_chance = std::min(crit_chance + 6 * skill(PhantomSkill::RazorEdge), 100);
+    }
     const float crit_mult = 1.5f + static_cast<float>(stats_.get(PartStat::CritDamage)) / 100.0f;
-    for (const Muzzle& m : primary_volley(hull_, loadout_.weapon_level)) {
+    float dmg_scale = stats_.scale(PartStat::Damage);
+    if (hull_ == Hull::Lance) {
+        if (const int apex = skill(StrikerSkill::ApexVelocity); apex > 0) {
+            if (specials_.kill_surge_timer > 0.0f || specials_.impulse_timer > 0.0f ||
+                player_.velocity().length() >= player_.max_speed() * 0.7f) {
+                dmg_scale *= 1.0f + 0.06f * static_cast<float>(apex);
+            }
+        }
+    }
+    auto emit = [&](Vec2 pos, float angle_deg, float base_damage, BulletKind kind = BulletKind::Laser,
+                    float speed = 0.0f, float radius = 0.0f, bool homing = false) {
         Bullet b;
-        b.kind = w.kind;
-        b.pos = muzzle + Vec2{m.offset_x, 0.0f};
-        b.vel = from_angle(m.angle_deg * kDegToRad, w.speed);
-        b.radius = w.radius;
-        b.damage = w.damage * stats_.scale(PartStat::Damage);
+        b.kind = kind;
+        b.pos = pos;
+        b.vel = from_angle(angle_deg * kDegToRad, speed > 0.0f ? speed : w.speed);
+        b.radius = radius > 0.0f ? radius : w.radius;
+        b.damage = base_damage * dmg_scale;
         if (crit_chance > 0 && rng_.unit() * 100.0f < static_cast<float>(crit_chance)) {
             b.crit = true;
             b.damage *= crit_mult;
         }
-        b.homing = w.homing;
+        b.homing = homing;
         bullets_.push_back(b);
+    };
+    for (const Muzzle& m : primary_volley(hull_, loadout_.weapon_level)) {
+        emit(muzzle + Vec2{m.offset_x, 0.0f}, m.angle_deg, w.damage, w.kind, w.speed, w.radius, w.homing);
+    }
+    // Striker Triple Laser (rank 5): adds a third central laser barrel.
+    if (hull_ == Hull::Lance && skill(StrikerSkill::TripleLaser) >= kMaxSkillRank) {
+        emit(muzzle + Vec2{0.0f, -4.0f}, 0.0f, w.damage, w.kind, w.speed, w.radius, w.homing);
+    }
+    // Vanguard Side Cannons + Full Salvo: angled broadside flak every (6 - rank) volleys.
+    if (hull_ == Hull::Aegis) {
+        if (const int side_rank = skill(VanguardSkill::SideCannons); side_rank > 0) {
+            ++specials_.volley_count;
+            if (specials_.volley_count >= 6 - side_rank) {
+                specials_.volley_count = 0;
+                const int salvo = skill(VanguardSkill::FullSalvo);
+                const float side_dmg = w.damage * 0.75f * (1.0f + 0.25f * static_cast<float>(salvo));
+                for (const float s : {-1.0f, 1.0f}) {
+                    emit(player_.position() + Vec2{s * 22.0f, -6.0f}, s * 48.0f, side_dmg, BulletKind::Flak,
+                         w.speed * 0.9f, 4.5f, false);
+                    if (salvo > 0) {
+                        emit(player_.position() + Vec2{s * 22.0f, 2.0f}, s * 68.0f, side_dmg, BulletKind::Flak,
+                             w.speed * 0.9f, 4.5f, false);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -360,8 +572,16 @@ float World::random_weave_phase() {
     return rng_.unit() < 0.5f ? 0.0f : std::numbers::pi_v<float>;
 }
 
+std::optional<Vec2> World::enemy_target() const {
+    if (specials_.decoy) {
+        return specials_.decoy->pos;
+    }
+    return player_.alive() ? std::optional(player_.position()) : std::nullopt;
+}
+
 void World::enemy_fire(Enemy& e) {
-    const Vec2 aim = player_.alive() ? aim_direction(e.pos, player_.position()) : Vec2{0.0f, 1.0f};
+    const auto target = enemy_target();
+    const Vec2 aim = target ? aim_direction(e.pos, *target) : Vec2{0.0f, 1.0f};
     if (e.kind == EnemyKind::Fighter || e.kind == EnemyKind::Warden) {
         Bullet b;
         b.kind = BulletKind::EnemyOrb;
@@ -396,7 +616,7 @@ void World::update_lancer(Enemy& e, float dt) {
     e.fire_timer -= dt;
     switch (e.lance) {
         case Lance::Tracking: {
-            const float want = player_.alive() ? player_.position().x : e.anchor_x;
+            const float want = enemy_target().value_or(Vec2{e.anchor_x, 0.0f}).x;
             const float lo = std::max(e.anchor_x - kLancerRange, 30.0f);
             const float hi = std::min(e.anchor_x + kLancerRange, kWidth - 30.0f);
             const float step = kLancerTrackSpeed * dt;
@@ -467,7 +687,7 @@ void World::update_enemies(float dt) {
             case EnemyKind::Dart:
                 // The dive countdown only runs once the dart is visible, so it never dives in unseen.
                 if (e.fire_timer > 0.0f && e.pos.y > 0.0f && (e.fire_timer -= dt) <= 0.0f) {
-                    const Vec2 target = player_.alive() ? player_.position() : Vec2{e.pos.x, kHeight};
+                    const Vec2 target = enemy_target().value_or(Vec2{e.pos.x, kHeight});
                     e.vel = (target - e.pos).normalized() * 290.0f;
                     if (e.vel.y < 80.0f) {
                         e.vel.y = 80.0f;  // always keep diving downward
@@ -566,6 +786,10 @@ void World::kill_enemy(Enemy& e) {
     if (game_over_timer_ <= 0.0f) {  // shots still in flight after game over don't score
         score_ += static_cast<std::uint64_t>(e.spec().score);
         earn_salvage(e.spec().score / kScorePerSalvage);
+        earn_xp(std::max<int>(1, e.spec().score / 10));
+        if (hull_ == Hull::Lance && skill(StrikerSkill::KillSurge) > 0) {
+            specials_.kill_surge_timer = 2.5f;
+        }
     }
     maybe_drop(e.pos, drop_chance(e.kind));
     maybe_drop_part(e.pos, part_drop_chance(e.kind));
@@ -652,6 +876,7 @@ bool World::damage_player(int damage) {
         shield_timer_ = 0.0f;  // a hit restarts the emitter's recharge
         player_.make_invulnerable(0.5f);  // a short grace so one burst can't strip the whole shield
         explode(player_.position(), 30.0f, 6);
+        record_block();
         return false;
     }
     const int dr = stats_.get(PartStat::DamageReduction);
@@ -669,7 +894,19 @@ bool World::damage_player(int damage) {
         }
     }
     rumble({0.45f, 0.6f, 0.18f});
-    return player_.take_hit(damage);
+    const bool died = player_.take_hit(damage);
+    if (!died && hull_ == Hull::Aegis) {
+        if (const int unb = skill(VanguardSkill::Unbreakable); unb > 0) {
+            player_.make_invulnerable(Player::kHitInvulnerability + 0.25f * static_cast<float>(unb));
+            for (auto& b : bullets_) {
+                if (!b.from_player() && !b.dead && circles_overlap(b.pos, b.radius, player_.position(), 90.0f)) {
+                    b.dead = true;
+                    sparks_.push_back({b.pos, {0.0f, -40.0f}, 0.0f, 0.3f});
+                }
+            }
+        }
+    }
+    return died;
 }
 
 void World::player_destroyed() {
@@ -725,7 +962,24 @@ void World::resolve_collisions() {
                         // Only damage actually dealt counts: overkill on a 1-hp drone doesn't.
                         add_charge(std::min(b.damage, e.hp) * kChargePerDamage);
                     }
+                    const Vec2 hit_pos = e.pos;
                     damage_enemy(e, b.damage);
+                    if (e.dead && hull_ == Hull::Lance && b.charges_special) {
+                        if (const int shrap = skill(StrikerSkill::ShrapnelKill); shrap > 0) {
+                            const float dmg = (0.6f + 0.3f * static_cast<float>(shrap)) * stats_.scale(PartStat::Damage);
+                            for (const float angle : {-35.0f, 35.0f}) {
+                                Bullet sb;
+                                sb.kind = BulletKind::Bolt;
+                                sb.pos = hit_pos;
+                                sb.vel = from_angle(angle * kDegToRad, 520.0f);
+                                sb.radius = 4.0f;
+                                sb.damage = dmg;
+                                sb.homing = true;
+                                sb.charges_special = false;
+                                bullet_births_.push_back(sb);
+                            }
+                        }
+                    }
                     if (b.crit) {
                         for (int s = 0; s < 3; ++s) {
                             sparks_.push_back(
@@ -769,14 +1023,17 @@ void World::resolve_collisions() {
         } else {
             const Vec2 p = player_.position();
             // Bulwark: enemy shots meeting the dome, from any side, come back as flak.
-            if (specials_.dome_timer > 0.0f && player_.alive() && circles_overlap(b.pos, b.radius, p, kDomeRadius)) {
+            if (specials_.dome_timer > 0.0f && player_.alive() &&
+                circles_overlap(b.pos, b.radius, p, specials_.dome_radius)) {
+                const int counter = hull_ == Hull::Aegis ? skill(VanguardSkill::CounterFlak) : 0;
                 b.kind = BulletKind::Flak;
                 b.vel = {b.vel.x * 0.5f, -(std::abs(b.vel.y) + 220.0f)};
-                b.damage = 2.0f;
+                b.damage = 2.0f * (1.0f + 0.25f * static_cast<float>(counter));
                 b.radius = 5.0f;
                 b.homing = false;
                 b.age = 0.0f;
                 b.charges_special = false;
+                record_block();
                 continue;
             }
             const int extra_graze = stats_.get(PartStat::GrazeRadius);
@@ -789,20 +1046,53 @@ void World::resolve_collisions() {
                        circles_overlap(b.pos, b.radius, p, player_r + kGrazeDistance + static_cast<float>(extra_graze))) {
                 // Only a real near miss counts: not shots passing through while invulnerable.
                 b.grazed = true;  // a near miss charges the special meter
-                add_charge(kGrazeCharge);
+                const int siphon = hull_ == Hull::Wisp ? skill(PhantomSkill::SiphonCharge) : 0;
+                add_charge(kGrazeCharge * (1.0f + 0.20f * static_cast<float>(siphon)));
+                if (hull_ == Hull::Wisp) {
+                    if (skill(PhantomSkill::EdgeAdrenaline) > 0 || skill(PhantomSkill::RazorEdge) > 0) {
+                        specials_.graze_buff_timer = 2.5f;
+                    }
+                    if (const int gs = skill(PhantomSkill::GrazeSalvage); gs > 0) {
+                        ++specials_.graze_salvage_counter;
+                        if (specials_.graze_salvage_counter >= 8 - gs) {
+                            specials_.graze_salvage_counter = 0;
+                            earn_salvage(1);
+                            earn_xp(5);
+                        }
+                    }
+                    if (const int tg = skill(PhantomSkill::TempestGraze); tg > 0) {
+                        ++specials_.graze_bolt_counter;
+                        if (specials_.graze_bolt_counter >= 6 - tg) {
+                            specials_.graze_bolt_counter = 0;
+                            Bullet gb;
+                            gb.kind = BulletKind::Bolt;
+                            gb.pos = p + Vec2{0.0f, -14.0f};
+                            gb.vel = {0.0f, -520.0f};
+                            gb.radius = 4.0f;
+                            gb.damage = (1.5f + 0.5f * static_cast<float>(tg)) * stats_.scale(PartStat::Damage);
+                            gb.homing = true;
+                            gb.charges_special = false;
+                            bullet_births_.push_back(gb);
+                        }
+                    }
+                }
             }
         }
+    }
+    if (!bullet_births_.empty()) {
+        bullets_.insert(bullets_.end(), bullet_births_.begin(), bullet_births_.end());
+        bullet_births_.clear();
     }
 
     if (!player_hittable()) {
         return;  // no ramming while invulnerable: otherwise a fresh respawn could plough through a wave
     }
-    // Ramming: the enemy takes heavy damage, the player two hull points. One ram per tick at most;
-    // the hit makes the player invulnerable anyway.
+    // Ramming: the enemy takes heavy damage, the player two hull points (reduced by Ramming Prow).
     for (auto& e : enemies_) {
         if (!e.dead && circles_overlap(e.pos, e.spec().radius, player_.position(), player_r)) {
-            damage_enemy(e, 10.0f);
-            if (damage_player(2)) {
+            const int prow = hull_ == Hull::Aegis ? skill(VanguardSkill::RammingProw) : 0;
+            damage_enemy(e, 10.0f + 6.0f * static_cast<float>(prow));
+            if (damage_player(prow >= 3 ? 1 : 2)) {
                 player_destroyed();
             }
             return;
@@ -861,9 +1151,10 @@ void World::update_specials(const PlayerInput& input, float dt) {
     const bool pressed = input.special_pressed || (input.special && !prev_input_.special);
     const bool released = input.special_released || (!input.special && prev_input_.special);
     switch (hull_) {
-        case Hull::Lance:
-            // Hold to charge for a second, release to fire. Letting go early cancels.
-            if (released && specials_.lance_hold >= kLanceChargeSeconds) {
+        case Hull::Lance: {
+            const float need = lance_charge_seconds();
+            // Hold to charge, release to fire. Letting go early cancels.
+            if (released && specials_.lance_hold >= need) {
                 fire_rail_lance();
             }
             if (input.special && full && !released) {
@@ -872,10 +1163,17 @@ void World::update_specials(const PlayerInput& input, float dt) {
                 specials_.lance_hold = 0.0f;
             }
             break;
+        }
         case Hull::Aegis:
             if (pressed && full && specials_.dome_timer <= 0.0f) {  // no wasting a running dome
                 loadout_.special_charge = 0.0f;
-                specials_.dome_timer = kDomeSeconds;
+                specials_.dome_timer = kDomeSeconds + 0.4f * static_cast<float>(skill(VanguardSkill::DomeExtender));
+                specials_.dome_radius = kDomeRadius + 8.0f * static_cast<float>(skill(VanguardSkill::WideDome));
+                if (const int rep = skill(VanguardSkill::RepairDome);
+                    rep > 0 && specials_.repair_dome_cooldown <= 0.0f && player_.hp() < player_.max_hp()) {
+                    player_.heal(1);
+                    specials_.repair_dome_cooldown = static_cast<float>(26 - 4 * rep);
+                }
             }
             break;
         case Hull::Wisp:
@@ -888,54 +1186,103 @@ void World::update_specials(const PlayerInput& input, float dt) {
 }
 
 void World::fire_rail_lance() {
-    loadout_.special_charge = 0.0f;
+    const int overcharge = hull_ == Hull::Lance ? skill(StrikerSkill::Overcharge) : 0;
+    const int wide = hull_ == Hull::Lance ? skill(StrikerSkill::WideBeam) : 0;
+    const int breaker = hull_ == Hull::Lance ? skill(StrikerSkill::ShieldBreaker) : 0;
+    const int twin = hull_ == Hull::Lance ? skill(StrikerSkill::TwinLance) : 0;
+
+    loadout_.special_charge = 0.08f * static_cast<float>(overcharge);
     const Vec2 p = player_.position();
+    const float half_w = kBeamHalfWidth + 4.0f * static_cast<float>(wide);
+    const float main_dmg = kBeamDamage * (1.0f + 0.20f * static_cast<float>(breaker));
     specials_.beam_timer = kBeamSeconds;
     specials_.beam_x = p.x;
     specials_.beam_bottom = p.y - 24.0f;
-    // A piercing beam: everything in the column above the ship takes the hit.
-    for (auto& e : enemies_) {
-        if (!e.dead && e.targetable() && e.pos.y < p.y &&
-            std::abs(e.pos.x - p.x) < kBeamHalfWidth + e.spec().radius * 0.6f) {
-            damage_enemy(e, kBeamDamage);
+    specials_.beam_half_width = half_w;
+    specials_.twin_beam = twin > 0;
+
+    auto strike_column = [&](float col_x, float col_hw, float dmg) {
+        for (auto& e : enemies_) {
+            if (!e.dead && e.targetable() && e.pos.y < p.y &&
+                std::abs(e.pos.x - col_x) < col_hw + e.spec().radius * 0.6f) {
+                if (breaker > 0 && e.kind == EnemyKind::Warden && e.shield > 0.0f) {
+                    e.shield = 0.0f;
+                    explode(e.pos + Vec2{0.0f, 30.0f}, 50.0f, 10);
+                }
+                damage_enemy(e, dmg);
+            }
         }
-    }
-    if (boss_ && boss_->targetable() && std::ranges::any_of(Boss::kHitboxes, [&](const Boss::Circle& c) {
-            const Vec2 at = boss_->pos + c.offset;
-            return at.y < p.y && std::abs(at.x - p.x) < kBeamHalfWidth + c.radius * 0.6f;
-        })) {
-        damage_boss(kBeamDamage);
-    }
-    for (auto& a : background_.asteroids()) {
-        if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < p.y &&
-            std::abs(a.pos.x - p.x) < kBeamHalfWidth + a.radius() * 0.6f) {
-            destroy_asteroid(a);
+        if (boss_ && boss_->targetable() && std::ranges::any_of(Boss::kHitboxes, [&](const Boss::Circle& c) {
+                const Vec2 at = boss_->pos + c.offset;
+                return at.y < p.y && std::abs(at.x - col_x) < col_hw + c.radius * 0.6f;
+            })) {
+            damage_boss(dmg);
         }
+        for (auto& a : background_.asteroids()) {
+            if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < p.y &&
+                std::abs(a.pos.x - col_x) < col_hw + a.radius() * 0.6f) {
+                destroy_asteroid(a);
+            }
+        }
+    };
+
+    strike_column(p.x, half_w, main_dmg);
+    if (twin > 0) {
+        const float flank_dmg = main_dmg * (0.25f + 0.15f * static_cast<float>(twin));
+        strike_column(p.x - 42.0f, half_w * 0.65f, flank_dmg);
+        strike_column(p.x + 42.0f, half_w * 0.65f, flank_dmg);
     }
 }
 
 void World::phase_drift(Vec2 move) {
+    const int long_blink = hull_ == Hull::Wisp ? skill(PhantomSkill::LongBlink) : 0;
+    const int ghost = hull_ == Hull::Wisp ? skill(PhantomSkill::GhostFrame) : 0;
+    const int extra_echo = hull_ == Hull::Wisp ? skill(PhantomSkill::ExtraEchoes) : 0;
+    const int mine_rank = hull_ == Hull::Wisp ? skill(PhantomSkill::PhaseMine) : 0;
+    const int decoy_rank = hull_ == Hull::Wisp ? skill(PhantomSkill::HoloDecoy) : 0;
+    const int swarm_rank = hull_ == Hull::Wisp ? skill(PhantomSkill::EchoSwarm) : 0;
+    const int refund = hull_ == Hull::Wisp ? skill(PhantomSkill::BlinkRefund) : 0;
+
     const Vec2 dir = move.length() > 0.2f ? move.normalized() : Vec2{0.0f, -1.0f};
     const Vec2 from = player_.position();
-    const Vec2 to = clamp_to(from + dir * kDashDistance, play_bounds());
-    // Three afterimages along the path, each loosing a fan of seeking bolts.
-    for (const float t : {0.25f, 0.5f, 0.75f}) {
+    const float dist = kDashDistance + 16.0f * static_cast<float>(long_blink);
+    const Vec2 to = clamp_to(from + dir * dist, play_bounds());
+    const int echoes = 3 + (extra_echo + 1) / 2;
+    const float bolt_dmg = 1.5f * (1.0f + 0.10f * static_cast<float>(extra_echo));
+    for (int i = 1; i <= echoes; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(echoes + 1);
         const Vec2 at{lerp(from.x, to.x, t), lerp(from.y, to.y, t)};
-        specials_.afterimages.push_back({at, 0.0f});
+        specials_.afterimages.push_back({at, 0.0f, false});
         for (const float angle : {-20.0f, 0.0f, 20.0f}) {
             Bullet b;
             b.kind = BulletKind::Bolt;
             b.pos = at + Vec2{0.0f, -16.0f};
             b.vel = from_angle(angle * kDegToRad, 520.0f);
             b.radius = 4.0f;
-            b.damage = 1.5f;
+            b.damage = bolt_dmg;
             b.homing = true;
             b.charges_special = false;
             bullets_.push_back(b);
         }
     }
+    if (mine_rank > 0) {
+        specials_.phase_mines.push_back({from, 0.6f, 4.0f + 2.0f * static_cast<float>(mine_rank),
+                                         55.0f + 8.0f * static_cast<float>(mine_rank)});
+    }
+    if (swarm_rank > 0) {
+        spawn_echo_swarm(from, 2 + swarm_rank);
+        if (specials_.decoy) {  // the new decoy ends the old one early, which still looses its swarm
+            spawn_echo_swarm(specials_.decoy->pos, 2 + swarm_rank);
+        }
+    }
+    if (decoy_rank > 0) {
+        specials_.decoy = HoloDecoy{from, 0.0f, 1.5f + 0.5f * static_cast<float>(decoy_rank)};
+    }
+    if (refund > 0) {
+        loadout_.special_charge = 0.10f * static_cast<float>(refund);
+    }
     player_.teleport(to, play_bounds());
-    player_.make_invulnerable(kDashSeconds);  // untouchable mid-dash
+    player_.make_invulnerable(kDashSeconds + 0.10f * static_cast<float>(ghost));  // untouchable mid-dash
 }
 
 void World::use_bomb() {
@@ -947,13 +1294,15 @@ void World::use_bomb() {
     rumble({0.8f, 0.3f, 0.35f});
     player_.make_invulnerable(1.0f);
     clear_enemy_shots();
+    const int ord = hull_ == Hull::Aegis ? skill(VanguardSkill::OrdnanceBay) : 0;
+    const float dmg = kBombDamage * (1.0f + 0.10f * static_cast<float>(ord));
     for (auto& e : enemies_) {
         if (e.targetable() && e.pos.y < kHeight) {
-            damage_enemy(e, kBombDamage);
+            damage_enemy(e, dmg);
         }
     }
     if (boss_ && boss_->targetable()) {
-        damage_boss(kBombDamage);
+        damage_boss(dmg);
     }
     for (auto& a : background_.asteroids()) {
         if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < kHeight) {
@@ -1057,6 +1406,15 @@ void World::update_dock_beacon(float dt) {
 }
 
 void World::wave_ended(bool boss_beaten) {
+    if (hull_ == Hull::Aegis && player_.alive() && game_over_timer_ <= 0.0f) {
+        if (const int rep = skill(VanguardSkill::FieldRepair); rep > 0) {
+            ++specials_.wave_repair_counter;
+            if (specials_.wave_repair_counter >= 6 - rep) {
+                specials_.wave_repair_counter = 0;
+                player_.heal(1);
+            }
+        }
+    }
     // A pilot waiting to respawn still gets the docking beacon; one with no lives left doesn't.
     if (!loot_ || game_over_timer_ > 0.0f || lives_ <= 0) {
         return;
@@ -1418,7 +1776,8 @@ void World::fire_ring(Vec2 pos, int count, float offset, float speed, bool big) 
 }
 
 void World::fire_fan(Vec2 pos, int count, float spread_deg, float speed, bool big) {
-    const Vec2 aim = player_.alive() ? aim_direction(pos, player_.position()) : Vec2{0.0f, 1.0f};
+    const auto target = enemy_target();
+    const Vec2 aim = target ? aim_direction(pos, *target) : Vec2{0.0f, 1.0f};
     const float base = std::atan2(aim.x, -aim.y);
     const float centre = static_cast<float>(count - 1) * 0.5f;
     for (int i = 0; i < count; ++i) {
@@ -1516,8 +1875,8 @@ void World::move_boss(Boss& b, float dt) {
             speed = 160.0f;
             break;
         default: {
-            // Enraged: shadows the player across the screen.
-            const float px = player_.alive() ? player_.position().x : kWidth * 0.5f;
+            // Enraged: shadows the player (or their decoy) across the screen.
+            const float px = enemy_target().value_or(Vec2{kWidth * 0.5f, 0.0f}).x;
             target = {std::clamp(px, Boss::kHalfWidth + 10.0f, kWidth - Boss::kHalfWidth - 10.0f),
                       Boss::kStationY + 10.0f + std::sin(b.fight_time * 2.0f) * 14.0f};
             speed = 85.0f;
@@ -1636,8 +1995,10 @@ void World::defeat_boss() {
         }
     }
     if (game_over_timer_ <= 0.0f) {
-        score_ += static_cast<std::uint64_t>(kBossScore) * static_cast<std::uint64_t>(b.loop + 1);
+        const auto boss_score = static_cast<std::uint64_t>(kBossScore) * static_cast<std::uint64_t>(b.loop + 1);
+        score_ += boss_score;
         earn_salvage(static_cast<std::int64_t>(kBossSalvage) * (b.loop + 1));
+        earn_xp(static_cast<std::int64_t>(boss_score / 10));
     }
     if (loot_ && game_over_timer_ <= 0.0f) {
         const int mf = stats_.get(PartStat::ItemFind);

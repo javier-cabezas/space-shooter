@@ -57,6 +57,8 @@ private:
     Prompts prompts_;
     bool left_trigger_down_ = false;  // analog triggers count as buttons past half travel
     bool right_trigger_down_ = false;
+    Vec2 stick_raw_;           // the left stick as its events arrive, so no quick flick is missed
+    StickFlick stick_flick_;
     bool pad_lost_ = false;
 
     void add_pad(SDL_JoystickID id);

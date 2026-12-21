@@ -11,6 +11,7 @@ add_executable(shooter_tests
     test_hangar.cpp
     test_pilots.cpp
     test_parts.cpp
+    test_skills.cpp
     test_saves.cpp
     test_menus.cpp
 )

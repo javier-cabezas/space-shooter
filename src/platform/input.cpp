@@ -120,6 +120,8 @@ void Input::remove_pad(SDL_JoystickID id) {
         activate(pads_.front());  // carry on with another connected pad
     } else {
         left_trigger_down_ = right_trigger_down_ = false;
+        stick_raw_ = {};
+        stick_flick_.reset();
         prompts_.device = Prompts::Device::Keyboard;
     }
 }
@@ -130,6 +132,9 @@ void Input::activate(SDL_Gamepad* pad) {
     // A trigger already held when the pad takes over isn't a fresh press.
     left_trigger_down_ = raw_axis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerDown;
     right_trigger_down_ = raw_axis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kTriggerDown;
+    // Nor is a stick already pushed out.
+    stick_raw_ = {raw_axis(pad, SDL_GAMEPAD_AXIS_LEFTX), raw_axis(pad, SDL_GAMEPAD_AXIS_LEFTY)};
+    stick_flick_.reset(apply_round_dead_zone(stick_raw_, kDeadZone));
     prompts_.family = family_of(pad);
     prompts_.south = label_or(pad, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_LABEL_A);
     prompts_.east = label_or(pad, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_LABEL_B);
@@ -228,6 +233,15 @@ void Input::handle_event(const SDL_Event& event) {
             edges_.special_pressed = edges_.special_pressed || (down && !left_trigger_down_);
             edges_.special_released = edges_.special_released || (!down && left_trigger_down_);
             left_trigger_down_ = down;
+        } else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) {
+            stick_raw_.x = value;
+        } else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
+            stick_raw_.y = value;
+        }
+    } else if (event.type == SDL_EVENT_GAMEPAD_UPDATE_COMPLETE && from_active_pad(event.gdevice.which)) {
+        // Both axes are in now, so a diagonal push isn't read as its first axis alone.
+        if (const Vec2 flick = stick_flick_.update(apply_round_dead_zone(stick_raw_, kDeadZone)); flick.length() > 0.0f) {
+            edges_.flick = flick;
         }
     }
 }
@@ -274,6 +288,7 @@ PlayerInput Input::sample() const {
     in.right_pressed = edges_.right_pressed;
     in.up_pressed = edges_.up_pressed;
     in.down_pressed = edges_.down_pressed;
+    in.flick = edges_.flick;
     in.pause_pressed = edges_.pause_pressed;
     in.back_pressed = edges_.back_pressed;
     in.start_pressed = edges_.start_pressed;

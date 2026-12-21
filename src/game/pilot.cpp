@@ -96,6 +96,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     std::optional<Hull> hull;
     std::string name;
     std::optional<std::int64_t> salvage;
+    std::optional<std::int64_t> xp;
     std::vector<std::pair<std::string, std::string>> fields;
     bool known_version = true;
     std::int64_t version = 1;  // a file with no version line is taken as the first
@@ -114,6 +115,10 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             if (const auto v = read_number(value)) {
                 salvage = std::clamp(*v, std::int64_t{0}, kMaxSalvage);
             }
+        } else if (key == "xp") {
+            if (const auto v = read_number(value)) {
+                xp = std::clamp(*v, std::int64_t{0}, kMaxPilotXp);
+            }
         } else {
             fields.emplace_back(std::string(key), std::string(value));  // read once the class is known
         }
@@ -123,11 +128,21 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     }
     Pilot p = new_pilot(*hull, name);
     p.salvage = salvage.value_or(0);
+    p.xp = xp.value_or(0);
     Upgrades levels;  // a version 1 pilot's stat levels, refunded now that parts replace them
     std::array<std::optional<Part>, kMaxSpares> spares{};
     std::array<bool, kMaxSpares> spare_kind{};  // a spare whose kind can't be read is dropped, never guessed
     for (const auto& [field, value] : fields) {
         if (read_outfit_field(p.outfit, field, value)) {
+            continue;
+        }
+        if (field.starts_with("skill.")) {
+            const std::string_view skill_key = std::string_view(field).substr(6);
+            if (const auto idx = find_skill(*hull, skill_key)) {
+                if (const auto r = read_number(value)) {
+                    p.skills[static_cast<std::size_t>(*idx)] = static_cast<int>(std::clamp(*r, std::int64_t{0}, static_cast<std::int64_t>(kMaxSkillRank)));
+                }
+            }
             continue;
         }
         if (const auto spare = spare_field(field)) {
@@ -164,14 +179,21 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             p.spares.push_back(std::move(*part));
         }
     }
+    sanitize_skills(p.level(), p.skills);
     add_salvage(p.salvage, invested(levels));
     return p;
 }
 
 std::string format_pilot(const Pilot& pilot) {
-    std::string out = std::format("# Space Shooter pilot\nversion={}\nname={}\nclass={}\nsalvage={}\n{}",
+    std::string out = std::format("# Space Shooter pilot\nversion={}\nname={}\nclass={}\nsalvage={}\nxp={}\n{}",
                                   Pilot::kVersion, pilot.name, lower_ascii(hull_spec(pilot.hull).name), pilot.salvage,
-                                  format_outfit(pilot.outfit));
+                                  pilot.xp, format_outfit(pilot.outfit));
+    const auto list = class_skills(pilot.hull);
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        if (pilot.skills[i] > 0) {
+            out += std::format("skill.{}={}\n", list[i].key, pilot.skills[i]);
+        }
+    }
     for (std::size_t i = 0; i < pilot.spares.size() && i < static_cast<std::size_t>(kMaxSpares); ++i) {
         out += format_part(pilot.spares[i], std::format("spare{}", i + 1), true);
     }

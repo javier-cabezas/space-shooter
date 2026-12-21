@@ -27,6 +27,12 @@ opens their hangar, where you fit out the ship before launching:
 - Cargo hold: an 8 x 3 cargo grid (24 cells) showing every spare part with its icon, rarity
   border and item level. Install or dismantle parts directly from the grid, or use the
   bulk-dismantle bar to dismantle all Scrap, Standard or Tuned parts at once.
+- Skills: kills grant experience (10% of enemy score) alongside mission bonuses for defeating
+  bosses and extracting, raising pilots from level 1 to 30 with 1 skill point per level-up.
+  Each class has a 3-branch x 6-tier skill tree (ranks 1–5) mixing passive stat bonuses with
+  active combat abilities (such as Twin Lance, Shrapnel Kill, Aegis Nova, Side Cannons, Phase
+  Mine and Holo Decoy). Spent points can be reset in the hangar, after a
+  confirmation, for salvage scaling with level.
 - Paint (Factory, Graphite, Sand or Ivory) and engine trail colour (amber, blue, green or
   violet).
 
@@ -39,11 +45,13 @@ part in the run's hold (up to 24 cells minus occupied cargo). A trader stops by 
 boss and, now and then, after other waves: the run waits while you look at three parts, paid
 for with this run's salvage first and then the pilot's banked salvage. After a boss, the trader
 also offers `END MISSION` to extract cleanly to the mission result screen (which shows score,
-waves, bosses beaten, salvage banked, rarity counts and the top parts kept), or `LEAVE` to keep
-pushing deeper waves. At any trader stop you can also dock (`HANGAR`) to refit mid-run.
-Dismantling pays more for higher rarities (20% Scrap, 25% Standard, 35% Tuned, 50% Prototype).
+waves, bosses beaten, salvage and XP banked, level-ups, rarity counts and the top parts kept),
+or `LEAVE` to keep pushing deeper waves. At any trader stop you can also dock (`HANGAR`) to
+refit mid-run. Dismantling pays more for higher rarities (20% Scrap, 25% Standard, 35% Tuned,
+50% Prototype).
 
-Every kill and every boss pays salvage, which is banked to the pilot when the run ends. Each
+Every kill and every boss pays salvage and experience, both banked to the pilot when the run
+ends. Each
 pilot is saved in `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder, next to
 `settings.cfg`. A file there that can't be read, isn't a pilot, or comes from a newer version of
 the game is shown as unreadable and never overwritten. The first time the game starts with no

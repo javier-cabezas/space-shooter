@@ -118,7 +118,10 @@ design pass" doc.
     (including crit chance/damage, graze radius, dodge, armour mitigation and item find),
     item levels (1–30), an 8 x 3 cargo grid (24 cells) with bulk dismantling by rarity,
     guaranteed Prototype boss drops, boss mission extraction and the mission result screen.
-  - [ ] Pilot experience, levels and a skill tree per class.
+  - [x] Pilot experience, levels and a skill tree per class: levels 1–30 from kill XP (10% of
+    enemy score) and boss/extraction bonuses, 1 skill point per level, three 3 x 6 class skill
+    trees (ranks 1–5) with passive stats and active combat mechanics, salvage-funded respec,
+    HUD XP bar and level-up toast, and v4 pilot saves (`src/game/skills.hpp`).
   - [ ] Relics, fleet sets, artifacts, the stash and the trader.
   - [ ] Art: crate sprites per rarity, and visual tiers per part slot on each ship.
   - [ ] A fourth class, the Smuggler: a new hull frame and a cloak special.
@@ -126,6 +129,10 @@ design pass" doc.
   - [ ] Difficulty tiers after level 30.
 - **A story.** A narrative that frames the campaign. The setting, characters, stakes and how
   story beats are told are settled in its design pass.
+- [ ] **Balance pass over all skills and weapons.** Comes after the story and the enemies'
+  capabilities are defined, so everything is tuned against the real fights. Skill, weapon and
+  part numbers stay as built until then. Known case to look at: a maxed Rail Lance build hits a
+  boss with all three beams, for 150 damage a shot instead of 25.
 - **More 3D hull movement.** The ship should feel less flat as it flies: banking and pitch
   that read as a turn in depth, not only a sideways slide.
 - **Turning, not only scrolling up.** Let the ship turn left and right so the flight is no

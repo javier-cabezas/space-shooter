@@ -69,6 +69,9 @@ struct PlayerInput {
     bool right_pressed = false;
     bool up_pressed = false;
     bool down_pressed = false;
+    // A flick of the analog stick (a unit left, right, up or down), for double taps in flight.
+    // Menus step on `move` instead, which has its own repeat and diagonal rules.
+    Vec2 flick;
     // Menu edges. Esc gives pause and back; a gamepad's Start gives pause and start, its B back.
     bool pause_pressed = false;
     bool back_pressed = false;
@@ -80,6 +83,7 @@ struct PlayerInput {
         held.fire_pressed = held.special_pressed = held.special_released = false;
         held.bomb_pressed = held.left_pressed = held.right_pressed = false;
         held.up_pressed = held.down_pressed = false;
+        held.flick = {};
         held.pause_pressed = held.back_pressed = held.start_pressed = held.cargo_pressed = false;
         return held;
     }
@@ -89,7 +93,7 @@ class Player {
 public:
     explicit Player(Hull hull, Vec2 start, const ShipStats& stats = {});
 
-    void update(const PlayerInput& input, float dt, const Rect& bounds);
+    void update(const PlayerInput& input, float dt, const Rect& bounds, float speed_scale = 1.0f);
 
     [[nodiscard]] const HullSpec& spec() const { return hull_spec(hull_); }
     [[nodiscard]] Hull hull() const { return hull_; }

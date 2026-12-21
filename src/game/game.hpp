@@ -24,11 +24,11 @@ namespace shooter {
 
 class Game {
 public:
-    enum class Screen { Title, Pilots, Create, Hangar, Loadout, Cargo, Playing, Trader, Paused, GameOver, Options, Controls };
+    enum class Screen { Title, Pilots, Create, Hangar, Loadout, Cargo, Skills, Playing, Trader, Paused, GameOver, Options, Controls };
 
     /// The lines of the hangar screen, top to bottom.
-    enum class HangarRow { Loadout, Cargo, Paint, Engine, Launch };
-    static constexpr int kHangarRows = 5;
+    enum class HangarRow { Loadout, Cargo, Skills, Paint, Engine, Launch };
+    static constexpr int kHangarRows = 6;
 
     /// The lines of the new-pilot screen, top to bottom.
     enum class CreateRow { Class, Name, Paint, Engine, Create };
@@ -43,6 +43,10 @@ public:
         int wave = 1;
         int bosses = 0;
         std::int64_t salvage = 0;
+        std::int64_t xp = 0;
+        std::int64_t xp_bonus = 0;
+        int level_before = 1;
+        int level_after = 1;
         std::vector<Part> loot;  // parts kept from crates and traders this run
         int lost = 0;            // crate parts dropped because cargo was full
         bool mission_cleared = false;
@@ -144,6 +148,10 @@ public:
     [[nodiscard]] int cargo_install_slot(const Part& part) const;
     /// Where closing the cargo hold returns (Hangar, Loadout, Trader, Paused or Playing).
     [[nodiscard]] Screen cargo_return() const { return cargo_return_; }
+    /// On the skills screen: true when the cursor is on the Respec All button below the 3x6 tree.
+    [[nodiscard]] bool on_skill_respec() const { return screen_ == Screen::Skills && cursor_ == kClassSkillCount; }
+    /// On the skills screen: asking whether to respec, since it costs salvage.
+    [[nodiscard]] bool respeccing() const { return respeccing_; }
     /// The loadout was opened from a trader stop: the run waits, and leaving goes back to it.
     [[nodiscard]] bool docked() const { return docked_; }
     /// The pilot's spare parts that fit `slot`, as indices into their spares.
@@ -192,6 +200,7 @@ private:
     void tick_hangar(const PlayerInput& input, float dt);
     void tick_loadout(const PlayerInput& input, float dt);
     void tick_cargo(const PlayerInput& input, float dt);
+    void tick_skills(const PlayerInput& input, float dt);
     void tick_trader(const PlayerInput& input, float dt);
     void tick_spares(Pilot& p, const PlayerInput& input, float dt);
     void close_spares();
@@ -226,6 +235,7 @@ private:
     std::optional<int> slot_;  // the pilot in the hangar or flying
     Hull run_hull_ = Hull::Lance;  // a run with no pilot (--hull)
     bool deleting_ = false;
+    bool respeccing_ = false;
     Pilot draft_;
     int create_slot_ = 0;
     bool trail_chosen_ = false;  // the engine colour was picked, so a class change keeps it
@@ -246,6 +256,7 @@ private:
     Screen return_to_ = Screen::Title;     // where Back leaves options and controls
     Screen cargo_return_ = Screen::Hangar;  // where Back or the Cargo key leaves the cargo hold
     int cargo_return_cursor_ = 0;
+    int skill_branch_ = 0;                  // remembered branch column when stepping onto Respec
     std::optional<World> world_;
     BackgroundSim menu_background_;
     PlayerInput prev_;
