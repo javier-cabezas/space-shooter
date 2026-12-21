@@ -19,10 +19,13 @@ opens their hangar, where you fit out the ship before launching:
 
 - Loadout: the ship is built from six parts (weapon core, wings, engine, plating, reactor and
   shield emitter) and two module bays. A new pilot flies stock parts. Every other part comes
-  from a run: spares are listed per slot, confirm fits the one shown (the part it replaces goes
-  back to the spares, unless it is stock) and the bomb button scraps it for a quarter of its
-  price. A pilot keeps up to 20 spares. The hangar shows the ship's stats with its parts added
-  up.
+  from a run. The loadout draws the ship with a marker on each slot showing the part fitted
+  there and how many spares fit it; move between the markers with the stick or arrows. The
+  panel below describes the fitted part, and confirm opens the slot's spares as a list, with
+  each stat of the highlighted spare beside the fitted part's and the ship's total before and
+  after. Confirm fits it (the part it replaces goes back to the spares, unless it is stock) and
+  the bomb button scraps it for a quarter of its price. A pilot keeps up to 20 spares. Every
+  part has an icon and a short description, on the loadout and at the trader.
 - Paint (Factory, Graphite, Sand or Ivory) and engine trail colour (amber, blue, green or
   violet).
 
@@ -32,7 +35,11 @@ two. Flying through a crate puts its part in the run's hold, which holds as many
 pilot has room for. A trader stops by after every boss and, now and then, after other waves:
 the run waits while you look at three parts, paid for with this run's salvage first and then
 the pilot's banked salvage. A bought part joins the pilot's spares at once; parts found go
-there when the run ends.
+there when the run ends. A notice with the part's icon shows each part as it is collected.
+At a trader stop you can also dock: HANGAR opens the loadout mid-run, with the hold's parts
+moved to the spares (they still take their room in the hold), so you can refit and then fly
+on with Start, or go back to the trader. Hull damage taken stays taken, and changes to the
+shield and bomb parts add or take away shield layers and bombs at once.
 
 Every kill and every boss pays salvage, which is banked to the pilot when the run ends. Each
 pilot is saved in `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder, next to

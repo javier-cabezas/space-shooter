@@ -104,6 +104,13 @@ struct Parts {
 [[nodiscard]] Parts stock_parts();
 
 inline constexpr int kMaxMark = 3;
+/// The part's picture in the atlas: its line's, or its kind's stock picture.
+[[nodiscard]] std::string_view part_icon(const Part& part);
+/// What the part is and does, a sentence or two in the font's characters.
+[[nodiscard]] std::string_view part_description(const Part& part);
+/// Every part picture the game draws.
+[[nodiscard]] std::vector<std::string_view> part_icons();
+
 /// How many lines of `kind` there are (modules come in two, the rest in one).
 [[nodiscard]] int part_lines(PartKind kind);
 /// A Standard part: `line` of `kind` (wrapping round), Mk `mark` (1 to kMaxMark).

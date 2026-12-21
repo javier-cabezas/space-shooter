@@ -25,6 +25,9 @@ _spec.loader.exec_module(ge)
 _spec = importlib.util.spec_from_file_location("gen_powerup_options", os.path.join(_here, "gen_powerup_options.py"))
 pu = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pu)
+_spec = importlib.util.spec_from_file_location("gen_parts", os.path.join(_here, "gen_parts.py"))
+gp = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gp)
 
 ROOT = os.path.normpath(os.path.join(_here, "..", ".."))
 SPRITES_DIR = os.path.join(ROOT, "assets", "src", "sprites")
@@ -114,6 +117,11 @@ def main():
         write(SPRITES_DIR, "pu_" + kind, pu.frame_gyro(kind, col, 0, icon=True))
         for f in range(pu.FRAMES):
             write(SPRITES_DIR, "pu_%s_%02d" % (kind, f), pu.frame_gyro(kind, col, f))
+    # Ship part icons: one per part line and one stock icon per kind.
+    for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "part_*.svg")):
+        os.remove(old)
+    for name, text in gp.all_icons().items():
+        write(SPRITES_DIR, name, text)
     for name in ge.NEW_ENEMIES + ["mine"]:
         write(SPRITES_DIR, name, sprite_svg(name, ge.r2))
     # projectiles and effects

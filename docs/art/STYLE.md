@@ -69,6 +69,18 @@ Each hull has its factory paint plus three schemes drawn from the same parts by
 They are baked as `player_<hull>_p1` to `_p3`. Engine trails are `fx_flame` (amber),
 `fx_flame_blue`, `fx_flame_green` and `fx_flame_violet`.
 
+## Part icons
+
+Every ship part has a 40-unit icon drawn by `tools/art/gen_parts.py`, one per part line
+(`part_plasma_core`, `part_swept_wings`, `part_ion_engine`, `part_alloy_plating`,
+`part_fusion_reactor`, `part_shield_emitter`, `part_tractor_module`, `part_salvage_scanner`)
+and one per stock part (`part_stock_<slot>`). They follow the hull rules: brushed metal lit
+from the upper left, a soft drop shadow, rivets and panel lines, and one glowing accent per
+part in its own colour (blue core, cyan shield, green tractor, amber reactor). Stock parts are
+plain grey with no glow; the stock shield and module are empty dashed sockets. The mark is
+never drawn into the icon: the game writes it beside it. `docs/design/parts/part_icons.png`
+shows them all.
+
 ## Pipeline
 
 ```

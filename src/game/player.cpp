@@ -47,6 +47,14 @@ void Player::heal(int amount) {
     }
 }
 
+void Player::refit(const ShipStats& stats) {
+    const int lost = max_hp() - hp_;
+    stats_ = stats;
+    if (hp_ > 0) {
+        hp_ = std::clamp(max_hp() - lost, 1, max_hp());
+    }
+}
+
 void Player::make_invulnerable(float seconds) { invulnerable_ = std::max(invulnerable_, seconds); }
 
 void Player::teleport(Vec2 pos, const Rect& bounds) { pos_ = clamp_to(pos, bounds); }

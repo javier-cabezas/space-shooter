@@ -46,6 +46,24 @@ void World::fit_out() {
     salvage_carry_ = 0;
 }
 
+std::vector<Part> World::take_found() {
+    std::vector<Part> out = std::move(found_);
+    found_.clear();
+    cargo_room_ -= static_cast<int>(out.size());
+    return out;
+}
+
+void World::refit(const Outfit& outfit) {
+    const ShipStats before = stats_;
+    outfit_ = outfit;
+    stats_ = ship_stats(outfit.parts);
+    player_.refit(stats_);
+    const auto gained = [&](PartStat s) { return stats_.get(s) - before.get(s); };
+    loadout_.shield_hits = std::max(loadout_.shield_hits + gained(PartStat::Shield), 0);
+    loadout_.bombs = std::clamp(loadout_.bombs + gained(PartStat::Bombs), 0, max_bombs());
+    shield_timer_ = 0.0f;
+}
+
 int World::max_bombs() const { return kMaxBombs + stats_.get(PartStat::Bombs); }
 
 void World::earn_salvage(std::int64_t amount) {
@@ -953,9 +971,14 @@ void World::update_crates(float dt) {
         if (circles_overlap(c.pos, Crate::kRadius, player_.position(), player_.spec().hitbox_radius + 6.0f)) {
             c.taken = true;
             found_.push_back(c.part);
+            found_notices_.push_back({c.part});
         }
     }
     std::erase_if(crates_, [](const Crate& c) { return c.taken || c.pos.y > kHeight + 30.0f; });
+    for (auto& n : found_notices_) {
+        n.age += dt;
+    }
+    std::erase_if(found_notices_, [](const FoundNotice& n) { return n.age >= FoundNotice::kSeconds; });
 }
 
 void World::wave_ended(bool boss_beaten) {

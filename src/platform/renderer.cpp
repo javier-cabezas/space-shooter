@@ -393,6 +393,25 @@ void Renderer::draw_hud(const World& world) {
     if (!world.game_over()) {
         draw_banners(world);
     }
+    // Parts just collected: the newest under the wave, each fading out.
+    const auto& notices = world.found_notices();
+    float ny = 64.0f;
+    for (auto it = notices.rbegin(); it != notices.rend() && ny < 140.0f; ++it) {
+        const float fade_in = std::clamp(it->age / 0.15f, 0.0f, 1.0f);
+        const float fade_out = std::clamp((World::FoundNotice::kSeconds - it->age) / 0.5f, 0.0f, 1.0f);
+        const float a = std::min(fade_in, fade_out);
+        const std::string text = std::format("FOUND {}", it->part.name);
+        constexpr float kPixel = 1.6f;
+        const float w = static_cast<float>(text.size()) * 6.0f * kPixel + 34.0f;
+        const SDL_FRect box{(kUiWidth - w) * 0.5f, ny, w, 26.0f};
+        SDL_SetRenderDrawColor(sdl_, 8, 10, 20, to_byte(0.75f * a));
+        SDL_RenderFillRect(sdl_, &box);
+        SDL_SetRenderDrawColor(sdl_, 255, 196, 128, to_byte(0.6f * a));
+        SDL_RenderRect(sdl_, &box);
+        draw_sprite(part_icon(it->part), {box.x + 15.0f, box.y + 13.0f}, 22.0f / 40.0f, 0.0f, a);
+        draw_text(text, {box.x + 30.0f, box.y + 8.0f}, kPixel, {255, 214, 160, to_byte(a)});
+        ny += 30.0f;
+    }
     if (world.game_over()) {
         const float pixel = 6.0f;
         const std::string_view text = "GAME OVER";

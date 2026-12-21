@@ -19,6 +19,9 @@ namespace shooter {
 /// Top-level flow: title menu, pilots, creating a pilot, the hangar, the run, pause, game
 /// over, options and controls. Everything here is plain logic driven by PlayerInput, so it is
 /// tested without SDL.
+/// The slot the loadout moves to from `slot` for a step `dx` or `dy` round the ship.
+[[nodiscard]] int loadout_neighbour(int slot, int dx, int dy);
+
 class Game {
 public:
     enum class Screen { Title, Pilots, Create, Hangar, Loadout, Playing, Trader, Paused, GameOver, Options, Controls };
@@ -113,16 +116,21 @@ public:
 
     /// The highlighted hangar line (on the hangar screen).
     [[nodiscard]] HangarRow hangar_row() const { return static_cast<HangarRow>(cursor_); }
-    /// On the loadout screen: the highlighted slot (the cursor), and the spare part shown for
-    /// it, if left or right has brought one up (nothing while showing what is installed).
+    /// On the loadout screen: the highlighted slot (the cursor); whether the list of spares
+    /// that fit it is open; and the spare highlighted there (nothing while it is closed).
     [[nodiscard]] int loadout_slot() const { return cursor_; }
+    [[nodiscard]] bool choosing_spare() const { return choosing_spare_; }
+    [[nodiscard]] int spare_line() const { return offer_index_; }
     [[nodiscard]] const Part* offer() const;
+    /// The loadout was opened from a trader stop: the run waits, and leaving goes back to it.
+    [[nodiscard]] bool docked() const { return docked_; }
     /// The pilot's spare parts that fit `slot`, as indices into their spares.
     [[nodiscard]] std::vector<std::size_t> spares_for(int slot) const;
     /// Parts the last run brought home, for the game-over screen.
     [[nodiscard]] int last_parts() const { return last_parts_; }
-    /// On the trader screen: the highlighted line (an offer, or Leave after the last).
+    /// On the trader screen: the highlighted line: an offer, then the hangar, then Leave.
     [[nodiscard]] int trader_line() const { return cursor_; }
+    [[nodiscard]] int trader_hangar_line() const;
     /// Salvage the last run banked, for the game-over screen.
     [[nodiscard]] std::int64_t last_salvage() const { return last_salvage_; }
     /// Seconds since the screen last refused a press (a purchase with no salvage or at the cap,
@@ -159,6 +167,12 @@ private:
     void tick_hangar(const PlayerInput& input, float dt);
     void tick_loadout(const PlayerInput& input, float dt);
     void tick_trader(const PlayerInput& input, float dt);
+    void tick_spares(Pilot& p, const PlayerInput& input, float dt);
+    void close_spares();
+    /// From a trader stop to the loadout, the run waiting; the hold's parts join the spares.
+    void dock(const PlayerInput& input);
+    /// Back to the run with the ship as refitted: flying on, or back to the trader.
+    void undock(const PlayerInput& input, bool fly_on);
     Pilot* current();
     /// A panel opened or closed, or a fresh screen: held directions wait a full repeat delay
     /// and no refusal flash carries over.
@@ -184,9 +198,11 @@ private:
     bool naming_ = false;
     int key_ = 0;
     std::uint64_t names_offered_ = 0;
-    int offer_index_ = -1;  // into spares_for(slot); -1 shows the installed part
+    int offer_index_ = -1;  // into spares_for(slot) while choosing a spare
+    bool choosing_spare_ = false;
+    bool docked_ = false;
     int last_parts_ = 0;
-    int bought_ = 0;  // parts bought from traders this run, already in the spares
+    int kept_ = 0;  // parts bought or stowed while docked this run, already in the spares
     std::int64_t last_salvage_ = 0;
     bool banked_ = true;  // the current run's salvage is with its pilot (or there is no run)
     float refused_ = 1e9f;

@@ -32,18 +32,63 @@ struct Line {
     PartKind kind;
     std::string_view name;
     std::array<std::pair<PartStat, std::array<int, kMaxMark>>, 2> stats;
+    std::string_view icon;  // its picture in the atlas
+    std::string_view description;  // in the font's characters: no commas or apostrophes
 };
 
 constexpr std::array<Line, 8> kLines{{
-    {PartKind::Core, "PLASMA CORE", {{{Damage, {10, 20, 30}}, {FireRate, {0, 5, 10}}}}},
-    {PartKind::Wings, "SWEPT WINGS", {{{Handling, {15, 30, 45}}, {Speed, {0, 3, 6}}}}},
-    {PartKind::Engine, "ION ENGINE", {{{Speed, {6, 12, 18}}, {Handling, {0, 0, 10}}}}},
-    {PartKind::Plating, "ALLOY PLATING", {{{HullPoints, {1, 2, 3}}, {HullPoints, {0, 0, 0}}}}},
-    {PartKind::Reactor, "FUSION REACTOR", {{{SpecialCharge, {15, 30, 45}}, {Bombs, {0, 0, 1}}}}},
-    {PartKind::Shield, "SHIELD EMITTER", {{{Shield, {1, 1, 2}}, {ShieldRecharge, {0, 25, 25}}}}},
-    {PartKind::Module, "TRACTOR MODULE", {{{PickupRange, {40, 80, 120}}, {PickupRange, {0, 0, 0}}}}},
-    {PartKind::Module, "SALVAGE SCANNER", {{{SalvageFind, {10, 20, 30}}, {SalvageFind, {0, 0, 0}}}}},
+    {PartKind::Core, "PLASMA CORE", {{{Damage, {10, 20, 30}}, {FireRate, {0, 5, 10}}}}, "part_plasma_core",
+     "A SEALED PLASMA CHAMBER THAT FEEDS THE GUNS. EACH MARK HITS HARDER. FROM MK II IT FIRES FASTER TOO."},
+    {PartKind::Wings, "SWEPT WINGS", {{{Handling, {15, 30, 45}}, {Speed, {0, 3, 6}}}}, "part_swept_wings",
+     "SWEPT CONTROL SURFACES THAT BITE INTO A TURN. THE SHIP ANSWERS THE STICK SOONER. FROM MK II THEY ADD SOME TOP SPEED."},
+    {PartKind::Engine, "ION ENGINE", {{{Speed, {6, 12, 18}}, {Handling, {0, 0, 10}}}}, "part_ion_engine",
+     "A HIGH-THRUST ION DRIVE THAT RAISES TOP SPEED. THE MK III ALSO SHARPENS HANDLING."},
+    {PartKind::Plating, "ALLOY PLATING", {{{HullPoints, {1, 2, 3}}, {HullPoints, {0, 0, 0}}}}, "part_alloy_plating",
+     "LAYERED ARMOUR BOLTED OVER THE HULL. EACH MARK ADDS A HULL POINT."},
+    {PartKind::Reactor, "FUSION REACTOR", {{{SpecialCharge, {15, 30, 45}}, {Bombs, {0, 0, 1}}}}, "part_fusion_reactor",
+     "A COMPACT FUSION BOTTLE THAT FEEDS THE SPECIAL SO IT CHARGES FASTER. THE MK III ALSO CARRIES AN EXTRA BOMB."},
+    {PartKind::Shield, "SHIELD EMITTER", {{{Shield, {1, 1, 2}}, {ShieldRecharge, {0, 25, 25}}}}, "part_shield_emitter",
+     "PROJECTS A SHIELD LAYER THAT TAKES A HIT FOR THE HULL AND COMES BACK. FROM MK II IT RECHARGES FASTER. THE MK III HOLDS TWO LAYERS."},
+    {PartKind::Module, "TRACTOR MODULE", {{{PickupRange, {40, 80, 120}}, {PickupRange, {0, 0, 0}}}}, "part_tractor_module",
+     "A TRACTOR BEAM THAT DRAWS IN POWER-UPS AND PART CRATES FROM FURTHER AWAY. EACH MARK REACHES FURTHER."},
+    {PartKind::Module, "SALVAGE SCANNER", {{{SalvageFind, {10, 20, 30}}, {SalvageFind, {0, 0, 0}}}}, "part_salvage_scanner",
+     "SCANS EVERY WRECK FOR USABLE SALVAGE. KILLS AND BOSSES PAY MORE."},
 }};
+
+/// The stock part of each kind: its picture and what it is.
+constexpr std::array<std::string_view, kPartKinds> kStockIcons{"part_stock_core",    "part_stock_wings",
+                                                               "part_stock_engine",  "part_stock_plating",
+                                                               "part_stock_reactor", "part_stock_shield",
+                                                               "part_stock_module"};
+constexpr std::array<std::string_view, kPartKinds> kStockDescriptions{
+    "THE FACTORY WEAPON CORE. IT ADDS NOTHING.",
+    "THE FACTORY WINGS. THEY ADD NOTHING.",
+    "THE FACTORY ENGINE. IT ADDS NOTHING.",
+    "THE FACTORY HULL PLATES. THEY ADD NOTHING.",
+    "THE FACTORY REACTOR. IT ADDS NOTHING.",
+    "NO SHIELD EMITTER IS FITTED. FIND OR BUY ONE TO FLY WITH A SHIELD.",
+    "AN EMPTY MODULE BAY. A TRACTOR MODULE OR SALVAGE SCANNER FITS HERE.",
+};
+
+/// The line a found or bought part comes from, by its name; the kind's first if none matches.
+const Line* line_of(const Part& part) {
+    if (part.level <= 0) {
+        return nullptr;
+    }
+    const Line* first = nullptr;
+    for (const Line& l : kLines) {
+        if (l.kind != part.kind) {
+            continue;
+        }
+        if (first == nullptr) {
+            first = &l;
+        }
+        if (part.name.starts_with(l.name)) {
+            return &l;
+        }
+    }
+    return first;
+}
 
 constexpr std::array<std::string_view, kMaxMark> kMarks{"MK I", "MK II", "MK III"};
 
@@ -101,6 +146,24 @@ Parts stock_parts() {
         parts.at(i) = stock_part(slot_kind(i));
     }
     return parts;
+}
+
+std::string_view part_icon(const Part& part) {
+    const Line* l = line_of(part);
+    return l != nullptr ? l->icon : kStockIcons[static_cast<std::size_t>(part.kind)];
+}
+
+std::string_view part_description(const Part& part) {
+    const Line* l = line_of(part);
+    return l != nullptr ? l->description : kStockDescriptions[static_cast<std::size_t>(part.kind)];
+}
+
+std::vector<std::string_view> part_icons() {
+    std::vector<std::string_view> out(kStockIcons.begin(), kStockIcons.end());
+    for (const Line& l : kLines) {
+        out.push_back(l.icon);
+    }
+    return out;
 }
 
 int part_lines(PartKind kind) {

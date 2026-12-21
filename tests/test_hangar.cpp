@@ -533,31 +533,42 @@ TEST_CASE("the loadout fits a spare, keeps what it replaces, and is saved") {
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Loadout);
     REQUIRE(game.loadout_slot() == 0);  // the core
-    CHECK(game.offer() == nullptr);     // showing what is installed
+    CHECK_FALSE(game.choosing_spare());
+    CHECK(game.offer() == nullptr);  // showing what is fitted
     CHECK(game.spares_for(0).size() == 2);
 
-    // Right shows the spares that fit, in turn, then the installed part again.
-    tap(game, key(&PlayerInput::right_pressed));
+    // Confirm opens the spares that fit; up and down go through them, round and round.
+    tap(game, fire());
+    REQUIRE(game.choosing_spare());
     REQUIRE(game.offer() != nullptr);
     CHECK(game.offer()->level == 1);
-    tap(game, key(&PlayerInput::right_pressed));
+    tap(game, key(&PlayerInput::down_pressed));
     REQUIRE(game.offer() != nullptr);
     CHECK(game.offer()->level == 3);
-    tap(game, key(&PlayerInput::right_pressed));
+    tap(game, key(&PlayerInput::down_pressed));
+    CHECK(game.offer()->level == 1);
+    tap(game, key(&PlayerInput::up_pressed));
+    REQUIRE(game.offer() != nullptr);
+    CHECK(game.offer()->level == 3);
+    // Back closes the list and stays on the slot.
+    tap(game, key(&PlayerInput::back_pressed));
+    CHECK(game.screen() == Screen::Loadout);
+    CHECK_FALSE(game.choosing_spare());
     CHECK(game.offer() == nullptr);
-    tap(game, key(&PlayerInput::left_pressed));
-    REQUIRE(game.offer() != nullptr);
-    CHECK(game.offer()->level == 3);
+    tap(game, fire());
+    tap(game, key(&PlayerInput::down_pressed));
+    REQUIRE(game.offer()->level == 3);
 
     const auto version = game.pilot_version(0);
     tap(game, fire());  // install the Mk III; the stock core isn't kept
+    CHECK_FALSE(game.choosing_spare());
     CHECK(game.offer() == nullptr);
     CHECK(game.pilot()->outfit.parts.at(0).level == 3);
     CHECK(game.pilot()->spares.size() == 2);
     CHECK(game.pilot_version(0) != version);
 
     // Swap back to the Mk I: now the Mk III goes into the spares.
-    tap(game, key(&PlayerInput::right_pressed));
+    tap(game, fire());
     REQUIRE(game.offer() != nullptr);
     REQUIRE(game.offer()->level == 1);
     tap(game, fire());
@@ -585,15 +596,14 @@ TEST_CASE("a slot no spare fits is refused, and Bomb scraps the spare shown") {
     CHECK(game.offer() == nullptr);
     CHECK(game.refused() < 0.1f);
 
-    for (int i = 0; i < 3; ++i) {
-        tap(game, key(&PlayerInput::down_pressed));
-    }
-    REQUIRE(game.loadout_slot() == 3);  // plating
-    CHECK(game.refused() > 1.0f);       // the flash stays with the line it was for
+    tap(game, key(&PlayerInput::right_pressed));
+    REQUIRE(game.loadout_slot() == 3);  // plating, across from the core
+    CHECK(game.refused() > 1.0f);       // the flash stays with the slot it was for
     tap(game, fire());
     REQUIRE(game.offer() != nullptr);
     tap(game, key(&PlayerInput::bomb_pressed));
     CHECK(game.pilot()->spares.empty());
+    CHECK_FALSE(game.choosing_spare());  // nothing left to choose from
     CHECK(game.pilot()->salvage == 10 + scrap_value(standard_part(PartKind::Plating, 0, 2)));
     CHECK(game.pilot()->outfit.parts.at(3) == stock_part(PartKind::Plating));
 }
@@ -660,9 +670,7 @@ TEST_CASE("the run flies the ship as built in the hangar") {
     to_hangar(game, Hull::Aegis);
     to_row(game, Row::Loadout);
     tap(game, fire());
-    for (int i = 0; i < 3; ++i) {
-        tap(game, key(&PlayerInput::down_pressed));
-    }
+    tap(game, key(&PlayerInput::right_pressed));  // the plating
     tap(game, fire());
     tap(game, fire());
     REQUIRE(game.pilot()->outfit.parts.at(3).level == 1);

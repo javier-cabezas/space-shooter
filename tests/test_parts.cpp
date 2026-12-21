@@ -3,6 +3,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <fstream>
+#include <queue>
+#include <sstream>
 #include <set>
 #include <string>
 #include <vector>
@@ -10,9 +13,12 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "assets/atlas_manifest.hpp"
 #include "core/rng.hpp"
+#include "core/utf8_path.hpp"
 #include "game/game.hpp"
 #include "game/parts.hpp"
+#include "test_paths.hpp"
 
 using namespace shooter;
 
@@ -499,7 +505,9 @@ TEST_CASE("a part the run's salvage covers leaves the bank alone, and a sold-out
     }
     CHECK(game.pilot()->spares.size() == static_cast<std::size_t>(World::kTraderOffers));
     game.tick({});
+    CHECK(game.trader_hangar_line() == 0);  // sold out: the hangar, then Leave
     CHECK(game.trader_line() == 0);
+    tap(game, key(&PlayerInput::down_pressed));
     tap(game, fire());
     CHECK(game.screen() == Screen::Playing);
 }
@@ -522,7 +530,7 @@ TEST_CASE("fire held as the trader opens buys nothing until it is pressed again"
     CHECK(game.pilot()->spares.size() == 1);
 
     // Leaving with fire still held doesn't shoot until it is pressed again.
-    while (game.trader_line() < static_cast<int>(game.world().trader_offers().size())) {
+    while (game.trader_line() < game.trader_hangar_line() + 1) {  // Leave, after the hangar
         tap(game, key(&PlayerInput::down_pressed));
     }
     game.world().player().make_invulnerable(10.0f);
@@ -632,8 +640,8 @@ TEST_CASE("the trader refuses what can't be paid for, and the run waits while it
     tap(game, fire());
     CHECK(game.world().found().empty());
     CHECK(game.refused() < 0.1f);
-    // Leave is the last line.
-    for (int i = 0; i < World::kTraderOffers; ++i) {
+    // Leave is the last line, after the hangar.
+    for (int i = 0; i < World::kTraderOffers + 1; ++i) {
         tap(game, key(&PlayerInput::down_pressed));
     }
     tap(game, fire());
@@ -680,4 +688,169 @@ TEST_CASE("a run with no pilot meets no traders and keeps no parts") {
     CHECK(game.screen() == Screen::Playing);
     CHECK(game.world().wave().number == 6);
     CHECK(game.world().crates().empty());  // no boss crates either
+}
+
+// ---------------------------------------------------------------- pictures, descriptions and the loadout
+
+TEST_CASE("every part has a picture in the baked atlas and a description the font can draw") {
+    std::ifstream in(path_from_utf8(test::kSourceDir) / "assets" / "baked" / "atlas.txt");
+    REQUIRE(in);
+    std::stringstream text;
+    text << in.rdbuf();
+    const auto atlas = parse_atlas_manifest(text.str());
+    REQUIRE(atlas);
+    for (const auto icon : part_icons()) {
+        INFO(icon);
+        CHECK(atlas->find(icon) != nullptr);
+    }
+    constexpr std::string_view kFont = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -:.<>/!+%?_";
+    std::set<std::string_view> icons;
+    const std::vector<std::string_view> all = part_icons();
+    for (int k = 0; k < kPartKinds; ++k) {
+        const auto kind = static_cast<PartKind>(k);
+        std::vector<Part> parts{stock_part(kind)};
+        for (int line = 0; line < part_lines(kind); ++line) {
+            for (int mark = 1; mark <= kMaxMark; ++mark) {
+                parts.push_back(standard_part(kind, line, mark));
+            }
+        }
+        for (const Part& p : parts) {
+            INFO(p.name);
+            CHECK(std::ranges::find(all, part_icon(p)) != all.end());
+            const std::string_view d = part_description(p);
+            CHECK(d.size() > 20);
+            CHECK(d.find_first_not_of(kFont) == std::string_view::npos);
+            icons.insert(part_icon(p));
+        }
+    }
+    CHECK(icons.size() == all.size());  // each line and each stock part looks its own
+    // The two module lines are told apart by name.
+    CHECK(part_icon(standard_part(PartKind::Module, 0, 2)) != part_icon(standard_part(PartKind::Module, 1, 2)));
+    CHECK(part_description(standard_part(PartKind::Module, 1, 1)) ==
+          part_description(standard_part(PartKind::Module, 1, 3)));
+}
+
+TEST_CASE("every slot can be reached round the ship, and each direction goes somewhere new") {
+    for (int slot = 0; slot < kPartSlots; ++slot) {
+        std::set<int> seen{slot};
+        std::queue<int> next;
+        next.push(slot);
+        while (!next.empty()) {
+            const int at = next.front();
+            next.pop();
+            for (const auto& [dx, dy] : {std::pair{0, -1}, std::pair{0, 1}, std::pair{-1, 0}, std::pair{1, 0}}) {
+                const int to = loadout_neighbour(at, dx, dy);
+                INFO("slot " << at << " dx " << dx << " dy " << dy);
+                CHECK(to != at);
+                CHECK(to >= 0);
+                CHECK(to < kPartSlots);
+                if (seen.insert(to).second) {
+                    next.push(to);
+                }
+            }
+        }
+        CHECK(seen.size() == static_cast<std::size_t>(kPartSlots));
+    }
+    // Across the ship from the core are the wings and the plating.
+    CHECK(loadout_neighbour(0, -1, 0) == 1);
+    CHECK(loadout_neighbour(0, 1, 0) == 3);
+}
+
+TEST_CASE("a part collected from a crate is announced for a moment") {
+    World w = quiet(stock_outfit(Hull::Lance));
+    w.set_cargo_room(2);
+    const Part part = standard_part(PartKind::Reactor, 0, 2);
+    w.add_crate(part, w.player().position());
+    w.tick({});
+    REQUIRE(w.found_notices().size() == 1);
+    CHECK(w.found_notices().front().part == part);
+    const auto ticks = static_cast<int>(World::FoundNotice::kSeconds / static_cast<float>(World::kTickSeconds));
+    for (int i = 0; i < ticks - 10; ++i) {
+        w.tick({});
+    }
+    CHECK(w.found_notices().size() == 1);
+    for (int i = 0; i < 20; ++i) {
+        w.tick({});
+    }
+    CHECK(w.found_notices().empty());
+}
+
+TEST_CASE("refitting mid-run keeps the damage taken and changes shields and bombs by what the parts change") {
+    Outfit plain = stock_outfit(Hull::Aegis);
+    World w = quiet(plain, Hull::Aegis);
+    const int hp = w.player().max_hp();
+    hit_player(w);
+    REQUIRE(w.player().hp() == hp - 1);
+    const int bombs = w.loadout().bombs;
+
+    Outfit built = plain;
+    built.parts.at(3) = standard_part(PartKind::Plating, 0, 2);   // +2 hull
+    built.parts.at(5) = standard_part(PartKind::Shield, 0, 3);    // 2 layers
+    built.parts.at(4) = standard_part(PartKind::Reactor, 0, 3);   // +1 bomb
+    w.refit(built);
+    CHECK(w.outfit().parts == built.parts);
+    CHECK(w.player().max_hp() == hp + 2);
+    CHECK(w.player().hp() == hp + 1);  // one point still lost
+    CHECK(w.loadout().shield_hits == 2);
+    CHECK(w.loadout().bombs == bombs + 1);
+    CHECK(w.max_bombs() == World::kMaxBombs + 1);
+
+    // Back to stock: the plating's points go, but never below one; the emitter's layers go.
+    w.refit(plain);
+    CHECK(w.player().hp() == hp - 1);
+    CHECK(w.loadout().shield_hits == 0);
+    CHECK(w.loadout().bombs == bombs);
+}
+
+TEST_CASE("the hangar opens at a trader stop: the hold's parts can be fitted and the run flies on refitted") {
+    Pilot pilot = new_pilot(Hull::Lance, "DOCKER");
+    pilot.spares = {standard_part(PartKind::Core, 0, 1)};
+    Game game = flying(pilot);
+    World& w = game.world();
+    // Pick up a plating on the way.
+    w.add_crate(standard_part(PartKind::Plating, 0, 3), w.player().position());
+    game.tick({});
+    REQUIRE(w.found().size() == 1);
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    w.set_cargo_room(1);  // the plating fills the hold
+    REQUIRE(w.cargo_full());
+    const auto ticks = w.ticks();
+    const int hp = w.player().max_hp();
+
+    while (game.trader_line() != game.trader_hangar_line()) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    tap(game, fire());
+    REQUIRE(game.screen() == Screen::Loadout);
+    CHECK(game.docked());
+    // The plating left the hold for the spares; it still takes its room.
+    CHECK(w.found().empty());
+    CHECK(game.pilot()->spares.size() == 2);
+    CHECK(w.cargo_full());
+
+    tap(game, key(&PlayerInput::right_pressed));  // the plating slot
+    REQUIRE(game.loadout_slot() == 3);
+    tap(game, fire());
+    REQUIRE(game.offer() != nullptr);
+    tap(game, fire());
+    REQUIRE(game.pilot()->outfit.parts.at(3).level == 3);
+    CHECK(w.ticks() == ticks);  // the run waited
+
+    // Back goes to the trader, on the hangar line, with the ship refitted.
+    tap(game, key(&PlayerInput::back_pressed));
+    REQUIRE(game.screen() == Screen::Trader);
+    CHECK(game.trader_line() == game.trader_hangar_line());
+    CHECK_FALSE(game.docked());
+    CHECK(w.player().max_hp() == hp + 3);
+
+    // Dock again and fly on with Start.
+    tap(game, fire());
+    REQUIRE(game.screen() == Screen::Loadout);
+    tap(game, key(&PlayerInput::start_pressed));
+    CHECK(game.screen() == Screen::Playing);
+    CHECK(w.outfit().parts.at(3).level == 3);
+    game.bank_salvage();
+    CHECK(game.last_parts() == 1);  // the plating, stowed while docked
+    CHECK(game.pilot()->spares.size() == 1);  // the core Mk I; the plating is fitted
 }
