@@ -5,9 +5,11 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -165,5 +167,61 @@ TEST_CASE("the baked background layers cover exactly one field") {
         const auto [w, h] = png_size(baked / layer);
         CHECK(w == want_w);
         CHECK(h == want_h);
+    }
+}
+
+TEST_CASE("the baked app icons have expected PNG sizes and a valid multi-resolution ICO") {
+    const auto baked = path_from_utf8(test::kSourceDir) / "assets" / "baked";
+    constexpr std::array<std::pair<const char*, std::uint32_t>, 4> kRuntimeIcons{{
+        {"icon.png", 256},
+        {"icon_64.png", 64},
+        {"icon_32.png", 32},
+        {"icon_16.png", 16},
+    }};
+    for (const auto& [file, dim] : kRuntimeIcons) {
+        INFO(file);
+        const auto [w, h] = png_size(baked / file);
+        CHECK(w == dim);
+        CHECK(h == dim);
+    }
+
+    std::ifstream in(baked / "icon.ico", std::ios::binary);
+    REQUIRE(in);
+    const std::vector<unsigned char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    REQUIRE(bytes.size() >= 6);
+    auto le16 = [&](std::size_t at) {
+        return static_cast<std::uint16_t>(std::uint16_t{bytes[at]} | (std::uint16_t{bytes[at + 1]} << 8));
+    };
+    auto le32 = [&](std::size_t at) {
+        return std::uint32_t{bytes[at]} | (std::uint32_t{bytes[at + 1]} << 8) |
+               (std::uint32_t{bytes[at + 2]} << 16) | (std::uint32_t{bytes[at + 3]} << 24);
+    };
+    auto be32 = [&](std::size_t at) {
+        return (std::uint32_t{bytes[at]} << 24) | (std::uint32_t{bytes[at + 1]} << 16) |
+               (std::uint32_t{bytes[at + 2]} << 8) | std::uint32_t{bytes[at + 3]};
+    };
+    CHECK(le16(0) == 0);  // reserved
+    CHECK(le16(2) == 1);  // icon type
+    constexpr std::array<std::uint32_t, 7> kExpectedSizes{16, 24, 32, 48, 64, 128, 256};
+    const std::uint16_t count = le16(4);
+    REQUIRE(count == kExpectedSizes.size());
+    REQUIRE(bytes.size() >= 6 + std::size_t{count} * 16);
+
+    constexpr std::array<unsigned char, 8> kPngSig{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::size_t dir = 6 + i * 16;
+        const std::uint32_t dim = bytes[dir] == 0 ? 256U : std::uint32_t{bytes[dir]};
+        const std::uint32_t height = bytes[dir + 1] == 0 ? 256U : std::uint32_t{bytes[dir + 1]};
+        CHECK(dim == kExpectedSizes[i]);
+        CHECK(height == kExpectedSizes[i]);
+        CHECK(le16(dir + 4) == 1);   // colour planes
+        CHECK(le16(dir + 6) == 32);  // bits per pixel
+        const std::uint32_t len = le32(dir + 8);
+        const std::uint32_t off = le32(dir + 12);
+        REQUIRE(len >= 24);
+        REQUIRE(static_cast<std::size_t>(off) + static_cast<std::size_t>(len) <= bytes.size());
+        CHECK(std::equal(kPngSig.begin(), kPngSig.end(), bytes.begin() + static_cast<std::ptrdiff_t>(off)));
+        CHECK(be32(off + 16) == dim);
+        CHECK(be32(off + 20) == dim);
     }
 }

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Space Shooter
+Comment=An original vertical space shoot 'em up
+Exec=space-shooter
+Icon=space-shooter
+Terminal=false
+Categories=Game;ArcadeGame;ActionGame;
+StartupWMClass=space-shooter

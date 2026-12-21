@@ -81,13 +81,24 @@ tractor, amber reactor). Stock parts are plain grey with no glow; the stock shie
 are empty dashed sockets. The mark is never drawn into the icon: the game writes it beside
 it. `docs/design/parts/part_icons.png` shows them all.
 
+## App icon
+
+The application icon (`tools/art/gen_icon.py`) frames the Lance interceptor launching out of deep
+space inside a bevelled gunmetal rounded-square badge, lit from the upper left with twin amber
+engine plumes and cobalt laser bolts. `export_game_art.py` writes `assets/src/icon.svg`, and
+`bake.py` rasterises it into `assets/baked/icon.png` (256 px), smaller runtime PNGs (`icon_64.png`,
+`icon_32.png`, `icon_16.png`) attached to the SDL window icon, and a multi-resolution Windows
+`assets/baked/icon.ico` (16 to 256 px) embedded into the Windows executable.
+`docs/design/icon/app_icon.png` shows the icon at each size on dark and light backgrounds.
+
 ## Pipeline
 
 ```
-tools/art/export_game_art.py  ->  assets/src/{sprites,backgrounds}/*.svg
-tools/art/bake.py (resvg)     ->  assets/baked/atlas.png + atlas.txt, backgrounds/*.png
+tools/art/export_game_art.py  ->  assets/src/{sprites,backgrounds}/*.svg, assets/src/icon.svg
+tools/art/bake.py (resvg)     ->  assets/baked/atlas.png + atlas.txt, backgrounds/*.png,
+                                  icon.png, icon_{16,32,64}.png, icon.ico
 ```
 
-The baked PNGs are committed, so a normal build needs neither Python nor resvg. Run
+The baked PNGs and ICO are committed, so a normal build needs neither Python nor resvg. Run
 `cmake --build --preset <preset> --target bake-art` after changing art. This target needs
 `resvg` and Python 3 on your PATH.

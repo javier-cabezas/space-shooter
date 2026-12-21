@@ -28,10 +28,14 @@ _spec.loader.exec_module(pu)
 _spec = importlib.util.spec_from_file_location("gen_parts", os.path.join(_here, "gen_parts.py"))
 gp = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gp)
+_spec = importlib.util.spec_from_file_location("gen_icon", os.path.join(_here, "gen_icon.py"))
+gi = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gi)
 
 ROOT = os.path.normpath(os.path.join(_here, "..", ".."))
-SPRITES_DIR = os.path.join(ROOT, "assets", "src", "sprites")
-BG_DIR = os.path.join(ROOT, "assets", "src", "backgrounds")
+SRC_DIR = os.path.join(ROOT, "assets", "src")
+SPRITES_DIR = os.path.join(SRC_DIR, "sprites")
+BG_DIR = os.path.join(SRC_DIR, "backgrounds")
 
 
 
@@ -153,7 +157,8 @@ def main():
     write(BG_DIR, "supernova", r2.supernova_file())
     for kind in ("gas", "terran", "ice", "volcanic", "moon"):
         write(BG_DIR, "planet_" + kind, r2.planet_file(kind))
-    print("exported game art to", os.path.relpath(os.path.join(ROOT, "assets", "src"), os.getcwd()))
+    write(SRC_DIR, "icon", gi.icon_svg())
+    print("exported game art to", os.path.relpath(SRC_DIR, os.getcwd()))
 
 
 if __name__ == "__main__":
