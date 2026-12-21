@@ -59,9 +59,13 @@ void World::refit(const Outfit& outfit) {
     stats_ = ship_stats(outfit.parts);
     player_.refit(stats_);
     const auto gained = [&](PartStat s) { return stats_.get(s) - before.get(s); };
-    loadout_.shield_hits = std::max(loadout_.shield_hits + gained(PartStat::Shield), 0);
+    const int layers = gained(PartStat::Shield);
+    loadout_.shield_hits =
+        std::clamp(loadout_.shield_hits + layers, 0, std::max(kMaxShield, stats_.get(PartStat::Shield)));
     loadout_.bombs = std::clamp(loadout_.bombs + gained(PartStat::Bombs), 0, max_bombs());
-    shield_timer_ = 0.0f;
+    if (layers != 0) {
+        shield_timer_ = 0.0f;  // a new emitter starts its recharge afresh
+    }
 }
 
 int World::max_bombs() const { return kMaxBombs + stats_.get(PartStat::Bombs); }
@@ -99,6 +103,7 @@ void World::start_run() {
     power_ups_.clear();
     crates_.clear();
     found_.clear();
+    found_notices_.clear();
     trader_offers_.clear();
     trader_pending_ = false;
     fit_out();

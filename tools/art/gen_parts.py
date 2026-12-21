@@ -13,6 +13,7 @@ shield emitter and module bay). Icons are 40 x 40 design units; the game draws t
 
 import math
 import os
+import re
 import subprocess
 import shutil
 import sys
@@ -93,7 +94,7 @@ class Icon:
         if edge:
             # Bright rim on the lit (upper-left) edges.
             self.add('<path d="%s" fill="none" stroke="#ffffff" stroke-opacity="%g" stroke-width="0.5" '
-                     'stroke-dasharray="0" transform="translate(-0.25 -0.25)"/>' % (d, edge))
+                     'transform="translate(-0.25 -0.25)"/>' % (d, edge))
 
     def line(self, x1, y1, x2, y2, alpha=0.45, w=0.5):
         self.add('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#000" stroke-opacity="%g" stroke-width="%g"/>'
@@ -162,21 +163,22 @@ def swept_wings(ic):
 
 def ion_engine(ic):
     # A thruster: mount block, then a flared nozzle bell with blue fire inside.
-    ic.plate("M13 4 h14 v10 h-14 z")
-    ic.line(13, 9, 27, 9, 0.35)
-    ic.plate("M15 13 h10 l7 18 h-24 z")
-    ic.line(17, 18, 23, 18, 0.3)
-    ic.line(13.5, 25, 26.5, 25, 0.3)
-    ic.add('<ellipse cx="20" cy="31" rx="12" ry="3.2" fill="%s"/>' % hexc(ic.metal[2]))
+    # Drawn high in the box so the plume and its glow end inside it.
+    ic.plate("M13 2 h14 v9 h-14 z")
+    ic.line(13, 6.5, 27, 6.5, 0.35)
+    ic.plate("M15 10 h10 l7 17 h-24 z")
+    ic.line(17, 15, 23, 15, 0.3)
+    ic.line(13.5, 21.5, 26.5, 21.5, 0.3)
+    ic.add('<ellipse cx="20" cy="27" rx="12" ry="3.2" fill="%s"/>' % hexc(ic.metal[2]))
     if ic.lit:
-        ic.add('<ellipse cx="20" cy="31" rx="10" ry="2.3" fill="%s"/>' % hexc(ic.accent))
-        ic.add('<path d="M12 32 Q20 44 28 32 z" fill="%s" opacity="0.85" filter="url(#%sb)"/>' % (hexc(ic.accent), ic.p))
-        ic.glow(20, 33, 10, 0.8)
-        ic.add('<ellipse cx="20" cy="31" rx="6" ry="1.4" fill="#ffffff" opacity="0.9"/>')
+        ic.add('<ellipse cx="20" cy="27" rx="10" ry="2.3" fill="%s"/>' % hexc(ic.accent))
+        ic.add('<path d="M12 28 Q20 38 28 28 z" fill="%s" opacity="0.85" filter="url(#%sb)"/>' % (hexc(ic.accent), ic.p))
+        ic.glow(20, 29, 9, 0.8)
+        ic.add('<ellipse cx="20" cy="27" rx="6" ry="1.4" fill="#ffffff" opacity="0.9"/>')
     else:
-        ic.add('<ellipse cx="20" cy="31" rx="10" ry="2.3" fill="#15171c"/>')
-    ic.rivet(15, 6.5)
-    ic.rivet(25, 6.5)
+        ic.add('<ellipse cx="20" cy="27" rx="10" ry="2.3" fill="#15171c"/>')
+    ic.rivet(15, 4.5)
+    ic.rivet(25, 4.5)
 
 
 def alloy_plating(ic):
@@ -201,7 +203,6 @@ def fusion_reactor(ic):
     ic.add('<circle cx="19.7" cy="19.7" r="15" fill="none" stroke="#fff" stroke-opacity="0.3" stroke-width="0.5"/>')
     ic.add('<circle cx="20" cy="20" r="9" fill="#101218"/>')
     for i in range(8):
-
         a = i * math.pi / 4
         ic.rivet(20 + math.cos(a) * 12.2, 20 + math.sin(a) * 12.2, 0.75)
     if ic.lit:
@@ -332,14 +333,15 @@ def sheet():
     for i, n in enumerate(names):
         x, y = 20 + (i % cols) * cell, 60 + (i // cols) * cell
         body = icons[n].split(">", 1)[1].rsplit("</svg>", 1)[0]
+        # The smaller copies use the defs of the first, so each id appears once in the sheet.
+        bare = re.sub(r"<defs>.*?</defs>", "", body, flags=re.S)
         parts.append('<rect x="%d" y="%d" width="%d" height="%d" rx="6" fill="#141826" stroke="#3a3f52"/>'
                      % (x, y, cell - 12, cell - 12))
         parts.append('<g transform="translate(%d %d) scale(2)">%s</g>' % (x + 6, y + 4, body))
-        parts.append('<g transform="translate(%d %d) scale(1)">%s</g>' % (x + 92, y + 30, body))
-        parts.append('<g transform="translate(%d %d) scale(0.5)">%s</g>' % (x + 100, y + 74, body))
+        parts.append('<g transform="translate(%d %d) scale(1)">%s</g>' % (x + 92, y + 30, bare))
+        parts.append('<g transform="translate(%d %d) scale(0.5)">%s</g>' % (x + 100, y + 74, bare))
         parts.append('<text x="%d" y="%d" font-family="DejaVu Sans Mono, monospace" font-size="11" fill="#b8b0a0">%s</text>'
                      % (x + 6, y + cell - 22, n[5:]))
-    # ids must be unique once several icons share one document
     return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">%s</svg>' % (w, h, "".join(parts))
 
 

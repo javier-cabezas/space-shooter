@@ -671,14 +671,25 @@ void Game::dock(const PlayerInput& input) {
 void Game::undock(const PlayerInput& input, bool fly_on) {
     docked_ = false;
     if (const Pilot* p = pilot(); p != nullptr && world_) {
-        world_->refit(p->outfit);
+        // Spares scrapped or fitted while docked free their room in the hold.
+        world_->set_cargo_room(kMaxSpares - static_cast<int>(p->spares.size()) -
+                               static_cast<int>(world_->found().size()));
     }
     if (fly_on) {
-        world_->hold_buttons(input);  // the press that leaves must not also shoot
-        go(Screen::Playing, input);
+        leave_stop(input);
     } else {
         go(Screen::Trader, input, trader_hangar_line());
     }
+}
+
+void Game::leave_stop(const PlayerInput& input) {
+    // The ship takes its new parts only as the stop ends, so however often it docks and swaps
+    // there, the hull, shields and bombs change once, by what the stop changed in all.
+    if (const Pilot* p = pilot(); p != nullptr && world_) {
+        world_->refit(p->outfit);
+    }
+    world_->hold_buttons(input);  // the press that leaves must not also shoot
+    go(Screen::Playing, input);
 }
 
 int Game::trader_hangar_line() const {
@@ -699,8 +710,7 @@ void Game::tick_trader(const PlayerInput& input, float dt) {
         return;
     }
     if (leave || cursor_ == lines - 1) {
-        world_->hold_buttons(input);  // the press that leaves must not also shoot
-        go(Screen::Playing, input);
+        leave_stop(input);
         return;
     }
     Pilot* p = current();

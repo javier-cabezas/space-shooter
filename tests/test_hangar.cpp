@@ -608,6 +608,28 @@ TEST_CASE("a slot no spare fits is refused, and Bomb scraps the spare shown") {
     CHECK(game.pilot()->outfit.parts.at(3) == stock_part(PartKind::Plating));
 }
 
+TEST_CASE("scrapping the last spare of the list keeps the list open on the one above") {
+    Game::Options options;
+    Pilot p = new_pilot(Hull::Wisp, "SCRAPPER");
+    p.spares = {standard_part(PartKind::Plating, 0, 2), standard_part(PartKind::Plating, 0, 3)};
+    options.roster.pilots[0] = p;
+    Game game(options);
+    to_hangar(game, Hull::Wisp);
+    to_row(game, Row::Loadout);
+    tap(game, fire());
+    tap(game, key(&PlayerInput::right_pressed));
+    REQUIRE(game.loadout_slot() == 3);
+    tap(game, fire());
+    tap(game, key(&PlayerInput::down_pressed));
+    REQUIRE(game.spare_line() == 1);
+    tap(game, key(&PlayerInput::bomb_pressed));
+    CHECK(game.pilot()->spares.size() == 1);
+    CHECK(game.choosing_spare());
+    CHECK(game.spare_line() == 0);
+    REQUIRE(game.offer() != nullptr);
+    CHECK(game.offer()->level == 2);
+}
+
 TEST_CASE("a spare only goes in a slot of its own kind") {
     Outfit outfit = stock_outfit(Hull::Lance);
     std::vector<Part> spares = {standard_part(PartKind::Plating, 0, 2)};

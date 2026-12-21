@@ -37,9 +37,10 @@ the run waits while you look at three parts, paid for with this run's salvage fi
 the pilot's banked salvage. A bought part joins the pilot's spares at once; parts found go
 there when the run ends. A notice with the part's icon shows each part as it is collected.
 At a trader stop you can also dock: HANGAR opens the loadout mid-run, with the hold's parts
-moved to the spares (they still take their room in the hold), so you can refit and then fly
-on with Start, or go back to the trader. Hull damage taken stays taken, and changes to the
-shield and bomb parts add or take away shield layers and bombs at once.
+moved to the spares (they still take their room, and scrapping or fitting one while docked
+frees it), so you can refit. Back returns to the trader; Start on a gamepad flies on at once.
+The ship takes its new parts as the stop ends: hull damage taken stays taken, and the shield
+and bomb parts add or take away shield layers and bombs by what the stop changed in all.
 
 Every kill and every boss pays salvage, which is banked to the pilot when the run ends. Each
 pilot is saved in `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder, next to

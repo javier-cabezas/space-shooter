@@ -395,8 +395,10 @@ void Renderer::draw_hud(const World& world) {
     }
     // Parts just collected: the newest under the wave, each fading out.
     const auto& notices = world.found_notices();
-    float ny = 64.0f;
-    for (auto it = notices.rbegin(); it != notices.rend() && ny < 140.0f; ++it) {
+    // Below the boss's bar while one is up.
+    const float top = world.boss() ? 94.0f : 64.0f;
+    float ny = top;
+    for (auto it = notices.rbegin(); it != notices.rend() && ny < top + 76.0f; ++it) {
         const float fade_in = std::clamp(it->age / 0.15f, 0.0f, 1.0f);
         const float fade_out = std::clamp((World::FoundNotice::kSeconds - it->age) / 0.5f, 0.0f, 1.0f);
         const float a = std::min(fade_in, fade_out);

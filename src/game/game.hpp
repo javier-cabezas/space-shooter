@@ -171,8 +171,10 @@ private:
     void close_spares();
     /// From a trader stop to the loadout, the run waiting; the hold's parts join the spares.
     void dock(const PlayerInput& input);
-    /// Back to the run with the ship as refitted: flying on, or back to the trader.
+    /// Out of the loadout: flying on, or back to the trader.
     void undock(const PlayerInput& input, bool fly_on);
+    /// Ends a trader stop: the ship takes the parts it was refitted with and the run goes on.
+    void leave_stop(const PlayerInput& input);
     Pilot* current();
     /// A panel opened or closed, or a fresh screen: held directions wait a full repeat delay
     /// and no refusal flash carries over.

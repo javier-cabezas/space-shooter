@@ -73,6 +73,8 @@ private:
     [[nodiscard]] static std::string part_summary(const Part& part, std::string_view gap = "  ");
     /// A part's picture, `size` units across.
     void draw_part_icon(const Part& part, Vec2 centre, float size, float alpha = 1.0f);
+    /// A spare on one line: its icon and name from `at`, its stats flush against `right`.
+    void draw_spare_row(const Part& part, Vec2 at, float right, SDL_Color name_color);
     /// Text broken at spaces to fit `width`; returns the y under the last line.
     float draw_text_wrapped(std::string_view text, Vec2 top_left, float width, float pixel, SDL_Color color,
                             float line_height);

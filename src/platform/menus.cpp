@@ -624,7 +624,7 @@ struct SlotMarker {
     Vec2 at;
     Vec2 on_ship;
 };
-constexpr float kMarkerW = 124.0f;
+constexpr float kMarkerW = 136.0f;
 constexpr float kMarkerH = 42.0f;
 constexpr float kLeftX = 10.0f;
 constexpr float kRightX = 480.0f - 10.0f - kMarkerW;
@@ -684,6 +684,13 @@ void Renderer::draw_part_icon(const Part& part, Vec2 centre, float size, float a
     draw_sprite(part_icon(part), centre, size / 40.0f, 0.0f, alpha);
 }
 
+void Renderer::draw_spare_row(const Part& part, Vec2 at, float right, SDL_Color name_color) {
+    draw_part_icon(part, {at.x - 15.0f, at.y + 4.0f}, 18.0f);
+    draw_text(part.name, at, kTiny, name_color);
+    const std::string summary = part_summary(part, " ");
+    draw_text(summary, {right - text_width(summary, kTiny), at.y}, kTiny, kDimText);
+}
+
 void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
     const Pilot* pilot = game.pilot();
     if (pilot == nullptr) {
@@ -741,13 +748,12 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
         SDL_RenderRect(sdl_, &box);
         draw_part_icon(part, {box.x + 22.0f, box.y + kMarkerH * 0.5f}, 36.0f);
         const std::size_t fits = game.spares_for(i).size();
-        draw_text(slot_label(i), {box.x + 44.0f, box.y + 7.0f}, kSmall, on ? kHighlight : kDimText);
-        draw_text(mark_text(part), {box.x + 44.0f, box.y + 24.0f}, kSmall, part.level > 0 ? kText : kDimText);
+        draw_text(slot_label(i), {box.x + 42.0f, box.y + 7.0f}, kSmall, on ? kHighlight : kDimText);
+        draw_text(mark_text(part), {box.x + 42.0f, box.y + 24.0f}, kSmall, part.level > 0 ? kText : kDimText);
         if (fits > 0) {
-            // How many spares could go here, beside the mark.
+            // How many spares could go here, against the marker's right edge.
             const std::string n = std::format("+{}", fits);
-            draw_text(n, {box.x + box.w - 6.0f - static_cast<float>(n.size()) * 6.0f * kSmall, box.y + 24.0f}, kSmall,
-                      kBetter);
+            draw_text(n, {box.x + box.w - 5.0f - text_width(n, kSmall), box.y + 24.0f}, kSmall, kBetter);
         }
     }
 
@@ -782,9 +788,7 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
             // The first few, as a preview of what confirm opens.
             for (std::size_t i = 0; i < fits.size() && i < 3; ++i) {
                 const Part& s = pilot->spares[fits[i]];
-                draw_part_icon(s, {px + 9.0f, y + 5.0f}, 18.0f);
-                draw_text(s.name, {px + 24.0f, y}, kSmall, kText);
-                draw_text(part_summary(s, " "), {px + 222.0f, y + 1.0f}, kTiny, kDimText);
+                draw_spare_row(s, {px + 24.0f, y + 1.0f}, px + width, kText);
                 y += kSmallLine + 2.0f;
             }
             if (fits.size() > 3) {
@@ -819,9 +823,7 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
             const SDL_FRect row{panel.x + 4.0f, y - 4.0f, panel.w - 8.0f, kRow};
             SDL_RenderFillRect(sdl_, &row);
         }
-        draw_part_icon(s, {px + 9.0f, y + 5.0f}, 18.0f);
-        draw_text(s.name, {px + 24.0f, y}, kSmall, i == line ? kHighlight : kText);
-        draw_text(part_summary(s, " "), {px + 222.0f, y + 1.0f}, kTiny, kDimText);
+        draw_spare_row(s, {px + 24.0f, y + 1.0f}, px + width, i == line ? kHighlight : kText);
     }
 
     // The highlighted spare: what it is, and every stat against the fitted part and the ship.
