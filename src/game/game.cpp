@@ -95,7 +95,9 @@ std::span<const Game::Action> Game::menu() const {
         case Screen::Pilots:
         case Screen::Create:
         case Screen::Hangar:
-        case Screen::Playing: break;
+        case Screen::Loadout:
+        case Screen::Playing:
+        case Screen::Trader: break;
     }
     return {};
 }
@@ -103,6 +105,7 @@ std::span<const Game::Action> Game::menu() const {
 bool Game::over_run() const {
     switch (screen_) {
         case Screen::Playing:
+        case Screen::Trader:
         case Screen::Paused:
         case Screen::GameOver: return has_world();
         case Screen::Options:
@@ -110,7 +113,8 @@ bool Game::over_run() const {
         case Screen::Title:
         case Screen::Pilots:
         case Screen::Create:
-        case Screen::Hangar: break;
+        case Screen::Hangar:
+        case Screen::Loadout: break;
     }
     return false;
 }
@@ -121,9 +125,13 @@ void Game::bank_salvage() {
     }
     banked_ = true;
     last_salvage_ = world_->salvage();
-    if (Pilot* p = current(); p != nullptr && last_salvage_ > 0) {
+    last_parts_ = 0;
+    if (Pilot* p = current(); p != nullptr) {
         add_salvage(p->salvage, last_salvage_);
-        touch(*slot_);
+        last_parts_ = stow_parts(p->spares, world_->found());
+        if (last_salvage_ > 0 || last_parts_ > 0) {
+            touch(*slot_);
+        }
     }
 }
 
@@ -136,6 +144,10 @@ void Game::start_run(const PlayerInput& held) {
                    p != nullptr ? p->outfit : stock_outfit(hull));
     banked_ = false;
     world_->set_auto_restart(options_.auto_restart);
+    if (p != nullptr) {
+        world_->set_cargo_room(kMaxSpares - static_cast<int>(p->spares.size()));
+        world_->set_traders(!options_.auto_restart);
+    }
     world_->hold_buttons(held);  // the confirming press must not also shoot, bomb or use the special
     ++runs_;
     go(Screen::Playing, held);
@@ -150,6 +162,7 @@ void Game::go(Screen screen, const PlayerInput& input, int cursor) {
     armed_ = !input.fire;
     deleting_ = false;
     naming_ = false;
+    offer_index_ = -1;
     fresh_panel();
 }
 
@@ -243,6 +256,7 @@ void Game::back(const PlayerInput& input) {
         case Screen::Pilots: go(Screen::Title, input); break;
         case Screen::Create: go(Screen::Pilots, input, create_slot_); break;
         case Screen::Hangar: go(Screen::Pilots, input, slot_.value_or(0)); break;
+        case Screen::Loadout: go(Screen::Hangar, input, static_cast<int>(HangarRow::Loadout)); break;
         case Screen::Paused: confirm(Resume, input); break;
         case Screen::GameOver: cursor_ = index_of(kGameOverMenu, QuitToTitle); break;
         case Screen::Options:
@@ -252,7 +266,8 @@ void Game::back(const PlayerInput& input) {
             go(to, input, to == Screen::Paused ? index_of(kPauseMenu, from) : index_of(kTitleMenu, from));
             break;
         }
-        case Screen::Playing: break;
+        case Screen::Playing:
+        case Screen::Trader: break;  // the trader leaves on its own lines
     }
 }
 
@@ -461,42 +476,135 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         start_run(input);
         return;
     }
+    if (confirmed && row == HangarRow::Loadout) {
+        go(Screen::Loadout, input, 0);
+        return;
+    }
     if (confirmed) {
-        dx = 1;  // confirm buys, or steps to the next paint or engine colour
+        dx = 1;  // confirm steps to the next paint or engine colour
     }
     if (dx == 0) {
         return;
     }
     Outfit& outfit = p->outfit;
-    bool changed = false;
     switch (row) {
-        case HangarRow::Speed:
-        case HangarRow::Armour:
-        case HangarRow::Firepower:
-        case HangarRow::Special: {
-            const auto stat = static_cast<Stat>(static_cast<int>(row) - static_cast<int>(HangarRow::Speed));
-            changed = dx > 0 ? buy_upgrade(outfit, p->salvage, p->hull, stat) : refund_upgrade(outfit, p->salvage, stat);
-            if (!changed && dx > 0) {
-                refused_ = 0.0f;  // flash the wallet: too dear, or already at the cap
-            }
-            break;
-        }
         case HangarRow::Paint: {
             const int n = static_cast<int>(kPaints.size());
             outfit.paint = (outfit.paint + dx + n) % n;
-            changed = true;
+            touch(*slot_);
             break;
         }
         case HangarRow::Engine: {
             const int n = static_cast<int>(kTrails.size());
             outfit.trail = (outfit.trail + dx + n) % n;
-            changed = true;
+            touch(*slot_);
             break;
         }
+        case HangarRow::Loadout:
         case HangarRow::Launch: break;  // left and right do nothing here
     }
-    if (changed) {
+}
+
+std::vector<std::size_t> Game::spares_for(int slot) const {
+    std::vector<std::size_t> out;
+    const Pilot* p = pilot();
+    if (p == nullptr || slot < 0 || slot >= kPartSlots) {
+        return out;
+    }
+    for (std::size_t i = 0; i < p->spares.size(); ++i) {
+        if (p->spares[i].kind == slot_kind(slot)) {
+            out.push_back(i);
+        }
+    }
+    return out;
+}
+
+const Part* Game::offer() const {
+    const Pilot* p = pilot();
+    if (screen_ != Screen::Loadout || p == nullptr || offer_index_ < 0) {
+        return nullptr;
+    }
+    const std::vector<std::size_t> fits = spares_for(cursor_);
+    const auto i = static_cast<std::size_t>(offer_index_);
+    return i < fits.size() ? &p->spares[fits[i]] : nullptr;
+}
+
+void Game::tick_loadout(const PlayerInput& input, float dt) {
+    refused_ += dt;
+    Pilot* p = current();
+    if (input.back_pressed || p == nullptr) {
+        back(input);
+        return;
+    }
+    if (input.start_pressed) {
+        start_run(input);  // Start launches from any line, as in the hangar
+        return;
+    }
+    // Up and down pick a slot and put back what it shows; left and right browse the spare parts
+    // that fit it.
+    auto [dx, dy] = nav(input, dt);
+    if (dy != 0) {
+        cursor_ = (cursor_ + dy + kPartSlots) % kPartSlots;
+        offer_index_ = -1;
+        refused_ = 1e9f;
+    }
+    const std::vector<std::size_t> fits = spares_for(cursor_);
+    const bool showing = offer_index_ >= 0 && static_cast<std::size_t>(offer_index_) < fits.size();
+    const bool confirmed = confirm_pressed(input);
+    if (showing && confirmed) {
+        // Install it; the part it replaces goes back into the spares (a stock part is dropped).
+        if (install_spare(p->outfit, p->spares, cursor_, fits[static_cast<std::size_t>(offer_index_)])) {
+            touch(*slot_);
+        }
+        offer_index_ = -1;
+        return;
+    }
+    if (showing && input.bomb_pressed) {
+        scrap_spare(p->spares, p->salvage, fits[static_cast<std::size_t>(offer_index_)]);
         touch(*slot_);
+        offer_index_ = -1;
+        return;
+    }
+    if (confirmed) {
+        dx = 1;  // confirm on what is installed brings up the first spare
+    }
+    if (dx == 0) {
+        return;
+    }
+    const int n = static_cast<int>(fits.size());
+    if (n == 0) {
+        refused_ = 0.0f;  // nothing to swap in: no spare fits this slot
+        return;
+    }
+    // -1 (installed) and each spare, round and round.
+    offer_index_ = ((offer_index_ + 1 + dx) % (n + 1) + (n + 1)) % (n + 1) - 1;
+}
+
+void Game::tick_trader(const PlayerInput& input, float dt) {
+    refused_ += dt;
+    const int lines = static_cast<int>(world_->trader_offers().size()) + 1;  // the offers, then Leave
+    cursor_ = std::min(cursor_, lines - 1);
+    const bool leave = input.back_pressed || input.pause_pressed || input.start_pressed;
+    if (const int dy = nav(input, dt).second; dy != 0) {
+        cursor_ = (cursor_ + dy + lines) % lines;
+        refused_ = 1e9f;
+    }
+    if (!leave && !confirm_pressed(input)) {
+        return;
+    }
+    if (leave || cursor_ == lines - 1) {
+        world_->hold_buttons(input);  // the press that leaves must not also shoot
+        go(Screen::Playing, input);
+        return;
+    }
+    Pilot* p = current();
+    std::int64_t none = 0;
+    if (world_->buy_offer(static_cast<std::size_t>(cursor_), p != nullptr ? p->salvage : none)) {
+        if (p != nullptr) {
+            touch(*slot_);
+        }
+    } else {
+        refused_ = 0.0f;  // too dear, or the hold is full
     }
 }
 
@@ -550,6 +658,7 @@ void Game::tick(const PlayerInput& input) {
         case Screen::Pilots: tick_pilots(input, dt); break;
         case Screen::Create: tick_create(input, dt); break;
         case Screen::Hangar: tick_hangar(input, dt); break;
+        case Screen::Loadout: tick_loadout(input, dt); break;
         case Screen::Playing:
             if (input.pause_pressed && !world_->game_over()) {
                 go(Screen::Paused, input);
@@ -559,8 +668,11 @@ void Game::tick(const PlayerInput& input) {
             if (world_->run_finished()) {
                 bank_salvage();
                 go(Screen::GameOver, input);
+            } else if (world_->take_trader()) {
+                go(Screen::Trader, input);  // the run waits while the trader is open
             }
             break;
+        case Screen::Trader: tick_trader(input, dt); break;
         case Screen::Title:
         case Screen::Paused:
         case Screen::GameOver:

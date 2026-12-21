@@ -165,7 +165,7 @@ TEST_CASE("a slot file that can't be read, isn't a pilot or is from a newer game
     const fs::path garbage = dir.path() / "pilots" / "slot2.cfg";
     const fs::path newer = dir.path() / "pilots" / "slot3.cfg";
     write(garbage, "\x01\x02 not a pilot");
-    write(newer, "version=2\nname=NOVA\nclass=lance\n");
+    write(newer, "version=3\nname=NOVA\nclass=lance\n");
     fs::create_directory(dir.path() / "pilots" / "slot4.cfg");  // unreadable
 
     const LoadedRoster loaded = load_roster(dir.path());
@@ -214,8 +214,9 @@ TEST_CASE("an old hangar.cfg becomes pilots once, and is kept as hangar.cfg.old"
 
     REQUIRE(loaded.roster.pilots[0].has_value());
     CHECK(loaded.roster.pilots[0]->hull == Hull::Aegis);
-    CHECK(loaded.roster.pilots[0]->outfit.upgrades.level(Stat::Armour) == 2);
-    CHECK(loaded.roster.pilots[0]->salvage == 777);
+    // Its two armour levels come back as salvage, with the unspent 777.
+    CHECK(loaded.roster.pilots[0]->outfit.parts == stock_parts());
+    CHECK(loaded.roster.pilots[0]->salvage == kUpgradeCosts[0] + kUpgradeCosts[1] + 777);
     REQUIRE(loaded.roster.pilots[1].has_value());
     CHECK(loaded.roster.pilots[1]->hull == Hull::Wisp);
     CHECK(loaded.roster.pilots[1]->outfit.paint == 3);

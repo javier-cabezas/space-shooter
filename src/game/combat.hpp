@@ -205,6 +205,22 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
 }
 
 /// Chance that a destroyed enemy of this kind drops a power-up.
+/// The chance a kill drops a part crate: the tougher the enemy, the likelier.
+[[nodiscard]] constexpr float part_drop_chance(EnemyKind k) {
+    switch (k) {
+        case EnemyKind::Tank:
+        case EnemyKind::Warden:
+        case EnemyKind::Lancer: return 0.10f;
+        case EnemyKind::Fighter:
+        case EnemyKind::Splitter:
+        case EnemyKind::Sower: return 0.04f;
+        case EnemyKind::Drone:
+        case EnemyKind::Dart:
+        case EnemyKind::Mine: return 0.01f;
+    }
+    return 0.0f;
+}
+
 [[nodiscard]] constexpr float drop_chance(EnemyKind k) {
     switch (k) {
         case EnemyKind::Drone: return 0.05f;

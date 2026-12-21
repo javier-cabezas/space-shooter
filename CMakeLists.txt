@@ -38,6 +38,7 @@ add_library(shooter_core STATIC
     src/game/waves.cpp
     src/game/settings.cpp
     src/game/hangar.cpp
+    src/game/parts.cpp
     src/game/pilot.cpp
     src/game/saves.cpp
 )

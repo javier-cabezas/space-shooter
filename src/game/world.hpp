@@ -77,6 +77,22 @@ public:
     static constexpr int kBossScore = 5000;             // times the boss's loop number plus one
     static constexpr int kScorePerSalvage = 100;        // a kill gives one salvage per this many points
     static constexpr int kBossSalvage = 60;             // times the boss's loop number plus one
+    static constexpr float kTractorSpeed = 260.0f;      // how fast a tractor module draws power-ups in
+    static constexpr float kTraderChance = 0.25f;       // a trader after a wave without a boss
+    static constexpr int kTraderOffers = 3;             // parts a trader brings
+    static constexpr int kBossCrates = 2;               // part crates a boss leaves, Mk II or better
+
+    /// A part falling as a crate: flying through it puts it in the hold, if there is room.
+    struct Crate {
+        Part part;
+        Vec2 pos;
+        float anchor_x = 0.0f;
+        float age = 0.0f;
+        bool taken = false;
+        static constexpr float kRadius = 16.0f;
+        static constexpr float kFallSpeed = 50.0f;
+        static constexpr float kSway = 8.0f;
+    };
 
     enum class WavePhase {
         Intro,        // banner, nothing spawning yet
@@ -151,6 +167,23 @@ public:
     [[nodiscard]] const std::vector<Spark>& sparks() const { return sparks_; }
     [[nodiscard]] const std::vector<PickupFlash>& pickup_flashes() const { return pickup_flashes_; }
     [[nodiscard]] const std::vector<PowerUp>& power_ups() const { return power_ups_; }
+    [[nodiscard]] const std::vector<Crate>& crates() const { return crates_; }
+    /// Parts collected or bought this run: kept when the run ends.
+    [[nodiscard]] const std::vector<Part>& found() const { return found_; }
+    /// How many parts this run may keep (the pilot's free spare places); 0 for no pilot.
+    void set_cargo_room(int room) { cargo_room_ = room; }
+    [[nodiscard]] bool cargo_full() const { return static_cast<int>(found_.size()) >= cargo_room_; }
+    /// Whether traders stop by between waves (runs with a pilot).
+    void set_traders(bool on) { traders_ = on; }
+    /// True once when a trader has arrived (after a boss, and now and then after a wave); the
+    /// game then shows the trader while the run waits.
+    [[nodiscard]] bool take_trader();
+    [[nodiscard]] const std::vector<Part>& trader_offers() const { return trader_offers_; }
+    /// Buys trader offer `index` with this run's salvage first, then `wallet` (the pilot's).
+    /// False if there is no such offer, no room in the hold or not enough salvage.
+    bool buy_offer(std::size_t index, std::int64_t& wallet);
+    /// Drops a part crate at `pos` (tests use it; kills and bosses drop them too).
+    void add_crate(const Part& part, Vec2 pos);
     [[nodiscard]] const Loadout& loadout() const { return loadout_; }
     [[nodiscard]] Loadout& loadout() { return loadout_; }
     [[nodiscard]] const Specials& specials() const { return specials_; }
@@ -177,6 +210,10 @@ public:
     /// Salvage collected this run: kept when the run ends, spent in the hangar.
     [[nodiscard]] std::int64_t salvage() const { return salvage_; }
     [[nodiscard]] const Outfit& outfit() const { return outfit_; }
+    /// What the installed parts add.
+    [[nodiscard]] const ShipStats& stats() const { return stats_; }
+    /// The most bombs the bay holds: the usual five and what the reactor adds.
+    [[nodiscard]] int max_bombs() const;
     [[nodiscard]] int lives() const { return lives_; }
     [[nodiscard]] bool game_over() const { return game_over_timer_ > 0.0f || run_finished_; }
     /// Seconds since this run started (resets after game over).
@@ -211,6 +248,17 @@ public:
 private:
     void fire_primary();
     void fire_missiles(float dt);
+    /// Sets the run's starting bombs and shield from the parts, and clears what parts carry over.
+    void fit_out();
+    void earn_salvage(std::int64_t amount);
+    void update_crates(float dt);
+    void maybe_drop_part(Vec2 pos, float chance);
+    /// A wave is over: maybe a trader comes (always after a boss that was beaten).
+    void wave_ended(bool boss_beaten);
+    /// Draws `item` toward the player when a tractor module reaches it.
+    void tractor(Vec2& pos, float& anchor_x, float radius, float dt) const;
+    /// The shield emitter brings back a lost layer after a while without a hit.
+    void recharge_shield(float dt);
     void update_specials(const PlayerInput& input, float dt);
     void fire_rail_lance();
     void phase_drift(Vec2 move);
@@ -258,6 +306,7 @@ private:
 
     Hull hull_;
     Outfit outfit_;
+    ShipStats stats_;
     Rng rng_;
     Player player_;
     BackgroundSim background_;
@@ -268,6 +317,13 @@ private:
     std::vector<Spark> sparks_;
     std::vector<PickupFlash> pickup_flashes_;
     std::vector<PowerUp> power_ups_;
+    std::vector<Crate> crates_;
+    std::vector<Part> found_;
+    std::vector<Part> trader_offers_;
+    Rng loot_rng_;  // its own stream, so parts never change what else a seed plays out
+    int cargo_room_ = 0;
+    bool traders_ = false;
+    bool trader_pending_ = false;
     Loadout loadout_;
     Specials specials_;
     PlayerInput prev_input_;
@@ -280,6 +336,8 @@ private:
     std::uint64_t ticks_ = 0;
     std::uint64_t score_ = 0;
     std::int64_t salvage_ = 0;
+    float salvage_carry_ = 0.0f;  // salvage find's fractions, not yet a whole piece
+    float shield_timer_ = 0.0f;   // towards the emitter's next layer
     int lives_ = kStartLives;
     std::uint64_t run_ticks_ = 0;
     int start_wave_ = 1;

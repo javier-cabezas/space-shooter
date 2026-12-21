@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "core/math.hpp"
+#include "game/parts.hpp"
 
 namespace shooter {
 
@@ -34,15 +35,6 @@ inline constexpr std::array<HullSpec, 3> kHulls{{
 /// The four ratings a hull is built with, and which the hangar can raise.
 enum class Stat { Speed, Armour, Firepower, Special };
 inline constexpr int kStatCount = 4;
-
-/// Levels bought in the hangar, per stat (0: as built). What a level does is in hangar.hpp.
-struct Upgrades {
-    std::array<int, kStatCount> levels{};
-
-    [[nodiscard]] constexpr int level(Stat s) const { return levels[static_cast<std::size_t>(s)]; }
-    constexpr int& level(Stat s) { return levels[static_cast<std::size_t>(s)]; }
-    bool operator==(const Upgrades&) const = default;
-};
 
 /// The rating a hull is built with for `stat` (1..5, as on the select screen).
 [[nodiscard]] constexpr int base_rating(Hull h, Stat stat) {
@@ -94,7 +86,7 @@ struct PlayerInput {
 
 class Player {
 public:
-    explicit Player(Hull hull, Vec2 start, const Upgrades& upgrades = {});
+    explicit Player(Hull hull, Vec2 start, const ShipStats& stats = {});
 
     void update(const PlayerInput& input, float dt, const Rect& bounds);
 
@@ -108,7 +100,6 @@ public:
     [[nodiscard]] float max_speed() const;
 
     static constexpr int kMaxThrust = 3;
-    static constexpr float kSpeedPerUpgrade = 0.06f;
     void add_thrust_level() { if (thrust_level_ < kMaxThrust) { ++thrust_level_; } }
     void lose_thrust_level() { if (thrust_level_ > 0) { --thrust_level_; } }
     [[nodiscard]] int thrust_level() const { return thrust_level_; }
@@ -117,9 +108,10 @@ public:
     static constexpr float kHitInvulnerability = 1.5f;  // seconds after taking a hit
     static constexpr float kSpawnInvulnerability = 3.0f;
 
-    /// Hull points: 2 + armour rating (Lance 4, Wisp 5, Aegis 7), plus one per armour upgrade.
-    [[nodiscard]] int max_hp() const { return 2 + spec().armour + upgrades_.level(Stat::Armour); }
-    [[nodiscard]] const Upgrades& upgrades() const { return upgrades_; }
+    /// Hull points: 2 + armour rating (Lance 4, Wisp 5, Aegis 7), plus what the plating adds.
+    [[nodiscard]] int max_hp() const { return 2 + spec().armour + stats_.get(PartStat::HullPoints); }
+    /// What the installed parts add.
+    [[nodiscard]] const ShipStats& stats() const { return stats_; }
     [[nodiscard]] int hp() const { return hp_; }
     [[nodiscard]] bool alive() const { return hp_ > 0; }
     [[nodiscard]] bool invulnerable() const { return invulnerable_ > 0.0f; }
@@ -141,7 +133,7 @@ public:
 
 private:
     Hull hull_;
-    Upgrades upgrades_;
+    ShipStats stats_;
     Vec2 pos_;
     Vec2 vel_;
     float bank_ = 0.0f;

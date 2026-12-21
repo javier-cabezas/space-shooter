@@ -462,6 +462,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     const World::Specials& sp = world.specials();
 
     draw_power_ups(world);
+    draw_crates(world);
 
     for (const auto& e : world.enemies()) {
         draw_sprite(e.spec().sprite, e.pos);
@@ -671,6 +672,47 @@ void Renderer::draw_power_ups(const World& world) {
     }
 }
 
+void Renderer::draw_crates(const World& world) {
+    // A crate: a dark box with a bright rim and its mark, in a glow coloured by its mark, with a
+    // turning beacon frame around it. Greyed while the hold is full, as it passes by.
+    constexpr std::array<SDL_Color, kMaxMark> kMarkColours{SDL_Color{205, 220, 245, 255}, SDL_Color{110, 205, 255, 255},
+                                                         SDL_Color{255, 190, 80, 255}};
+    const bool full = world.cargo_full();
+    for (const auto& c : world.crates()) {
+        const Vec2 at = c.pos + Vec2{0.0f, std::sin(c.age * 2.4f) * 2.0f};
+        const float pulse = 0.85f + 0.15f * std::sin(c.age * 5.0f);
+        const int mark = std::clamp(c.part.level, 1, kMaxMark);
+        const SDL_Color colour = full ? SDL_Color{130, 130, 130, 255} : kMarkColours[static_cast<std::size_t>(mark - 1)];
+        const Tint3 tint{static_cast<float>(colour.r) / 255.0f, static_cast<float>(colour.g) / 255.0f,
+                         static_cast<float>(colour.b) / 255.0f};
+        if (!full) {
+            draw_tinted("fx_glow", at, 3.2f * pulse, tint, 0.45f);
+        }
+        // The beacon: a diamond frame that turns and breathes around the box.
+        const float spin = c.age * 1.6f;
+        const float reach = 22.0f + 2.0f * pulse;
+        std::array<SDL_FPoint, 5> frame{};
+        for (std::size_t i = 0; i < frame.size(); ++i) {
+            const float angle = spin + static_cast<float>(i) * 1.5707963f;
+            frame[i] = {at.x + std::cos(angle) * reach, at.y + std::sin(angle) * reach};
+        }
+        SDL_SetRenderDrawColor(sdl_, colour.r, colour.g, colour.b, static_cast<Uint8>(full ? 90 : 170));
+        SDL_RenderLines(sdl_, frame.data(), static_cast<int>(frame.size()));
+
+        const float r = 15.0f;
+        const SDL_FRect box{at.x - r, at.y - r, 2.0f * r, 2.0f * r};
+        SDL_SetRenderDrawColor(sdl_, 30, 32, 44, 240);
+        SDL_RenderFillRect(sdl_, &box);
+        SDL_SetRenderDrawColor(sdl_, colour.r, colour.g, colour.b, 255);
+        SDL_RenderRect(sdl_, &box);
+        const SDL_FRect inner{box.x + 2.0f, box.y + 2.0f, box.w - 4.0f, box.h - 4.0f};
+        SDL_RenderRect(sdl_, &inner);
+        const std::string text(static_cast<std::size_t>(mark), 'I');
+        const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * 2.0f;
+        draw_text(text, {at.x - w * 0.5f, at.y - 7.0f}, 2.0f, colour);
+    }
+}
+
 void Renderer::draw_pickup_flashes(const World& world) {
     // Collected: a coloured glow that spreads out and the symbol swelling as it fades.
     for (const auto& f : world.pickup_flashes()) {
@@ -711,27 +753,15 @@ void Renderer::draw_text_centered(std::string_view text, float y, float pixel, S
     draw_text(text, {(kUiWidth - w) * 0.5f, y}, pixel, color);
 }
 
-void Renderer::draw_stat_bar(Hull hull, Stat stat, int level, Vec2 at) {
-    static_assert(std::ranges::all_of(kStatCaps, [](const auto& caps) { return std::ranges::max(caps) <= kStatSegments; }),
-                  "a stat cap above kStatSegments would be cut off the bar");
-    // A segment per rating point: as built in the hull's accent, upgrades in white, and the
-    // room left to grow as empty slots up to the frame's cap.
+void Renderer::draw_stat_bar(Hull hull, Stat stat, Vec2 at) {
+    // A segment per rating point in the hull's accent, out of the highest rating any frame has.
     const int base = base_rating(hull, stat);
-    const int cap = stat_cap(hull, stat);
     const SDL_Color accent = to_color(hull_accent(hull), 230);
     for (int seg = 0; seg < kStatSegments; ++seg) {
         const SDL_FRect r{at.x + static_cast<float>(seg) * 24.0f, at.y, 20.0f, 16.0f};
         if (seg < base) {
             SDL_SetRenderDrawColor(sdl_, accent.r, accent.g, accent.b, accent.a);
             SDL_RenderFillRect(sdl_, &r);
-        } else if (seg < base + level) {
-            SDL_SetRenderDrawColor(sdl_, 244, 238, 222, 240);
-            SDL_RenderFillRect(sdl_, &r);
-        } else if (seg < cap) {
-            SDL_SetRenderDrawColor(sdl_, 40, 40, 52, 220);
-            SDL_RenderFillRect(sdl_, &r);
-            SDL_SetRenderDrawColor(sdl_, 130, 124, 112, 200);
-            SDL_RenderRect(sdl_, &r);
         } else {
             SDL_SetRenderDrawColor(sdl_, 24, 24, 32, 110);
             SDL_RenderFillRect(sdl_, &r);

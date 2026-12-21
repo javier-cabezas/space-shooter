@@ -1,4 +1,4 @@
-// The hangar: saved hull upgrades and paint, salvage, and the hangar screen's flow.
+// The hangar: installed parts and paint, salvage, and the hangar and loadout screens.
 
 #include <cstdint>
 #include <fstream>
@@ -6,6 +6,7 @@
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -175,44 +176,18 @@ void pick(Game& game, Game::Action action) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- caps and costs
+// ---------------------------------------------------------------- the old stat levels
 
-TEST_CASE("every hull can grow each stat to its frame's cap, and no further") {
-    for (const auto& spec : kHulls) {
-        for (int s = 0; s < kStatCount; ++s) {
-            const auto stat = static_cast<Stat>(s);
-            INFO(spec.name << " " << stat_name(stat));
-            CHECK(stat_cap(spec.hull, stat) >= base_rating(spec.hull, stat));
-            CHECK(stat_cap(spec.hull, stat) <= 8);  // the segments the screens draw
-        }
-    }
-    // A Lance can become very fast but never very tough; an Aegis the other way round.
-    CHECK(stat_cap(Hull::Lance, Stat::Speed) > stat_cap(Hull::Lance, Stat::Armour));
-    CHECK(stat_cap(Hull::Aegis, Stat::Armour) > stat_cap(Hull::Aegis, Stat::Speed));
-}
-
-TEST_CASE("upgrades cost salvage, rise in price, stop at the cap and refund in full") {
-    Outfit o;
-    std::int64_t wallet = 1000;
-    CHECK(buy_upgrade(o, wallet, Hull::Lance, Stat::Armour));
-    CHECK(wallet == 1000 - kUpgradeCosts[0]);
-    CHECK(buy_upgrade(o, wallet, Hull::Lance, Stat::Armour));
-    CHECK(wallet == 1000 - kUpgradeCosts[0] - kUpgradeCosts[1]);
-    REQUIRE(max_level(Hull::Lance, Stat::Armour) == 2);
-    CHECK_FALSE(buy_upgrade(o, wallet, Hull::Lance, Stat::Armour));  // at the cap
-    CHECK(o.upgrades.level(Stat::Armour) == 2);
-    CHECK(invested(o) == kUpgradeCosts[0] + kUpgradeCosts[1]);
-
-    CHECK(refund_upgrade(o, wallet, Stat::Armour));
-    CHECK(refund_upgrade(o, wallet, Stat::Armour));
-    CHECK_FALSE(refund_upgrade(o, wallet, Stat::Armour));  // nothing left to sell
-    CHECK(wallet == 1000);
-
-    Outfit wisp;
-    wallet = kUpgradeCosts[0] - 1;
-    CHECK_FALSE(buy_upgrade(wisp, wallet, Hull::Wisp, Stat::Speed));  // can't afford it
-    CHECK(wallet == kUpgradeCosts[0] - 1);
-    CHECK(wisp.upgrades.level(Stat::Speed) == 0);
+TEST_CASE("old stat levels are refunded for what they cost") {
+    Upgrades levels;
+    CHECK(invested(levels) == 0);
+    levels.level(Stat::Armour) = 2;
+    levels.level(Stat::Speed) = 1;
+    CHECK(invested(levels) == 2 * kUpgradeCosts[0] + kUpgradeCosts[1]);
+    // A level past a frame's old cap reads as the cap.
+    CHECK(read_level_field(levels, Hull::Lance, "armour", 99));
+    CHECK(levels.level(Stat::Armour) == max_level(Hull::Lance, Stat::Armour));
+    CHECK_FALSE(read_level_field(levels, Hull::Lance, "charisma", 1));
 }
 
 // ---------------------------------------------------------------- the old hangar file
@@ -221,11 +196,11 @@ TEST_CASE("a hangar file from before pilots still reads") {
     const Profile p = parse_profile("version=1\nsalvage=4321\nlance.speed=3\nlance.paint=2\naegis.armour=1\n"
                                     "aegis.trail=3\nwisp.special=2\n");
     CHECK(p.salvage == 4321);
-    CHECK(p.outfit(Hull::Lance).upgrades.level(Stat::Speed) == 3);
+    CHECK(p.upgrades(Hull::Lance).level(Stat::Speed) == 3);
     CHECK(p.outfit(Hull::Lance).paint == 2);
-    CHECK(p.outfit(Hull::Aegis).upgrades.level(Stat::Armour) == 1);
+    CHECK(p.upgrades(Hull::Aegis).level(Stat::Armour) == 1);
     CHECK(p.outfit(Hull::Aegis).trail == 3);
-    CHECK(p.outfit(Hull::Wisp).upgrades.level(Stat::Special) == 2);
+    CHECK(p.upgrades(Hull::Wisp).level(Stat::Special) == 2);
 }
 
 TEST_CASE("a missing, damaged or hand-edited hangar file never stops the game") {
@@ -240,8 +215,8 @@ TEST_CASE("a missing, damaged or hand-edited hangar file never stops the game") 
         "boat.speed=1\n"        // no such hull
         "lance.charisma=3\n");  // no such stat
     CHECK(p.salvage == 50);
-    CHECK(p.outfit(Hull::Lance).upgrades.level(Stat::Speed) == max_level(Hull::Lance, Stat::Speed));
-    CHECK(p.outfit(Hull::Aegis).upgrades.level(Stat::Armour) == 0);
+    CHECK(p.upgrades(Hull::Lance).level(Stat::Speed) == max_level(Hull::Lance, Stat::Speed));
+    CHECK(p.upgrades(Hull::Aegis).level(Stat::Armour) == 0);
     CHECK(p.outfit(Hull::Wisp).paint == static_cast<int>(kPaints.size()) - 1);
     CHECK(p.outfit(Hull::Wisp).trail == 2);
     CHECK(parse_profile("salvage=-10\n").salvage == 0);
@@ -249,15 +224,15 @@ TEST_CASE("a missing, damaged or hand-edited hangar file never stops the game") 
 
 TEST_CASE("hangar file edge cases: repeats, huge numbers, CRLF and junk after a number") {
     // The last good value of a repeated key wins; a bad one leaves the earlier value alone.
-    CHECK(parse_profile("lance.speed=1\nlance.speed=2\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) == 2);
-    CHECK(parse_profile("lance.speed=1\nlance.speed=x\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) == 1);
+    CHECK(parse_profile("lance.speed=1\nlance.speed=2\n").upgrades(Hull::Lance).level(Stat::Speed) == 2);
+    CHECK(parse_profile("lance.speed=1\nlance.speed=x\n").upgrades(Hull::Lance).level(Stat::Speed) == 1);
     // Numbers too large for any integer clamp like small ones.
     CHECK(parse_profile("salvage=99999999999999999999999\n").salvage == kMaxSalvage);
     CHECK(parse_profile("salvage=9223372036854775807\n").salvage == kMaxSalvage);
     CHECK(parse_profile("salvage=50\nsalvage=-99999999999999999999999\n").salvage == 0);
-    CHECK(parse_profile("lance.speed=99999999999\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) ==
+    CHECK(parse_profile("lance.speed=99999999999\n").upgrades(Hull::Lance).level(Stat::Speed) ==
           max_level(Hull::Lance, Stat::Speed));
-    CHECK(parse_profile("lance.speed=2\nlance.speed=-99999999999\n").outfit(Hull::Lance).upgrades.level(Stat::Speed) ==
+    CHECK(parse_profile("lance.speed=2\nlance.speed=-99999999999\n").upgrades(Hull::Lance).level(Stat::Speed) ==
           0);
     // Negative values clamp to zero rather than being skipped (the Wisp's trail starts at 1).
     const Profile negative = parse_profile("aegis.paint=2\naegis.paint=-1\nwisp.trail=-3\n");
@@ -277,9 +252,8 @@ TEST_CASE("the wallet stays between zero and its ceiling") {
     CHECK(wallet == kMaxSalvage);
     add_salvage(wallet, std::numeric_limits<std::int64_t>::max());
     CHECK(wallet == kMaxSalvage);
-    Outfit o;
-    o.upgrades.level(Stat::Speed) = 1;
-    CHECK(refund_upgrade(o, wallet, Stat::Speed));
+    std::vector<Part> spares{standard_part(PartKind::Core, 0, 3)};
+    CHECK(scrap_spare(spares, wallet, 0));
     CHECK(wallet == kMaxSalvage);
     add_salvage(wallet, std::numeric_limits<std::int64_t>::min());
     CHECK(wallet == 0);
@@ -311,10 +285,11 @@ TEST_CASE("paint and trail names and sprites never read past their tables") {
     CHECK(trail_sprite(-1) == kTrailSprites.front());
 }
 
-TEST_CASE("hulls leave the factory unupgraded, the Wisp burning blue") {
+TEST_CASE("hulls leave the factory with stock parts, the Wisp burning blue") {
     const Profile p;
     for (const auto& spec : kHulls) {
-        CHECK(p.outfit(spec.hull).upgrades == Upgrades{});
+        CHECK(p.upgrades(spec.hull) == Upgrades{});
+        CHECK(p.outfit(spec.hull).parts == stock_parts());
         CHECK(p.outfit(spec.hull).paint == 0);
     }
     CHECK(trail_sprite(p.outfit(Hull::Wisp).trail) == "fx_flame_blue");
@@ -351,19 +326,19 @@ TEST_CASE("every paint and engine colour is in the baked atlas") {
 
 // ---------------------------------------------------------------- in play
 
-TEST_CASE("upgrades change the hull in play") {
+TEST_CASE("parts change the ship in play") {
     Outfit o;
-    o.upgrades.level(Stat::Speed) = 2;
-    o.upgrades.level(Stat::Armour) = 1;
-    o.upgrades.level(Stat::Firepower) = 3;
-    o.upgrades.level(Stat::Special) = 2;
+    o.parts.at(3) = standard_part(PartKind::Plating, 0, 1);  // +1 hull point
+    o.parts.at(2) = standard_part(PartKind::Engine, 0, 2);   // +12% speed
+    o.parts.at(0) = standard_part(PartKind::Core, 0, 3);     // +30% damage, +10% fire rate
+    o.parts.at(4) = standard_part(PartKind::Reactor, 0, 2);  // +30% special charge
     World stock(Hull::Aegis, 1);
     World built(Hull::Aegis, 1, 1, o);
     CHECK(built.player().max_hp() == stock.player().max_hp() + 1);
     CHECK(built.player().hp() == built.player().max_hp());
-    CHECK(built.player().max_speed() == Catch::Approx(stock.player().max_speed() * (1.0f + 2.0f * Player::kSpeedPerUpgrade)));
+    CHECK(built.player().max_speed() == Catch::Approx(stock.player().max_speed() * 1.12f));
 
-    // Firepower: each primary shot hits harder.
+    // Damage: each primary shot hits harder.
     for (World* w : {&stock, &built}) {
         w->set_spawning(false);
         PlayerInput shoot;
@@ -371,10 +346,9 @@ TEST_CASE("upgrades change the hull in play") {
         w->tick(shoot);
         REQUIRE_FALSE(w->bullets().empty());
     }
-    CHECK(built.bullets().front().damage ==
-          Catch::Approx(stock.bullets().front().damage * (1.0f + 3.0f * kFirepowerPerUpgrade)));
+    CHECK(built.bullets().front().damage == Catch::Approx(stock.bullets().front().damage * 1.3f));
 
-    // Special: the same hit fills the meter faster.
+    // Special charge: the same hit fills the meter faster.
     for (World* w : {&stock, &built}) {
         w->spawn_enemy(EnemyKind::Tank, {300.0f, 300.0f});
         Bullet b;
@@ -385,8 +359,7 @@ TEST_CASE("upgrades change the hull in play") {
         w->loadout().special_charge = 0.0f;
         w->tick({});
     }
-    CHECK(built.loadout().special_charge ==
-          Catch::Approx(stock.loadout().special_charge * (1.0f + 2.0f * kSpecialPerUpgrade)));
+    CHECK(built.loadout().special_charge == Catch::Approx(stock.loadout().special_charge * 1.3f));
 }
 
 TEST_CASE("kills give salvage") {
@@ -459,10 +432,10 @@ TEST_CASE("kills after game over pay no salvage") {
     CHECK(w.salvage() == salvage);
 }
 
-TEST_CASE("upgrades apply once: not again on respawn or on the next run") {
+TEST_CASE("parts apply once: not again on respawn or on the next run") {
     Outfit o;
-    o.upgrades.level(Stat::Armour) = 2;
-    o.upgrades.level(Stat::Speed) = 1;
+    o.parts.at(3) = standard_part(PartKind::Plating, 0, 2);
+    o.parts.at(2) = standard_part(PartKind::Engine, 0, 1);
     World w(Hull::Aegis, 1, 1, o);
     w.set_spawning(false);
     const int hp = w.player().max_hp();
@@ -503,20 +476,20 @@ TEST_CASE("runs with the same seed and outfit play out the same") {
         }
         return std::tuple{w.score(), w.salvage(), w.player().position().x, w.player().position().y, w.enemies().size()};
     };
-    // No upgrades is exactly the stock ship.
+    // Stock parts are exactly the stock ship.
     const bool stock_same = fly(World(Hull::Wisp, 9)) == fly(World(Hull::Wisp, 9, 1, stock_outfit(Hull::Wisp)));
     CHECK(stock_same);
     Outfit o;
-    o.upgrades.level(Stat::Firepower) = 3;
-    o.upgrades.level(Stat::Speed) = 2;
+    o.parts.at(0) = standard_part(PartKind::Core, 0, 3);
+    o.parts.at(2) = standard_part(PartKind::Engine, 0, 2);
     o.paint = 2;
     const bool built_same = fly(World(Hull::Lance, 4, 1, o)) == fly(World(Hull::Lance, 4, 1, o));
     CHECK(built_same);
 }
 
-TEST_CASE("Special upgrades speed up the Wisp's graze charge too") {
+TEST_CASE("a reactor speeds up the Wisp's graze charge too") {
     Outfit o = stock_outfit(Hull::Wisp);
-    o.upgrades.level(Stat::Special) = 2;
+    o.parts.at(4) = standard_part(PartKind::Reactor, 0, 2);
     for (const bool built : {false, true}) {
         World w = built ? World(Hull::Wisp, 1, 1, o) : World(Hull::Wisp, 1);
         w.set_spawning(false);
@@ -531,7 +504,7 @@ TEST_CASE("Special upgrades speed up the Wisp's graze charge too") {
         for (int i = 0; i < 5; ++i) {
             w.tick({});
         }
-        const float rate = built ? 1.0f + 2.0f * kSpecialPerUpgrade : 1.0f;
+        const float rate = built ? 1.3f : 1.0f;
         CHECK(w.loadout().special_charge == Catch::Approx(World::kGrazeCharge * rate));
     }
 }
@@ -548,58 +521,96 @@ TEST_CASE("the hangar opens on Launch after picking a pilot, and Back returns to
     CHECK(game.cursor() == static_cast<int>(Hull::Aegis));  // on the pilot just left
 }
 
-TEST_CASE("fire buys an upgrade, left refunds it, and both are saved") {
-    Game game = with_salvage(1000);
-    to_hangar(game, Hull::Lance);
-    to_row(game, Row::Firepower);
-    const auto version = game.pilot_version(*game.pilot_slot());
-    tap(game, fire());
-    CHECK(game.pilot()->outfit.upgrades.level(Stat::Firepower) == 1);
-    CHECK(game.pilot()->salvage == 1000 - kUpgradeCosts[0]);
-    CHECK(game.pilot_version(*game.pilot_slot()) != version);
-    tap(game, key(&PlayerInput::right_pressed));
-    CHECK(game.pilot()->outfit.upgrades.level(Stat::Firepower) == 2);
-    tap(game, key(&PlayerInput::left_pressed));
-    tap(game, key(&PlayerInput::left_pressed));
-    CHECK(game.pilot()->outfit.upgrades.level(Stat::Firepower) == 0);
-    CHECK(game.pilot()->salvage == 1000);
-}
-
-TEST_CASE("a purchase it can't afford is refused, and flagged") {
-    Game game = with_salvage(10);
-    to_hangar(game, Hull::Wisp);
-    to_row(game, Row::Speed);
-    const auto version = game.pilot_version(*game.pilot_slot());
-    tap(game, fire());
-    CHECK(game.pilot()->outfit.upgrades.level(Stat::Speed) == 0);
-    CHECK(game.pilot_version(*game.pilot_slot()) == version);
-    CHECK(game.refused() < 0.1f);
-}
-
-TEST_CASE("buying past the cap is refused and flagged; selling at zero is not flagged") {
+TEST_CASE("the loadout fits a spare, keeps what it replaces, and is saved") {
     Game::Options options;
-    Pilot p = new_pilot(Hull::Lance, "MAXED");
-    p.salvage = 5000;
-    p.outfit.upgrades.level(Stat::Armour) = max_level(Hull::Lance, Stat::Armour);
+    Pilot p = new_pilot(Hull::Lance, "FITTER");
+    p.spares = {standard_part(PartKind::Core, 0, 1), standard_part(PartKind::Plating, 0, 2),
+                standard_part(PartKind::Core, 0, 3)};
     options.roster.pilots[0] = p;
     Game game(options);
     to_hangar(game, Hull::Lance);
-    to_row(game, Row::Armour);
+    to_row(game, Row::Loadout);
     tap(game, fire());
-    CHECK(game.pilot()->salvage == 5000);
-    CHECK(game.pilot()->outfit.upgrades.level(Stat::Armour) == max_level(Hull::Lance, Stat::Armour));
-    CHECK(game.refused() < 0.1f);
-    // Leaving clears the flash, so it never shows on another hull.
-    tap(game, key(&PlayerInput::back_pressed));
-    tap(game, fire());
-    REQUIRE(game.screen() == Screen::Hangar);
-    CHECK(game.refused() > 1.0f);
+    REQUIRE(game.screen() == Screen::Loadout);
+    REQUIRE(game.loadout_slot() == 0);  // the core
+    CHECK(game.offer() == nullptr);     // showing what is installed
+    CHECK(game.spares_for(0).size() == 2);
 
-    to_row(game, Row::Speed);
-    REQUIRE(game.pilot()->outfit.upgrades.level(Stat::Speed) == 0);
+    // Right shows the spares that fit, in turn, then the installed part again.
+    tap(game, key(&PlayerInput::right_pressed));
+    REQUIRE(game.offer() != nullptr);
+    CHECK(game.offer()->level == 1);
+    tap(game, key(&PlayerInput::right_pressed));
+    REQUIRE(game.offer() != nullptr);
+    CHECK(game.offer()->level == 3);
+    tap(game, key(&PlayerInput::right_pressed));
+    CHECK(game.offer() == nullptr);
     tap(game, key(&PlayerInput::left_pressed));
-    CHECK(game.pilot()->salvage == 5000);
-    CHECK(game.refused() > 1.0f);
+    REQUIRE(game.offer() != nullptr);
+    CHECK(game.offer()->level == 3);
+
+    const auto version = game.pilot_version(0);
+    tap(game, fire());  // install the Mk III; the stock core isn't kept
+    CHECK(game.offer() == nullptr);
+    CHECK(game.pilot()->outfit.parts.at(0).level == 3);
+    CHECK(game.pilot()->spares.size() == 2);
+    CHECK(game.pilot_version(0) != version);
+
+    // Swap back to the Mk I: now the Mk III goes into the spares.
+    tap(game, key(&PlayerInput::right_pressed));
+    REQUIRE(game.offer() != nullptr);
+    REQUIRE(game.offer()->level == 1);
+    tap(game, fire());
+    CHECK(game.pilot()->outfit.parts.at(0).level == 1);
+    CHECK(game.pilot()->spares.size() == 2);
+    CHECK(game.spares_for(0).size() == 1);
+    CHECK(game.pilot()->spares[game.spares_for(0)[0]].level == 3);
+
+    tap(game, key(&PlayerInput::back_pressed));
+    CHECK(game.screen() == Screen::Hangar);
+    CHECK(game.hangar_row() == Row::Loadout);
+}
+
+TEST_CASE("a slot no spare fits is refused, and Bomb scraps the spare shown") {
+    Game::Options options;
+    Pilot p = new_pilot(Hull::Wisp, "SCRAPPER");
+    p.spares = {standard_part(PartKind::Plating, 0, 2)};
+    p.salvage = 10;
+    options.roster.pilots[0] = p;
+    Game game(options);
+    to_hangar(game, Hull::Wisp);
+    to_row(game, Row::Loadout);
+    tap(game, fire());
+    tap(game, fire());  // the core: nothing fits
+    CHECK(game.offer() == nullptr);
+    CHECK(game.refused() < 0.1f);
+
+    for (int i = 0; i < 3; ++i) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    REQUIRE(game.loadout_slot() == 3);  // plating
+    CHECK(game.refused() > 1.0f);       // the flash stays with the line it was for
+    tap(game, fire());
+    REQUIRE(game.offer() != nullptr);
+    tap(game, key(&PlayerInput::bomb_pressed));
+    CHECK(game.pilot()->spares.empty());
+    CHECK(game.pilot()->salvage == 10 + scrap_value(standard_part(PartKind::Plating, 0, 2)));
+    CHECK(game.pilot()->outfit.parts.at(3) == stock_part(PartKind::Plating));
+}
+
+TEST_CASE("a spare only goes in a slot of its own kind") {
+    Outfit outfit = stock_outfit(Hull::Lance);
+    std::vector<Part> spares = {standard_part(PartKind::Plating, 0, 2)};
+    const Outfit before = outfit;
+    CHECK_FALSE(install_spare(outfit, spares, 0, 0));   // a core slot
+    CHECK_FALSE(install_spare(outfit, spares, 6, 0));   // a module bay
+    CHECK_FALSE(install_spare(outfit, spares, -1, 0));
+    CHECK_FALSE(install_spare(outfit, spares, kPartSlots, 0));
+    CHECK_FALSE(install_spare(outfit, spares, 3, 1));   // no such spare
+    CHECK(outfit.parts.slots == before.parts.slots);
+    REQUIRE(spares.size() == 1);
+    CHECK(install_spare(outfit, spares, 3, 0));
+    CHECK(spares.empty());
 }
 
 TEST_CASE("a held left or right waits a full delay after moving to another line") {
@@ -640,11 +651,22 @@ TEST_CASE("paint and engine colour step both ways and wrap") {
     CHECK(game.pilot()->outfit.trail == 1);
 }
 
-TEST_CASE("the run flies the hull as built in the hangar") {
-    Game game = with_salvage(1000);
+TEST_CASE("the run flies the ship as built in the hangar") {
+    Game::Options options;
+    Pilot p = new_pilot(Hull::Aegis, "BUILT");
+    p.spares = {standard_part(PartKind::Plating, 0, 1)};
+    options.roster.pilots[0] = p;
+    Game game(options);
     to_hangar(game, Hull::Aegis);
-    to_row(game, Row::Armour);
+    to_row(game, Row::Loadout);
     tap(game, fire());
+    for (int i = 0; i < 3; ++i) {
+        tap(game, key(&PlayerInput::down_pressed));
+    }
+    tap(game, fire());
+    tap(game, fire());
+    REQUIRE(game.pilot()->outfit.parts.at(3).level == 1);
+    tap(game, key(&PlayerInput::back_pressed));
     to_row(game, Row::Paint);
     tap(game, fire());
     tap(game, key(&PlayerInput::start_pressed));  // Start launches from any line

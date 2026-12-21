@@ -95,9 +95,12 @@ design pass" doc.
   - [x] Pilots and saves (`src/game/pilot.hpp`): up to six pilots, each with a class (Striker,
     Vanguard, Phantom), a name, a look, upgrades and salvage of their own, one save file each.
     The pilots screen creates, opens and deletes them; an old `hangar.cfg` becomes pilots.
-  - [ ] Ship parts and the loadout screen (six part slots and two module slots replace the
-    stat levels).
-  - [ ] Loot: item crates in flight, rarities and affixes, the cargo hold, dismantling.
+  - [x] Ship parts and the loadout screen (`src/game/parts.hpp`): six part slots and two module
+    bays replace the stat levels, whose cost is refunded as salvage. Parts come only from
+    combat (crates dropped by kills and bosses, pulled in by a tractor module) and from traders
+    who stop by after bosses and sometimes after other waves. Found and bought parts become the
+    pilot's spares (up to 20), fitted or scrapped on the loadout screen.
+  - [ ] Loot: rarities and affixes, a larger cargo hold, the result screen, dismantling.
   - [ ] Pilot experience, levels and a skill tree per class.
   - [ ] Relics, fleet sets, artifacts, the stash and the trader.
   - [ ] Art: part icons, crates, and visual tiers per part slot on each ship.

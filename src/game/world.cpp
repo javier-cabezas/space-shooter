@@ -27,15 +27,48 @@ World::World(Hull hull, std::uint64_t seed, int first_wave) : World(hull, seed, 
 World::World(Hull hull, std::uint64_t seed, int first_wave, const Outfit& outfit)
     : hull_(hull),
       outfit_(outfit),
+      stats_(ship_stats(outfit.parts)),
       rng_(seed ^ 0x9e3779b97f4a7c15ULL),
-      player_(hull, player_start(), outfit.upgrades),
+      player_(hull, player_start(), stats_),
       background_(seed),
+      loot_rng_(seed ^ 0xc2b2ae3d27d4eb4fULL),
       start_wave_(std::max(first_wave, 1)) {
+    fit_out();
     start_wave(start_wave_);
 }
 
+void World::fit_out() {
+    loadout_ = {};
+    loadout_.bombs = kStartBombs + stats_.get(PartStat::Bombs);
+    loadout_.shield_hits = stats_.get(PartStat::Shield);
+    shield_timer_ = 0.0f;
+    salvage_carry_ = 0.0f;
+}
+
+int World::max_bombs() const { return kMaxBombs + stats_.get(PartStat::Bombs); }
+
+void World::earn_salvage(std::int64_t amount) {
+    // Salvage find adds its percentage; the fractions carry over so small kills still count.
+    salvage_carry_ += static_cast<float>(amount) * static_cast<float>(stats_.get(PartStat::SalvageFind)) / 100.0f;
+    const float whole = std::floor(salvage_carry_);
+    salvage_carry_ -= whole;
+    salvage_ += amount + static_cast<std::int64_t>(whole);
+}
+
+void World::recharge_shield(float dt) {
+    const int layers = stats_.get(PartStat::Shield);
+    if (layers <= 0 || !player_.alive() || loadout_.shield_hits >= layers) {
+        shield_timer_ = 0.0f;
+        return;
+    }
+    if ((shield_timer_ += dt) >= shield_recharge_seconds(stats_)) {
+        shield_timer_ = 0.0f;
+        ++loadout_.shield_hits;
+    }
+}
+
 void World::start_run() {
-    player_ = Player(hull_, player_start(), outfit_.upgrades);
+    player_ = Player(hull_, player_start(), stats_);
     player_.respawn(player_start());
     bullets_.clear();
     enemies_.clear();
@@ -46,7 +79,11 @@ void World::start_run() {
     rumble_.reset();
     fire_held_over_ = special_held_over_ = false;
     power_ups_.clear();
-    loadout_ = {};
+    crates_.clear();
+    found_.clear();
+    trader_offers_.clear();
+    trader_pending_ = false;
+    fit_out();
     specials_ = {};
     prev_input_ = {};
     bomb_flash_ = 0.0f;
@@ -84,16 +121,19 @@ void World::tick(const PlayerInput& raw_input) {
         // Respawn first, so the respawn tick also handles this tick's input.
         if (!player_.alive() && (respawn_timer_ -= dt) <= 0.0f) {
             player_.respawn(player_start());
+            loadout_.shield_hits = std::max(loadout_.shield_hits, stats_.get(PartStat::Shield));  // the emitter's layers
         }
         if (player_.alive()) {
             player_.update(input, dt, play_bounds());
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);
-            const float cooldown =
-                primary_weapon(hull_).cooldown * (loadout_.rapid_timer > 0.0f ? kRapidCooldownScale : 1.0f);
+            const float cooldown = primary_weapon(hull_).cooldown *
+                                   (loadout_.rapid_timer > 0.0f ? kRapidCooldownScale : 1.0f) /
+                                   stats_.scale(PartStat::FireRate);
             if (player_.tick_weapon(input.fire || input.fire_pressed, cooldown, dt)) {
                 fire_primary();
             }
             fire_missiles(dt);
+            recharge_shield(dt);
             update_specials(input, dt);
             if (input.bomb_pressed || (input.bomb && !prev_input_.bomb)) {
                 use_bomb();
@@ -116,6 +156,7 @@ void World::tick(const PlayerInput& raw_input) {
     update_boss(dt);
     resolve_collisions();
     update_power_ups(dt);
+    update_crates(dt);
     update_effects(dt);
 
     // Enemies made this tick (mines, a splitter's darts) join before the waves look at who is
@@ -141,7 +182,7 @@ void World::fire_primary() {
         b.pos = muzzle + Vec2{m.offset_x, 0.0f};
         b.vel = from_angle(m.angle_deg * kDegToRad, w.speed);
         b.radius = w.radius;
-        b.damage = w.damage * (1.0f + kFirepowerPerUpgrade * static_cast<float>(outfit_.upgrades.level(Stat::Firepower)));
+        b.damage = w.damage * stats_.scale(PartStat::Damage);
         b.homing = w.homing;
         bullets_.push_back(b);
     }
@@ -489,9 +530,10 @@ void World::kill_enemy(Enemy& e) {
     }
     if (game_over_timer_ <= 0.0f) {  // shots still in flight after game over don't score
         score_ += static_cast<std::uint64_t>(e.spec().score);
-        salvage_ += e.spec().score / kScorePerSalvage;
+        earn_salvage(e.spec().score / kScorePerSalvage);
     }
     maybe_drop(e.pos, drop_chance(e.kind));
+    maybe_drop_part(e.pos, part_drop_chance(e.kind));
 }
 
 void World::damage_enemy(Enemy& e, float damage) {
@@ -564,6 +606,7 @@ bool World::damage_player(int damage) {
     if (loadout_.shield_hits > 0) {
         rumble({0.1f, 0.4f, 0.1f});
         --loadout_.shield_hits;
+        shield_timer_ = 0.0f;  // a hit restarts the emitter's recharge
         player_.make_invulnerable(0.5f);  // a short grace so one burst can't strip the whole shield
         explode(player_.position(), 30.0f, 6);
         return false;
@@ -716,8 +759,8 @@ void World::resolve_collisions() {
 
 void World::add_charge(float amount) {
     if (game_over_timer_ <= 0.0f) {
-        const float rate = 1.0f + kSpecialPerUpgrade * static_cast<float>(outfit_.upgrades.level(Stat::Special));
-        loadout_.special_charge = std::min(loadout_.special_charge + amount * rate, 1.0f);
+        loadout_.special_charge =
+            std::min(loadout_.special_charge + amount * stats_.scale(PartStat::SpecialCharge), 1.0f);
     }
 }
 
@@ -866,6 +909,92 @@ void World::maybe_drop(Vec2 pos, float chance) {
     }
 }
 
+void World::tractor(Vec2& pos, float& anchor_x, float radius, float dt) const {
+    // A tractor module draws in what falls within its range.
+    const auto range = static_cast<float>(stats_.get(PartStat::PickupRange));
+    if (range <= 0.0f) {
+        return;
+    }
+    const Vec2 to = player_.position() - pos;
+    const float distance = to.length();
+    if (distance > 0.0f && distance < player_.spec().hitbox_radius + 6.0f + radius + range) {
+        const Vec2 step = to * (std::min(kTractorSpeed * dt, distance) / distance);
+        anchor_x += step.x;
+        pos.x += step.x;
+        pos.y += step.y;
+    }
+}
+
+void World::add_crate(const Part& part, Vec2 pos) {
+    Crate c;
+    c.part = part;
+    c.pos = {std::clamp(pos.x, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin), pos.y};
+    c.anchor_x = c.pos.x;
+    crates_.push_back(std::move(c));
+}
+
+void World::maybe_drop_part(Vec2 pos, float chance) {
+    if (game_over_timer_ <= 0.0f && loot_rng_.unit() < chance) {
+        add_crate(roll_part(loot_rng_, wave_.number), pos);
+    }
+}
+
+void World::update_crates(float dt) {
+    const bool can_collect = player_.alive() && game_over_timer_ <= 0.0f;
+    for (auto& c : crates_) {
+        c.age += dt;
+        c.pos.y += Crate::kFallSpeed * dt;
+        c.pos.x = c.anchor_x + std::sin(c.age * 1.7f) * Crate::kSway;
+        // A full hold lets crates pass by: the pilot chooses what to carry.
+        if (!can_collect || c.taken || cargo_full()) {
+            continue;
+        }
+        tractor(c.pos, c.anchor_x, Crate::kRadius, dt);
+        if (circles_overlap(c.pos, Crate::kRadius, player_.position(), player_.spec().hitbox_radius + 6.0f)) {
+            c.taken = true;
+            found_.push_back(c.part);
+        }
+    }
+    std::erase_if(crates_, [](const Crate& c) { return c.taken || c.pos.y > kHeight + 30.0f; });
+}
+
+void World::wave_ended(bool boss_beaten) {
+    if (!traders_ || game_over_timer_ > 0.0f || !player_.alive()) {
+        return;
+    }
+    if (!boss_beaten && loot_rng_.unit() >= kTraderChance) {
+        return;
+    }
+    trader_offers_.clear();
+    for (int i = 0; i < kTraderOffers; ++i) {
+        // A trader's stock runs a little ahead of what the wave drops.
+        trader_offers_.push_back(roll_part(loot_rng_, wave_.number + 3, boss_beaten ? 2 : 1));
+    }
+    trader_pending_ = true;
+}
+
+bool World::take_trader() {
+    const bool pending = trader_pending_;
+    trader_pending_ = false;
+    return pending;
+}
+
+bool World::buy_offer(std::size_t index, std::int64_t& wallet) {
+    if (index >= trader_offers_.size() || cargo_full()) {
+        return false;
+    }
+    const std::int64_t price = part_value(trader_offers_[index]);
+    if (price > salvage_ + std::max<std::int64_t>(wallet, 0)) {
+        return false;
+    }
+    const std::int64_t from_run = std::min(price, salvage_);
+    salvage_ -= from_run;
+    add_salvage(wallet, -(price - from_run));
+    found_.push_back(std::move(trader_offers_[index]));
+    trader_offers_.erase(trader_offers_.begin() + static_cast<std::ptrdiff_t>(index));
+    return true;
+}
+
 void World::apply_power_up(PowerUpKind kind) {
     switch (kind) {
         case PowerUpKind::Weapon:
@@ -881,13 +1010,13 @@ void World::apply_power_up(PowerUpKind kind) {
             loadout_.rapid_timer = kRapidSeconds;
             break;
         case PowerUpKind::Shield:
-            loadout_.shield_hits = kMaxShield;
+            loadout_.shield_hits = std::max(kMaxShield, stats_.get(PartStat::Shield));
             break;
         case PowerUpKind::Missile:
             loadout_.missile_timer = kMissileSeconds;
             break;
         case PowerUpKind::Bomb:
-            loadout_.bombs = std::min(loadout_.bombs + 1, kMaxBombs);
+            loadout_.bombs = std::min(loadout_.bombs + 1, max_bombs());
             break;
         case PowerUpKind::Life:
             lives_ = std::min(lives_ + 1, kMaxLives);
@@ -901,8 +1030,11 @@ void World::update_power_ups(float dt) {
         p.age += dt;
         p.pos.y += PowerUp::kFallSpeed * dt;
         p.pos.x = p.anchor_x + std::sin(p.age * 2.0f) * PowerUp::kSway;
-        if (can_collect && !p.taken &&
-            circles_overlap(p.pos, PowerUp::kRadius, player_.position(), player_.spec().hitbox_radius + 6.0f)) {
+        const float reach = player_.spec().hitbox_radius + 6.0f;
+        if (can_collect && !p.taken) {
+            tractor(p.pos, p.anchor_x, PowerUp::kRadius, dt);
+        }
+        if (can_collect && !p.taken && circles_overlap(p.pos, PowerUp::kRadius, player_.position(), reach)) {
             p.taken = true;
             score_ += 50;
             pickup_flashes_.push_back({p.pos, p.kind, 0.0f});
@@ -1009,6 +1141,7 @@ void World::update_waves(float dt) {
         case WavePhase::Clearing: {
             const bool clear = std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead; });
             if (clear || w.timer <= 0.0f) {
+                wave_ended(false);
                 start_wave(w.number + 1);
             }
             break;
@@ -1022,6 +1155,7 @@ void World::update_waves(float dt) {
             w.timer = 0.0f;
             if (!boss_) {
                 const bool beaten = boss_beaten_;
+                wave_ended(beaten);
                 start_wave(w.number + 1);
                 w.boss_defeated = beaten;
             }
@@ -1385,7 +1519,12 @@ void World::defeat_boss() {
     }
     if (game_over_timer_ <= 0.0f) {
         score_ += static_cast<std::uint64_t>(kBossScore) * static_cast<std::uint64_t>(b.loop + 1);
-        salvage_ += static_cast<std::int64_t>(kBossSalvage) * (b.loop + 1);
+        earn_salvage(static_cast<std::int64_t>(kBossSalvage) * (b.loop + 1));
+    }
+    if (game_over_timer_ <= 0.0f) {
+        for (int i = 0; i < kBossCrates; ++i) {
+            add_crate(roll_part(loot_rng_, wave_.number, 2), b.pos + Vec2{(static_cast<float>(i) - 0.5f) * 60.0f, 0.0f});
+        }
     }
     explode(b.pos, 220.0f, 40);
     rumble({1.0f, 1.0f, 0.8f});
