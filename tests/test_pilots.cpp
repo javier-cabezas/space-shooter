@@ -136,7 +136,7 @@ TEST_CASE("a pilot file round-trips") {
     p.spares = {standard_part(PartKind::Shield, 0, 2), standard_part(PartKind::Module, 0, 1),
                 standard_part(PartKind::Core, 0, 3)};
     const std::string text = format_pilot(p);
-    CHECK(text.find("version=2") != std::string::npos);
+    CHECK(text.find("version=3") != std::string::npos);
     CHECK(text.find("class=aegis") != std::string::npos);
     const auto back = parse_pilot(text);
     REQUIRE(back.has_value());
@@ -150,11 +150,45 @@ TEST_CASE("a file that isn't a pilot is not read as one") {
     CHECK_FALSE(parse_pilot("class=boat\nname=NOVA\n").has_value());
     CHECK_FALSE(parse_pilot("class=lance\nname=###\n").has_value());
     // A pilot from a newer game, or with a damaged version, is never read (so never saved over).
-    CHECK_FALSE(parse_pilot("version=3\nclass=lance\nname=NOVA\n").has_value());
+    CHECK_FALSE(parse_pilot("version=4\nclass=lance\nname=NOVA\n").has_value());
+    CHECK(parse_pilot("version=3\nclass=lance\nname=NOVA\n").has_value());
     CHECK(parse_pilot("version=2\nclass=lance\nname=NOVA\n").has_value());
     CHECK_FALSE(parse_pilot("version=0\nclass=lance\nname=NOVA\n").has_value());
     CHECK_FALSE(parse_pilot("version=one\nclass=lance\nname=NOVA\n").has_value());
     CHECK(parse_pilot("version=1\nclass=lance\nname=NOVA\n").has_value());
+}
+
+TEST_CASE("a version 2 pilot upgrades old mark levels to item levels and keeps line keys") {
+    const auto p = parse_pilot(
+        "version=2\nname=VETERAN\nclass=lance\nsalvage=50\n"
+        "core.name=PLASMA CORE MK III\ncore.rarity=standard\ncore.level=3\ncore.damage=30\ncore.fire_rate=10\n"
+        "spare1.kind=module\nspare1.name=SALVAGE SCANNER MK II\nspare1.rarity=standard\nspare1.level=2\n"
+        "spare1.salvage_find=20\n");
+    REQUIRE(p.has_value());
+    CHECK(p->outfit.parts.at(0).level == kMarkLevels[3]);
+    CHECK(p->outfit.parts.at(0).line == "plasma_core");
+    CHECK(part_icon(p->outfit.parts.at(0)) == "part_plasma_core");
+    REQUIRE(p->spares.size() == 1);
+    CHECK(p->spares[0].level == kMarkLevels[2]);
+    CHECK(p->spares[0].line == "salvage_scanner");
+    CHECK(part_icon(p->spares[0]) == "part_salvage_scanner");
+}
+
+TEST_CASE("a version 3 pilot round-trips Prototypes, affixes, line keys and 24 cargo cells") {
+    Pilot p = new_pilot(Hull::Wisp, "LOOTER");
+    Rng rng(99);
+    p.outfit.parts.at(0) = roll_part_with_rarity(rng, PartKind::Core, 0, 22, Rarity::Prototype);
+    p.outfit.parts.at(6) = roll_part_with_rarity(rng, PartKind::Module, 1, 15, Rarity::Tuned);
+    for (int i = 0; i < kMaxSpares; ++i) {
+        p.spares.push_back(roll_part(rng, 10 + (i % 15)));
+    }
+    REQUIRE(p.spares.size() == static_cast<std::size_t>(kMaxSpares));
+    const std::string saved = format_pilot(p);
+    CHECK(saved.find("core.line=plasma_core") != std::string::npos);
+    CHECK(saved.find("module1.line=salvage_scanner") != std::string::npos);
+    const auto back = parse_pilot(saved);
+    REQUIRE(back.has_value());
+    CHECK(*back == p);
 }
 
 TEST_CASE("a pilot file may name its class or its frame, and the last class line wins") {
@@ -225,7 +259,7 @@ TEST_CASE("hand-edited parts are clamped, and a part keeps only the stats its ki
         "plating.fire_rate=50\n"     // a plating never adds fire rate
         "plating.hull_points=99\n"   // past the most a part carries
         "core.damage=-5\n"
-        "core.level=9\n"
+        "core.level=99\n"
         "core.name=  shiny   core #\n"
         "module1.salvage_find=20\n"
         "spare2.level=2\nspare2.kind=engine\nspare2.speed=12\nspare2.damage=40\n"  // any order
@@ -237,7 +271,7 @@ TEST_CASE("hand-edited parts are clamped, and a part keeps only the stats its ki
     CHECK(parts.at(3).stat(PartStat::FireRate) == 0);
     CHECK(parts.at(3).stat(PartStat::HullPoints) == stat_spec(PartStat::HullPoints).max);
     CHECK(parts.at(0).stat(PartStat::Damage) == 0);
-    CHECK(parts.at(0).level == kMaxMark);
+    CHECK(parts.at(0).level == kMaxItemLevel);
     CHECK(parts.at(0).name == "SHINY CORE");
     CHECK(parts.at(6).stat(PartStat::SalvageFind) == 20);
     REQUIRE(p->spares.size() == 2);

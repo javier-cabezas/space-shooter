@@ -193,6 +193,9 @@ public:
     /// True once when a trader has arrived (after a boss, and now and then after a wave); the
     /// game then shows the trader while the run waits.
     [[nodiscard]] bool take_trader();
+    /// True if the current trader stop opened right after defeating a boss (mission complete).
+    [[nodiscard]] bool trader_after_boss() const { return trader_after_boss_; }
+    [[nodiscard]] int bosses_defeated() const { return bosses_defeated_; }
     [[nodiscard]] const std::vector<Part>& trader_offers() const { return trader_offers_; }
     /// Buys trader offer `index` with this run's salvage first, then `wallet` (the pilot's), and
     /// hands it over: the caller stows it with the wallet, so the two are saved together. It
@@ -342,6 +345,8 @@ private:
     int cargo_room_ = 0;
     bool loot_ = false;
     bool trader_pending_ = false;
+    bool trader_after_boss_ = false;
+    int bosses_defeated_ = 0;
     Loadout loadout_;
     Specials specials_;
     PlayerInput prev_input_;
@@ -355,6 +360,7 @@ private:
     std::uint64_t score_ = 0;
     std::int64_t salvage_ = 0;
     std::int64_t salvage_carry_ = 0;  // salvage find's hundredths, not yet a whole piece
+    int armour_carry_ = 0;            // damage reduction's hundredths, deflects a hull point at 100
     float shield_timer_ = 0.0f;   // towards the emitter's next layer
     int lives_ = kStartLives;
     std::uint64_t run_ticks_ = 0;

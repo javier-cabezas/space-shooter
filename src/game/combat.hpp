@@ -40,6 +40,7 @@ struct Bullet {
     bool homing = false;  // Wisp bolts and missiles steer toward the nearest enemy
     bool grazed = false;  // enemy shot that already charged the Wisp's meter by a near miss
     bool charges_special = true;  // false for shots made by a special, so specials can't refill themselves
+    bool crit = false;    // primary shot rolled a critical hit
     bool dead = false;
 
     static constexpr float kMaxLifetime = 8.0f;  // seconds; nothing should outlive this on screen

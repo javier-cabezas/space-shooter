@@ -26,11 +26,11 @@ inline constexpr std::string_view kNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 [[nodiscard]] std::string_view class_name(Hull hull);
 
 struct Pilot {
-    static constexpr int kVersion = 2;  // 2: parts replace the stat levels of 1
+    static constexpr int kVersion = 3;  // 3: rarities, affixes, item levels and the 8x3 cargo grid
     std::string name;
     Hull hull = Hull::Lance;
     Outfit outfit = stock_outfit(Hull::Lance);
-    std::vector<Part> spares;  // parts found or bought and not installed, at most kMaxSpares
+    std::vector<Part> spares;  // parts in the 8x3 cargo grid, at most kMaxSpares (24)
     std::int64_t salvage = 0;
 
     bool operator==(const Pilot&) const = default;

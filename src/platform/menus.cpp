@@ -388,26 +388,116 @@ void Renderer::draw_pause(const Game& game, const Prompts& prompts) {
     draw_prompt_row({{PB::Confirm, "SELECT"}, {PB::Pause, "RESUME"}}, 536.0f, prompts);
 }
 
+namespace {
+
+SDL_Color rarity_color(Rarity r, Uint8 alpha = 255) {
+    const auto rgb = rarity_rgb(r);
+    return {rgb[0], rgb[1], rgb[2], alpha};
+}
+
+}  // namespace
+
 void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
     const World& w = game.world();
-    // Fade in over the GAME OVER banner the run already shows.
     const float a = std::clamp(game.screen_time() / Game::kGameOverMenuDelay, 0.0f, 1.0f);
-    dim(0.5f * a);
-    const float banner = kUiHeight * 0.42f;  // where the run's own GAME OVER banner is
-    draw_text_centered("GAME OVER", banner, 6.0f, kTitle);  // redrawn above the dim
-    const auto alpha = to_byte(a);
-    draw_text_centered(std::format("SCORE {:07}", w.score()), banner + 70.0f, 3.0f, {kText.r, kText.g, kText.b, alpha});
-    draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), banner + 104.0f, 2.0f,
-                       {kDimText.r, kDimText.g, kDimText.b, alpha});
-    if (game.pilot() != nullptr) {  // a run with no pilot (--hull) banks nothing
-        const std::string kept = game.last_parts() > 0
-                                     ? std::format("SALVAGE +{}  PARTS +{}", game.last_salvage(), game.last_parts())
-                                     : std::format("SALVAGE +{}", game.last_salvage());
-        draw_text_centered(kept, banner + 132.0f, 2.0f, {kHighlight.r, kHighlight.g, kHighlight.b, alpha});
+    if (game.pilot() == nullptr) {
+        // Quick --hull run: simple game-over overlay.
+        dim(0.5f * a);
+        const float banner = kUiHeight * 0.42f;
+        draw_text_centered("GAME OVER", banner, 6.0f, kTitle);
+        const auto alpha = to_byte(a);
+        draw_text_centered(std::format("SCORE {:07}", w.score()), banner + 70.0f, 3.0f,
+                           {kText.r, kText.g, kText.b, alpha});
+        draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), banner + 104.0f, 2.0f,
+                           {kDimText.r, kDimText.g, kDimText.b, alpha});
+        if (game.screen_time() >= Game::kGameOverMenuDelay) {
+            draw_menu_list(game, banner + 170.0f, 40.0f);
+            draw_prompt_row({{PB::Confirm, "SELECT"}}, banner + 348.0f, prompts);
+        }
+        return;
     }
-    if (game.screen_time() >= Game::kGameOverMenuDelay) {  // the menu takes input from then on too
-        draw_menu_list(game, banner + 170.0f, 40.0f);
-        draw_prompt_row({{PB::Confirm, "SELECT"}}, banner + 348.0f, prompts);
+
+    // Pilot run: full mission result screen (salvage banked, bosses beaten, loot haul).
+    const Game::RunResult& res = game.last_result();
+    dim(0.75f * a);
+    const SDL_FRect panel{kUiLeft + 20.0f, 44.0f, 440.0f, 628.0f};
+    draw_panel(panel);
+    const auto alpha = to_byte(a);
+    const SDL_Color heading_col = res.mission_cleared ? SDL_Color{120, 230, 145, alpha} : SDL_Color{kTitle.r, kTitle.g, kTitle.b, alpha};
+    draw_text_centered(res.mission_cleared ? "MISSION COMPLETE" : "MISSION FAILED", 66.0f, 3.5f, heading_col);
+    draw_text_centered(std::format("SCORE {:07}   WAVE {}   BOSSES {}", res.score, res.wave, res.bosses), 106.0f, 1.8f,
+                       {kText.r, kText.g, kText.b, alpha});
+    draw_text_centered(std::format("SALVAGE +{} BANKED", res.salvage), 132.0f, 2.2f,
+                       {kHighlight.r, kHighlight.g, kHighlight.b, alpha});
+
+    const float px = panel.x + 18.0f;
+    const float right = panel.x + panel.w - 18.0f;
+    SDL_SetRenderDrawColor(sdl_, 255, 196, 128, to_byte(0.3f * a));
+    SDL_RenderLine(sdl_, panel.x + 12.0f, 160.0f, panel.x + panel.w - 12.0f, 160.0f);
+
+    std::string loot_hdr = std::format("LOOT KEPT ({})", res.loot.size());
+    if (res.lost > 0) {
+        loot_hdr += std::format("   {} FULL", res.lost);
+    }
+    draw_text(loot_hdr, {px, 170.0f}, 1.8f, {kText.r, kText.g, kText.b, alpha});
+
+    // Count loot by rarity for a compact summary strip.
+    std::array<int, 4> counts{};
+    for (const Part& p : res.loot) {
+        const auto r = static_cast<std::size_t>(std::clamp(static_cast<int>(p.rarity), 0, 3));
+        ++counts[r];
+    }
+    constexpr std::array<std::pair<Rarity, std::string_view>, 4> kTally{{
+        {Rarity::Prototype, "PROTO"},
+        {Rarity::Tuned, "TUNED"},
+        {Rarity::Standard, "STD"},
+        {Rarity::Scrap, "SCRAP"},
+    }};
+    float tx = px;
+    for (const auto& [r, tag] : kTally) {
+        const int n = counts[static_cast<std::size_t>(r)];
+        const std::string item = std::format("{} {}", tag, n);
+        draw_text(item, {tx, 194.0f}, 1.5f, n > 0 ? rarity_color(r, alpha) : SDL_Color{kDimText.r, kDimText.g, kDimText.b, alpha});
+        tx += text_width(item, 1.5f) + 18.0f;
+    }
+
+    // Show the best parts brought home (sorted by rarity then item level).
+    std::vector<const Part*> sorted;
+    sorted.reserve(res.loot.size());
+    for (const Part& p : res.loot) {
+        sorted.push_back(&p);
+    }
+    std::ranges::stable_sort(sorted, [](const Part* lhs, const Part* rhs) {
+        if (lhs->rarity != rhs->rarity) {
+            return static_cast<int>(lhs->rarity) > static_cast<int>(rhs->rarity);
+        }
+        return lhs->level > rhs->level;
+    });
+
+    float ly = 220.0f;
+    if (sorted.empty()) {
+        draw_text("NO PARTS COLLECTED THIS RUN", {px, ly + 8.0f}, 1.6f, {kDimText.r, kDimText.g, kDimText.b, alpha});
+    } else {
+        constexpr std::size_t kMaxShown = 6;
+        for (std::size_t i = 0; i < sorted.size() && i < kMaxShown; ++i) {
+            const Part& p = *sorted[i];
+            draw_part_icon(p, {px + 11.0f, ly + 9.0f}, 20.0f, a);
+            draw_text(p.name, {px + 26.0f, ly + 4.0f}, 1.4f, rarity_color(p.rarity, alpha));
+            const std::string meta = std::format("LV {}", p.level);
+            draw_text(meta, {right - text_width(meta, 1.4f), ly + 4.0f}, 1.4f, {kDimText.r, kDimText.g, kDimText.b, alpha});
+            ly += 24.0f;
+        }
+        if (sorted.size() > kMaxShown) {
+            draw_text(std::format("AND {} MORE IN CARGO", sorted.size() - kMaxShown), {px + 26.0f, ly + 2.0f}, 1.4f,
+                      {kDimText.r, kDimText.g, kDimText.b, alpha});
+        }
+    }
+
+    SDL_SetRenderDrawColor(sdl_, 255, 196, 128, to_byte(0.3f * a));
+    SDL_RenderLine(sdl_, panel.x + 12.0f, 392.0f, panel.x + panel.w - 12.0f, 392.0f);
+    if (game.screen_time() >= Game::kGameOverMenuDelay) {
+        draw_menu_list(game, 412.0f, 40.0f);
+        draw_prompt_row({{PB::Confirm, "SELECT"}}, 638.0f, prompts);
     }
 }
 
@@ -510,26 +600,28 @@ void Renderer::draw_ship_stats(Hull hull, const ShipStats& stats, float top) {
     const auto pct = [&](PartStat s) { return Line{stat_spec(s).label, bonus_text(s, stats.get(s)), stats.get(s) > 0}; };
     const int hull_points = 2 + spec.armour + stats.get(HullPoints);
     const auto speed = static_cast<int>(std::lround((140.0f + 40.0f * static_cast<float>(spec.speed)) * stats.scale(Speed)));
-    const std::array<Line, 10> lines{{
+    const std::array<Line, 12> lines{{
         {"HULL", std::format("{}", hull_points), stats.get(HullPoints) > 0},
+        pct(DamageReduction),
         {"SPEED", std::format("{}", speed), stats.get(Speed) > 0},
         pct(Handling),
         pct(Damage),
         pct(FireRate),
+        pct(CritChance),
         pct(SpecialCharge),
         {"BOMBS", std::format("{}", World::kStartBombs + stats.get(Bombs)), stats.get(Bombs) > 0},
         {"SHIELD", std::format("{}", stats.get(Shield)), stats.get(Shield) > 0},
-        {"PICKUP", std::format("{}", stats.get(PickupRange)), stats.get(PickupRange) > 0},
         pct(SalvageFind),
+        pct(ItemFind),
     }};
     constexpr float kColumnWidth = 192.0f;
     constexpr float kGap = 24.0f;
-    constexpr float kRowHeight = 24.0f;
-    constexpr float kPixel = 2.0f;
+    constexpr float kRowHeight = 20.0f;
+    constexpr float kPixel = 1.8f;
     const float left = kUiLeft + (kUiWidth - 2.0f * kColumnWidth - kGap) * 0.5f;
     for (std::size_t i = 0; i < lines.size(); ++i) {
-        const float x = left + (i < 5 ? 0.0f : kColumnWidth + kGap);
-        const float y = top + static_cast<float>(i % 5) * kRowHeight;
+        const float x = left + (i < 6 ? 0.0f : kColumnWidth + kGap);
+        const float y = top + static_cast<float>(i % 6) * kRowHeight;
         draw_text(lines[i].label, {x, y}, kPixel, kDimText);
         const float w = (static_cast<float>(lines[i].value.size()) * 6.0f - 1.0f) * kPixel;
         draw_text(lines[i].value, {x + kColumnWidth - w, y}, kPixel, lines[i].raised ? kHighlight : kText);
@@ -545,39 +637,44 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
     const Hull hull = pilot->hull;
     const Outfit& outfit = pilot->outfit;
     const Tint3 accent = hull_accent(hull);
-    draw_text_centered("HANGAR", 32.0f, 4.0f, kTitle);
-    draw_text_centered(pilot->name, 72.0f, 3.0f, to_color(accent));
-    draw_text_centered(std::format("{} - {}", class_name(hull), upper(hull_spec(hull).name)), 102.0f, 2.0f, kDimText);
+    draw_text_centered("HANGAR", 26.0f, 4.0f, kTitle);
+    draw_text_centered(pilot->name, 64.0f, 3.0f, to_color(accent));
+    draw_text_centered(std::format("{} - {}", class_name(hull), upper(hull_spec(hull).name)), 94.0f, 2.0f, kDimText);
 
     // The ship as it will fly: its paint, its engine colour.
-    draw_showcase(hull, outfit, {kUiWidth * 0.5f, 178.0f}, 1.7f, time_seconds);
-    draw_text_centered(std::format("SALVAGE {}", pilot->salvage), 262.0f, 2.5f, kHighlight);
+    draw_showcase(hull, outfit, {kUiWidth * 0.5f, 168.0f}, 1.65f, time_seconds);
+    draw_text_centered(std::format("SALVAGE {}", pilot->salvage), 248.0f, 2.4f, kHighlight);
 
-    constexpr float kTop = 304.0f;
-    constexpr float kSpacing = 42.0f;
+    constexpr float kTop = 286.0f;
+    constexpr float kSpacing = 36.0f;
     constexpr float kLabelX = kUiLeft + 36.0f;
     constexpr float kValueX = kUiLeft + 186.0f;
     const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
     for (int i = 0; i < Game::kHangarRows; ++i) {
         const auto row = static_cast<Row>(i);
         const bool on = row == game.hangar_row();
-        const float y = row == Row::Launch ? kTop + static_cast<float>(i) * kSpacing + 12.0f
+        const float y = row == Row::Launch ? kTop + static_cast<float>(i) * kSpacing + 8.0f
                                            : kTop + static_cast<float>(i) * kSpacing;
         if (on) {
-            draw_highlight(y - 8.0f, y + 24.0f, pulse);
+            draw_highlight(y - 6.0f, y + 22.0f, pulse);
         }
         const SDL_Color label_color = on ? kHighlight : kText;
         switch (row) {
             case Row::Loadout:
-                draw_text("LOADOUT", {kLabelX, y}, 2.5f, label_color);
-                draw_text(pilot->spares.size() == 1 ? std::string("1 SPARE") : std::format("{} SPARES", pilot->spares.size()), {kValueX, y}, 2.5f, on ? kHighlight : kText);
+                draw_text("LOADOUT", {kLabelX, y}, 2.4f, label_color);
+                draw_text("8 SLOTS", {kValueX, y}, 2.4f, on ? kHighlight : kDimText);
+                break;
+            case Row::Cargo:
+                draw_text("CARGO", {kLabelX, y}, 2.4f, label_color);
+                draw_text(std::format("{}/{} CELLS", pilot->spares.size(), kMaxSpares), {kValueX, y}, 2.4f,
+                          on ? kHighlight : kText);
                 break;
             case Row::Paint:
             case Row::Engine: {
                 const bool paint = row == Row::Paint;
-                draw_text(paint ? "PAINT" : "ENGINE", {kLabelX, y}, 2.5f, label_color);
+                draw_text(paint ? "PAINT" : "ENGINE", {kLabelX, y}, 2.4f, label_color);
                 const std::string_view value = paint ? paint_name(outfit.paint) : trail_name(outfit.trail);
-                draw_text(std::format("< {} >", value), {kValueX, y}, 2.5f, on ? kHighlight : kText);
+                draw_text(std::format("< {} >", value), {kValueX, y}, 2.4f, on ? kHighlight : kText);
                 break;
             }
             case Row::Launch:
@@ -590,15 +687,16 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
 
     std::string_view hint;
     switch (game.hangar_row()) {
-        case Row::Loadout: hint = "FIT PARTS FOUND OR BOUGHT ON RUNS"; break;
+        case Row::Loadout: hint = "FIT PARTS ONTO THE SHIP"; break;
+        case Row::Cargo: hint = "INSPECT 8X3 CARGO AND DISMANTLE BY RARITY"; break;
         case Row::Paint: hint = "PAINT SCHEME"; break;
         case Row::Engine: hint = "ENGINE TRAIL COLOUR"; break;
-        case Row::Launch: hint = "SALVAGE COMES FROM EVERY KILL"; break;
+        case Row::Launch: hint = "SALVAGE AND LOOT DROP IN FLIGHT"; break;
     }
-    draw_text_centered(hint, 630.0f, 2.0f, kDimText);
+    draw_text_centered(hint, 632.0f, 1.8f, kDimText);
     if (game.hangar_row() == Row::Launch) {
         draw_prompt_row({{PB::Confirm, "LAUNCH"}, {PB::Back, "BACK"}}, 672.0f, prompts);
-    } else if (game.hangar_row() == Row::Loadout) {
+    } else if (game.hangar_row() == Row::Loadout || game.hangar_row() == Row::Cargo) {
         draw_prompt_row({{PB::Confirm, "OPEN"}, {PB::Back, "BACK"}}, 672.0f, prompts);
     } else {
         draw_prompt_row({{PB::Confirm, "NEXT"}, {PB::Move, "CHANGE"}, {PB::Back, "BACK"}}, 672.0f, prompts);
@@ -647,11 +745,11 @@ constexpr float kSmall = 1.6f;
 constexpr float kSmallLine = 15.0f;
 constexpr float kTiny = 1.4f;
 
-std::string mark_text(const Part& part) {
+std::string level_tag(const Part& part) {
     if (part.level <= 0) {
         return "STOCK";
     }
-    return std::format("MK {}", std::string(static_cast<std::size_t>(std::min(part.level, kMaxMark)), 'I'));
+    return std::format("LV {}", part.level);
 }
 
 }  // namespace
@@ -687,8 +785,38 @@ void Renderer::draw_part_icon(const Part& part, Vec2 centre, float size, float a
 void Renderer::draw_spare_row(const Part& part, Vec2 at, float right, SDL_Color name_color) {
     draw_part_icon(part, {at.x - 15.0f, at.y + 4.0f}, 18.0f);
     draw_text(part.name, at, kTiny, name_color);
-    const std::string summary = part_summary(part, " ");
-    draw_text(summary, {right - text_width(summary, kTiny), at.y}, kTiny, kDimText);
+    const std::string tag = std::format("LV {}", part.level);
+    draw_text(tag, {right - text_width(tag, kTiny), at.y}, kTiny, kDimText);
+}
+
+void Renderer::draw_part_comparison(const Parts& fitted_parts, int slot, const Part& candidate, float x, float y) {
+    const Part& fitted = fitted_parts.at(slot);
+    Parts with = fitted_parts;
+    with.at(slot) = candidate;
+    const ShipStats before = ship_stats(fitted_parts);
+    const ShipStats after = ship_stats(with);
+    constexpr float kFitted = 140.0f;
+    constexpr float kThis = 216.0f;
+    constexpr float kShip = 292.0f;
+    draw_text("FITTED", {x + kFitted, y}, kTiny, kDimText);
+    draw_text("THIS", {x + kThis, y}, kTiny, kDimText);
+    draw_text("SHIP", {x + kShip, y}, kTiny, kDimText);
+    y += 14.0f;
+    for (const PartStat stat : kind_stats(slot_kind(slot))) {
+        const int had = fitted.stat(stat);
+        const int has = candidate.stat(stat);
+        if (had == 0 && has == 0) {
+            continue;
+        }
+        const int a = before.get(stat);
+        const int b = after.get(stat);
+        const auto tone = [](int from, int to) { return to > from ? kBetter : (to < from ? kWorse : kText); };
+        draw_text(stat_spec(stat).label, {x, y}, kTiny, kDimText);
+        draw_text(bonus_text(stat, had), {x + kFitted, y}, kTiny, kText);
+        draw_text(bonus_text(stat, has), {x + kThis, y}, kTiny, tone(had, has));
+        draw_text(std::format("{} > {}", bonus_text(stat, a), bonus_text(stat, b)), {x + kShip, y}, kTiny, tone(a, b));
+        y += 14.0f;
+    }
 }
 
 void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
@@ -701,9 +829,9 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
     draw_text_centered("LOADOUT", 18.0f, 3.5f, kTitle);
     draw_text_centered(std::format("{} - {}", pilot->name, class_name(pilot->hull)), 50.0f, kSmall,
                        to_color(hull_accent(pilot->hull)));
-    draw_text_centered(game.docked() ? std::format("DOCKED MID-RUN   SALVAGE {}   SPARES {}/{}", pilot->salvage,
+    draw_text_centered(game.docked() ? std::format("DOCKED MID-RUN   SALVAGE {}   CARGO {}/{}", pilot->salvage,
                                                    pilot->spares.size(), kMaxSpares)
-                                     : std::format("SALVAGE {}   SPARES {}/{}", pilot->salvage, pilot->spares.size(),
+                                     : std::format("SALVAGE {}   CARGO {}/{}", pilot->salvage, pilot->spares.size(),
                                                    kMaxSpares),
                        68.0f, kSmall, kHighlight);
 
@@ -743,13 +871,14 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
             SDL_SetRenderDrawColor(sdl_, 255, 170, 90, static_cast<Uint8>(50 + 30 * pulse));
             SDL_RenderFillRect(sdl_, &box);
         }
-        const SDL_Color edge = on ? (flash ? kRefused : kHighlight) : SDL_Color{255, 196, 128, 90};
+        const SDL_Color rc = part.level > 0 ? rarity_color(part.rarity) : SDL_Color{255, 196, 128, 90};
+        const SDL_Color edge = on ? (flash ? kRefused : kHighlight) : SDL_Color{rc.r, rc.g, rc.b, 140};
         SDL_SetRenderDrawColor(sdl_, edge.r, edge.g, edge.b, edge.a);
         SDL_RenderRect(sdl_, &box);
         draw_part_icon(part, {box.x + 22.0f, box.y + kMarkerH * 0.5f}, 36.0f);
         const std::size_t fits = game.spares_for(i).size();
         draw_text(slot_label(i), {box.x + 42.0f, box.y + 7.0f}, kSmall, on ? kHighlight : kDimText);
-        draw_text(mark_text(part), {box.x + 42.0f, box.y + 24.0f}, kSmall, part.level > 0 ? kText : kDimText);
+        draw_text(level_tag(part), {box.x + 42.0f, box.y + 24.0f}, kSmall, part.level > 0 ? rc : kDimText);
         if (fits > 0) {
             // How many spares could go here, against the marker's right edge.
             const std::string n = std::format("+{}", fits);
@@ -766,36 +895,47 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
     const std::vector<std::size_t> fits = game.spares_for(chosen);
     const Part* offer = game.offer();
     if (offer == nullptr) {
+        const SDL_Color name_col = fitted.level > 0 ? rarity_color(fitted.rarity) : kText;
         draw_part_icon(fitted, {px + 24.0f, panel.y + 34.0f}, 48.0f);
-        draw_text(fitted.name, {px + 58.0f, panel.y + 14.0f}, 2.2f, fitted.level > 0 ? kHighlight : kText);
-        draw_text(std::format("{} - FITTED", slot_label(chosen)), {px + 58.0f, panel.y + 38.0f}, kSmall, kDimText);
-        float y = draw_text_wrapped(part_description(fitted), {px, panel.y + 66.0f}, width, kSmall, kText, kSmallLine);
+        draw_text(fitted.name, {px + 58.0f, panel.y + 14.0f}, fitted.name.size() > 26 ? 1.6f : 2.0f, name_col);
+        const std::string sub = fitted.level > 0
+                                    ? std::format("{} {}  LV {} - FITTED", rarity_label(fitted.rarity),
+                                                  slot_label(chosen), fitted.level)
+                                    : std::format("{} - FITTED", slot_label(chosen));
+        draw_text(sub, {px + 58.0f, panel.y + 38.0f}, kTiny, kDimText);
+        float y = draw_text_wrapped(part_description(fitted), {px, panel.y + 64.0f}, width, kTiny, kText, 13.0f);
         y += 4.0f;
+        bool any_stat = false;
         for (const PartStat stat : kind_stats(slot_kind(chosen))) {
-            draw_text(stat_spec(stat).label, {px, y}, kSmall, kDimText);
-            draw_text(bonus_text(stat, fitted.stat(stat)), {px + 130.0f, y}, kSmall, kText);
-            y += kSmallLine;
+            if (fitted.stat(stat) > 0) {
+                draw_text(stat_spec(stat).label, {px, y}, kTiny, kDimText);
+                draw_text(bonus_text(stat, fitted.stat(stat)), {px + 116.0f, y}, kTiny, kText);
+                y += 13.0f;
+                any_stat = true;
+            }
+        }
+        if (!any_stat) {
+            draw_text("NO STAT BONUSES", {px, y}, kTiny, kDimText);
+            y += 13.0f;
         }
         y += 6.0f;
         if (fits.empty()) {
             const SDL_Color note = flash ? kRefused : kDimText;
-            y = draw_text_wrapped("NO SPARE FITS THIS SLOT. PARTS DROP IN FLIGHT AND TRADERS STOP BETWEEN WAVES.",
-                                  {px, y}, width, kSmall, note, kSmallLine);
+            draw_text_wrapped("NO SPARE FITS THIS SLOT. PARTS DROP IN FLIGHT AND TRADERS STOP BETWEEN WAVES.",
+                              {px, y}, width, kTiny, note, 13.0f);
         } else {
-            draw_text(std::format("{} {} FIT:", fits.size(), fits.size() == 1 ? "SPARE" : "SPARES"), {px, y}, kSmall,
+            draw_text(std::format("{} {} FIT:", fits.size(), fits.size() == 1 ? "SPARE" : "SPARES"), {px, y}, kTiny,
                       kBetter);
-            y += kSmallLine + 2.0f;
-            // The first few, as a preview of what confirm opens.
-            for (std::size_t i = 0; i < fits.size() && i < 3; ++i) {
+            y += 15.0f;
+            for (std::size_t i = 0; i < fits.size() && i < 3 && y < panel.y + panel.h - 24.0f; ++i) {
                 const Part& s = pilot->spares[fits[i]];
-                draw_spare_row(s, {px + 24.0f, y + 1.0f}, px + width, kText);
-                y += kSmallLine + 2.0f;
+                draw_spare_row(s, {px + 24.0f, y + 1.0f}, px + width, rarity_color(s.rarity));
+                y += 16.0f;
             }
-            if (fits.size() > 3) {
-                draw_text(std::format("AND {} MORE", fits.size() - 3), {px + 24.0f, y}, kSmall, kDimText);
+            if (fits.size() > 3 && y < panel.y + panel.h - 14.0f) {
+                draw_text(std::format("AND {} MORE", fits.size() - 3), {px + 24.0f, y}, kTiny, kDimText);
             }
         }
-        // Start (a gamepad's) flies from here; a keyboard goes back to launch or leave.
         const bool pad = prompts.device == Prompts::Device::Gamepad;
         if (game.docked()) {
             pad ? draw_prompt_row({{PB::Confirm, "SPARES"}, {PB::Pause, "FLY ON"}, {PB::Back, "TRADER"}}, 672.0f, prompts)
@@ -807,79 +947,181 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
         return;
     }
 
-    // The spares that fit, a few at a time round the highlighted one.
+    // The spares that fit, 4 at a time round the highlighted one.
     const int line = game.spare_line();
     const int n = static_cast<int>(fits.size());
     draw_text(std::format("SPARES FOR {}   {}/{}", slot_label(chosen), line + 1, n), {px, panel.y + 10.0f}, kSmall,
               kHighlight);
-    constexpr int kVisible = 5;
-    constexpr float kRow = 20.0f;
+    constexpr int kVisible = 4;
+    constexpr float kRow = 19.0f;
     const int first = std::clamp(line - kVisible / 2, 0, std::max(n - kVisible, 0));
     for (int i = first; i < std::min(first + kVisible, n); ++i) {
         const Part& s = pilot->spares[fits[static_cast<std::size_t>(i)]];
-        const float y = panel.y + 30.0f + static_cast<float>(i - first) * kRow;
+        const float y = panel.y + 28.0f + static_cast<float>(i - first) * kRow;
         if (i == line) {
             SDL_SetRenderDrawColor(sdl_, 255, 170, 90, static_cast<Uint8>(45 + 25 * pulse));
-            const SDL_FRect row{panel.x + 4.0f, y - 4.0f, panel.w - 8.0f, kRow};
+            const SDL_FRect row{panel.x + 4.0f, y - 3.0f, panel.w - 8.0f, kRow};
             SDL_RenderFillRect(sdl_, &row);
         }
-        draw_spare_row(s, {px + 24.0f, y + 1.0f}, px + width, i == line ? kHighlight : kText);
+        draw_spare_row(s, {px + 24.0f, y + 1.0f}, px + width, rarity_color(s.rarity));
     }
 
-    // The highlighted spare: what it is, and every stat against the fitted part and the ship.
-    float y = panel.y + 34.0f + kVisible * kRow;
+    // The highlighted spare: header and side-by-side comparison against the fitted part.
+    const float y = panel.y + 32.0f + kVisible * kRow;
     SDL_SetRenderDrawColor(sdl_, 255, 196, 128, 60);
-    SDL_RenderLine(sdl_, panel.x + 8.0f, y - 6.0f, panel.x + panel.w - 8.0f, y - 6.0f);
-    draw_part_icon(*offer, {px + 18.0f, y + 16.0f}, 36.0f);
-    draw_text(offer->name, {px + 44.0f, y + 2.0f}, 2.0f, kHighlight);
-    draw_text(std::format("SCRAPS FOR {}", scrap_value(*offer)), {px + 44.0f, y + 20.0f}, kSmall, kDimText);
-    y = draw_text_wrapped(part_description(*offer), {px, y + 40.0f}, width, kSmall, kText, kSmallLine);
-    y += 4.0f;
-    Parts with = parts;
-    with.at(chosen) = *offer;
-    const ShipStats before = ship_stats(parts);
-    const ShipStats after = ship_stats(with);
-    constexpr float kFitted = 140.0f;
-    constexpr float kThis = 220.0f;
-    constexpr float kShip = 300.0f;
-    draw_text("FITTED", {px + kFitted, y}, kSmall, kDimText);
-    draw_text("THIS", {px + kThis, y}, kSmall, kDimText);
-    draw_text("SHIP", {px + kShip, y}, kSmall, kDimText);
-    y += kSmallLine;
-    for (const PartStat stat : kind_stats(slot_kind(chosen))) {
-        const int had = fitted.stat(stat);
-        const int has = offer->stat(stat);
-        const int a = before.get(stat);
-        const int b = after.get(stat);
-        const auto tone = [](int from, int to) { return to > from ? kBetter : (to < from ? kWorse : kText); };
-        draw_text(stat_spec(stat).label, {px, y}, kSmall, kDimText);
-        draw_text(bonus_text(stat, had), {px + kFitted, y}, kSmall, kText);
-        draw_text(bonus_text(stat, has), {px + kThis, y}, kSmall, tone(had, has));
-        draw_text(std::format("{} > {}", bonus_text(stat, a), bonus_text(stat, b)), {px + kShip, y}, kSmall, tone(a, b));
-        y += kSmallLine;
+    SDL_RenderLine(sdl_, panel.x + 8.0f, y - 5.0f, panel.x + panel.w - 8.0f, y - 5.0f);
+    draw_part_icon(*offer, {px + 18.0f, y + 16.0f}, 34.0f);
+    draw_text(offer->name, {px + 42.0f, y + 2.0f}, offer->name.size() > 26 ? 1.5f : 1.8f, rarity_color(offer->rarity));
+    draw_text(std::format("{}  LV {}   DISMANTLE +{}", rarity_label(offer->rarity), offer->level, scrap_value(*offer)),
+              {px + 42.0f, y + 20.0f}, kTiny, kDimText);
+    draw_part_comparison(parts, chosen, *offer, px, y + 38.0f);
+    draw_prompt_row({{PB::Confirm, "INSTALL"}, {PB::Bomb, "DISMANTLE"}, {PB::Back, "SLOTS"}}, 672.0f, prompts);
+}
+
+void Renderer::draw_cargo(const Game& game, const Prompts& prompts) {
+    const Pilot* pilot = game.pilot();
+    if (pilot == nullptr) {
+        return;
     }
-    draw_prompt_row({{PB::Confirm, "INSTALL"}, {PB::Bomb, "SCRAP"}, {PB::Back, "SLOTS"}}, 672.0f, prompts);
+    const float x0 = kUiLeft;
+    const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
+    const bool flash = flashing(game.refused());
+    draw_text_centered("CARGO HOLD", 18.0f, 3.5f, kTitle);
+    draw_text_centered(std::format("{} - {}", pilot->name, class_name(pilot->hull)), 50.0f, kSmall,
+                       to_color(hull_accent(pilot->hull)));
+    draw_text_centered(std::format("SALVAGE {}   HOLD {}/{}", pilot->salvage, pilot->spares.size(), kMaxSpares), 68.0f,
+                       kSmall, kHighlight);
+
+    // 8 x 3 cargo grid.
+    constexpr float kCell = 52.0f;
+    constexpr float kGap = 2.0f;
+    constexpr float kGridW = kCargoCols * kCell + (kCargoCols - 1) * kGap;
+    const float gx0 = x0 + (480.0f - kGridW) * 0.5f;
+    constexpr float gy0 = 90.0f;
+    for (int i = 0; i < kMaxSpares; ++i) {
+        const int row = i / kCargoCols;
+        const int col = i % kCargoCols;
+        const SDL_FRect cell{gx0 + static_cast<float>(col) * (kCell + kGap),
+                             gy0 + static_cast<float>(row) * (kCell + kGap), kCell, kCell};
+        const bool on = !game.on_cargo_dismantle() && game.cursor() == i;
+        const auto idx = static_cast<std::size_t>(i);
+        const bool filled = idx < pilot->spares.size();
+        SDL_SetRenderDrawColor(sdl_, 10, 13, 24, 230);
+        SDL_RenderFillRect(sdl_, &cell);
+        if (filled) {
+            const SDL_Color rc = rarity_color(pilot->spares[idx].rarity);
+            SDL_SetRenderDrawColor(sdl_, rc.r, rc.g, rc.b, 28);
+            SDL_RenderFillRect(sdl_, &cell);
+            draw_part_icon(pilot->spares[idx], {cell.x + kCell * 0.5f, cell.y + kCell * 0.5f - 2.0f}, 34.0f);
+            const std::string lv = std::format("L{}", pilot->spares[idx].level);
+            draw_text(lv, {cell.x + kCell - 3.0f - text_width(lv, 1.1f), cell.y + kCell - 11.0f}, 1.1f, rc);
+        }
+        if (on) {
+            SDL_SetRenderDrawColor(sdl_, 255, 170, 90, static_cast<Uint8>(45 + 30 * pulse));
+            SDL_RenderFillRect(sdl_, &cell);
+        }
+        SDL_Color edge = filled ? rarity_color(pilot->spares[idx].rarity, 190) : SDL_Color{90, 96, 118, 120};
+        if (on) {
+            edge = flash ? kRefused : kHighlight;
+        }
+        SDL_SetRenderDrawColor(sdl_, edge.r, edge.g, edge.b, edge.a);
+        SDL_RenderRect(sdl_, &cell);
+    }
+
+    // Bulk dismantle bar by rarity (Scrap, Standard, Tuned).
+    constexpr std::array<std::pair<Rarity, std::string_view>, Game::kDismantleButtons> kButtons{{
+        {Rarity::Scrap, "SCRAP"},
+        {Rarity::Standard, "STD"},
+        {Rarity::Tuned, "TUNED"},
+    }};
+    constexpr float kBarY = gy0 + kCargoRows * (kCell + kGap) + 8.0f;
+    constexpr float kBtnGap = 6.0f;
+    const float btn_w = (kGridW - kBtnGap * 2.0f) / 3.0f;
+    for (int i = 0; i < Game::kDismantleButtons; ++i) {
+        const auto [rarity, tag] = kButtons[static_cast<std::size_t>(i)];
+        const auto [count, payout] = preview_dismantle_by_rarity(pilot->spares, rarity);
+        const bool on = game.on_cargo_dismantle() && game.cursor() == kMaxSpares + i;
+        const SDL_FRect box{gx0 + static_cast<float>(i) * (btn_w + kBtnGap), kBarY, btn_w, 34.0f};
+        SDL_SetRenderDrawColor(sdl_, 10, 13, 24, 230);
+        SDL_RenderFillRect(sdl_, &box);
+        if (on) {
+            SDL_SetRenderDrawColor(sdl_, 255, 170, 90, static_cast<Uint8>(45 + 25 * pulse));
+            SDL_RenderFillRect(sdl_, &box);
+        }
+        const SDL_Color rc = rarity_color(rarity);
+        const SDL_Color edge = on ? (flash ? kRefused : kHighlight) : SDL_Color{rc.r, rc.g, rc.b, 140};
+        SDL_SetRenderDrawColor(sdl_, edge.r, edge.g, edge.b, edge.a);
+        SDL_RenderRect(sdl_, &box);
+        const std::string top = std::format("ALL {} ({})", tag, count);
+        draw_text(top, {box.x + (box.w - text_width(top, 1.3f)) * 0.5f, box.y + 5.0f}, 1.3f,
+                  count > 0 ? rc : kDimText);
+        const std::string bot = count > 0 ? std::format("+{} SALVAGE", payout) : std::string("NONE");
+        draw_text(bot, {box.x + (box.w - text_width(bot, 1.2f)) * 0.5f, box.y + 19.0f}, 1.2f,
+                  count > 0 ? kHighlight : kDimText);
+    }
+
+    // Detail and comparison panel.
+    const SDL_FRect panel{x0 + 10.0f, kBarY + 42.0f, 460.0f, 354.0f};
+    draw_panel(panel);
+    const float px = panel.x + 14.0f;
+    const float width = panel.w - 28.0f;
+    if (const Part* selected = game.cargo_part()) {
+        const int target_slot = game.cargo_install_slot(*selected);
+        draw_part_icon(*selected, {px + 24.0f, panel.y + 32.0f}, 46.0f);
+        draw_text(selected->name, {px + 56.0f, panel.y + 12.0f}, selected->name.size() > 26 ? 1.6f : 2.0f,
+                  rarity_color(selected->rarity));
+        draw_text(std::format("{} {}  LV {}   DISMANTLE +{}", rarity_label(selected->rarity), slot_label(target_slot),
+                              selected->level, scrap_value(*selected)),
+                  {px + 56.0f, panel.y + 36.0f}, kTiny, kDimText);
+        float y = draw_text_wrapped(part_description(*selected), {px, panel.y + 62.0f}, width, kTiny, kText, 13.0f);
+        y += 8.0f;
+        draw_part_comparison(pilot->outfit.parts, target_slot, *selected, px, y);
+        draw_prompt_row({{PB::Confirm, "INSTALL"}, {PB::Bomb, "DISMANTLE"}, {PB::Back, "HANGAR"}}, 672.0f, prompts);
+    } else if (game.on_cargo_dismantle()) {
+        const Rarity r = game.cargo_dismantle_rarity();
+        const auto [count, payout] = preview_dismantle_by_rarity(pilot->spares, r);
+        draw_text(std::format("DISMANTLE ALL {} PARTS", rarity_label(r)), {px, panel.y + 20.0f}, 2.0f, rarity_color(r));
+        const std::string info = count > 0
+                                     ? std::format("REMOVES {} {} FROM CARGO AND BANKS {} SALVAGE. PROTOTYPES ARE NEVER BULK DISMANTLED.",
+                                                   count, count == 1 ? "PART" : "PARTS", payout)
+                                     : std::string("NO PARTS OF THIS RARITY ARE IN CARGO RIGHT NOW.");
+        draw_text_wrapped(info, {px, panel.y + 52.0f}, width, kSmall, count > 0 ? kText : (flash ? kRefused : kDimText),
+                          kSmallLine);
+        draw_prompt_row({{PB::Confirm, "DISMANTLE ALL"}, {PB::Back, "HANGAR"}}, 672.0f, prompts);
+    } else {
+        draw_text("EMPTY CARGO CELL", {px, panel.y + 20.0f}, 2.0f, kDimText);
+        draw_text_wrapped("PARTS FOUND IN FLIGHT AND BOUGHT AT TRADERS FILL THIS 8X3 GRID. PICK A PART TO INSTALL OR DISMANTLE IT OR USE THE ROW ABOVE TO DISMANTLE BY RARITY.",
+                          {px, panel.y + 52.0f}, width, kSmall, kText, kSmallLine);
+        float y = panel.y + 132.0f;
+        for (const Rarity r : {Rarity::Prototype, Rarity::Tuned, Rarity::Standard, Rarity::Scrap}) {
+            const auto [count, payout] = preview_dismantle_by_rarity(pilot->spares, r);
+            draw_text(std::format("{}: {}  (+{} SALVAGE)", rarity_label(r), count, payout), {px, y}, kSmall,
+                      count > 0 ? rarity_color(r) : kDimText);
+            y += 18.0f;
+        }
+        draw_prompt_row({{PB::Back, "HANGAR"}}, 672.0f, prompts);
+    }
 }
 
 void Renderer::draw_trader(const Game& game, const Prompts& prompts) {
     const World& world = game.world();
     const Pilot* pilot = game.pilot();
     dim(0.85f);  // the run's banners mustn't show through the stock
-    draw_panel({kUiLeft + 24.0f, 88.0f, 432.0f, 560.0f});
-    draw_text_centered("TRADER", 108.0f, 5.0f, kTitle);
+    draw_panel({kUiLeft + 24.0f, 72.0f, 432.0f, 580.0f});
+    draw_text_centered("TRADER", 90.0f, 5.0f, kTitle);
     const std::int64_t wallet = pilot != nullptr ? pilot->salvage : 0;
     // A refusal flashes what stood in the way: the full hold, or else the salvage.
     const bool refused = flashing(game.refused());
-    draw_text_centered(std::format("SALVAGE {} + {} BANKED", world.salvage(), wallet), 164.0f, 2.0f,
+    draw_text_centered(std::format("SALVAGE {} + {} BANKED", world.salvage(), wallet), 144.0f, 2.0f,
                        refused && !world.cargo_full() ? kRefused : kHighlight);
     const std::size_t aboard = (pilot != nullptr ? pilot->spares.size() : 0) + world.found().size();
-    draw_text_centered(world.cargo_full() ? std::string("HOLD FULL") : std::format("HOLD {}/{}", aboard, kMaxSpares),
-                       188.0f, 2.0f, world.cargo_full() ? (refused ? kRefused : kWorse) : kDimText);
+    draw_text_centered(world.cargo_full() ? std::string("CARGO FULL") : std::format("CARGO {}/{}", aboard, kMaxSpares),
+                       168.0f, 2.0f, world.cargo_full() ? (refused ? kRefused : kWorse) : kDimText);
 
     const auto& offers = world.trader_offers();
     const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
-    constexpr float kTop = 216.0f;
-    constexpr float kRow = 70.0f;
+    constexpr float kTop = 196.0f;
+    constexpr float kRow = 66.0f;
     constexpr float kX = kUiLeft + 40.0f;
     const int line = game.trader_line();
     for (std::size_t i = 0; i < offers.size(); ++i) {
@@ -887,40 +1129,53 @@ void Renderer::draw_trader(const Game& game, const Prompts& prompts) {
         const bool on = static_cast<int>(i) == line;
         const float y = kTop + static_cast<float>(i) * kRow;
         if (on) {
-            draw_highlight(y - 8.0f, y + 56.0f, pulse);
+            draw_highlight(y - 6.0f, y + 54.0f, pulse);
         }
         const std::int64_t price = part_value(part);
         const bool afford = price - std::min(price, std::max<std::int64_t>(world.salvage(), 0)) <= wallet;
-        draw_part_icon(part, {kX + 22.0f, y + 22.0f}, 44.0f);
-        draw_text(part.name, {kX + 54.0f, y}, 2.2f, on ? kHighlight : kText);
-        draw_text(std::format("{}  COST {}", upper(std::string(kind_key(part.kind))), price), {kX + 54.0f, y + 22.0f},
-                  kSmall, afford ? kDimText : kWorse);
-        draw_text(part_summary(part), {kX + 54.0f, y + 38.0f}, kSmall, kText);
+        draw_part_icon(part, {kX + 22.0f, y + 22.0f}, 42.0f);
+        draw_text(part.name, {kX + 52.0f, y}, part.name.size() > 24 ? 1.6f : 1.9f, rarity_color(part.rarity));
+        draw_text(std::format("{} {}  LV {}  COST {}", rarity_label(part.rarity), upper(std::string(kind_key(part.kind))),
+                              part.level, price),
+                  {kX + 52.0f, y + 20.0f}, kTiny, afford ? kDimText : kWorse);
+        draw_text(part_summary(part, " "), {kX + 52.0f, y + 36.0f}, kTiny, kText);
     }
-    // Then the hangar (refit with what this run has found or bought) and Leave.
+    // Then the hangar, Leave, and (after a boss) End Mission.
     const int hangar = game.trader_hangar_line();
-    const float hangar_y = kTop + static_cast<float>(offers.size()) * kRow + 4.0f;
-    const float leave_y = hangar_y + 34.0f;
+    const bool can_extract = game.trader_can_extract();
+    const float hangar_y = kTop + static_cast<float>(offers.size()) * kRow + 6.0f;
+    const float leave_y = hangar_y + 32.0f;
+    const float extract_y = leave_y + 32.0f;
     if (line == hangar) {
-        draw_highlight(hangar_y - 8.0f, hangar_y + 24.0f, pulse);
+        draw_highlight(hangar_y - 6.0f, hangar_y + 22.0f, pulse);
     } else if (line == hangar + 1) {
-        draw_highlight(leave_y - 8.0f, leave_y + 24.0f, pulse);
+        draw_highlight(leave_y - 6.0f, leave_y + 22.0f, pulse);
+    } else if (can_extract && line == hangar + 2) {
+        draw_highlight(extract_y - 6.0f, extract_y + 22.0f, pulse);
     }
-    draw_text_centered("HANGAR", hangar_y, kMenuPixel, line == hangar ? kHighlight : kText);
-    draw_text_centered(offers.empty() ? "SOLD OUT - LEAVE" : "LEAVE", leave_y, kMenuPixel,
+    draw_text_centered("HANGAR", hangar_y, 2.6f, line == hangar ? kHighlight : kText);
+    draw_text_centered(offers.empty() ? "SOLD OUT - LEAVE" : "LEAVE", leave_y, 2.6f,
                        line == hangar + 1 ? kHighlight : kText);
+    if (can_extract) {
+        draw_text_centered("END MISSION", extract_y, 2.6f, line == hangar + 2 ? kBetter : kText);
+    }
 
     // What the highlighted line is.
-    const float note_y = leave_y + 40.0f;
+    const float note_y = (can_extract ? extract_y : leave_y) + 34.0f;
     const float note_w = 400.0f;
     if (line >= 0 && line < hangar) {
         draw_text_wrapped(part_description(offers[static_cast<std::size_t>(line)]), {kUiLeft + 40.0f, note_y}, note_w,
-                          kSmall, kDimText, kSmallLine);
+                          kTiny, kDimText, 13.0f);
     } else if (line == hangar) {
-        draw_text_wrapped("DOCK AND REFIT WITH THE SPARES AND WHAT THIS RUN HAS FOUND OR BOUGHT. THE RUN WAITS.",
-                          {kUiLeft + 40.0f, note_y}, note_w, kSmall, kDimText, kSmallLine);
+        draw_text_wrapped("DOCK AND REFIT WITH YOUR CARGO AND WHAT THIS RUN HAS FOUND OR BOUGHT. THE RUN WAITS.",
+                          {kUiLeft + 40.0f, note_y}, note_w, kTiny, kDimText, 13.0f);
+    } else if (can_extract && line == hangar + 2) {
+        draw_text_wrapped("MISSION COMPLETE. BANK ALL SALVAGE AND LOOT AND OPEN THE RESULT SCREEN.",
+                          {kUiLeft + 40.0f, note_y}, note_w, kTiny, kBetter, 13.0f);
     }
-    const char* confirm = line == hangar ? "DOCK" : (line == hangar + 1 ? "LEAVE" : "BUY");
+    const char* confirm = line == hangar ? "DOCK"
+                                         : (line == hangar + 1 ? "LEAVE"
+                                                               : (can_extract && line == hangar + 2 ? "EXTRACT" : "BUY"));
     draw_prompt_row({{PB::Confirm, confirm}, {PB::Back, "LEAVE"}}, 672.0f, prompts);
 }
 
@@ -1098,9 +1353,9 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
     if (game.over_run()) {
         draw_world(game.world(), time_seconds);
     } else {
-        // No planet behind the pilot screens, the hangar or the loadout.
+        // No planet behind the pilot screens, the hangar, the loadout or cargo.
         const bool pilot_screen = game.screen() == S::Pilots || game.screen() == S::Create || game.screen() == S::Hangar ||
-                                  game.screen() == S::Loadout;
+                                  game.screen() == S::Loadout || game.screen() == S::Cargo;
         draw_menu_backdrop(game, time_seconds, !pilot_screen);
     }
     if (game.screen() == S::Playing) {
@@ -1113,6 +1368,7 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
         case S::Create: draw_create(game, time_seconds, prompts); break;
         case S::Hangar: draw_hangar(game, time_seconds, prompts); break;
         case S::Loadout: draw_loadout(game, prompts); break;
+        case S::Cargo: draw_cargo(game, prompts); break;
         case S::Trader: draw_trader(game, prompts); break;
         case S::Playing: break;
         case S::Paused: draw_pause(game, prompts); break;

@@ -24,15 +24,29 @@ namespace shooter {
 
 class Game {
 public:
-    enum class Screen { Title, Pilots, Create, Hangar, Loadout, Playing, Trader, Paused, GameOver, Options, Controls };
+    enum class Screen { Title, Pilots, Create, Hangar, Loadout, Cargo, Playing, Trader, Paused, GameOver, Options, Controls };
 
     /// The lines of the hangar screen, top to bottom.
-    enum class HangarRow { Loadout, Paint, Engine, Launch };
-    static constexpr int kHangarRows = 4;
+    enum class HangarRow { Loadout, Cargo, Paint, Engine, Launch };
+    static constexpr int kHangarRows = 5;
 
     /// The lines of the new-pilot screen, top to bottom.
     enum class CreateRow { Class, Name, Paint, Engine, Create };
     static constexpr int kCreateRows = 5;
+
+    /// Bulk-dismantle rarity buttons under the 8 x 3 cargo grid (Scrap, Standard, Tuned).
+    static constexpr int kDismantleButtons = 3;
+
+    /// Summary of the last completed or failed run, shown on the result screen.
+    struct RunResult {
+        std::uint64_t score = 0;
+        int wave = 1;
+        int bosses = 0;
+        std::int64_t salvage = 0;
+        std::vector<Part> loot;  // parts kept from crates and traders this run
+        int lost = 0;            // crate parts dropped because cargo was full
+        bool mission_cleared = false;
+    };
 
     /// The name keyboard: the letters of kNameChars, then Delete and Done, in rows of kKeyColumns.
     static constexpr int kKeyColumns = 10;
@@ -122,16 +136,25 @@ public:
     [[nodiscard]] bool choosing_spare() const { return choosing_spare_; }
     [[nodiscard]] int spare_line() const { return offer_index_; }
     [[nodiscard]] const Part* offer() const;
+    /// On the cargo screen: highlighted cell (0..kMaxSpares-1) or bulk dismantle button (>= kMaxSpares).
+    [[nodiscard]] bool on_cargo_dismantle() const { return screen_ == Screen::Cargo && cursor_ >= kMaxSpares; }
+    [[nodiscard]] Rarity cargo_dismantle_rarity() const;
+    [[nodiscard]] const Part* cargo_part() const;
+    /// The slot `part` would be fitted into from the cargo grid (first empty module bay if Module).
+    [[nodiscard]] int cargo_install_slot(const Part& part) const;
     /// The loadout was opened from a trader stop: the run waits, and leaving goes back to it.
     [[nodiscard]] bool docked() const { return docked_; }
     /// The pilot's spare parts that fit `slot`, as indices into their spares.
     [[nodiscard]] std::vector<std::size_t> spares_for(int slot) const;
-    /// Parts the last run brought home, for the game-over screen.
+    /// Full summary of the last run, for the result screen.
+    [[nodiscard]] const RunResult& last_result() const { return last_result_; }
+    /// Parts the last run brought home, for the game-over/result screen.
     [[nodiscard]] int last_parts() const { return last_parts_; }
-    /// On the trader screen: the highlighted line: an offer, then the hangar, then Leave.
+    /// On the trader screen: the highlighted line: offers, then Hangar, Leave, and (after a boss) End Mission.
     [[nodiscard]] int trader_line() const { return cursor_; }
     [[nodiscard]] int trader_hangar_line() const;
-    /// Salvage the last run banked, for the game-over screen.
+    [[nodiscard]] bool trader_can_extract() const;
+    /// Salvage the last run banked, for the game-over/result screen.
     [[nodiscard]] std::int64_t last_salvage() const { return last_salvage_; }
     /// Seconds since the screen last refused a press (a purchase with no salvage or at the cap,
     /// a locked save slot, a full name), for a flash.
@@ -147,7 +170,7 @@ public:
 
     /// Moves the current run's salvage to its pilot, once per run. The game does this when a
     /// run ends or is left; the platform layer also calls it when the window closes mid-run.
-    void bank_salvage();
+    void bank_salvage(bool extracted = false);
 
     /// The strongest rumble the run asked for since the last call, if rumble is on.
     [[nodiscard]] std::optional<World::Rumble> take_rumble();
@@ -166,6 +189,7 @@ private:
     void close_naming();
     void tick_hangar(const PlayerInput& input, float dt);
     void tick_loadout(const PlayerInput& input, float dt);
+    void tick_cargo(const PlayerInput& input, float dt);
     void tick_trader(const PlayerInput& input, float dt);
     void tick_spares(Pilot& p, const PlayerInput& input, float dt);
     void close_spares();
@@ -205,7 +229,9 @@ private:
     bool docked_ = false;
     int last_parts_ = 0;
     int kept_ = 0;  // parts bought or stowed while docked this run, already in the spares
+    std::vector<Part> run_loot_;  // parts kept during the current run (bought or stowed while docked)
     std::int64_t last_salvage_ = 0;
+    RunResult last_result_;
     bool banked_ = true;  // the current run's salvage is with its pilot (or there is no run)
     float refused_ = 1e9f;
     Screen screen_ = Screen::Title;

@@ -20,28 +20,28 @@ opens their hangar, where you fit out the ship before launching:
 - Loadout: the ship is built from six parts (weapon core, wings, engine, plating, reactor and
   shield emitter) and two module bays. A new pilot flies stock parts. Every other part comes
   from a run. The loadout draws the ship with a marker on each slot showing the part fitted
-  there and how many spares fit it; move between the markers with the stick or arrows. The
-  panel below describes the fitted part, and confirm opens the slot's spares as a list, with
-  each stat of the highlighted spare beside the fitted part's and the ship's total before and
-  after. Confirm fits it (the part it replaces goes back to the spares, unless it is stock) and
-  the bomb button scraps it for a quarter of its price. A pilot keeps up to 20 spares. Every
-  part has an icon and a short description, on the loadout and at the trader.
+  there, its rarity colour, item level and how many cargo parts fit it; move between the
+  markers with the stick or arrows. Confirm opens the slot's matching parts as a list with
+  side-by-side stat comparisons against the fitted part and the ship's totals. Confirm fits it
+  and the bomb button dismantles it.
+- Cargo hold: an 8 x 3 cargo grid (24 cells) showing every spare part with its icon, rarity
+  border and item level. Install or dismantle parts directly from the grid, or use the
+  bulk-dismantle bar to dismantle all Scrap, Standard or Tuned parts at once.
 - Paint (Factory, Graphite, Sand or Ivory) and engine trail colour (amber, blue, green or
   violet).
 
 Parts are never sold in the hangar. In flight, downed enemies sometimes drop a part crate
-(heavier enemies more often, deeper waves better marks, Mk I to Mk III), and every boss drops
-two. Flying through a crate puts its part in the run's hold, which holds as many parts as the
-pilot has room for. A trader stops by after every boss and, now and then, after other waves:
-the run waits while you look at three parts, paid for with this run's salvage first and then
-the pilot's banked salvage. A bought part joins the pilot's spares at once; parts found go
-there when the run ends. A notice with the part's icon shows each part as it is collected.
-At a trader stop you can also dock: HANGAR opens the loadout mid-run, with the hold's parts
-moved to the spares (they still take their room; scrapping a spare, or fitting one where a
-stock part was, frees it), so you can refit. Back returns to the trader; Start on a gamepad
-flies on at once. The ship takes its new parts as the stop ends: hull damage taken stays
-taken, and the shield and bomb parts add or take away shield layers and bombs by what the
-stop changed in all.
+glowing in its rarity colour (grey Scrap, white Standard, blue Tuned, yellow Prototype), and
+every boss drops two crates with at least one Prototype. Item level (1 to 30) rises with wave
+depth and determines base strength and affix tiers; Tuned parts roll 1–2 prefix/suffix affixes
+and Prototypes roll 3–5 affixes with a random two-word name. Flying through a crate puts its
+part in the run's hold (up to 24 cells minus occupied cargo). A trader stops by after every
+boss and, now and then, after other waves: the run waits while you look at three parts, paid
+for with this run's salvage first and then the pilot's banked salvage. After a boss, the trader
+also offers `END MISSION` to extract cleanly to the mission result screen (which shows score,
+waves, bosses beaten, salvage banked, rarity counts and the top parts kept), or `LEAVE` to keep
+pushing deeper waves. At any trader stop you can also dock (`HANGAR`) to refit mid-run.
+Dismantling pays more for higher rarities (20% Scrap, 25% Standard, 35% Tuned, 50% Prototype).
 
 Every kill and every boss pays salvage, which is banked to the pilot when the run ends. Each
 pilot is saved in `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder, next to

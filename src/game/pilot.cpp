@@ -145,12 +145,21 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             }
         }
     }
+    auto upgrade_v2_part = [&](Part& part) {
+        if (version == 2 && part.level >= 1 && part.level <= kMaxMark) {
+            part.level = kMarkLevels[static_cast<std::size_t>(part.level)];
+        }
+        fit_stats(part);
+    };
+    for (int s = 0; s < kPartSlots; ++s) {
+        upgrade_v2_part(p.outfit.parts.at(s));
+    }
     for (std::size_t i = 0; i < spares.size(); ++i) {
         auto& part = spares[i];
         if (part && spare_kind[i] && part->level > 0) {  // a spare is a found part, never a stock one
-            fit_stats(*part);
+            upgrade_v2_part(*part);
             if (part->name.empty()) {
-                part->name = standard_part(part->kind, 0, part->level).name;
+                part->name = standard_part(part->kind, 0, part_mark(part->level)).name;
             }
             p.spares.push_back(std::move(*part));
         }
