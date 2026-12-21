@@ -1283,3 +1283,60 @@ TEST_CASE("the docking beacon is optional: flight continues uninterrupted and sk
     CHECK(w.trader_offers().empty());
 }
 
+TEST_CASE("the cargo key opens and closes the cargo hold from flight, pause, loadout and trader") {
+    Pilot pilot = new_pilot(Hull::Lance, "STOWER");
+    Game game = flying(pilot, 41);
+    World& w = game.world();
+    Rng rng(13);
+    const Part found_core = roll_part_with_rarity(rng, PartKind::Core, 0, 12, Rarity::Tuned);
+    const Part found_scrap = roll_part_with_rarity(rng, PartKind::Plating, 0, 3, Rarity::Scrap);
+    w.add_crate(found_core, w.player().position());
+    game.tick({});
+    w.add_crate(found_scrap, w.player().position());
+    game.tick({});
+    REQUIRE(w.found().size() == 2);
+
+    // Press Cargo key mid-flight: pauses run over the battlefield and stows found loot into Cargo.
+    tap(game, key(&PlayerInput::cargo_pressed));
+    REQUIRE(game.screen() == Screen::Cargo);
+    CHECK(game.over_run());
+    CHECK(game.cargo_return() == Screen::Playing);
+    REQUIRE(game.pilot()->spares.size() == 2);
+    CHECK(w.found().empty());
+
+    // Fit the Tuned core (cell 0) and dismantle the Scrap plating (now cell 0 after stock core dropped).
+    tap(game, fire());
+    CHECK(game.pilot()->outfit.parts.at(0) == found_core);
+    REQUIRE(game.pilot()->spares.size() == 1);
+    tap(game, key(&PlayerInput::bomb_pressed));
+    CHECK(game.pilot()->spares.empty());
+    CHECK(game.pilot()->salvage == scrap_value(found_scrap));
+
+    // Pressing Cargo key again resumes flight, refitting the ship and restoring cargo room.
+    tap(game, key(&PlayerInput::cargo_pressed));
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(game.world().stats().get(PartStat::Damage) == found_core.stat(PartStat::Damage));
+    CHECK_FALSE(game.world().cargo_full());
+
+    // Works from Pause too, returning to Pause when closed.
+    tap(game, key(&PlayerInput::pause_pressed));
+    REQUIRE(game.screen() == Screen::Paused);
+    tap(game, key(&PlayerInput::cargo_pressed));
+    REQUIRE(game.screen() == Screen::Cargo);
+    CHECK(game.cargo_return() == Screen::Paused);
+    tap(game, key(&PlayerInput::cargo_pressed));
+    CHECK(game.screen() == Screen::Paused);
+    tap(game, key(&PlayerInput::back_pressed));
+    REQUIRE(game.screen() == Screen::Playing);
+
+    // Works from Trader too, returning to Trader when closed.
+    beat_boss(game);
+    REQUIRE(game.screen() == Screen::Trader);
+    tap(game, key(&PlayerInput::cargo_pressed));
+    REQUIRE(game.screen() == Screen::Cargo);
+    CHECK(game.cargo_return() == Screen::Trader);
+    tap(game, key(&PlayerInput::back_pressed));
+    CHECK(game.screen() == Screen::Trader);
+}
+
+

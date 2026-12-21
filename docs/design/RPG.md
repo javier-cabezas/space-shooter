@@ -123,12 +123,13 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   list with the currently equipped part's name and side-by-side stat comparisons against both
   the fitted part and the ship's totals (green better, red worse). Confirm fits it; Bomb
   dismantles it. Start on a gamepad launches a run (or flies on when docked).
-- **Cargo hold:** opened from the Hangar (`CARGO`), showing the 8 x 3 visual grid with
-  rarity-bordered cells and item levels, the currently equipped part's name, and side-by-side
-  stat comparisons. Confirm fits the highlighted part into its slot (or the first empty module
-  bay); Bomb dismantles it. The bulk-dismantle bar under the grid dismantles all `Scrap`,
-  `Standard` or `Tuned` parts at once with a salvage preview (`Prototype` parts are never
-  bulk-dismantled).
+- **Cargo hold:** opened from the Hangar (`CARGO`) or at any time with `I` / `Tab` (`LB` / `L1`
+  on gamepad) from Hangar, Loadout, Trader, Pause, or in flight (pausing the run, stowing found
+  loot into cargo, and refitting on return). Shows the 8 x 3 visual grid with rarity-bordered
+  cells and item levels, the currently equipped part's name, and side-by-side stat comparisons.
+  Confirm fits the highlighted part into its slot (or the first empty module bay); Bomb
+  dismantles it. The bulk-dismantle bar under the grid dismantles all `Scrap`, `Standard` or
+  `Tuned` parts at once with a salvage preview (`Prototype` parts are never bulk-dismantled).
 
 **Planned**
 
@@ -283,6 +284,7 @@ flowchart LR
     Loadout -- Start --> Flight
     Cargo -- Start --> Flight
     Flight -- pause --> Paused
+    Flight <-- I / Tab / LB --> Cargo
     Paused -- resume or restart --> Flight
     Paused -- quit to title --> Title
     Paused <--> Options

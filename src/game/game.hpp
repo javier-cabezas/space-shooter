@@ -142,6 +142,8 @@ public:
     [[nodiscard]] const Part* cargo_part() const;
     /// The slot `part` would be fitted into from the cargo grid (first empty module bay if Module).
     [[nodiscard]] int cargo_install_slot(const Part& part) const;
+    /// Where closing the cargo hold returns (Hangar, Loadout, Trader, Paused or Playing).
+    [[nodiscard]] Screen cargo_return() const { return cargo_return_; }
     /// The loadout was opened from a trader stop: the run waits, and leaving goes back to it.
     [[nodiscard]] bool docked() const { return docked_; }
     /// The pilot's spare parts that fit `slot`, as indices into their spares.
@@ -193,6 +195,12 @@ private:
     void tick_trader(const PlayerInput& input, float dt);
     void tick_spares(Pilot& p, const PlayerInput& input, float dt);
     void close_spares();
+    /// Moves parts found so far in the current run into the pilot's spares and records them.
+    void stow_run_found();
+    /// Opens the 8x3 cargo hold from any screen where a pilot is active.
+    void open_cargo(const PlayerInput& input);
+    /// Closes the cargo hold back to `cargo_return_` (or flies on when `fly_on` is true).
+    void close_cargo(const PlayerInput& input, bool fly_on = false);
     /// From a trader stop to the loadout, the run waiting; the hold's parts join the spares.
     void dock(const PlayerInput& input);
     /// Out of the loadout: flying on, or back to the trader.
@@ -235,7 +243,9 @@ private:
     bool banked_ = true;  // the current run's salvage is with its pilot (or there is no run)
     float refused_ = 1e9f;
     Screen screen_ = Screen::Title;
-    Screen return_to_ = Screen::Title;  // where Back leaves options and controls
+    Screen return_to_ = Screen::Title;     // where Back leaves options and controls
+    Screen cargo_return_ = Screen::Hangar;  // where Back or the Cargo key leaves the cargo hold
+    int cargo_return_cursor_ = 0;
     std::optional<World> world_;
     BackgroundSim menu_background_;
     PlayerInput prev_;

@@ -44,7 +44,7 @@ public:
     [[nodiscard]] static Tint3 hull_accent(Hull hull);
 
     /// The buttons a prompt can show; each is drawn as the keyboard key or the pad's own button.
-    enum class PromptButton { Confirm, Back, Fire, Special, Bomb, Pause, Move };
+    enum class PromptButton { Confirm, Back, Fire, Special, Bomb, Cargo, Pause, Move };
     using Prompt = std::pair<PromptButton, std::string_view>;
 
 private:

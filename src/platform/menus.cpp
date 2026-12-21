@@ -42,6 +42,7 @@ std::string_view key_name(PB b) {
         case PB::Fire: return "SPACE";
         case PB::Special: return "SHIFT";
         case PB::Bomb: return "CTRL";
+        case PB::Cargo: return "I";
         case PB::Pause: return "ESC";
         case PB::Move: return "WASD";
     }
@@ -65,6 +66,7 @@ std::string_view trigger_name(PB b, Family f) {
         case PB::Fire: return ps ? "R2" : (nin ? "ZR" : "RT");
         case PB::Special: return ps ? "L2" : (nin ? "ZL" : "LT");
         case PB::Bomb: return ps ? "R1" : (nin ? "R" : "RB");
+        case PB::Cargo: return ps ? "L1" : (nin ? "L" : "LB");
         default: return "";
     }
 }
@@ -233,6 +235,9 @@ float Renderer::button_width(PromptButton button, const Prompts& prompts, bool t
     if (button == PB::Move) {
         return pill("STICK");
     }
+    if (button == PB::Cargo) {
+        return pill(trigger_name(PB::Cargo, prompts.family));
+    }
     if (trigger) {
         return pill(trigger_name(button, prompts.family));
     }
@@ -251,6 +256,10 @@ float Renderer::draw_button(PromptButton button, float left, float y, const Prom
     }
     if (button == PB::Move) {
         draw_pill("STICK", left, y);
+        return w;
+    }
+    if (button == PB::Cargo) {
+        draw_pill(trigger_name(PB::Cargo, prompts.family), left, y);
         return w;
     }
     if (trigger) {
@@ -548,15 +557,16 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
         PB button;
         bool has_trigger;
     };
-    constexpr std::array<Row, 5> rows{{
+    constexpr std::array<Row, 6> rows{{
         {"MOVE", PB::Move, false},
         {"FIRE", PB::Fire, true},
         {"SPECIAL", PB::Special, true},
         {"BOMB", PB::Bomb, true},
+        {"CARGO", PB::Cargo, false},
         {"PAUSE", PB::Pause, false},
     }};
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        const float y = 258.0f + static_cast<float>(i) * 42.0f;
+        const float y = 248.0f + static_cast<float>(i) * 36.0f;
         draw_text(rows[i].action, {kActionX, y - 7.0f}, 2.0f, kText);
         draw_button(rows[i].button, kKeyX, y, keys);
         float x = kPadX + draw_button(rows[i].button, kPadX, y, pads) + 6.0f;
@@ -566,8 +576,8 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
             draw_button(rows[i].button, x, y, pads, true);
         }
     }
-    const float note_y = 258.0f + 5.0f * 42.0f - 6.0f;
-    draw_text_centered("ALSO J K L - ARROWS - F11 FULLSCREEN", note_y, 1.5f, kDimText);
+    const float note_y = 248.0f + 6.0f * 36.0f + 2.0f;
+    draw_text_centered("ALSO TAB CARGO - J K L - ARROWS - F11", note_y, 1.5f, kDimText);
     draw_menu_list(game, 500.0f, 40.0f);
     draw_prompt_row({{PB::Back, "BACK"}}, 568.0f, prompts);
 }
@@ -1041,6 +1051,17 @@ void Renderer::draw_cargo(const Game& game, const Prompts& prompts) {
     if (pilot == nullptr) {
         return;
     }
+    if (game.over_run()) {
+        dim(0.78f);
+    }
+    const char* back_label = "HANGAR";
+    switch (game.cargo_return()) {
+        case Game::Screen::Playing: back_label = "RESUME"; break;
+        case Game::Screen::Paused: back_label = "PAUSE"; break;
+        case Game::Screen::Trader: back_label = "TRADER"; break;
+        case Game::Screen::Loadout: back_label = "LOADOUT"; break;
+        default: break;
+    }
     const float x0 = kUiLeft;
     const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
     const bool flash = flashing(game.refused());
@@ -1110,7 +1131,7 @@ void Renderer::draw_cargo(const Game& game, const Prompts& prompts) {
         const SDL_Color edge = on ? (flash ? kRefused : kHighlight) : SDL_Color{rc.r, rc.g, rc.b, 140};
         SDL_SetRenderDrawColor(sdl_, edge.r, edge.g, edge.b, edge.a);
         SDL_RenderRect(sdl_, &box);
-        const std::string top = std::format("ALL {} ({})", tag, count);
+        const std::string top = std::format("ALL {} {}", tag, count);
         draw_text(top, {box.x + (box.w - text_width(top, 1.3f)) * 0.5f, box.y + 5.0f}, 1.3f,
                   count > 0 ? rc : kDimText);
         const std::string bot = count > 0 ? std::format("+{} SALVAGE", payout) : std::string("NONE");
@@ -1134,7 +1155,7 @@ void Renderer::draw_cargo(const Game& game, const Prompts& prompts) {
         float y = draw_text_wrapped(part_description(*selected), {px, panel.y + 62.0f}, width, kTiny, kText, 13.0f);
         y += 8.0f;
         draw_part_comparison(pilot->outfit.parts, target_slot, *selected, px, y);
-        draw_prompt_row({{PB::Confirm, "FIT"}, {PB::Bomb, "DISMANTLE"}, {PB::Back, "HANGAR"}}, 672.0f, prompts);
+        draw_prompt_row({{PB::Confirm, "FIT"}, {PB::Bomb, "DISMANTLE"}, {PB::Back, back_label}}, 672.0f, prompts);
     } else if (game.on_cargo_dismantle()) {
         const Rarity r = game.cargo_dismantle_rarity();
         const auto [count, payout] = preview_dismantle_by_rarity(pilot->spares, r);
@@ -1145,19 +1166,19 @@ void Renderer::draw_cargo(const Game& game, const Prompts& prompts) {
                                      : std::string("NO PARTS OF THIS RARITY ARE IN CARGO RIGHT NOW.");
         draw_text_wrapped(info, {px, panel.y + 52.0f}, width, kSmall, count > 0 ? kText : (flash ? kRefused : kDimText),
                           kSmallLine);
-        draw_prompt_row({{PB::Confirm, "DISMANTLE ALL"}, {PB::Back, "HANGAR"}}, 672.0f, prompts);
+        draw_prompt_row({{PB::Confirm, "DISMANTLE ALL"}, {PB::Back, back_label}}, 672.0f, prompts);
     } else {
         draw_text("EMPTY CARGO CELL", {px, panel.y + 20.0f}, 2.0f, kDimText);
-        draw_text_wrapped("PARTS FOUND IN FLIGHT AND BOUGHT AT TRADERS FILL THIS 8X3 GRID. PICK A PART TO INSTALL OR DISMANTLE IT OR USE THE ROW ABOVE TO DISMANTLE BY RARITY.",
+        draw_text_wrapped("PARTS FOUND IN FLIGHT AND BOUGHT AT TRADERS FILL THIS 8X3 GRID. PICK A PART TO FIT OR DISMANTLE IT OR USE THE ROW ABOVE TO DISMANTLE BY RARITY.",
                           {px, panel.y + 52.0f}, width, kSmall, kText, kSmallLine);
         float y = panel.y + 132.0f;
         for (const Rarity r : {Rarity::Prototype, Rarity::Tuned, Rarity::Standard, Rarity::Scrap}) {
             const auto [count, payout] = preview_dismantle_by_rarity(pilot->spares, r);
-            draw_text(std::format("{}: {}  (+{} SALVAGE)", rarity_label(r), count, payout), {px, y}, kSmall,
+            draw_text(std::format("{}: {}  +{} SALVAGE", rarity_label(r), count, payout), {px, y}, kSmall,
                       count > 0 ? rarity_color(r) : kDimText);
             y += 18.0f;
         }
-        draw_prompt_row({{PB::Back, "HANGAR"}}, 672.0f, prompts);
+        draw_prompt_row({{PB::Back, back_label}}, 672.0f, prompts);
     }
 }
 

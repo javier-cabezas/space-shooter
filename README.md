@@ -141,6 +141,7 @@ ctest --preset windows-msvc-release
 | Fire / confirm | Space, J, Z or Enter | A or right trigger |
 | Special | Left Shift, K or X | B or left trigger |
 | Smart bomb | Left Ctrl, L or C | Y or right shoulder |
+| Cargo hold | I or Tab | Left shoulder (LB / L1 / L) |
 | Pause | Esc or P | Start (Menu, Options, +) |
 | Back (menus) | Esc or Backspace | B or Back |
 | Fullscreen | F11 | |

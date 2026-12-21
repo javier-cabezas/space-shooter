@@ -115,8 +115,11 @@ bool Game::over_run() const {
         case Screen::Pilots:
         case Screen::Create:
         case Screen::Hangar:
-        case Screen::Loadout:
-        case Screen::Cargo: break;
+        case Screen::Loadout: break;
+        case Screen::Cargo:
+            return has_world() &&
+                   (cargo_return_ == Screen::Playing || cargo_return_ == Screen::Paused ||
+                    cargo_return_ == Screen::Trader || docked_);
     }
     return false;
 }
@@ -282,13 +285,7 @@ void Game::back(const PlayerInput& input) {
                 go(Screen::Hangar, input, static_cast<int>(HangarRow::Loadout));
             }
             break;
-        case Screen::Cargo:
-            if (docked_) {
-                undock(input, false);
-            } else {
-                go(Screen::Hangar, input, static_cast<int>(HangarRow::Cargo));
-            }
-            break;
+        case Screen::Cargo: close_cargo(input, false); break;
         case Screen::Paused: confirm(Resume, input); break;
         case Screen::GameOver: cursor_ = index_of(kGameOverMenu, QuitToTitle); break;
         case Screen::Options:
@@ -513,7 +510,7 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         return;
     }
     if (confirmed && row == HangarRow::Cargo) {
-        go(Screen::Cargo, input, 0);
+        open_cargo(input);
         return;
     }
     if (confirmed) {
@@ -714,13 +711,13 @@ int Game::cargo_install_slot(const Part& part) const {
 void Game::tick_cargo(const PlayerInput& input, float dt) {
     refused_ += dt;
     Pilot* p = current();
-    if (p == nullptr || input.back_pressed) {
-        back(input);
+    if (p == nullptr || input.back_pressed || input.cargo_pressed) {
+        close_cargo(input, false);
         return;
     }
     if (input.start_pressed) {
-        if (docked_) {
-            undock(input, true);
+        if (cargo_return_ == Screen::Playing || cargo_return_ == Screen::Paused || docked_) {
+            close_cargo(input, true);
         } else {
             start_run(input);
         }
@@ -788,12 +785,11 @@ void Game::tick_cargo(const PlayerInput& input, float dt) {
     }
 }
 
-void Game::dock(const PlayerInput& input) {
+void Game::stow_run_found() {
     Pilot* p = current();
     if (p == nullptr || !world_) {
         return;
     }
-    // What the hold has found joins the spares now, so it can be fitted before flying on.
     const std::vector<Part> found = world_->take_found();
     const int stowed = stow_parts(p->spares, found);
     for (int i = 0; i < stowed; ++i) {
@@ -803,6 +799,57 @@ void Game::dock(const PlayerInput& input) {
     if (stowed > 0) {
         touch(*slot_);
     }
+}
+
+void Game::open_cargo(const PlayerInput& input) {
+    if (current() == nullptr) {
+        return;
+    }
+    cargo_return_ = screen_;
+    cargo_return_cursor_ = cursor_;
+    if (screen_ == Screen::Playing || screen_ == Screen::Paused || screen_ == Screen::Trader) {
+        stow_run_found();
+    }
+    if (screen_ == Screen::Trader) {
+        docked_ = true;
+    }
+    go(Screen::Cargo, input, 0);
+}
+
+void Game::close_cargo(const PlayerInput& input, bool fly_on) {
+    const Pilot* p = pilot();
+    if (p != nullptr && world_) {
+        world_->set_cargo_room(kMaxSpares - static_cast<int>(p->spares.size()));
+    }
+    if (cargo_return_ == Screen::Playing || (fly_on && (cargo_return_ == Screen::Paused || docked_))) {
+        docked_ = false;
+        leave_stop(input);
+        return;
+    }
+    if (cargo_return_ == Screen::Paused) {
+        if (p != nullptr && world_) {
+            world_->refit(p->outfit);
+        }
+        go(Screen::Paused, input, cargo_return_cursor_);
+        return;
+    }
+    if (cargo_return_ == Screen::Trader) {
+        undock(input, false);
+        return;
+    }
+    if (cargo_return_ == Screen::Loadout) {
+        go(Screen::Loadout, input, cargo_return_cursor_);
+        return;
+    }
+    go(Screen::Hangar, input, static_cast<int>(HangarRow::Cargo));
+}
+
+void Game::dock(const PlayerInput& input) {
+    if (current() == nullptr || !world_) {
+        return;
+    }
+    // What the hold has found joins the spares now, so it can be fitted before flying on.
+    stow_run_found();
     go(Screen::Loadout, input, 0);
     docked_ = true;
 }
@@ -931,6 +978,15 @@ void Game::tick(const PlayerInput& input) {
     }
     if (!over_run()) {
         menu_background_.update(dt);
+    }
+    const bool can_open_cargo = input.cargo_pressed && current() != nullptr &&
+                                (screen_ == Screen::Hangar || screen_ == Screen::Loadout ||
+                                 screen_ == Screen::Trader || screen_ == Screen::Paused ||
+                                 (screen_ == Screen::Playing && world_ && !world_->game_over()));
+    if (can_open_cargo) {
+        open_cargo(input);
+        prev_ = input.without_edges();
+        return;
     }
     switch (screen_) {
         case Screen::Pilots: tick_pilots(input, dt); break;
