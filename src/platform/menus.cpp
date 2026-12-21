@@ -295,21 +295,34 @@ float Renderer::draw_button(PromptButton button, float left, float y, const Prom
 }
 
 void Renderer::draw_prompt_row(std::initializer_list<Prompt> items, float y, const Prompts& prompts) {
-    constexpr float kGap = 8.0f;    // between a button and its label
-    constexpr float kSpace = 26.0f;  // between prompts
     if (items.size() == 0) {
         return;
     }
-    float total = 0.0f;
-    for (const auto& [button, label] : items) {
-        total += button_width(button, prompts) + kGap + text_width(label, kPromptPixel) + kSpace;
+    float gap = 8.0f;     // between a button and its label
+    float space = 26.0f;  // between prompts
+    const auto measure = [&](float g, float s) {
+        float w = 0.0f;
+        for (const auto& [button, label] : items) {
+            w += button_width(button, prompts) + g + text_width(label, kPromptPixel) + s;
+        }
+        return w - s;
+    };
+    float total = measure(gap, space);
+    if (const float limit = kUiWidth - 24.0f; total > limit && items.size() > 1) {
+        const float excess = total - limit;
+        const float per_space = excess / static_cast<float>(items.size() - 1);
+        space = std::max(10.0f, space - per_space);
+        total = measure(gap, space);
+        if (total > limit) {
+            gap = std::max(5.0f, gap - (total - limit) / static_cast<float>(items.size()));
+            total = measure(gap, space);
+        }
     }
-    total -= kSpace;
     float x = (kUiWidth - total) * 0.5f;
     for (const auto& [button, label] : items) {
-        x += draw_button(button, x, y, prompts) + kGap;
+        x += draw_button(button, x, y, prompts) + gap;
         draw_text(label, {x, y - 7.0f}, kPromptPixel, kDimText);
-        x += text_width(label, kPromptPixel) + kSpace;
+        x += text_width(label, kPromptPixel) + space;
     }
 }
 
@@ -975,7 +988,7 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
     draw_text(std::format("{}  LV {}   DISMANTLE +{}", rarity_label(offer->rarity), offer->level, scrap_value(*offer)),
               {px + 42.0f, y + 20.0f}, kTiny, kDimText);
     draw_part_comparison(parts, chosen, *offer, px, y + 38.0f);
-    draw_prompt_row({{PB::Confirm, "INSTALL"}, {PB::Bomb, "DISMANTLE"}, {PB::Back, "SLOTS"}}, 672.0f, prompts);
+    draw_prompt_row({{PB::Confirm, "FIT"}, {PB::Bomb, "DISMANTLE"}, {PB::Back, "SLOTS"}}, 672.0f, prompts);
 }
 
 void Renderer::draw_cargo(const Game& game, const Prompts& prompts) {
@@ -1076,7 +1089,7 @@ void Renderer::draw_cargo(const Game& game, const Prompts& prompts) {
         float y = draw_text_wrapped(part_description(*selected), {px, panel.y + 62.0f}, width, kTiny, kText, 13.0f);
         y += 8.0f;
         draw_part_comparison(pilot->outfit.parts, target_slot, *selected, px, y);
-        draw_prompt_row({{PB::Confirm, "INSTALL"}, {PB::Bomb, "DISMANTLE"}, {PB::Back, "HANGAR"}}, 672.0f, prompts);
+        draw_prompt_row({{PB::Confirm, "FIT"}, {PB::Bomb, "DISMANTLE"}, {PB::Back, "HANGAR"}}, 672.0f, prompts);
     } else if (game.on_cargo_dismantle()) {
         const Rarity r = game.cargo_dismantle_rarity();
         const auto [count, payout] = preview_dismantle_by_rarity(pilot->spares, r);
