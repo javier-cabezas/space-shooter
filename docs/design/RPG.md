@@ -30,17 +30,18 @@ and alien relics.
 - Up to 6 pilots, one save slot each. A pilot keeps its class, name, look (paint and engine
   trail), fitted parts, spares and salvage.
 - **Creating a pilot:** pick the class, type a name and pick the paint and engine trail. A name
-  is up to 12 characters from `A-Z`, `0-9`, `-` and space, typed with the pad or keyboard; a
-  callsign is offered. A new pilot flies stock parts and has no salvage.
+  is up to 12 characters from `A-Z`, `0-9`, `-` and space, picked on an on-screen keyboard with
+  the pad or keys; a callsign is offered. A new pilot flies stock parts and has no salvage.
 - **Deleting a pilot:** bomb button on the pilots screen, then confirm.
 - **Saves:** each pilot is `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder.
   Files are written safely (a temp file, then a rename). A file that can't be read, isn't a
   pilot, or comes from a newer version locks its slot and is never overwritten. Demo and test
   runs never read or write saves.
 - **From before pilots:** the first start with no `pilots` folder turns an old `hangar.cfg`
-  into one pilot per hull that was upgraded or repainted. Each keeps its look and gets back
-  what its stat levels cost; the unspent salvage goes to the first. A v1 pilot (stat levels,
-  before parts) gets its levels refunded as salvage when loaded.
+  into one pilot per hull that was upgraded or repainted (or one Lance pilot if only unspent
+  salvage was left), then renames `hangar.cfg` to `hangar.cfg.old`. Each pilot keeps its look
+  and gets back what its stat levels cost; the unspent salvage goes to the first. A v1 pilot
+  (stat levels, before parts) gets its levels refunded as salvage when loaded.
 
 | Class | Frame | Role | Special | Leans on |
 | --- | --- | --- | --- | --- |
@@ -75,7 +76,8 @@ kind decides which stats it can carry, so a plating never adds fire rate.
 | Shield emitter | Shield layers, shield recharge | 3, +75% |
 | Module (2) | Pickup range, salvage find | 120 units, +100% |
 
-A shield layer takes a hit for the hull and comes back after each life; a lost layer recharges
+Reactor bombs add to both the bombs a run starts with (2) and the bomb bay's size (5). A shield
+layer takes a hit for the hull and comes back after each life; a lost layer recharges
 in 12 s, faster with the recharge stat. Pickup range draws power-ups and part crates in from
 beside the ship.
 
@@ -95,11 +97,11 @@ Every part found or sold today is Standard, from one of eight lines, in Mk I to 
 - **Stock parts:** a new ship has a stock part in each slot that adds nothing, no shield
   emitter and two empty module bays.
 - **Prices:** a trader asks 80, 200 or 450 salvage for Mk I, II or III. Scrapping a spare gives
-  a quarter of that.
+  a quarter of that, rounded down (20, 50 or 112).
 - **Pictures and descriptions:** every line and every stock part has a 40-unit icon in the
   locked art style (`tools/art/gen_parts.py`, see `docs/art/STYLE.md`, "Part icons") and a
-  short description. They show on the loadout, at the trader and in a notice when a crate is
-  collected.
+  short description. Both show on the loadout and at the trader; the notice when a crate is
+  collected shows the icon and name.
 - **Spares:** a pilot keeps up to 20 parts that aren't fitted.
 
 **The loadout** (`src/platform/menus.cpp`, `draw_loadout`)
@@ -111,6 +113,8 @@ Every part found or sold today is Standard, from one of eight lines, in Mk I to 
   the fitted part's and beside the ship's total before and after (green better, red worse).
   Confirm fits it: the replaced part goes back to the spares, unless it is stock. Bomb scraps
   it.
+- Start on a gamepad launches a run from the loadout, as from the hangar (or flies on when
+  docked).
 
 **Planned**
 
@@ -140,31 +144,32 @@ Every part found or sold today is Standard, from one of eight lines, in Mk I to 
 - **The hold.** Flying through a crate puts its part in the run's hold. The hold has room for
   20 minus the pilot's spares. While it is full, crates show grey and pass by, so the pilot
   chooses what to carry. A notice with the part's icon and name shows each part collected.
-- **Keeping what a run finds.** When a run ends (game over, quitting, restarting or closing
-  the game), its
-  salvage is banked and the hold's parts join the spares, as far as there is room.
-- **Salvage** is the currency. A kill pays one salvage per 100 points of the enemy's score, and
-  a boss pays 60 times its loop number plus one. A salvage scanner adds its percentage.
-  Scrapping spares also pays.
+- **Keeping what a run finds.** When a run ends (game over, quitting, restarting or closing the
+  game), its salvage is banked and the hold's parts join the spares, as far as there is room.
+- **Salvage** is the currency. A kill pays one salvage per full 100 points of the enemy's
+  score, and a boss pays 60 x (loop + 1): 60 for the first boss, 120 for the second, and so on.
+  A salvage scanner adds its percentage. Scrapping spares also pays.
 - **Traders.** A trader stops by after every boss and after 25% of other waves; the run waits
   while the trader is open. A trader brings 3 parts rolled 3 waves deeper than the current one
   (Mk II or better after a boss). They are paid for with the run's salvage first, then the
-  pilot's bank. A bought part goes straight to the spares and takes its room in the hold.
-  Traders, like crates, only come on pilot runs, and roll from their own dice so a run's waves
-  play out the same with or without them.
+  pilot's bank. A bought part goes straight to the spares, saved at once, and takes its room in
+  the hold. Traders, like crates, only come on pilot runs, and roll from their own dice so a
+  run's waves play out the same with or without them.
 - **Docking mid-run.** At a trader stop, HANGAR opens the loadout with the run still waiting.
-  The hold's parts move to the spares (they keep their room in the hold, and scrapping or
-  fitting a spare frees room). Back returns to the trader, and Start on a gamepad flies on. The
-  ship takes its new parts once, as the stop ends: hull damage taken stays taken (never below
-  one point), and shield layers and bombs change by what the stop changed in all.
+  The hold's parts move to the spares and are saved. They keep their room in the hold;
+  scrapping a spare, or fitting one into a slot that held a stock part, frees room. Back
+  returns to the trader, and Start on a gamepad flies on. The ship takes its new parts once, as
+  the stop ends: hull damage taken stays taken (never below one point), and shield layers and
+  bombs change by what the stop changed in all.
 - Parts are never sold in the hangar between runs.
 
 **Planned**
 
 - Rarities and affixes, item level by depth, and item find (see Items and artifacts).
 - Bigger drop odds for better rarities; each boss drops at least one Prototype.
-- A larger cargo hold (see Carried artifacts).
-- **Dismantling** in the hangar, paying more for higher rarities.
+- The cargo grid in place of the 20-part hold (see Carried artifacts).
+- **Dismantling** that pays more for higher rarities, in the hangar's cargo and stash tab
+  (scrapping a spare for a quarter of its price is built).
 - **Trader:** sealed crates bought blind for one slot, like Kadala in Diablo 3.
 - **Stash:** a store in the hangar for parts not in use, per pilot.
 - **Missions:** a mission is a run of waves ending in a boss (5 waves today). Finishing one
@@ -210,9 +215,9 @@ carries and how its name and crate glow look.
   | Shield emitter | Supernova Seed: once a wave, dying sets off a bomb instead |
   | Module | Navigator's Compass: shows the next drop on the map |
 
-- **Fleet sets** are 3 to 4 pieces from one lost fleet, with bonuses at 2 pieces and at the full
-  set. For example, the Graveyard Fleet: 2 pieces give +1 hull point per wave survived without
-  a hit; 4 pieces make destroyed enemies fire their last shot back at their own side.
+- **Fleet sets** are 3 to 4 pieces from one lost fleet, with bonuses at 2 pieces and at the
+  full set. For example, the Graveyard Fleet: 2 pieces give +1 hull point per wave survived
+  without a hit; 4 pieces make destroyed enemies fire their last shot back at their own side.
 - **Carried artifacts** go in the cargo hold, not a slot, like Diablo 2's charms: a grid of
   8 x 3 cells, each artifact 1 to 3 cells tall, giving passive bonuses (star charts for item
   find, a salvaged black box for experience). Carrying more artifacts leaves less room for
@@ -250,45 +255,61 @@ meaningless.
 
 ```mermaid
 flowchart LR
-    Title --> Pilots["Pilots<br/>up to 6"]
+    Title <--> Options
+    Title <--> Controls
+    Title -- start --> Pilots["Pilots<br/>up to 6"]
+    Pilots -- back --> Title
     Pilots -- new pilot --> Create["Create pilot<br/>class, name, paint, trail"]
-    Create --> Hangar
-    Pilots --> Hangar["Hangar<br/>loadout, paint, trail, launch"]
+    Create -- back --> Pilots
+    Create -- create --> Hangar
+    Pilots -- select --> Hangar["Hangar<br/>loadout, paint, trail, launch"]
+    Hangar -- back --> Pilots
     Hangar <--> Loadout
     Hangar -- launch --> Flight["In flight<br/>crates, salvage"]
+    Loadout -- Start --> Flight
+    Flight -- pause --> Paused
+    Paused -- resume or restart --> Flight
+    Paused -- quit to title --> Title
+    Paused <--> Options
+    Paused <--> Controls
     Flight -- trader stop --> Trader["Trader<br/>3 parts"]
     Trader -- leave --> Flight
     Trader -- HANGAR --> Docked["Loadout, docked"]
     Docked -- back --> Trader
     Docked -- Start --> Flight
     Flight -- game over --> GameOver["Game over<br/>salvage and parts banked"]
-    GameOver --> Hangar
+    GameOver -- retry --> Flight
+    GameOver -- hangar --> Hangar
+    GameOver -- change pilot --> Pilots
+    GameOver -- title --> Title
 ```
 
-The game-over screen offers a retry, the hangar, a change of pilot or the title. Pausing also
-offers a restart and quitting to the title, each banking the run first.
+"Loadout, docked" is the loadout screen during a trader stop. A run that ends in any way (game
+over, a restart or quitting from the pause menu, or closing the game) banks its salvage and
+parts first.
 
 **Planned**
 
-The hangar becomes the hub between missions, with a tab each for the loadout, cargo and stash,
-the trader and dismantling, and skills. A mission ends on a result screen (experience, level
-ups, loot, salvage banked) whether the boss went down or the pilot did, then returns to the
-hangar.
+The hangar becomes the hub between missions, with a tab each for the loadout, cargo and stash
+(with dismantling), and skills. Parts are still bought only at trader stops in flight. A
+mission ends on a result screen (experience, level ups, loot, salvage banked) whether the boss
+went down or the pilot did, then returns to the hangar.
 
 ## Build order
 
-Each step is a PR that is playable on its own and reviewed with Neon on javi-snow first.
+Each step is a PR that is playable on its own.
 
-1. **Pilots and saves** (done, PR 12). Pilot select and creation, one save per pilot, the hangar
-   per pilot, `hangar.cfg` migration.
+1. **Pilots and saves** (done, PR 12). Pilot select and creation, one save per pilot, the
+   hangar per pilot, `hangar.cfg` migration.
 2. **Parts and the loadout** (done, PR 13). The part model, six slots and two modules, stats
    added up from parts, stock parts, crates and traders, and the loadout with comparisons. It
    replaced the stat levels from the hangar of PR 11.
 3. **Loadout rework** (done, PR 15). Docking at trader stops, the ship view, the spares list
    with comparisons, and an icon and description for every part.
-4. **Loot.** Rarities and affixes, the cargo hold, the mission result screen and dismantling.
+4. **Loot.** Rarities and affixes, the cargo grid, the mission result screen and dismantling by
+   rarity.
 5. **Experience and skills.** Levels, the three skill trees and respec.
-6. **Relics, sets, artifacts, stash and trader.**
+6. **Relics, sets, artifacts, the stash and sealed crates at the trader.**
 7. **Art.** Crate sprites per rarity, 3 visual tiers per slot on each ship, and the Smuggler's
    frame.
 8. **Transfers between pilots.** A hangar screen to move items and salvage from one pilot to
