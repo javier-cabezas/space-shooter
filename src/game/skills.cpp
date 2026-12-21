@@ -224,15 +224,15 @@ std::int64_t respec_cost(int level) {
     return 100 + static_cast<std::int64_t>(lv - 1) * 75;
 }
 
+bool can_respec_skills(int level, const SkillRanks& ranks, std::int64_t wallet) {
+    return spent_skill_points(ranks) > 0 && wallet >= respec_cost(level);
+}
+
 bool respec_skills(int level, SkillRanks& ranks, std::int64_t& wallet) {
-    if (spent_skill_points(ranks) <= 0) {
+    if (!can_respec_skills(level, ranks, wallet)) {
         return false;
     }
-    const std::int64_t cost = respec_cost(level);
-    if (wallet < cost) {
-        return false;
-    }
-    add_salvage(wallet, -cost);
+    add_salvage(wallet, -respec_cost(level));
     ranks.fill(0);
     return true;
 }

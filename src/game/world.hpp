@@ -362,6 +362,8 @@ private:
     void destroy_asteroid(BackgroundSim::Asteroid& a);
     void update_bullets(float dt);
     void update_enemies(float dt);
+    /// What enemies aim at: the holo decoy while one is up, else the ship, or nothing if it is dead.
+    [[nodiscard]] std::optional<Vec2> enemy_target() const;
     void enemy_fire(Enemy& e);
     /// A new enemy built for the current wave, not yet in play.
     [[nodiscard]] Enemy make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_phase = std::nullopt);

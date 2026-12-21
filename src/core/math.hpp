@@ -67,4 +67,35 @@ struct Rect {
     return raw * (scaled / len);
 }
 
+/// Spots flicks of an analog stick: a push from near the centre out towards the rim. Each push
+/// counts once, and the stick must come back near the centre before the next one does.
+class StickFlick {
+public:
+    static constexpr float kPush = 0.7f;
+    static constexpr float kRest = 0.35f;
+
+    /// Feeds the stick's position (after its dead zone). Returns the flick's direction, the
+    /// nearest of left, right, up and down as a unit vector, or zero when there is none.
+    Vec2 update(Vec2 stick) {
+        const float len = stick.length();
+        if (len <= kRest) {
+            ready_ = true;
+        }
+        if (!ready_ || len < kPush) {
+            return {};
+        }
+        ready_ = false;
+        if (std::abs(stick.x) >= std::abs(stick.y)) {
+            return {stick.x < 0.0f ? -1.0f : 1.0f, 0.0f};
+        }
+        return {0.0f, stick.y < 0.0f ? -1.0f : 1.0f};
+    }
+
+    /// Starts over from `stick`: one already pushed out isn't a fresh flick.
+    void reset(Vec2 stick = {}) { ready_ = stick.length() <= kRest; }
+
+private:
+    bool ready_ = true;
+};
+
 }  // namespace shooter

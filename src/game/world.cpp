@@ -203,6 +203,10 @@ void World::update_skill_effects(const PlayerInput& input, float dt) {
         else if (input.right_pressed) { tx = 1; }
         if (input.up_pressed) { ty = -1; }
         else if (input.down_pressed) { ty = 1; }
+        if (tx == 0 && ty == 0) {  // a flick of the analog stick counts as a tap
+            tx = static_cast<int>(input.flick.x);
+            ty = static_cast<int>(input.flick.y);
+        }
         if (tx != 0 || ty != 0) {
             if (specials_.tap_window > 0.0f && tx == specials_.tap_dir_x && ty == specials_.tap_dir_y &&
                 specials_.impulse_cooldown <= 0.0f) {
@@ -568,10 +572,16 @@ float World::random_weave_phase() {
     return rng_.unit() < 0.5f ? 0.0f : std::numbers::pi_v<float>;
 }
 
+std::optional<Vec2> World::enemy_target() const {
+    if (specials_.decoy) {
+        return specials_.decoy->pos;
+    }
+    return player_.alive() ? std::optional(player_.position()) : std::nullopt;
+}
+
 void World::enemy_fire(Enemy& e) {
-    const Vec2 target = specials_.decoy ? specials_.decoy->pos
-                                        : (player_.alive() ? player_.position() : Vec2{e.pos.x, kHeight});
-    const Vec2 aim = (specials_.decoy || player_.alive()) ? aim_direction(e.pos, target) : Vec2{0.0f, 1.0f};
+    const auto target = enemy_target();
+    const Vec2 aim = target ? aim_direction(e.pos, *target) : Vec2{0.0f, 1.0f};
     if (e.kind == EnemyKind::Fighter || e.kind == EnemyKind::Warden) {
         Bullet b;
         b.kind = BulletKind::EnemyOrb;
@@ -606,7 +616,7 @@ void World::update_lancer(Enemy& e, float dt) {
     e.fire_timer -= dt;
     switch (e.lance) {
         case Lance::Tracking: {
-            const float want = player_.alive() ? player_.position().x : e.anchor_x;
+            const float want = enemy_target().value_or(Vec2{e.anchor_x, 0.0f}).x;
             const float lo = std::max(e.anchor_x - kLancerRange, 30.0f);
             const float hi = std::min(e.anchor_x + kLancerRange, kWidth - 30.0f);
             const float step = kLancerTrackSpeed * dt;
@@ -677,7 +687,7 @@ void World::update_enemies(float dt) {
             case EnemyKind::Dart:
                 // The dive countdown only runs once the dart is visible, so it never dives in unseen.
                 if (e.fire_timer > 0.0f && e.pos.y > 0.0f && (e.fire_timer -= dt) <= 0.0f) {
-                    const Vec2 target = player_.alive() ? player_.position() : Vec2{e.pos.x, kHeight};
+                    const Vec2 target = enemy_target().value_or(Vec2{e.pos.x, kHeight});
                     e.vel = (target - e.pos).normalized() * 290.0f;
                     if (e.vel.y < 80.0f) {
                         e.vel.y = 80.0f;  // always keep diving downward
@@ -1159,7 +1169,8 @@ void World::update_specials(const PlayerInput& input, float dt) {
                 loadout_.special_charge = 0.0f;
                 specials_.dome_timer = kDomeSeconds + 0.4f * static_cast<float>(skill(VanguardSkill::DomeExtender));
                 specials_.dome_radius = kDomeRadius + 8.0f * static_cast<float>(skill(VanguardSkill::WideDome));
-                if (const int rep = skill(VanguardSkill::RepairDome); rep > 0 && specials_.repair_dome_cooldown <= 0.0f) {
+                if (const int rep = skill(VanguardSkill::RepairDome);
+                    rep > 0 && specials_.repair_dome_cooldown <= 0.0f && player_.hp() < player_.max_hp()) {
                     player_.heal(1);
                     specials_.repair_dome_cooldown = static_cast<float>(26 - 4 * rep);
                 }
@@ -1258,10 +1269,14 @@ void World::phase_drift(Vec2 move) {
         specials_.phase_mines.push_back({from, 0.6f, 4.0f + 2.0f * static_cast<float>(mine_rank),
                                          55.0f + 8.0f * static_cast<float>(mine_rank)});
     }
+    if (swarm_rank > 0) {
+        spawn_echo_swarm(from, 2 + swarm_rank);
+        if (specials_.decoy) {  // the new decoy ends the old one early, which still looses its swarm
+            spawn_echo_swarm(specials_.decoy->pos, 2 + swarm_rank);
+        }
+    }
     if (decoy_rank > 0) {
         specials_.decoy = HoloDecoy{from, 0.0f, 1.5f + 0.5f * static_cast<float>(decoy_rank)};
-    } else if (swarm_rank > 0) {
-        spawn_echo_swarm(from, 2 + swarm_rank);
     }
     if (refund > 0) {
         loadout_.special_charge = 0.10f * static_cast<float>(refund);
@@ -1761,7 +1776,8 @@ void World::fire_ring(Vec2 pos, int count, float offset, float speed, bool big) 
 }
 
 void World::fire_fan(Vec2 pos, int count, float spread_deg, float speed, bool big) {
-    const Vec2 aim = player_.alive() ? aim_direction(pos, player_.position()) : Vec2{0.0f, 1.0f};
+    const auto target = enemy_target();
+    const Vec2 aim = target ? aim_direction(pos, *target) : Vec2{0.0f, 1.0f};
     const float base = std::atan2(aim.x, -aim.y);
     const float centre = static_cast<float>(count - 1) * 0.5f;
     for (int i = 0; i < count; ++i) {
@@ -1859,8 +1875,8 @@ void World::move_boss(Boss& b, float dt) {
             speed = 160.0f;
             break;
         default: {
-            // Enraged: shadows the player across the screen.
-            const float px = player_.alive() ? player_.position().x : kWidth * 0.5f;
+            // Enraged: shadows the player (or their decoy) across the screen.
+            const float px = enemy_target().value_or(Vec2{kWidth * 0.5f, 0.0f}).x;
             target = {std::clamp(px, Boss::kHalfWidth + 10.0f, kWidth - Boss::kHalfWidth - 10.0f),
                       Boss::kStationY + 10.0f + std::sin(b.fight_time * 2.0f) * 14.0f};
             speed = 85.0f;

@@ -54,6 +54,24 @@ TEST_CASE("clamped with a non-positive length gives zero") {
     CHECK(Vec2{1.0f, 1.0f}.clamped(0.0f) == Vec2{});
 }
 
+TEST_CASE("a stick flick counts once per push and gives the nearest direction") {
+    StickFlick flick;
+    const auto is = [](Vec2 got, float x, float y) { return got.x == x && got.y == y; };
+    CHECK(is(flick.update({}), 0.0f, 0.0f));
+    CHECK(is(flick.update({-0.5f, 0.0f}), 0.0f, 0.0f));  // on its way out
+    CHECK(is(flick.update({-0.9f, 0.3f}), -1.0f, 0.0f));
+    CHECK(is(flick.update({-1.0f, 0.0f}), 0.0f, 0.0f));  // held: no second flick
+    CHECK(is(flick.update({-0.5f, 0.0f}), 0.0f, 0.0f));
+    CHECK(is(flick.update({-1.0f, 0.0f}), 0.0f, 0.0f));  // never came back to the centre
+    CHECK(is(flick.update({0.1f, 0.0f}), 0.0f, 0.0f));
+    CHECK(is(flick.update({0.2f, 0.95f}), 0.0f, 1.0f));
+
+    flick.reset({1.0f, 0.0f});  // already pushed out when the pad takes over
+    CHECK(is(flick.update({1.0f, 0.0f}), 0.0f, 0.0f));
+    CHECK(is(flick.update({}), 0.0f, 0.0f));
+    CHECK(is(flick.update({0.0f, -1.0f}), 0.0f, -1.0f));
+}
+
 TEST_CASE("round stick dead zone: zero inside, rescaled outside, capped at full tilt") {
     constexpr float dz = 0.2f;
     CHECK(apply_round_dead_zone({0.1f, 0.1f}, dz).length() == 0.0f);

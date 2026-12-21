@@ -278,13 +278,22 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 - **Skills screen and respec:** opened from `SKILLS` in the Hangar, showing all three branches
   side by side with rank pips, tier lock requirements (`REQ N`), a bottom detail panel with the
   current and next rank's effects, and a `RESPEC ALL` bar. Resetting all spent points costs
-  `100 + 75 * (level - 1)` salvage (100 at level 1, rising with level).
+  `100 + 75 * (level - 1)` salvage (100 at level 1, rising with level), and is asked about
+  first: Confirm respecs, Back keeps the build.
+- **How some active skills behave:** Impulse Tap answers a double tap on the keys or D-pad and
+  a double flick of the analog stick. A Holo Decoy draws all aimed fire while it is up:
+  fighters, wardens, tanks, diving darts, lancers and the boss. Echo Swarm launches on every
+  blink and again for every decoy, when it runs out or when a new blink replaces it. Repair
+  Dome's cooldown only starts when it repairs a hull point.
 - **Saves (`Pilot::kVersion = 4`):** `xp` and non-zero `skill.<key>=<rank>` lines are stored in
   each pilot's save file and sanitized on load so edited files cannot exceed legal ranks, tier
   thresholds or total points.
 
 **Planned**
 
+- **Balance pass over all skills and weapons,** once the story and the enemies' capabilities are
+  settled (see [`docs/PLAN.md`](../PLAN.md)). Until then the numbers above are provisional; Rail
+  Lance with Twin Lance, Shield Breaker and Wide Beam against bosses is a known case to look at.
 - Skill tree for the Smuggler once the fourth class is added.
 - Difficulty tiers after level 30.
 

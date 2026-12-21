@@ -193,6 +193,7 @@ void Game::go(Screen screen, const PlayerInput& input, int cursor) {
     // direction still held waits a full repeat delay before it steps.
     armed_ = !input.fire;
     deleting_ = false;
+    respeccing_ = false;
     naming_ = false;
     offer_index_ = -1;
     choosing_spare_ = false;
@@ -806,6 +807,19 @@ void Game::tick_cargo(const PlayerInput& input, float dt) {
 void Game::tick_skills(const PlayerInput& input, float dt) {
     refused_ += dt;
     Pilot* p = current();
+    if (respeccing_ && p != nullptr) {
+        if (input.back_pressed) {
+            respeccing_ = false;  // keep the build
+            fresh_panel();
+        } else if (confirm_pressed(input)) {
+            if (respec_skills(p->level(), p->skills, p->salvage)) {
+                touch(*slot_);
+            }
+            respeccing_ = false;
+            fresh_panel();
+        }
+        return;
+    }
     if (p == nullptr || input.back_pressed) {
         back(input);
         return;
@@ -844,8 +858,9 @@ void Game::tick_skills(const PlayerInput& input, float dt) {
         return;
     }
     if (cursor_ >= kClassSkillCount) {
-        if (respec_skills(p->level(), p->skills, p->salvage)) {
-            touch(*slot_);
+        if (can_respec_skills(p->level(), p->skills, p->salvage)) {
+            respeccing_ = true;  // the press that asks can't answer too: only a fresh one does
+            fresh_panel();
         } else {
             refused_ = 0.0f;
         }
@@ -1056,7 +1071,7 @@ void Game::tick(const PlayerInput& input) {
     if (!over_run()) {
         menu_background_.update(dt);
     }
-    const bool can_open_cargo = input.cargo_pressed && current() != nullptr &&
+    const bool can_open_cargo = input.cargo_pressed && current() != nullptr && !respeccing_ &&
                                 (screen_ == Screen::Hangar || screen_ == Screen::Loadout ||
                                  screen_ == Screen::Skills || screen_ == Screen::Trader ||
                                  screen_ == Screen::Paused ||

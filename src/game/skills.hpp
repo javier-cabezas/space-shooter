@@ -145,6 +145,8 @@ bool invest_skill(int level, SkillRanks& ranks, int index);
 
 /// Salvage cost to reset all spent skill points at `level` (rises with level).
 [[nodiscard]] std::int64_t respec_cost(int level);
+/// True if there are spent points to reset and `wallet` covers `respec_cost(level)`.
+[[nodiscard]] bool can_respec_skills(int level, const SkillRanks& ranks, std::int64_t wallet);
 /// Resets all spent skill points if any are spent and `wallet` covers `respec_cost(level)`.
 bool respec_skills(int level, SkillRanks& ranks, std::int64_t& wallet);
 

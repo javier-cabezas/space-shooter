@@ -31,7 +31,8 @@ opens their hangar, where you fit out the ship before launching:
   bosses and extracting, raising pilots from level 1 to 30 with 1 skill point per level-up.
   Each class has a 3-branch x 6-tier skill tree (ranks 1–5) mixing passive stat bonuses with
   active combat abilities (such as Twin Lance, Shrapnel Kill, Aegis Nova, Side Cannons, Phase
-  Mine and Holo Decoy). Spent points can be reset at any time for salvage scaling with level.
+  Mine and Holo Decoy). Spent points can be reset in the hangar, after a
+  confirmation, for salvage scaling with level.
 - Paint (Factory, Graphite, Sand or Ivory) and engine trail colour (amber, blue, green or
   violet).
 

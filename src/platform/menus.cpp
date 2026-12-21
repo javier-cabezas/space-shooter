@@ -1321,7 +1321,7 @@ void Renderer::draw_skills(const Game& game, const Prompts& prompts) {
     // Respec All button below the 3x6 tree.
     constexpr float kRespecY = kGridY + kSkillsPerBranch * (kCellH + kCellGap) + 4.0f;
     const bool on_respec = game.on_skill_respec();
-    const bool can_respec = spent > 0 && pilot->salvage >= rcost;
+    const bool can_respec = can_respec_skills(lv, pilot->skills, pilot->salvage);
     const SDL_FRect rbox{x0 + kGridX, kRespecY, 460.0f, 28.0f};
     SDL_SetRenderDrawColor(sdl_, 12, 16, 28, 230);
     SDL_RenderFillRect(sdl_, &rbox);
@@ -1353,6 +1353,16 @@ void Renderer::draw_skills(const Game& game, const Prompts& prompts) {
         if (spent > 0 && pilot->salvage < rcost) {
             draw_text(std::format("NEED {} MORE SALVAGE", rcost - pilot->salvage), {px, panel.y + 116.0f}, kSmall,
                       kWorse);
+        }
+        if (game.respeccing()) {
+            dim(0.6f);
+            draw_panel({kUiLeft + 40.0f, 250.0f, 400.0f, 200.0f});
+            draw_text_centered("RESPEC SKILLS?", 282.0f, 4.0f, kTitle);
+            draw_text_centered(std::format("COSTS {} SALVAGE", rcost), 338.0f, 2.6f, kHighlight);
+            draw_text_centered(std::format("REFUNDS {} SKILL {}", spent, spent == 1 ? "POINT" : "POINTS"), 380.0f, 2.0f,
+                               kDimText);
+            draw_prompt_row({{PB::Confirm, "RESPEC"}, {PB::Back, "KEEP"}}, 422.0f, prompts);
+            return;
         }
         draw_prompt_row({{PB::Confirm, "RESPEC"}, {PB::Back, "HANGAR"}}, 672.0f, prompts);
         return;

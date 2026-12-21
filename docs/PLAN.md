@@ -129,6 +129,10 @@ design pass" doc.
   - [ ] Difficulty tiers after level 30.
 - **A story.** A narrative that frames the campaign. The setting, characters, stakes and how
   story beats are told are settled in its design pass.
+- [ ] **Balance pass over all skills and weapons.** Comes after the story and the enemies'
+  capabilities are defined, so everything is tuned against the real fights. Skill, weapon and
+  part numbers stay as built until then. Known case to look at: a maxed Rail Lance build hits a
+  boss with all three beams, for 150 damage a shot instead of 25.
 - **More 3D hull movement.** The ship should feel less flat as it flies: banking and pitch
   that read as a turn in depth, not only a sideways slide.
 - **Turning, not only scrolling up.** Let the ship turn left and right so the flight is no

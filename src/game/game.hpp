@@ -150,6 +150,8 @@ public:
     [[nodiscard]] Screen cargo_return() const { return cargo_return_; }
     /// On the skills screen: true when the cursor is on the Respec All button below the 3x6 tree.
     [[nodiscard]] bool on_skill_respec() const { return screen_ == Screen::Skills && cursor_ == kClassSkillCount; }
+    /// On the skills screen: asking whether to respec, since it costs salvage.
+    [[nodiscard]] bool respeccing() const { return respeccing_; }
     /// The loadout was opened from a trader stop: the run waits, and leaving goes back to it.
     [[nodiscard]] bool docked() const { return docked_; }
     /// The pilot's spare parts that fit `slot`, as indices into their spares.
@@ -233,6 +235,7 @@ private:
     std::optional<int> slot_;  // the pilot in the hangar or flying
     Hull run_hull_ = Hull::Lance;  // a run with no pilot (--hull)
     bool deleting_ = false;
+    bool respeccing_ = false;
     Pilot draft_;
     int create_slot_ = 0;
     bool trail_chosen_ = false;  // the engine colour was picked, so a class change keeps it

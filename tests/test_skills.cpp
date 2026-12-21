@@ -1,5 +1,6 @@
 // Pilot experience, levels, class skill trees, respec, active combat skills, v4 saves, and Skills UI.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <set>
@@ -487,6 +488,151 @@ TEST_CASE("Phantom active skills: LongBlink, PhaseMine, BlinkRefund, HoloDecoy, 
     CHECK(w.xp() == xp_before + 5);
 }
 
+TEST_CASE("Impulse Tap answers a double flick of the analog stick as well as a double tap") {
+    SkillRanks sk{};
+    sk[static_cast<std::size_t>(StrikerSkill::ImpulseTap)] = 1;
+    const auto impulse_after = [&](const PlayerInput& first, const PlayerInput& second) {
+        World w(Hull::Lance, 11, 1, stock_outfit(Hull::Lance), sk);
+        w.set_spawning(false);
+        w.tick(first);
+        for (int i = 0; i < 10; ++i) {
+            w.tick({});
+        }
+        w.tick(second);
+        return w.specials().impulse_timer > 0.0f;
+    };
+    PlayerInput left;
+    left.flick = {-1.0f, 0.0f};
+    PlayerInput up;
+    up.flick = {0.0f, -1.0f};
+    CHECK(impulse_after(left, left));
+    CHECK(impulse_after(up, up));
+    CHECK_FALSE(impulse_after(left, up));
+    CHECK_FALSE(impulse_after(left, {}));
+    CHECK(impulse_after(key(&PlayerInput::left_pressed), key(&PlayerInput::left_pressed)));
+}
+
+TEST_CASE("Repair Dome keeps its cooldown while there is nothing to repair") {
+    SkillRanks sk{};
+    sk[static_cast<std::size_t>(VanguardSkill::RepairDome)] = 1;
+    World w(Hull::Aegis, 12, 1, stock_outfit(Hull::Aegis), sk);
+    w.set_spawning(false);
+    w.background().asteroids().clear();
+    const auto dome = [&] {
+        w.loadout().special_charge = 1.0f;
+        w.tick(key(&PlayerInput::special_pressed));
+        REQUIRE(w.specials().dome_timer > 0.0f);
+    };
+    dome();
+    CHECK(w.specials().repair_dome_cooldown == 0.0f);
+    for (int guard = 0; guard < 2000 && w.specials().dome_timer > 0.0f; ++guard) {
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.player().take_hit(1));
+    const int hurt = w.player().hp();
+    dome();
+    CHECK(w.player().hp() == hurt + 1);
+    CHECK(w.specials().repair_dome_cooldown > 0.0f);
+}
+
+TEST_CASE("Echo Swarm launches on every blink and for every decoy, even one replaced early") {
+    SkillRanks sk{};
+    sk[static_cast<std::size_t>(PhantomSkill::HoloDecoy)] = 5;
+    SkillRanks both = sk;
+    both[static_cast<std::size_t>(PhantomSkill::EchoSwarm)] = 5;
+    const std::size_t swarm = 2 + 5;
+    World plain(Hull::Wisp, 13, 1, stock_outfit(Hull::Wisp), sk);
+    World w(Hull::Wisp, 13, 1, stock_outfit(Hull::Wisp), both);
+    for (World* each : {&plain, &w}) {
+        each->set_spawning(false);
+        each->background().asteroids().clear();
+    }
+    const auto blink = [](World& world) {
+        const std::size_t before = world.bullets().size();
+        world.loadout().special_charge = 1.0f;
+        world.tick(key(&PlayerInput::special_pressed));
+        return world.bullets().size() - before;
+    };
+    const std::size_t echoes = blink(plain);
+    CHECK(blink(w) == echoes + swarm);
+    CHECK(blink(w) == echoes + 2 * swarm);  // this blink's, and the replaced decoy's
+    // The last decoy's swarm comes when it runs out.
+    REQUIRE(w.specials().decoy.has_value());
+    std::size_t before = 0;
+    for (int guard = 0; guard < 2000 && w.specials().decoy; ++guard) {
+        before = w.bullets().size();
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.specials().decoy.has_value());
+    CHECK(w.bullets().size() == before + swarm);
+}
+
+TEST_CASE("Holo Decoy draws the aimed fire of the boss, lancers and darts") {
+    SkillRanks sk{};
+    sk[static_cast<std::size_t>(PhantomSkill::HoloDecoy)] = 5;
+    // Leaves a decoy on the left, then flies off to the right.
+    const auto lure = [](World& w) {
+        PlayerInput go;
+        go.move = {-1.0f, 0.0f};
+        for (int i = 0; i < 240; ++i) {
+            w.tick(go);
+        }
+        w.loadout().special_charge = 1.0f;
+        go.move = {1.0f, 0.0f};
+        go.special_pressed = true;
+        w.tick(go);
+        go.special_pressed = false;
+        // Long enough to get well away, and for the afterimages' seeking bolts to be gone.
+        for (int i = 0; i < 120 || (i < 400 && std::ranges::any_of(w.bullets(), &Bullet::from_player)); ++i) {
+            w.tick(go);
+        }
+        REQUIRE(w.specials().decoy.has_value());
+        REQUIRE(w.player().position().x > World::kWidth * 0.5f + 100.0f);
+        REQUIRE(w.specials().decoy->pos.x < World::kWidth * 0.5f - 100.0f);
+    };
+
+    SECTION("a dart dives at it") {
+        World w(Hull::Wisp, 14, 1, stock_outfit(Hull::Wisp), sk);
+        w.set_spawning(false);
+        lure(w);
+        w.spawn_enemy(EnemyKind::Dart, {World::kWidth * 0.5f, 60.0f});
+        for (int guard = 0; guard < 100 && !w.enemies().empty() && w.enemies().front().vel.length() < 280.0f; ++guard) {
+            w.tick({});  // until it dives
+        }
+        REQUIRE(w.specials().decoy.has_value());
+        REQUIRE_FALSE(w.enemies().empty());
+        REQUIRE(w.enemies().front().vel.length() > 280.0f);
+        CHECK(w.enemies().front().vel.x < 0.0f);
+    }
+    SECTION("a lancer lines up on it") {
+        World w(Hull::Wisp, 14, 1, stock_outfit(Hull::Wisp), sk);
+        w.set_spawning(false);
+        lure(w);
+        w.spawn_enemy(EnemyKind::Lancer, {World::kWidth * 0.5f, 300.0f});  // low enough to be parked at once
+        for (int i = 0; i < 20; ++i) {
+            w.tick({});
+        }
+        REQUIRE_FALSE(w.enemies().empty());
+        CHECK(w.enemies().front().pos.x < World::kWidth * 0.5f);
+    }
+    SECTION("the boss's fans go to it") {
+        World w(Hull::Wisp, 14, 1, stock_outfit(Hull::Wisp), sk);
+        w.set_spawning(false);
+        w.start_wave(5);
+        w.spawn_boss();
+        for (int guard = 0; guard < 4000 && w.boss()->state == Boss::State::Entering; ++guard) {
+            w.tick({});
+        }
+        w.boss()->timer_a = w.boss()->timer_b = 1000.0f;  // hold fire while the decoy is set
+        lure(w);
+        w.boss()->timer_a = 0.0f;
+        const std::size_t before = w.bullets().size();
+        w.tick({});
+        REQUIRE(w.bullets().size() == before + 3);
+        CHECK(w.bullets()[before + 1].vel.x < 0.0f);  // the fan's middle shot
+    }
+}
+
 // ---------------------------------------------------------------- Game flow & Skills UI
 
 TEST_CASE("Skills screen invests points, refuses illegal moves, respecs for salvage and opens Cargo via shortcut") {
@@ -535,12 +681,37 @@ TEST_CASE("Skills screen invests points, refuses illegal moves, respecs for salv
         tap(game, key(&PlayerInput::down_pressed));
     }
     REQUIRE(game.on_skill_respec());
+    // It costs salvage, so it asks first. Back keeps the build, and nothing else gets past the question.
     tap(game, fire());
+    REQUIRE(game.respeccing());
+    CHECK(spent_skill_points(game.pilot()->skills) == 3);
+    tap(game, key(&PlayerInput::cargo_pressed));
+    tap(game, key(&PlayerInput::start_pressed));
+    CHECK(game.screen() == Screen::Skills);
+    CHECK(game.respeccing());
+    tap(game, key(&PlayerInput::back_pressed));
+    CHECK_FALSE(game.respeccing());
+    CHECK(game.screen() == Screen::Skills);
+    CHECK(game.on_skill_respec());
+    CHECK(spent_skill_points(game.pilot()->skills) == 3);
+    CHECK(game.pilot()->salvage == respec_cost(5) + 40);
+
+    // The press that opens the question can't answer it while still held; a fresh one does.
+    game.tick(fire());
+    PlayerInput held;
+    held.fire = true;
+    game.tick(held);
+    game.tick(held);
+    CHECK(game.respeccing());
+    game.tick({});
+    tap(game, fire());
+    CHECK_FALSE(game.respeccing());
     CHECK(spent_skill_points(game.pilot()->skills) == 0);
     CHECK(game.pilot()->salvage == 40);
 
-    // Respec again with 0 spent -> refused.
+    // Respec again with 0 spent -> refused without asking.
     tap(game, fire());
+    CHECK_FALSE(game.respeccing());
     CHECK(game.refused() < 0.1f);
 
     // Back returns to Hangar on the Skills row.
