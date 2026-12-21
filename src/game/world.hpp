@@ -171,6 +171,19 @@ public:
     /// Parts collected from crates this run: kept when the run ends. (Bought parts go
     /// straight to the pilot.)
     [[nodiscard]] const std::vector<Part>& found() const { return found_; }
+    /// Hands over what the hold has found (docking at a trader stop): the parts leave the
+    /// hold and take their places among the pilot's spares, so the room stays taken.
+    [[nodiscard]] std::vector<Part> take_found();
+    /// Refits the ship mid-run (docked at a trader stop): its stats follow the new parts, hull
+    /// points lost stay lost, and shield layers and bombs gain or lose what the parts changed.
+    void refit(const Outfit& outfit);
+    /// A part just collected from a crate, shown for a moment.
+    struct FoundNotice {
+        Part part;
+        float age = 0.0f;
+        static constexpr float kSeconds = 2.5f;
+    };
+    [[nodiscard]] const std::vector<FoundNotice>& found_notices() const { return found_notices_; }
     /// How many parts this run may keep (the pilot's free spare places); 0 for no pilot.
     void set_cargo_room(int room) { cargo_room_ = room; }
     [[nodiscard]] bool cargo_full() const { return static_cast<int>(found_.size()) >= cargo_room_; }
@@ -323,6 +336,7 @@ private:
     std::vector<PowerUp> power_ups_;
     std::vector<Crate> crates_;
     std::vector<Part> found_;
+    std::vector<FoundNotice> found_notices_;
     std::vector<Part> trader_offers_;
     Rng loot_rng_;  // its own stream, so parts never change what else a seed plays out
     int cargo_room_ = 0;

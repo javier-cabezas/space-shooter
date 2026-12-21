@@ -112,6 +112,9 @@ public:
     [[nodiscard]] int max_hp() const { return 2 + spec().armour + stats_.get(PartStat::HullPoints); }
     /// What the installed parts add.
     [[nodiscard]] const ShipStats& stats() const { return stats_; }
+    /// Refitted mid-run: the new parts' stats, with the hull points lost so far still lost
+    /// (never below one while alive).
+    void refit(const ShipStats& stats);
     [[nodiscard]] int hp() const { return hp_; }
     [[nodiscard]] bool alive() const { return hp_ > 0; }
     [[nodiscard]] bool invulnerable() const { return invulnerable_ > 0.0f; }
