@@ -146,7 +146,7 @@ be flown again at any time. The story, cast and mission list are in
 [`docs/design/STORY.md`](design/STORY.md). Each step is one or a few pull requests, playable on
 its own, and the next starts only after Javier has played it.
 
-- [x] **1. Story lock.** The story, cast, regions, mission list and endings on paper.
+- [x] **1. Story lock** (PR 20). The story, cast, regions, mission list and endings on paper.
 - [ ] **2. Missions.** A mission has a kind, scripted waves, an objective and an end. The endless
   run stays as its own mode.
 - [ ] **3. The map.** A star chart with the first handful of missions, unlocking, replay at any
