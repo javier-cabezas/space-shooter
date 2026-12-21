@@ -128,7 +128,7 @@ design pass" doc.
   - [ ] Moving items and salvage between pilots.
   - [ ] Difficulty tiers after level 30.
 - **A story and a campaign map.** The story is settled: *Collateral*, a heist caper about a bar, a
-  crew and a lender that went bankrupt sixty years ago. It is written up in
+  crew and a lender that failed sixty years ago without anyone noticing. It is written up in
   [`docs/design/STORY.md`](design/STORY.md) and built in the steps under "Campaign" below.
 - [ ] **Balance pass over all skills and weapons.** Comes after the story and the enemies'
   capabilities are defined, so everything is tuned against the real fights. Skill, weapon and

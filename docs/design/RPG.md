@@ -11,7 +11,7 @@ rule lives.
 The player creates pilots. Each pilot is a separate character flying a ship of one class, and
 is built up through ship parts, carried artifacts and pilot skills. The design follows Diablo 2
 to 4 (classes, item rarities, affixes, skill trees, a stash), rethemed as salvage, prototypes
-and alien relics.
+and relics.
 
 - **Pilots, not hulls.** A pilot is made from a class (the Lance, Aegis or Wisp frame) and has
   a name, a look and a save file of its own. Two pilots of the same class are different
@@ -228,7 +228,7 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 
 **Planned**
 
-- **Relics** are alien or wreck artifacts with a power no affix gives. About 20 to start, a few
+- **Relics** are unclaimed deposits (see [`STORY.md`](STORY.md)) with a power no affix gives. About 20 to start, a few
   class-only. Examples by slot:
 
   | Slot | Relic |
