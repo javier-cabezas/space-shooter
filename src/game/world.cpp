@@ -106,8 +106,10 @@ void World::start_run() {
     found_.clear();
     found_notices_.clear();
     trader_offers_.clear();
+    dock_beacon_.reset();
     trader_pending_ = false;
     trader_after_boss_ = false;
+    last_trader_wave_ = -10;
     bosses_defeated_ = 0;
     fit_out();
     specials_ = {};
@@ -183,6 +185,7 @@ void World::tick(const PlayerInput& raw_input) {
     resolve_collisions();
     update_power_ups(dt);
     update_crates(dt);
+    update_dock_beacon(dt);
     update_effects(dt);
 
     // Enemies made this tick (mines, a splitter's darts) join before the waves look at who is
@@ -1031,13 +1034,40 @@ void World::update_crates(float dt) {
     std::erase_if(found_notices_, [](const FoundNotice& n) { return n.age >= FoundNotice::kSeconds; });
 }
 
+void World::update_dock_beacon(float dt) {
+    if (!dock_beacon_) {
+        return;
+    }
+    dock_beacon_->age += dt;
+    dock_beacon_->pos.y += DockBeacon::kDriftSpeed * dt;
+    // Never tractored in: the pilot chooses to fly into the docking pad or steer past it.
+    if (player_.alive() && game_over_timer_ <= 0.0f && dock_beacon_->age >= DockBeacon::kDockDelay &&
+        circles_overlap(dock_beacon_->pos, DockBeacon::kRadius, player_.position(),
+                        player_.spec().hitbox_radius + 8.0f)) {
+        trader_after_boss_ = dock_beacon_->after_boss;
+        dock_beacon_.reset();
+        trader_pending_ = true;
+        return;
+    }
+    if (dock_beacon_->pos.y > kHeight + 48.0f) {
+        dock_beacon_.reset();
+        trader_offers_.clear();
+        trader_after_boss_ = false;
+    }
+}
+
 void World::wave_ended(bool boss_beaten) {
-    // A pilot waiting to respawn still meets the trader; one with no lives left doesn't.
+    // A pilot waiting to respawn still gets the docking beacon; one with no lives left doesn't.
     if (!loot_ || game_over_timer_ > 0.0f || lives_ <= 0) {
         return;
     }
-    if (!boss_beaten && loot_rng_.unit() >= kTraderChance) {
-        return;
+    if (!boss_beaten) {
+        if (dock_beacon_.has_value() || wave_.number - last_trader_wave_ < kTraderCooldownWaves) {
+            return;
+        }
+        if (loot_rng_.unit() >= kTraderChance) {
+            return;
+        }
     }
     trader_offers_.clear();
     const int min_level = boss_beaten ? kMarkLevels[2] : 1;
@@ -1047,8 +1077,11 @@ void World::wave_ended(bool boss_beaten) {
         // A trader's stock runs a little ahead of what the wave drops.
         trader_offers_.push_back(roll_part(loot_rng_, wave_.number + 3, min_level, min_rarity, mf));
     }
+    last_trader_wave_ = wave_.number;
     trader_after_boss_ = boss_beaten;
-    trader_pending_ = true;
+    // Spawn on the opposite horizontal lane so the player never docks by accident.
+    const float x = player_.position().x > kWidth * 0.5f ? kWidth * 0.24f : kWidth * 0.76f;
+    dock_beacon_ = DockBeacon{{x, 24.0f}, 0.0f, boss_beaten};
 }
 
 bool World::take_trader() {

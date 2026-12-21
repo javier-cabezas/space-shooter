@@ -78,7 +78,8 @@ public:
     static constexpr int kScorePerSalvage = 100;        // a kill gives one salvage per this many points
     static constexpr int kBossSalvage = 60;             // times the boss's loop number plus one
     static constexpr float kTractorSpeed = 260.0f;      // how fast a tractor module draws power-ups in
-    static constexpr float kTraderChance = 0.25f;       // a trader after a wave without a boss
+    static constexpr float kTraderChance = 0.10f;       // a trader beacon after a wave without a boss
+    static constexpr int kTraderCooldownWaves = 2;      // minimum waves between non-boss trader beacons
     static constexpr int kTraderOffers = 3;             // parts a trader brings
     static constexpr int kBossCrates = 2;               // part crates a boss leaves, Mk II or better
 
@@ -92,6 +93,17 @@ public:
         static constexpr float kRadius = 16.0f;
         static constexpr float kFallSpeed = 50.0f;
         static constexpr float kSway = 8.0f;
+    };
+
+    /// An optional docking beacon drifting through space after a boss or occasional wave.
+    /// Flying into it opens the trader (and docked hangar); steering past skips it cleanly.
+    struct DockBeacon {
+        Vec2 pos;
+        float age = 0.0f;
+        bool after_boss = false;
+        static constexpr float kRadius = 28.0f;
+        static constexpr float kDriftSpeed = 42.0f;
+        static constexpr float kDockDelay = 0.35f;
     };
 
     enum class WavePhase {
@@ -187,11 +199,14 @@ public:
     /// How many parts this run may keep (the pilot's free spare places); 0 for no pilot.
     void set_cargo_room(int room) { cargo_room_ = room; }
     [[nodiscard]] bool cargo_full() const { return static_cast<int>(found_.size()) >= cargo_room_; }
-    /// Whether this run finds parts: kills and bosses drop crates and traders stop by between
+    /// Whether this run finds parts: kills and bosses drop crates and trader beacons appear between
     /// waves. Only a pilot's runs do; a run with no pilot has nowhere to keep them.
     void set_loot(bool on) { loot_ = on; }
-    /// True once when a trader has arrived (after a boss, and now and then after a wave); the
-    /// game then shows the trader while the run waits.
+    [[nodiscard]] bool loot_enabled() const { return loot_; }
+    /// The optional in-world docking beacon currently drifting on the field, if any.
+    [[nodiscard]] const std::optional<DockBeacon>& dock_beacon() const { return dock_beacon_; }
+    /// True once when the player flies into a docking beacon; the game then opens the trader
+    /// while the run waits.
     [[nodiscard]] bool take_trader();
     /// True if the current trader stop opened right after defeating a boss (mission complete).
     [[nodiscard]] bool trader_after_boss() const { return trader_after_boss_; }
@@ -272,6 +287,7 @@ private:
     void fit_out();
     void earn_salvage(std::int64_t amount);
     void update_crates(float dt);
+    void update_dock_beacon(float dt);
     void maybe_drop_part(Vec2 pos, float chance);
     /// A wave is over: maybe a trader comes (always after a boss that was beaten).
     void wave_ended(bool boss_beaten);
@@ -341,11 +357,13 @@ private:
     std::vector<Part> found_;
     std::vector<FoundNotice> found_notices_;
     std::vector<Part> trader_offers_;
+    std::optional<DockBeacon> dock_beacon_;
     Rng loot_rng_;  // its own stream, so parts never change what else a seed plays out
     int cargo_room_ = 0;
     bool loot_ = false;
     bool trader_pending_ = false;
     bool trader_after_boss_ = false;
+    int last_trader_wave_ = -10;
     int bosses_defeated_ = 0;
     Loadout loadout_;
     Specials specials_;

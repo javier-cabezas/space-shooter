@@ -210,13 +210,13 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
     switch (k) {
         case EnemyKind::Tank:
         case EnemyKind::Warden:
-        case EnemyKind::Lancer: return 0.10f;
+        case EnemyKind::Lancer: return 0.04f;
         case EnemyKind::Fighter:
         case EnemyKind::Splitter:
-        case EnemyKind::Sower: return 0.04f;
+        case EnemyKind::Sower: return 0.015f;
         case EnemyKind::Drone:
         case EnemyKind::Dart:
-        case EnemyKind::Mine: return 0.01f;
+        case EnemyKind::Mine: return 0.004f;
     }
     return 0.0f;
 }

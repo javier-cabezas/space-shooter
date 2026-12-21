@@ -802,18 +802,65 @@ void Renderer::draw_spare_row(const Part& part, Vec2 at, float right, SDL_Color 
     draw_text(tag, {right - text_width(tag, kTiny), at.y}, kTiny, kDimText);
 }
 
-void Renderer::draw_part_comparison(const Parts& fitted_parts, int slot, const Part& candidate, float x, float y) {
+void Renderer::draw_part_comparison(const Parts& fitted_parts, int slot, const Part& candidate, float x, float y,
+                                    bool show_ship_totals) {
     const Part& fitted = fitted_parts.at(slot);
-    Parts with = fitted_parts;
-    with.at(slot) = candidate;
-    const ShipStats before = ship_stats(fitted_parts);
-    const ShipStats after = ship_stats(with);
-    constexpr float kFitted = 140.0f;
-    constexpr float kThis = 216.0f;
-    constexpr float kShip = 292.0f;
-    draw_text("FITTED", {x + kFitted, y}, kTiny, kDimText);
-    draw_text("THIS", {x + kThis, y}, kTiny, kDimText);
-    draw_text("SHIP", {x + kShip, y}, kTiny, kDimText);
+    const std::string eq_prefix = (slot == 6 || slot == 7) ? std::format("MOD {}: ", slot - 5) : std::string("EQUIPPED: ");
+    const bool fitted_stock = fitted.level == 0;
+    const std::string eq_name = fitted_stock ? fitted.name : std::format("{}  LV {}", fitted.name, fitted.level);
+    const float prefix_w = text_width(eq_prefix, kTiny);
+    const float name_px = prefix_w + text_width(eq_name, kTiny) > 400.0f ? 1.25f : kTiny;
+    draw_text(eq_prefix, {x, y}, kTiny, kDimText);
+    draw_text(eq_name, {x + prefix_w, y + (kTiny - name_px) * 3.5f}, name_px,
+              fitted_stock ? kDimText : rarity_color(fitted.rarity));
+    y += 16.0f;
+
+    const auto tone = [](int from, int to) { return to > from ? kBetter : (to < from ? kWorse : kText); };
+    const auto delta_text = [](PartStat stat, int delta) {
+        if (delta == 0) {
+            return std::string("--");
+        }
+        const char sign = delta > 0 ? '+' : '-';
+        const int mag = std::abs(delta);
+        return stat_spec(stat).percent ? std::format("{}{}%", sign, mag) : std::format("{}{}", sign, mag);
+    };
+
+    if (show_ship_totals) {
+        Parts with = fitted_parts;
+        with.at(slot) = candidate;
+        const ShipStats before = ship_stats(fitted_parts);
+        const ShipStats after = ship_stats(with);
+        constexpr float kFitted = 140.0f;
+        constexpr float kThis = 216.0f;
+        constexpr float kShip = 292.0f;
+        draw_text("FITTED", {x + kFitted, y}, kTiny, kDimText);
+        draw_text("THIS", {x + kThis, y}, kTiny, kDimText);
+        draw_text("SHIP", {x + kShip, y}, kTiny, kDimText);
+        y += 14.0f;
+        for (const PartStat stat : kind_stats(slot_kind(slot))) {
+            const int had = fitted.stat(stat);
+            const int has = candidate.stat(stat);
+            if (had == 0 && has == 0) {
+                continue;
+            }
+            const int a = before.get(stat);
+            const int b = after.get(stat);
+            draw_text(stat_spec(stat).label, {x, y}, kTiny, kDimText);
+            draw_text(bonus_text(stat, had), {x + kFitted, y}, kTiny, kText);
+            draw_text(bonus_text(stat, has), {x + kThis, y}, kTiny, tone(had, has));
+            draw_text(std::format("{} > {}", bonus_text(stat, a), bonus_text(stat, b)), {x + kShip, y}, kTiny,
+                      tone(a, b));
+            y += 14.0f;
+        }
+        return;
+    }
+
+    constexpr float kFitted = 148.0f;
+    constexpr float kOffer = 232.0f;
+    constexpr float kDiff = 316.0f;
+    draw_text("EQUIPPED", {x + kFitted, y}, kTiny, kDimText);
+    draw_text("OFFER", {x + kOffer, y}, kTiny, kDimText);
+    draw_text("DIFF", {x + kDiff, y}, kTiny, kDimText);
     y += 14.0f;
     for (const PartStat stat : kind_stats(slot_kind(slot))) {
         const int had = fitted.stat(stat);
@@ -821,13 +868,11 @@ void Renderer::draw_part_comparison(const Parts& fitted_parts, int slot, const P
         if (had == 0 && has == 0) {
             continue;
         }
-        const int a = before.get(stat);
-        const int b = after.get(stat);
-        const auto tone = [](int from, int to) { return to > from ? kBetter : (to < from ? kWorse : kText); };
+        const int diff = has - had;
         draw_text(stat_spec(stat).label, {x, y}, kTiny, kDimText);
         draw_text(bonus_text(stat, had), {x + kFitted, y}, kTiny, kText);
-        draw_text(bonus_text(stat, has), {x + kThis, y}, kTiny, tone(had, has));
-        draw_text(std::format("{} > {}", bonus_text(stat, a), bonus_text(stat, b)), {x + kShip, y}, kTiny, tone(a, b));
+        draw_text(bonus_text(stat, has), {x + kOffer, y}, kTiny, tone(had, has));
+        draw_text(delta_text(stat, diff), {x + kDiff, y}, kTiny, diff == 0 ? kDimText : tone(had, has));
         y += 14.0f;
     }
 }
@@ -1120,21 +1165,22 @@ void Renderer::draw_trader(const Game& game, const Prompts& prompts) {
     const World& world = game.world();
     const Pilot* pilot = game.pilot();
     dim(0.85f);  // the run's banners mustn't show through the stock
-    draw_panel({kUiLeft + 24.0f, 72.0f, 432.0f, 580.0f});
-    draw_text_centered("TRADER", 90.0f, 5.0f, kTitle);
+    const SDL_FRect panel{kUiLeft + 24.0f, 66.0f, 432.0f, 588.0f};
+    draw_panel(panel);
+    draw_text_centered("TRADER", 80.0f, 4.5f, kTitle);
     const std::int64_t wallet = pilot != nullptr ? pilot->salvage : 0;
     // A refusal flashes what stood in the way: the full hold, or else the salvage.
     const bool refused = flashing(game.refused());
-    draw_text_centered(std::format("SALVAGE {} + {} BANKED", world.salvage(), wallet), 144.0f, 2.0f,
+    draw_text_centered(std::format("SALVAGE {} + {} BANKED", world.salvage(), wallet), 122.0f, 2.0f,
                        refused && !world.cargo_full() ? kRefused : kHighlight);
     const std::size_t aboard = (pilot != nullptr ? pilot->spares.size() : 0) + world.found().size();
     draw_text_centered(world.cargo_full() ? std::string("CARGO FULL") : std::format("CARGO {}/{}", aboard, kMaxSpares),
-                       168.0f, 2.0f, world.cargo_full() ? (refused ? kRefused : kWorse) : kDimText);
+                       144.0f, 2.0f, world.cargo_full() ? (refused ? kRefused : kWorse) : kDimText);
 
     const auto& offers = world.trader_offers();
     const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
-    constexpr float kTop = 196.0f;
-    constexpr float kRow = 66.0f;
+    constexpr float kTop = 172.0f;
+    constexpr float kRow = 58.0f;
     constexpr float kX = kUiLeft + 40.0f;
     const int line = game.trader_line();
     for (std::size_t i = 0; i < offers.size(); ++i) {
@@ -1142,49 +1188,56 @@ void Renderer::draw_trader(const Game& game, const Prompts& prompts) {
         const bool on = static_cast<int>(i) == line;
         const float y = kTop + static_cast<float>(i) * kRow;
         if (on) {
-            draw_highlight(y - 6.0f, y + 54.0f, pulse);
+            draw_highlight(y - 5.0f, y + 48.0f, pulse);
         }
         const std::int64_t price = part_value(part);
         const bool afford = price - std::min(price, std::max<std::int64_t>(world.salvage(), 0)) <= wallet;
-        draw_part_icon(part, {kX + 22.0f, y + 22.0f}, 42.0f);
-        draw_text(part.name, {kX + 52.0f, y}, part.name.size() > 24 ? 1.6f : 1.9f, rarity_color(part.rarity));
+        draw_part_icon(part, {kX + 20.0f, y + 20.0f}, 38.0f);
+        draw_text(part.name, {kX + 48.0f, y}, part.name.size() > 24 ? 1.55f : 1.8f, rarity_color(part.rarity));
         draw_text(std::format("{} {}  LV {}  COST {}", rarity_label(part.rarity), upper(std::string(kind_key(part.kind))),
                               part.level, price),
-                  {kX + 52.0f, y + 20.0f}, kTiny, afford ? kDimText : kWorse);
-        draw_text(part_summary(part, " "), {kX + 52.0f, y + 36.0f}, kTiny, kText);
+                  {kX + 48.0f, y + 18.0f}, kTiny, afford ? kDimText : kWorse);
+        draw_text(part_summary(part, " "), {kX + 48.0f, y + 32.0f}, kTiny, kText);
     }
     // Then the hangar, Leave, and (after a boss) End Mission.
     const int hangar = game.trader_hangar_line();
     const bool can_extract = game.trader_can_extract();
     const float hangar_y = kTop + static_cast<float>(offers.size()) * kRow + 6.0f;
-    const float leave_y = hangar_y + 32.0f;
-    const float extract_y = leave_y + 32.0f;
+    const float leave_y = hangar_y + 28.0f;
+    const float extract_y = leave_y + 28.0f;
     if (line == hangar) {
-        draw_highlight(hangar_y - 6.0f, hangar_y + 22.0f, pulse);
+        draw_highlight(hangar_y - 5.0f, hangar_y + 21.0f, pulse);
     } else if (line == hangar + 1) {
-        draw_highlight(leave_y - 6.0f, leave_y + 22.0f, pulse);
+        draw_highlight(leave_y - 5.0f, leave_y + 21.0f, pulse);
     } else if (can_extract && line == hangar + 2) {
-        draw_highlight(extract_y - 6.0f, extract_y + 22.0f, pulse);
+        draw_highlight(extract_y - 5.0f, extract_y + 21.0f, pulse);
     }
-    draw_text_centered("HANGAR", hangar_y, 2.6f, line == hangar ? kHighlight : kText);
-    draw_text_centered(offers.empty() ? "SOLD OUT - LEAVE" : "LEAVE", leave_y, 2.6f,
+    draw_text_centered("HANGAR", hangar_y, 2.4f, line == hangar ? kHighlight : kText);
+    draw_text_centered(offers.empty() ? "SOLD OUT - LEAVE" : "LEAVE", leave_y, 2.4f,
                        line == hangar + 1 ? kHighlight : kText);
     if (can_extract) {
-        draw_text_centered("END MISSION", extract_y, 2.6f, line == hangar + 2 ? kBetter : kText);
+        draw_text_centered("END MISSION", extract_y, 2.4f, line == hangar + 2 ? kBetter : kText);
     }
 
-    // What the highlighted line is.
-    const float note_y = (can_extract ? extract_y : leave_y) + 34.0f;
+    // What the highlighted line is: offers compare directly against the currently equipped part.
+    const float note_y = (can_extract ? extract_y : leave_y) + 32.0f;
     const float note_w = 400.0f;
+    SDL_SetRenderDrawColor(sdl_, 255, 196, 128, 60);
+    SDL_RenderLine(sdl_, panel.x + 12.0f, note_y - 8.0f, panel.x + panel.w - 12.0f, note_y - 8.0f);
     if (line >= 0 && line < hangar) {
-        draw_text_wrapped(part_description(offers[static_cast<std::size_t>(line)]), {kUiLeft + 40.0f, note_y}, note_w,
-                          kTiny, kDimText, 13.0f);
+        const Part& offer = offers[static_cast<std::size_t>(line)];
+        if (pilot != nullptr) {
+            const int target_slot = game.cargo_install_slot(offer);
+            draw_part_comparison(pilot->outfit.parts, target_slot, offer, kX, note_y, false);
+        } else {
+            draw_text_wrapped(part_description(offer), {kX, note_y}, note_w, kTiny, kDimText, 13.0f);
+        }
     } else if (line == hangar) {
         draw_text_wrapped("DOCK AND REFIT WITH YOUR CARGO AND WHAT THIS RUN HAS FOUND OR BOUGHT. THE RUN WAITS.",
-                          {kUiLeft + 40.0f, note_y}, note_w, kTiny, kDimText, 13.0f);
+                          {kX, note_y}, note_w, kTiny, kDimText, 13.0f);
     } else if (can_extract && line == hangar + 2) {
         draw_text_wrapped("MISSION COMPLETE. BANK ALL SALVAGE AND LOOT AND OPEN THE RESULT SCREEN.",
-                          {kUiLeft + 40.0f, note_y}, note_w, kTiny, kBetter, 13.0f);
+                          {kX, note_y}, note_w, kTiny, kBetter, 13.0f);
     }
     const char* confirm = line == hangar ? "DOCK"
                                          : (line == hangar + 1 ? "LEAVE"

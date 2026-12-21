@@ -349,8 +349,9 @@ void Renderer::draw_hud(const World& world) {
         }
         SDL_RenderFillRect(sdl_, &r);
     }
-    // Wave number under the score.
+    // Wave number and live run salvage under the score.
     draw_text(std::format("WAVE {}", world.wave().number), {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
+    draw_text(std::format("SALVAGE {}", world.salvage()), {12.0f, 59.0f}, 1.6f, {255, 196, 128, 230});
     // Lives: small hull icons, in the hull's paint.
     const std::string_view ship = paint_sprite(p.hull(), world.outfit().paint);
     for (int i = 0; i < world.lives(); ++i) {
@@ -483,6 +484,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     draw_background(world.background(), time_seconds);
     const World::Specials& sp = world.specials();
 
+    draw_dock_beacon(world);
     draw_power_ups(world);
     draw_crates(world);
 
@@ -733,6 +735,48 @@ void Renderer::draw_crates(const World& world) {
         const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * px;
         draw_text(text, {at.x - w * 0.5f, at.y - 3.5f * px}, px, colour);
     }
+}
+
+void Renderer::draw_dock_beacon(const World& world) {
+    const auto& opt = world.dock_beacon();
+    if (!opt) {
+        return;
+    }
+    const World::DockBeacon& b = *opt;
+    const Vec2 at = b.pos;
+    const float pulse = 0.85f + 0.15f * std::sin(b.age * 4.5f);
+    const SDL_Color ring = b.after_boss ? SDL_Color{130, 245, 175, 255} : SDL_Color{100, 225, 210, 255};
+    const Tint3 tint{static_cast<float>(ring.r) / 255.0f, static_cast<float>(ring.g) / 255.0f,
+                     static_cast<float>(ring.b) / 255.0f};
+    draw_tinted("fx_glow", at, 5.2f * pulse, tint, 0.36f);
+
+    // Outer rotating octagonal docking ring.
+    const float spin = b.age * 0.7f;
+    const float outer_r = World::DockBeacon::kRadius + 6.0f + 2.0f * pulse;
+    std::array<SDL_FPoint, 9> oct{};
+    for (std::size_t i = 0; i < oct.size(); ++i) {
+        const float angle = spin + static_cast<float>(i) * 0.78539816f;
+        oct[i] = {at.x + std::cos(angle) * outer_r, at.y + std::sin(angle) * outer_r};
+    }
+    SDL_SetRenderDrawColor(sdl_, ring.r, ring.g, ring.b, 200);
+    SDL_RenderLines(sdl_, oct.data(), static_cast<int>(oct.size()));
+
+    // Inner docking pad with bright corner ticks.
+    const float pad_r = World::DockBeacon::kRadius - 4.0f;
+    const SDL_FRect pad{at.x - pad_r, at.y - pad_r, pad_r * 2.0f, pad_r * 2.0f};
+    SDL_SetRenderDrawColor(sdl_, 14, 28, 32, 225);
+    SDL_RenderFillRect(sdl_, &pad);
+    SDL_SetRenderDrawColor(sdl_, ring.r, ring.g, ring.b, 235);
+    SDL_RenderRect(sdl_, &pad);
+
+    const auto draw_centered = [&](std::string_view label, float y, float px, SDL_Color col) {
+        const float w = (static_cast<float>(label.size()) * 6.0f - 1.0f) * px;
+        draw_text(label, {at.x - w * 0.5f, y}, px, col);
+    };
+    draw_centered("TRADER", at.y - outer_r - 16.0f, 1.6f, {255, 215, 130, 245});
+    draw_centered("DOCK", at.y - 5.5f, 1.7f, ring);
+    draw_centered(b.after_boss ? "EXTRACT" : "OPTIONAL", at.y + outer_r + 6.0f, 1.3f,
+                  {ring.r, ring.g, ring.b, 215});
 }
 
 void Renderer::draw_pickup_flashes(const World& world) {

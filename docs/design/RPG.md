@@ -120,14 +120,15 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 - **Loadout:** the ship is drawn with a marker on each slot showing the fitted part's icon,
   rarity colour, item level and how many cargo parts fit it. Confirm opens matching parts as a
-  list with side-by-side stat comparisons against the fitted part and the ship's totals (green
-  better, red worse). Confirm fits it; Bomb dismantles it. Start on a gamepad launches a run
-  (or flies on when docked).
+  list with the currently equipped part's name and side-by-side stat comparisons against both
+  the fitted part and the ship's totals (green better, red worse). Confirm fits it; Bomb
+  dismantles it. Start on a gamepad launches a run (or flies on when docked).
 - **Cargo hold:** opened from the Hangar (`CARGO`), showing the 8 x 3 visual grid with
-  rarity-bordered cells and item levels. Confirm installs the highlighted part into its slot
-  (or the first empty module bay); Bomb dismantles it. The bulk-dismantle bar under the grid
-  dismantles all `Scrap`, `Standard` or `Tuned` parts at once with a salvage preview
-  (`Prototype` parts are never bulk-dismantled).
+  rarity-bordered cells and item levels, the currently equipped part's name, and side-by-side
+  stat comparisons. Confirm fits the highlighted part into its slot (or the first empty module
+  bay); Bomb dismantles it. The bulk-dismantle bar under the grid dismantles all `Scrap`,
+  `Standard` or `Tuned` parts at once with a salvage preview (`Prototype` parts are never
+  bulk-dismantled).
 
 **Planned**
 
@@ -148,9 +149,9 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
   | Enemy | Base crate chance (scaled by Item Find) |
   | --- | --- |
-  | Tank, warden, lancer | 10% |
-  | Fighter, splitter, sower | 4% |
-  | Drone, dart, mine | 1% |
+  | Tank, warden, lancer | 4% |
+  | Fighter, splitter, sower | 1.5% |
+  | Drone, dart, mine | 0.4% |
 
   Every boss drops 2 crates rolled 2 waves deeper (`min_level = 6`), guaranteeing **at least one
   Prototype** and a second crate of `Tuned` or better. Item level tracks wave depth (±1,
@@ -164,16 +165,20 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   screen shows `MISSION COMPLETE` (when a boss was beaten or extracted) or `MISSION FAILED`,
   score, wave reached, bosses defeated, salvage banked, a rarity tally and the top parts kept
   with icons and rarity colours, then leads to Retry, Hangar, Change Pilot or Title.
-- **Salvage** is the currency. A kill pays one salvage per full 100 points of the enemy's
-  score, and a boss pays 60 x (loop + 1): 60 for the first boss, 120 for the second, and so on.
-  A salvage scanner adds its percentage. Dismantling parts in Loadout or Cargo also pays,
-  scaling up with rarity.
-- **Traders.** A trader stops by after every boss and after 25% of other waves; the run waits
-  while the trader is open. A trader brings 3 parts rolled 3 waves deeper than the current one
-  (`Standard` or better normally; `Tuned` or better and level 6+ after a boss). They are paid
-  for with the run's salvage first, then the pilot's bank. A bought part goes straight to the
-  cargo grid, saved at once, and takes its room in the hold. After defeating a boss, the trader
-  also offers `END MISSION` after `LEAVE` to extract cleanly to the result screen.
+- **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
+  pays one salvage per full 100 points of the enemy's score, and a boss pays 60 x (loop + 1):
+  60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage.
+  Dismantling parts in Loadout or Cargo also pays, scaling up with rarity.
+- **Traders (optional docking beacon).** After every boss and after 10% of other waves (at
+  least 2 waves apart), an optional **docking beacon** (`TRADER` / `DOCK`) drifts slowly down
+  the opposite horizontal lane of the field (never pulled by a Tractor Module). Flying into the
+  beacon opens the trader while the run waits; steering past lets it drift away without
+  interrupting flight. A trader brings 3 parts rolled 3 waves deeper than the current one
+  (`Standard` or better normally; `Tuned` or better and level 6+ after a boss). Highlighting
+  an offer compares its stats directly against the currently equipped part (with per-stat
+  diffs, not global ship totals). Purchases spend the run's salvage first, then the pilot's
+  bank, and go straight to cargo. After defeating a boss, the trader also offers `END MISSION`
+  after `LEAVE` to extract cleanly to the result screen.
 - **Docking mid-run.** At a trader stop, HANGAR opens the loadout with the run still waiting.
   The hold's parts move to cargo and are saved. Dismantling a spare, or fitting one into a
   stock slot, frees room. Back returns to the trader, and Start on a gamepad flies on. The ship
@@ -282,7 +287,7 @@ flowchart LR
     Paused -- quit to title --> Title
     Paused <--> Options
     Paused <--> Controls
-    Flight -- trader stop --> Trader["Trader<br/>3 parts"]
+    Flight -- dock beacon --> Trader["Trader<br/>3 parts"]
     Trader -- leave --> Flight
     Trader -- HANGAR --> Docked["Loadout, docked"]
     Trader -- END MISSION after boss --> GameOver

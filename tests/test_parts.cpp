@@ -97,9 +97,22 @@ Game flying(const Pilot& pilot, std::uint64_t seed = 3) {
     return game;
 }
 
-/// Brings in the wave-5 boss and brings it down, ticking the game until something other than
-/// play shows (the trader) or the next wave has begun.
-void beat_boss(Game& game, const PlayerInput& held = {}) {
+/// Flies the ship into the active docking beacon while holding `held`, until the trader opens.
+void dock_at_beacon(Game& game, const PlayerInput& held = {}) {
+    World& w = game.world();
+    for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing && w.dock_beacon().has_value(); ++guard) {
+        PlayerInput in = held;
+        const Vec2 delta = w.dock_beacon()->pos - w.player().position();
+        in.move.x = std::clamp(delta.x / 20.0f, -1.0f, 1.0f);
+        in.move.y = std::clamp(delta.y / 20.0f, -1.0f, 1.0f);
+        w.player().make_invulnerable(10.0f);
+        game.tick(in);
+    }
+}
+
+/// Brings in the wave-5 boss and brings it down; when `dock` is true, flies into the spawned
+/// docking beacon so the trader opens.
+void beat_boss(Game& game, const PlayerInput& held = {}, bool dock = true) {
     World& w = game.world();
     w.background().asteroids().clear();
     w.start_wave(5);
@@ -118,6 +131,9 @@ void beat_boss(Game& game, const PlayerInput& held = {}) {
     for (int guard = 0; guard < 4000 && game.screen() == Screen::Playing && w.wave().number == 5; ++guard) {
         game.tick(held);
     }
+    if (dock && w.dock_beacon().has_value()) {
+        dock_at_beacon(game, held);
+    }
 }
 
 /// Takes the player's lives down by one: shields off, hit until the ship is lost.
@@ -133,13 +149,13 @@ void lose_life(World& w) {
     REQUIRE_FALSE(w.player().alive());
 }
 
-/// Ticks a run with traders on until a trader stops by or wave `last` begins, with the ship out
-/// of harm's way. True if a trader came.
+/// Ticks a run with traders on until a docking beacon appears or wave `last` begins, with the
+/// ship out of harm's way. True if a trader beacon appeared.
 bool trader_before(World& w, int last) {
     for (int guard = 0; guard < 200000 && w.wave().number < last; ++guard) {
         w.player().make_invulnerable(10.0f);
         w.tick({});
-        if (w.take_trader()) {
+        if (w.dock_beacon().has_value()) {
             return true;
         }
     }
@@ -561,7 +577,7 @@ TEST_CASE("fire held as the trader opens buys nothing until it is pressed again"
 TEST_CASE("a trader sometimes stops by after an ordinary wave") {
     int met = 0;
     std::uint64_t met_seed = 0;
-    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+    for (std::uint64_t seed = 1; seed <= 30; ++seed) {
         World w(Hull::Lance, seed, 1);
         w.set_loot(true);
         if (trader_before(w, 3)) {
@@ -570,7 +586,7 @@ TEST_CASE("a trader sometimes stops by after an ordinary wave") {
         }
     }
     REQUIRE(met > 0);
-    CHECK(met < 12);  // a chance, not every wave
+    CHECK(met < 30);  // a chance, not every wave
 
     World off(Hull::Lance, met_seed, 1);  // the same run, with no pilot
     CHECK_FALSE(trader_before(off, 3));
@@ -590,12 +606,13 @@ TEST_CASE("crates and traders draw from their own dice, so a run plays out the s
             w->player().make_invulnerable(10.0f);
             w->tick(hold);
         }
-        traded = with.take_trader() || traded;
+        traded = traded || with.dock_beacon().has_value();
         dropped = dropped || !with.crates().empty();
     }
     CHECK(traded);
     CHECK(dropped);
     CHECK(without.crates().empty());
+    CHECK_FALSE(without.dock_beacon().has_value());
     CHECK(with.wave().number == without.wave().number);
     CHECK(with.score() == without.score());
     CHECK(with.enemies().size() == without.enemies().size());
@@ -1237,3 +1254,32 @@ TEST_CASE("extracting after a boss opens the mission result screen with salvage 
     tap(game, fire());
     CHECK(game.screen() == Screen::Hangar);
 }
+
+TEST_CASE("the docking beacon is optional: flight continues uninterrupted and skipping lets it drift past") {
+    Pilot pilot = new_pilot(Hull::Lance, "DRIFTER");
+    pilot.outfit.parts.at(6) = standard_part(PartKind::Module, 0, 3);  // Tractor Module Mk III (+120 pickup)
+    Game game = flying(pilot, 31);
+    beat_boss(game, {}, /*dock=*/false);
+
+    // Beating the boss spawns a docking beacon without yanking the player out of flight.
+    REQUIRE(game.screen() == Screen::Playing);
+    World& w = game.world();
+    REQUIRE(w.dock_beacon().has_value());
+    CHECK(w.dock_beacon()->after_boss);
+    const float spawn_x = w.dock_beacon()->pos.x;
+
+    // Holding position on the opposite side: Tractor Module must not pull the beacon horizontally,
+    // and letting it drift off the bottom skips the trader cleanly without opening Screen::Trader.
+    for (int i = 0; i < 4000 && w.dock_beacon().has_value(); ++i) {
+        w.player().make_invulnerable(10.0f);
+        game.tick({});
+        CHECK(game.screen() == Screen::Playing);
+        if (w.dock_beacon().has_value()) {
+            CHECK(w.dock_beacon()->pos.x == Catch::Approx(spawn_x));
+        }
+    }
+    CHECK(game.screen() == Screen::Playing);
+    CHECK_FALSE(w.dock_beacon().has_value());
+    CHECK(w.trader_offers().empty());
+}
+
