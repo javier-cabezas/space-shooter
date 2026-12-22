@@ -206,6 +206,9 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 **Planned**
 
+- **Fewer power-ups (urgent):** a Normal mode with fewer power-ups becomes the default, and
+  today's rate stays as a Super easy mode. Crates, salvage and experience are the same in both (see
+  "Urgent" in [`docs/PLAN.md`](../PLAN.md)).
 - **Trader:** sealed crates bought blind for one slot, like Kadala in Diablo 3.
 - **Stash:** a store in the hangar for parts not in use, per pilot.
 - **Known drops:** the map shows which relics and set pieces a region can drop, so replaying a
@@ -356,7 +359,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   smoothly (`xp_step(L) = 200 + 140*(L-1) + 20*(L-1)^2`, so level 2 needs 200 XP and level 30
-  needs ~203k cumulative XP). Each level-up awards 1 skill point (up to 29 points at level 30).
+  needs ~217k cumulative XP). Each level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.
   Pilot cards on the Pilots screen show `LV <N>` and any unspent `+<K> PTS` badge; the Hangar
@@ -394,6 +397,12 @@ that one is beaten too.
 
 **Planned**
 
+- **Slower levels at the start (urgent):** a steeper curve, aiming for level 3 after the first mission,
+  about 6 after today's six and about 9 at the end of region 1. The demo pilot reaches level 7 in the
+  first mission today. Existing pilots keep their level and skills, through a new save version (see
+  "Urgent" in [`docs/PLAN.md`](../PLAN.md)).
+- **Aim and move separately (urgent):** the right stick or the mouse aims, independently of
+  movement. The skills that shape a shot or beam, and the flak the dome sends back, follow the aim.
 - **Balance pass over all skills and weapons,** once the story and the enemies' capabilities are
   settled (see [`docs/PLAN.md`](../PLAN.md)). Until then the numbers above are provisional; Rail
   Lance with Twin Lance, Shield Breaker and Wide Beam against bosses is a known case to look at.
@@ -458,6 +467,10 @@ way (game over, a mission won or lost, extracting via END MISSION after a boss, 
 closing the game) banks its salvage, experience and parts first.
 
 **Planned**
+
+The hangar and create-pilot screens show the ship as a large 3D render turning slowly, in the pilot's
+paint and engine colour, and the loadout shows it still (urgent, see [`docs/PLAN.md`](../PLAN.md)). A
+difficulty setting in the hangar picks Normal or Super easy for the pilot.
 
 The hangar adds a tab for the stash (step 6). Parts are still bought only at trader stops in
 flight.
