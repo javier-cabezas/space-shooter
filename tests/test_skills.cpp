@@ -89,13 +89,16 @@ void lose_run(Game& game) {
 
 TEST_CASE("pilot XP curve rises smoothly from level 1 to level 30") {
     CHECK(xp_for_level(1) == 0);
-    CHECK(xp_for_level(2) == 200);
+    CHECK(xp_for_level(2) == 1800);
+    CHECK(xp_for_level(3) == 4950);
+    CHECK(xp_for_level(6) == 22'500);
+    CHECK(xp_for_level(kMaxPilotLevel) == 600'300);
     CHECK(pilot_level(0) == 1);
     CHECK(pilot_level(-50) == 1);
-    CHECK(pilot_level(199) == 1);
-    CHECK(pilot_level(200) == 2);
+    CHECK(pilot_level(1799) == 1);
+    CHECK(pilot_level(1800) == 2);
     CHECK(level_progress(0) == Catch::Approx(0.0f));
-    CHECK(level_progress(100) == Catch::Approx(0.5f));
+    CHECK(level_progress(900) == Catch::Approx(0.5f));
 
     std::int64_t prev_step = 0;
     for (int lv = 2; lv <= kMaxPilotLevel; ++lv) {
@@ -210,6 +213,43 @@ TEST_CASE("sanitize_skills clamps illegal ranks, missing tier prerequisites and 
 
 // ---------------------------------------------------------------- pilot saves & passive stats
 
+TEST_CASE("XP from the old, faster curve keeps its level and its share of the next") {
+    // What each level took in all, up to version 6.
+    std::int64_t start = 0;
+    for (int lv = 1; lv < kMaxPilotLevel; ++lv) {
+        INFO("level " << lv);
+        const std::int64_t d = lv - 1;
+        const std::int64_t step = 200 + 140 * d + 20 * d * d;
+        CHECK(xp_from_old_curve(start) == xp_for_level(lv));
+        CHECK(level_progress(xp_from_old_curve(start + step / 2)) == Catch::Approx(0.5f).margin(0.01));
+        CHECK(pilot_level(xp_from_old_curve(start + step - 1)) == lv);  // never rounded up into the next
+        start += step;
+    }
+    CHECK(start == 216'920);
+    CHECK(xp_from_old_curve(start) == xp_for_level(kMaxPilotLevel));
+    CHECK(xp_from_old_curve(start + 500) == xp_for_level(kMaxPilotLevel) + 500);
+    CHECK(xp_from_old_curve(-5) == 0);
+    CHECK(xp_from_old_curve(kMaxPilotXp) == kMaxPilotXp);
+}
+
+TEST_CASE("a pilot saved before the curve slowed down keeps level and skills, and is converted once") {
+    // 1,920 XP was level 5 on the old curve: four points, all spent.
+    const std::string body = "class=lance\nname=VETERAN\nxp=1920\nskill.capacitor=3\nskill.quick_charge=1\n";
+    for (const std::string_view version : {"version=4\n", "version=5\n", "version=6\n"}) {
+        const auto p = parse_pilot(std::string(version) + body);
+        REQUIRE(p.has_value());
+        CHECK(p->level() == 5);
+        CHECK(p->xp == xp_for_level(5));
+        CHECK(p->skills[static_cast<std::size_t>(StrikerSkill::Capacitor)] == 3);
+        CHECK(p->skills[static_cast<std::size_t>(StrikerSkill::QuickCharge)] == 1);
+        CHECK(p->unspent_skill_points() == 0);
+        CHECK(parse_pilot(format_pilot(*p)) == p);  // saved as version 7, so not converted again
+    }
+    // The order of the lines doesn't matter.
+    CHECK(parse_pilot(body + "version=6\n")->level() == 5);
+    CHECK(parse_pilot("version=7\n" + body)->level() == 2);
+}
+
 TEST_CASE("pilot saves round-trip XP and skill ranks, and clamp hand-edited builds") {
     Pilot p = new_pilot(Hull::Lance, "ACE");
     p.xp = xp_for_level(8) + 123;
@@ -219,7 +259,7 @@ TEST_CASE("pilot saves round-trip XP and skill ranks, and clamp hand-edited buil
     REQUIRE(invest_skill(p.level(), p.skills, static_cast<int>(StrikerSkill::SharpOptics)));
 
     const std::string saved = format_pilot(p);
-    CHECK(saved.find("version=6") != std::string::npos);
+    CHECK(saved.find("version=7") != std::string::npos);
     CHECK(saved.find("xp=") != std::string::npos);
     CHECK(saved.find("skill.capacitor=2") != std::string::npos);
     CHECK(saved.find("skill.quick_charge=1") != std::string::npos);

@@ -875,6 +875,55 @@ TEST_CASE("the autopilot can finish every mission in every hull") {
     }
 }
 
+TEST_CASE("a script with no breathers gets its pickups between waves, on Normal only") {
+    for (const Challenge challenge : {Challenge::Normal, Challenge::SuperEasy}) {
+        INFO(challenge_name(challenge));
+        World w(Hull::Lance, 3);
+        w.set_auto_restart(false);
+        w.set_challenge(challenge);
+        const MissionSpec& spec = mission_of(MissionKind::Race);
+        w.begin_mission(spec);
+        int wave = 1;
+        int pickups = 0;
+        while (!w.run_finished()) {
+            w.player().make_invulnerable(1.0f);
+            w.tick(demo_input(w));
+            if (w.wave().number != wave) {
+                wave = w.wave().number;
+                const bool pickup = std::ranges::any_of(w.power_ups(), [](const PowerUp& p) {
+                    return p.age == 0.0f && p.pos.y == Catch::Approx(World::kBreatherPickupY);
+                });
+                CHECK(pickup == (challenge == Challenge::Normal && wave % 2 == 0));
+                pickups += pickup ? 1 : 0;
+            }
+        }
+        REQUIRE(w.mission_won());
+        CHECK(pickups == (challenge == Challenge::Normal ? static_cast<int>(spec.waves.size()) / 2 : 0));
+    }
+}
+
+TEST_CASE("a new pilot is level 3 after the first mission and about 6 after all of them") {
+    for (const HullSpec& hull : kHulls) {
+        INFO(hull.name);
+        std::int64_t xp = 0;
+        for (const MissionSpec& spec : missions()) {
+            World w(hull.hull, 1);
+            w.set_auto_restart(false);
+            w.begin_mission(spec);
+            while (!w.run_finished()) {
+                w.player().make_invulnerable(1.0f);
+                w.tick(demo_input(w));
+            }
+            xp += w.xp();
+            if (&spec == &missions().front()) {
+                CHECK(pilot_level(xp) == 3);
+            }
+        }
+        CHECK(pilot_level(xp) >= 5);
+        CHECK(pilot_level(xp) <= 7);
+    }
+}
+
 // ---------------------------------------------------------------- the screens
 
 TEST_CASE("the hangar opens the mission screen and Back returns to the same line") {

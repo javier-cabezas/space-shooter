@@ -763,8 +763,8 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
     draw_showcase(hull, outfit, {kUiWidth * 0.5f, 164.0f}, 1.55f, time_seconds);
     draw_text_centered(std::format("SALVAGE {}", pilot->salvage), 230.0f, 2.2f, kHighlight);
 
-    constexpr float kTop = 262.0f;
-    constexpr float kSpacing = 30.0f;
+    constexpr float kTop = 260.0f;
+    constexpr float kSpacing = 27.0f;
     constexpr float kLabelX = kUiLeft + 36.0f;
     constexpr float kValueX = kUiLeft + 186.0f;
     const float pulse = 0.5f + 0.5f * std::sin(game.screen_time() * 5.0f);
@@ -805,6 +805,11 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
                 draw_text(std::format("< {} >", value), {kValueX, y}, 2.2f, on ? kHighlight : kText);
                 break;
             }
+            case Row::Challenge:
+                draw_text("DIFFICULTY", {kLabelX, y}, 2.2f, label_color);
+                draw_text(std::format("< {} >", challenge_name(pilot->challenge)), {kValueX, y}, 2.2f,
+                          on ? kHighlight : kText);
+                break;
             case Row::Missions:
                 draw_text_centered("MISSIONS", y - 2.0f, 2.8f, on ? kHighlight : kText);
                 break;
@@ -823,6 +828,9 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
         case Row::Skills: hint = "SPEND SKILL POINTS OR RESPEC FOR SALVAGE"; break;
         case Row::Paint: hint = "PAINT SCHEME"; break;
         case Row::Engine: hint = "ENGINE TRAIL COLOUR"; break;
+        case Row::Challenge:
+            hint = pilot->challenge == Challenge::SuperEasy ? "POWER-UPS DROP ALL THE TIME" : "FEWER POWER-UPS, SO EACH ONE COUNTS";
+            break;
         case Row::Missions: hint = "PICK A MISSION ON THE STAR CHART"; break;
         case Row::Launch: hint = "FLY UNTIL YOU DROP OR END IT AFTER A BOSS"; break;
     }

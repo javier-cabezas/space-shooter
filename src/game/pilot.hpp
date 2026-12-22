@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "game/combat.hpp"
 #include "game/hangar.hpp"
 #include "game/progress.hpp"
 #include "game/skills.hpp"
@@ -28,13 +29,14 @@ inline constexpr std::string_view kNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 [[nodiscard]] std::string_view class_name(Hull hull);
 
 struct Pilot {
-    static constexpr int kVersion = 6;  // 5: beaten missions, 6: the Statement
+    static constexpr int kVersion = 7;  // 5: beaten missions, 6: the Statement, 7: slower levels, challenge
     std::string name;
     Hull hull = Hull::Lance;
     Outfit outfit = stock_outfit(Hull::Lance);
     std::vector<Part> spares;  // parts in the 8x3 cargo grid, at most kMaxSpares (24)
     std::int64_t salvage = 0;
     std::int64_t xp = 0;
+    Challenge challenge = Challenge::Normal;  // chosen in the hangar, for every flight
     SkillRanks skills{};
     MissionLog missions;  // beaten so far
     std::int64_t owed = 0;  // what the Tally has charged them, on top of the first sum

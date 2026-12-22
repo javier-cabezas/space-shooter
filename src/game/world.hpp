@@ -77,6 +77,7 @@ public:
     static constexpr float kBreatherWait = 16.0f;    // most the breather waits for the first half to clear
     static constexpr float kBreatherSeconds = 3.0f;  // the calm before the second half
     static constexpr float kBreatherPickupY = 40.0f;  // where the breather's guaranteed pickup appears
+    static constexpr int kSureWeaponLevel = 3;  // on Normal, those pickups are guns until this level
     static constexpr int kBossScore = 5000;             // times the boss's loop number plus one
     static constexpr int kScorePerSalvage = 100;        // a kill gives one salvage per this many points
     static constexpr int kBossSalvage = 60;             // times the boss's loop number plus one
@@ -261,6 +262,9 @@ public:
     /// Whether this run finds parts: kills and bosses drop crates and trader beacons appear between
     /// waves. Only a pilot's runs do; a run with no pilot has nowhere to keep them.
     void set_loot(bool on) { loot_ = on; }
+    /// How often power-ups drop. Set it before the first tick; restarts keep it.
+    void set_challenge(Challenge c) { challenge_ = c; }
+    [[nodiscard]] Challenge challenge() const { return challenge_; }
     [[nodiscard]] bool loot_enabled() const { return loot_; }
     /// The optional in-world docking beacon currently drifting on the field, if any.
     [[nodiscard]] const std::optional<DockBeacon>& dock_beacon() const { return dock_beacon_; }
@@ -373,6 +377,7 @@ private:
     void update_power_ups(float dt);
     void apply_power_up(PowerUpKind kind);
     void maybe_drop(Vec2 pos, float chance);
+    void drift_in_power_up();  // the pickup a wave is sure to give
     void add_charge(float amount);
     /// Applies damage through the shield. Returns true if the ship was destroyed.
     bool damage_player(int damage);
@@ -463,6 +468,7 @@ private:
     std::uint64_t score_ = 0;
     std::int64_t salvage_ = 0;
     std::int64_t salvage_carry_ = 0;  // salvage find's hundredths, not yet a whole piece
+    Challenge challenge_ = Challenge::Normal;
     std::int64_t base_xp_ = 0;        // pilot's XP when this run started
     std::int64_t xp_ = 0;             // XP earned during this run
     float level_up_timer_ = 0.0f;

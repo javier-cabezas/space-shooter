@@ -312,6 +312,7 @@ void Game::start_run(const PlayerInput& held) {
     docked_ = false;
     world_->set_auto_restart(options_.auto_restart);
     if (p != nullptr) {
+        world_->set_challenge(p->challenge);
         world_->set_cargo_room(kMaxSpares - static_cast<int>(p->spares.size()));
         world_->set_loot(!options_.auto_restart);
     }
@@ -691,7 +692,7 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         return;
     }
     if (confirmed) {
-        dx = 1;  // confirm steps to the next paint or engine colour
+        dx = 1;  // confirm steps to the next paint, engine colour or challenge
     }
     if (dx == 0) {
         return;
@@ -707,6 +708,11 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         case HangarRow::Engine: {
             const int n = static_cast<int>(kTrails.size());
             outfit.trail = (outfit.trail + dx + n) % n;
+            touch(*slot_);
+            break;
+        }
+        case HangarRow::Challenge: {
+            p->challenge = static_cast<Challenge>((static_cast<int>(p->challenge) + dx + kChallenges) % kChallenges);
             touch(*slot_);
             break;
         }

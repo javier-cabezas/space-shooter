@@ -348,7 +348,7 @@ TEST_CASE("a pilot from before the map has beaten nothing") {
     const auto p = parse_pilot("version=4\nclass=lance\nname=NOVA\nxp=5000\n");
     REQUIRE(p.has_value());
     CHECK(p->missions.empty());
-    CHECK(p->xp == 5000);
+    CHECK(p->xp == xp_from_old_curve(5000));
 }
 
 TEST_CASE("damaged mission lines are clamped or dropped, and unknown missions are kept") {

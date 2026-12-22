@@ -116,6 +116,9 @@ struct SkillSpec {
 
 /// Total cumulative XP required to reach `level` (level 1 = 0 XP, clamped to 1..kMaxPilotLevel).
 [[nodiscard]] std::int64_t xp_for_level(int level);
+/// XP from before the curve was slowed down (pilot files up to version 6), as the XP that gives the
+/// same level, and the same share of the way to the next, on the curve now.
+[[nodiscard]] std::int64_t xp_from_old_curve(std::int64_t old_xp);
 /// Pilot level (1..kMaxPilotLevel) for cumulative `xp`.
 [[nodiscard]] int pilot_level(std::int64_t xp);
 /// Progress [0, 1] through the current level (1.0 at max level).

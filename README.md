@@ -81,7 +81,8 @@ old Speed, Armour, Firepower and Special levels cost.
 Damage you deal fills the special meter. Fight eight enemy types and collect eight
 power-ups: weapon spread, thrust, repair, shield, rapid fire, homing missiles, smart bombs
 and 1UP. Each one is an animated plasma core in spinning gimbal rings
-([docs/art/STYLE.md](docs/art/STYLE.md#power-ups)).
+([docs/art/STYLE.md](docs/art/STYLE.md#power-ups)). `DIFFICULTY` in the hangar sets how often they
+drop for that pilot: `NORMAL`, or `SUPER EASY` with about three times as many.
 
 Enemies come in waves built from a formation table (`src/game/waves.hpp`): each wave spends a
 growing budget on the formations unlocked by then, and enemies get tougher, shoot faster and

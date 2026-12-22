@@ -45,8 +45,8 @@ public:
     };
 
     /// The lines of the hangar screen, top to bottom.
-    enum class HangarRow { Loadout, Cargo, Skills, Paint, Engine, Missions, Launch };
-    static constexpr int kHangarRows = 7;
+    enum class HangarRow { Loadout, Cargo, Skills, Paint, Engine, Challenge, Missions, Launch };
+    static constexpr int kHangarRows = 8;
 
     /// The lines of the new-pilot screen, top to bottom.
     enum class CreateRow { Class, Name, Paint, Engine, Create };

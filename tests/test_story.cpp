@@ -501,7 +501,7 @@ TEST_CASE("what a pilot owes is saved, and a damaged amount is clamped") {
         REQUIRE(at != std::string::npos);
         old.replace(at, from.size(), to);
     };
-    drop("version=6\n", "version=5\n");
+    drop("version=7\n", "version=5\n");
     drop("owed=1234\n", "");
     const auto loaded = parse_pilot(old);
     REQUIRE(loaded.has_value());

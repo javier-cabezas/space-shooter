@@ -238,6 +238,21 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
 }
 inline constexpr float kAsteroidDropChance = 0.08f;
 
+/// How generous a flight is with power-ups. Everything else (part crates, salvage, experience and
+/// the enemies) is the same in both.
+enum class Challenge {
+    Normal,     // most power-ups are the ones a wave or a boss is sure to give
+    SuperEasy,  // kills and asteroids drop plenty more, at the full chances above
+};
+inline constexpr int kChallenges = 2;
+
+[[nodiscard]] constexpr std::string_view challenge_name(Challenge c) {
+    return c == Challenge::SuperEasy ? "SUPER EASY" : "NORMAL";
+}
+
+/// What the chances of a random power-up (from kills and asteroids) are multiplied by.
+[[nodiscard]] constexpr float drop_scale(Challenge c) { return c == Challenge::SuperEasy ? 1.0f : 0.2f; }
+
 /// Weighted random power-up kind.
 [[nodiscard]] PowerUpKind roll_power_up(Rng& rng);
 

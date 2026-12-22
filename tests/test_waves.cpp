@@ -5,6 +5,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
@@ -289,7 +290,9 @@ TEST_CASE("each boss phase attacks") {
 }
 
 TEST_CASE("defeating the boss scores and drops rewards before the next wave") {
+    const auto challenge = GENERATE(Challenge::Normal, Challenge::SuperEasy);
     World w = boss_world();
+    w.set_challenge(challenge);
     w.set_spawning(true);
     REQUIRE(w.wave().phase == World::WavePhase::Boss);
     const auto score = w.score();
@@ -309,7 +312,10 @@ TEST_CASE("defeating the boss scores and drops rewards before the next wave") {
     run(w, ticks_for(Boss::kDyingSeconds));
     CHECK_FALSE(w.boss().has_value());
     CHECK(w.score() >= score + static_cast<std::uint64_t>(World::kBossScore));
-    CHECK(w.power_ups().size() == 3);
+    // A weapon level and repairs; Super easy adds a third.
+    CHECK(w.power_ups().size() == (challenge == Challenge::SuperEasy ? 3U : 2U));
+    CHECK(std::ranges::count(w.power_ups(), PowerUpKind::Weapon, &PowerUp::kind) >= 1);
+    CHECK(std::ranges::count(w.power_ups(), PowerUpKind::Heal, &PowerUp::kind) >= 1);
     w.tick({});
     CHECK(w.wave().number == 6);
     CHECK(w.wave().phase == World::WavePhase::Intro);
@@ -709,7 +715,9 @@ TEST_CASE("an unshot tank pair crosses, firing, before the wave times out") {
 
 TEST_CASE("waves last long enough, and longer as the run goes on") {
     // The demo pilot, kept alive, flies waves 1 to 9 on a few seeds. It clears waves faster than
-    // most players, so these are floors for what a player sees as much as targets.
+    // most players, so these are floors for what a player sees as much as targets. One wave can be
+    // short by luck (few enemies drawn, a lucky pickup), so the bands are for the average of a wave
+    // over the seeds, and a single one only has to stay near them.
     struct Band {
         int first;
         int last;
@@ -717,12 +725,14 @@ TEST_CASE("waves last long enough, and longer as the run goes on") {
         float max_seconds;
     };
     constexpr std::array<Band, 3> kBands{{{1, 2, 18.0f, 32.0f}, {3, 4, 20.0f, 38.0f}, {6, 9, 22.0f, 50.0f}}};
-    float early = 0.0f;  // total seconds in waves 1-2, over all seeds
-    float late = 0.0f;   // and in waves 6-9
-    int early_count = 0;
-    int late_count = 0;
-    for (const std::uint64_t seed : {1u, 2u, 3u, 4u}) {
-        World w(Hull::Lance, seed);
+    constexpr float kLuck = 5.0f;  // seconds a single wave may fall outside its band
+    constexpr int kSeeds = 12;
+    const auto challenge = GENERATE(Challenge::Normal, Challenge::SuperEasy);
+    INFO(challenge_name(challenge));
+    std::array<float, 10> total{};  // seconds in each wave, over all seeds
+    for (int seed = 1; seed <= kSeeds; ++seed) {
+        World w(Hull::Lance, static_cast<std::uint64_t>(seed));
+        w.set_challenge(challenge);
         int wave = w.wave().number;
         int start = 0;
         for (int t = 0; t < 120 * 600 && w.wave().number <= 9; ++t) {
@@ -735,24 +745,26 @@ TEST_CASE("waves last long enough, and longer as the run goes on") {
             for (const Band& b : kBands) {
                 if (wave >= b.first && wave <= b.last) {
                     INFO("seed " << seed << ", wave " << wave << ": " << seconds << " s");
-                    CHECK(seconds >= b.min_seconds);
-                    CHECK(seconds <= b.max_seconds);
+                    CHECK(seconds >= b.min_seconds - kLuck);
+                    CHECK(seconds <= b.max_seconds + kLuck);
                 }
             }
-            if (wave <= 2) {
-                early += seconds;
-                ++early_count;
-            } else if (wave >= 6) {
-                late += seconds;
-                ++late_count;
-            }
+            total.at(static_cast<std::size_t>(wave)) += seconds;
             wave = w.wave().number;
             start = t;
         }
         REQUIRE(wave == 10);  // got through all nine
     }
+    for (const Band& b : kBands) {
+        for (int wave = b.first; wave <= b.last; ++wave) {
+            const float average = total.at(static_cast<std::size_t>(wave)) / static_cast<float>(kSeeds);
+            INFO("wave " << wave << ": " << average << " s on average");
+            CHECK(average >= b.min_seconds);
+            CHECK(average <= b.max_seconds);
+        }
+    }
     // On average a late wave runs well past an early one.
-    CHECK(late / static_cast<float>(late_count) > 1.2f * early / static_cast<float>(early_count));
+    CHECK((total[6] + total[7] + total[8] + total[9]) / 4.0f > 1.2f * (total[1] + total[2]) / 2.0f);
 }
 
 TEST_CASE("each wave has two halves, the second opening with its signature formation") {
@@ -839,6 +851,29 @@ bool has_breather_pickup(const World& w) {
 }
 
 }  // namespace
+
+TEST_CASE("on Normal the breather's pickup is guns until they are strong enough") {
+    for (const Challenge challenge : {Challenge::Normal, Challenge::SuperEasy}) {
+        for (const int level : {1, World::kSureWeaponLevel}) {
+            INFO(challenge_name(challenge) << " at weapon level " << level);
+            int weapons = 0;
+            constexpr int kSeeds = 20;
+            for (std::uint64_t seed = 1; seed <= kSeeds; ++seed) {
+                World w(Hull::Lance, seed, 2);
+                w.set_challenge(challenge);
+                w.loadout().weapon_level = level;
+                while (!w.wave().calm) {
+                    w.player().make_invulnerable(1.0f);
+                    w.tick({});  // nobody shoots, so nothing drops and the guns stay as they are
+                }
+                REQUIRE(has_breather_pickup(w));
+                weapons += w.power_ups().back().kind == PowerUpKind::Weapon ? 1 : 0;
+            }
+            const bool sure = challenge == Challenge::Normal && level < World::kSureWeaponLevel;
+            CHECK((weapons == kSeeds) == sure);
+        }
+    }
+}
 
 TEST_CASE("the breather waits for the first half, drops a pickup, then brings the second") {
     World w = world_at_breather(2);
