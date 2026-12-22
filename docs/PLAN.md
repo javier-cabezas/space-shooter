@@ -78,7 +78,8 @@ of the endless run on four seeds per class, and each of the six missions once pe
 - [ ] **1. Fewer power-ups, with today's rate as "Super easy".** A power-up drops every 5 to 7
   seconds: 9 to 13 a minute in the endless run and 8 to 10 in missions. They come from kills
   (`drop_chance` in `combat.hpp`, 5% for a drone up to 60% for a tank or warden), asteroids (8%), a
-  guaranteed one in the middle of each endless wave and most mission waves, and three from each boss.
+  guaranteed one in the middle of each endless wave without a boss and of most mission waves, and
+  three from each boss.
   - [ ] A difficulty setting with two modes to start. **Super easy** keeps today's rate. **Normal** is
     the default, with a target of one every 15 to 20 seconds on average. Proposed: the setting belongs
     to the pilot and can be changed in the hangar.
@@ -93,7 +94,7 @@ of the endless run on four seeds per class, and each of the six missions once pe
   the first mission and level 13 or 14 of 30 after the six missions built so far.
   - [ ] A steeper curve (`xp_step` in `skills.cpp`). Target: level 3 after the first mission, about 6
     after today's six and about 9 at the end of region 1, then three levels in each later region. Steps
-    of 2,000 + 1,500 x (level - 1) XP come close, with level 30 at 667,000 XP.
+    of 1,800 + 1,350 x (level - 1) XP come close, with level 30 at 600,300 XP.
   - [ ] Existing pilots keep their level and skills. Saves hold only XP, and skills that don't fit the
     level are dropped on load, so this needs a new save version that converts the XP.
   - This takes over the rough stretch planned for campaign step 5. Step 5 makes missions longer,
@@ -119,11 +120,13 @@ of the endless run on four seeds per class, and each of the six missions once pe
     rendered angles look too coarse.
   - [ ] The Lance trial also settles how many angles to render. Every direction, bank, pitch and paint
     for three ships runs to thousands of images, about 300 MB of textures. Rotating fewer images saves
-    most of that, but the light then turns with the ship.
+    most of that, but the light then turns with the ship. The trial settles how the planned visual
+    tiers for parts can work too: six slots with three looks each are too many to render in every
+    combination.
   - [ ] The hangar and the create-pilot screen show a large ship turning slowly, in the pilot's paint and
     engine colour. The loadout shows it still, because its slot markers point at fixed places on the ship.
   - [ ] The other two player ships and every paint scheme, then the enemies and bosses so they match.
-    The Smuggler and the planned visual tiers for parts are made this way from the start.
+    The Smuggler is made this way from the start.
   - [ ] Update `docs/art/STYLE.md`, `AGENTS.md` and `docs/design/STORY.md`, which say the ships are vector
     art or that the sprites stay.
 

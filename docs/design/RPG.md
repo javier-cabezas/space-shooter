@@ -206,7 +206,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 **Planned**
 
-- **Fewer power-ups (urgent):** a Normal mode with fewer random power-ups becomes the default, and
+- **Fewer power-ups (urgent):** a Normal mode with fewer power-ups becomes the default, and
   today's rate stays as a Super easy mode. Crates, salvage and experience are the same in both (see
   "Urgent" in [`docs/PLAN.md`](../PLAN.md)).
 - **Trader:** sealed crates bought blind for one slot, like Kadala in Diablo 3.
