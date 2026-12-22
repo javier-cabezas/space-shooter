@@ -1959,7 +1959,7 @@ void World::update_tabs(MissionState& m, float dt) {
             sparks_.push_back({t.pos, {40.0f, -70.0f}, 0.0f, 0.35f});
         }
     }
-    std::erase_if(m.tabs, &Tab::taken);
+    std::erase_if(m.tabs, [](const Tab& t) { return t.taken; });
     if (m.caught >= m.spec->tabs_needed) {
         win_mission();
     } else if (m.caught + m.tabs_left() < m.spec->tabs_needed) {
@@ -1985,8 +1985,8 @@ void World::win_mission() {
             }
         }
     }
-    std::erase_if(bullets_, &Bullet::dead);
-    std::erase_if(enemies_, &Enemy::dead);
+    std::erase_if(bullets_, [](const Bullet& b) { return b.dead; });
+    std::erase_if(enemies_, [](const Enemy& e) { return e.dead; });
     births_.clear();
     m.tabs.clear();
     earn_xp(m.spec->xp);
