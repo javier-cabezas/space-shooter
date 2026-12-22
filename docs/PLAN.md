@@ -75,12 +75,12 @@ to be drawn from. The numbers marked as targets are first guesses to play and ad
 The measurements come from the demo pilot, kept alive in stock ships: ten waves of the endless run and
 each of the six missions, per class. The old ones are from the build of PR 23.
 
-- [x] **1. Fewer power-ups, with the old rate as "Super easy".** A power-up used to drop every 5 to 7
+- [x] **1. Fewer power-ups, with the old rate as "Super easy".** A power-up used to drop every 5 to 8
   seconds. Each pilot now has a difficulty, changed in the hangar. **Super easy** keeps that rate.
   **Normal**, the default, gives one every 13 to 20 seconds in the endless run and 13 to 31 in missions.
   - [x] Normal cuts the random drops to a fifth, gives two power-ups for a boss instead of three, and
     keeps the mid-wave one, which is a weapon power-up until the guns reach level 3.
-  - [x] Missions without mid-wave drops (Race, Catch and Hold) get a pickup with every other wave.
+  - [x] Missions without mid-wave drops (only the Race so far) get a pickup with every other wave.
   - [x] Every mission can still be won on Normal in every class. The closest is Opening Hours in a stock
     Vanguard: the demo pilot, which doesn't protect the station, wins 11 of 20 flights, against 19 of
     20 on Super easy.

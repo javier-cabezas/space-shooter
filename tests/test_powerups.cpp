@@ -344,14 +344,17 @@ TEST_CASE("a power-up comes about every 12 to 23 seconds on Normal, and at least
             for (std::uint64_t seed = 1; seed <= 8; ++seed) {
                 World w(hull.hull, seed);
                 w.set_challenge(challenge);
-                for (; w.wave().number <= 10; ++ticks) {
+                const int limit = ticks + 120 * 1200;
+                for (; ticks < limit && w.wave().number <= 10; ++ticks) {
                     w.player().make_invulnerable(1.0f);
                     w.tick(demo_input(w));
                     drops += static_cast<int>(std::ranges::count_if(w.power_ups(), [](const PowerUp& p) {
                         return p.age > 0.0f && p.age < 1.5f * static_cast<float>(World::kTickSeconds);  // seen once
                     }));
                 }
+                REQUIRE(w.wave().number > 10);
             }
+            REQUIRE(drops > 0);
             return static_cast<float>(ticks) / 120.0f / static_cast<float>(drops);
         };
         const float normal = seconds_per_drop(Challenge::Normal);

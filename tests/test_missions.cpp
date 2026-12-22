@@ -885,7 +885,7 @@ TEST_CASE("a script with no breathers gets its pickups between waves, on Normal 
         w.begin_mission(spec);
         int wave = 1;
         int pickups = 0;
-        while (!w.run_finished()) {
+        for (int guard = 0; guard < 120 * 900 && !w.run_finished(); ++guard) {
             w.player().make_invulnerable(1.0f);
             w.tick(demo_input(w));
             if (w.wave().number != wave) {
@@ -910,10 +910,11 @@ TEST_CASE("a new pilot is level 3 after the first mission and about 6 after all 
             World w(hull.hull, 1);
             w.set_auto_restart(false);
             w.begin_mission(spec);
-            while (!w.run_finished()) {
+            for (int guard = 0; guard < 120 * 900 && !w.run_finished(); ++guard) {
                 w.player().make_invulnerable(1.0f);
                 w.tick(demo_input(w));
             }
+            REQUIRE(w.mission_won());
             xp += w.xp();
             if (&spec == &missions().front()) {
                 CHECK(pilot_level(xp) == 3);
