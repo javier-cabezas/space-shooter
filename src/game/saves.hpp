@@ -34,8 +34,10 @@ struct TextFile {
 /// `error` says why) if it failed; the temporary file is then removed.
 bool write_text_file(const std::filesystem::path& path, std::string_view text, std::string& error);
 
-/// Adds `text` to the end of the file at `path`, after `header` if the file is new or empty, with
-/// the same short retries. For a log, which a crash part-way may leave with a cut-short last line.
+/// Adds `text` to the end of the file at `path`, after `header` if the file is new or empty. Tries
+/// once, as it is called mid-game and a file open in a spreadsheet stays locked: on false, `error`
+/// says why, the file is as it was, and the caller may try again later. Only a crash part-way can
+/// leave a cut-short last line.
 bool append_text_file(const std::filesystem::path& path, std::string_view header, std::string_view text,
                       std::string& error);
 

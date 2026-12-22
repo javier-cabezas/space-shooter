@@ -3,6 +3,7 @@
 #include <array>
 #include <cerrno>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <format>
 #include <memory>
@@ -156,28 +157,33 @@ bool write_text_file(const fs::path& path, std::string_view text, std::string& e
 
 bool append_text_file(const fs::path& path, std::string_view header, std::string_view text, std::string& error) {
     std::error_code ec;
-    File file;
-    if (!with_retries([&](std::error_code& e) { file = open_file(path, Mode::Append, e); }, ec)) {
+    File file = open_file(path, Mode::Append, ec);
+    if (file == nullptr) {
         error = describe(path, ec);
         return false;
     }
     errno = 0;
     // Where a file opened to append starts out differs between systems, so go to its end first.
-    bool written = std::fseek(file.get(), 0, SEEK_END) == 0;
+    const long before = std::fseek(file.get(), 0, SEEK_END) == 0 ? std::ftell(file.get()) : -1L;
     std::string all;
-    if (written && std::ftell(file.get()) == 0) {
+    if (before == 0) {
         all = header;
     }
     all += text;
-    written = written && std::fwrite(all.data(), 1, all.size(), file.get()) == all.size() &&
-              std::fflush(file.get()) == 0;
+    const bool written = before >= 0 && std::fwrite(all.data(), 1, all.size(), file.get()) == all.size() &&
+                         std::fflush(file.get()) == 0;
     const std::error_code write_error = last_errno(std::errc::io_error);  // before fclose changes it
+    errno = 0;
     const bool closed = std::fclose(file.release()) == 0;
-    if (!written || !closed) {
-        error = describe(path, written ? last_errno(std::errc::io_error) : write_error);
-        return false;
+    if (written && closed) {
+        return true;
     }
-    return true;
+    error = describe(path, written ? last_errno(std::errc::io_error) : write_error);
+    if (before >= 0) {  // take back what did get written, so that trying again repeats nothing
+        std::error_code ignored;
+        fs::resize_file(path, static_cast<std::uintmax_t>(before), ignored);
+    }
+    return false;
 }
 
 bool remove_file(const fs::path& path, std::string& error) {

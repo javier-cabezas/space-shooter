@@ -313,3 +313,11 @@ TEST_CASE("text is added to the end of a file, after a header only when the file
     CHECK_FALSE(error.empty());
     CHECK_FALSE(fs::exists(dir.path() / "missing"));
 }
+
+#ifdef __linux__
+TEST_CASE("text that can't be written is reported") {
+    std::string error;
+    CHECK_FALSE(append_text_file("/dev/full", "a,b\n", "1,2\n", error));  // always out of space
+    CHECK_FALSE(error.empty());
+}
+#endif
