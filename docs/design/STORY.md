@@ -188,7 +188,7 @@ did not ask for in region 2, a friendly voice on Pym's gate in region 3, the med
 order not to look in region 5, the man who has Hale in region 6, and the man on every screen in
 region 7.
 
-**Finch is not human.** He is a Lirri: seven feet of shaggy fur with gold eyes, and a Board sash
+**Finch is not human.** He is a Lirri: seven feet of shaggy dark fur with gold eyes, and a Board sash
 because no uniform fits. His people were in the Reach before anyone else and took no side in the war.
 They hear everything, never forget a voice, and **cannot say a thing that is false**. They can leave
 things out, and he has made an art of it. His own name takes four minutes to say and is mostly

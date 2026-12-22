@@ -120,7 +120,7 @@ Everybody who talks has a realistic 3D render: a weathered face, clothes or flig
 been worn, and a dark hangar behind, lit from one warm side with a cold rim. Each has an outline of
 their own, in hair, headgear or collar, so they can be told apart at the 35 x 42 units the radio shows
 them at. An ace has a red light behind them. Ambrose Finch is a Lirri: no
-human face at all, but a heavy muzzle, gold eyes and a full beard in long shaggy fur, with the
+human face at all, but a heavy muzzle, gold eyes and a grizzled beard in shaggy dark fur, with the
 Board's sash across it. They live in `assets/src/portraits/` as
 `face_<name>.png`, 400 x 480 pixels (200 x 240 units at the bake scale), and `bake.py` packs them
 as they are. The heads are shaped from the public-domain (CC0) MakeHuman base mesh and skins; the
