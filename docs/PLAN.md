@@ -65,6 +65,71 @@ progress: menus and gamepad polish first, then sound, music and high scores.
 
 Each phase ends with a downloadable Windows and Linux build and a review.
 
+## Urgent
+
+Asked for by Javier on 2026-12-22, after playing the first missions. These four come before everything
+else on this page except the six rewritten missions already under way in campaign step 5. The order
+below is a proposal: the two pacing fixes are small, and aiming decides which angles the 3D ships have
+to be drawn from. The numbers marked as targets are first guesses to play and adjust.
+
+The measurements come from the demo pilot, kept alive in stock ships on the build of PR 23: ten waves
+of the endless run on four seeds per class, and each of the six missions once per class.
+
+- [ ] **1. Fewer power-ups, with today's rate as "Super easy".** A power-up drops every 5 to 7
+  seconds: 9 to 13 a minute in the endless run and 8 to 10 in missions. They come from kills
+  (`drop_chance` in `combat.hpp`, 5% for a drone up to 60% for a tank or warden), asteroids (8%), a
+  guaranteed one in the middle of each endless wave without a boss and of most mission waves, and
+  three from each boss.
+  - [ ] A difficulty setting with two modes to start. **Super easy** keeps today's rate. **Normal** is
+    the default, with a target of one every 15 to 20 seconds on average. Proposed: the setting belongs
+    to the pilot and can be changed in the hangar.
+  - [ ] Normal keeps the mid-wave drop, cuts the random ones hard and trims the boss's three. The
+    guaranteed drops alone already come every 17 to 30 seconds, so the random ones can only add a few.
+  - [ ] Race missions get a scripted pickup: Last Orders has no mid-wave drop and no boss.
+  - [ ] Check that every mission can still be won on Normal in every class, and again once aiming
+    changes.
+  - Part crates, salvage and experience stay the same in both modes. These modes are separate from
+    the difficulty tiers planned after level 30.
+- [ ] **2. Slower levels at the start.** A new pilot reaches level 2 in about 20 seconds, level 7 in
+  the first mission and level 13 or 14 of 30 after the six missions built so far.
+  - [ ] A steeper curve (`xp_step` in `skills.cpp`). Target: level 3 after the first mission, about 6
+    after today's six and about 9 at the end of region 1, then three levels in each later region. Steps
+    of 1,800 + 1,350 x (level - 1) XP come close, with level 30 at 600,300 XP.
+  - [ ] Existing pilots keep their level and skills. Saves hold only XP, and skills that don't fit the
+    level are dropped on load, so this needs a new save version that converts the XP.
+  - This takes over the rough stretch planned for campaign step 5. Step 5 makes missions longer,
+    so it checks the curve again, and the balance pass settles it.
+- [ ] **3. Aim and move separately.** Today the ship moves in every direction but its main guns only
+  fire up the screen. The player should steer the ship and point its guns independently.
+  - [ ] Gamepad: left stick moves, right stick aims. Keyboard and mouse: WASD moves, the mouse aims,
+    left click fires and right click uses the special. Keyboard alone still works and fires straight ahead.
+  - [ ] An aim marker on screen, and the ship turns to face where it aims.
+  - [ ] Every shot follows the aim: each class's main guns, the Rail Lance beam, homing shots and
+    missiles, and the flak the Bulwark dome sends back. The dome itself covers all sides already, and
+    Phase Drift keeps following the movement.
+  - [ ] Enemies and bosses are checked against a player who can shoot in any direction. Proposed: some
+    attack from the sides and from behind.
+  - Turning the whole flight, with a map of the area, stays a later item in the roadmap notes.
+- [ ] **4. 3D-rendered ships, in flight and in the hangar.** The ships get the same 3D treatment as
+  the squadron's new portraits (in progress, campaign step 5), in place of today's flat drawings. This
+  takes in the earlier roadmap note about more 3D hull movement.
+  - [ ] Try one ship first, the Lance, in flight and in the hangar, for Javier to approve the look.
+  - [ ] Proposed method: model each ship in 3D and render it ahead of time from many angles, so it
+    banks, pitches and turns with real depth. This keeps the current renderer and works on any PC.
+    Drawing the models live would mean moving the game to SDL GPU, so it is only worth it if the
+    rendered angles look too coarse.
+  - [ ] The Lance trial also settles how many angles to render. Every direction, bank, pitch and paint
+    for three ships runs to thousands of images, about 300 MB of textures. Rotating fewer images saves
+    most of that, but the light then turns with the ship. The trial settles how the planned visual
+    tiers for parts can work too: six slots with three looks each are too many to render in every
+    combination.
+  - [ ] The hangar and the create-pilot screen show a large ship turning slowly, in the pilot's paint and
+    engine colour. The loadout shows it still, because its slot markers point at fixed places on the ship.
+  - [ ] The other two player ships and every paint scheme, then the enemies and bosses so they match.
+    The Smuggler is made this way from the start.
+  - [ ] Update `docs/art/STYLE.md`, `AGENTS.md` and `docs/design/STORY.md`, which say the ships are vector
+    art or that the sprites stay.
+
 ## Roadmap notes
 
 Ideas from play-testing Phase 4. Each one gets a short design pass before it is built; the
@@ -133,12 +198,12 @@ design pass" doc.
   [`docs/design/STORY.md`](design/STORY.md) and built in the steps under "Campaign" below.
 - [ ] **Balance pass over all skills and weapons.** Comes after the story and the enemies'
   capabilities are defined, so everything is tuned against the real fights. Skill, weapon and
-  part numbers stay as built until then. Known case to look at: a maxed Rail Lance build hits a
-  boss with all three beams, for 150 damage a shot instead of 25.
-- **More 3D hull movement.** The ship should feel less flat as it flies: banking and pitch
-  that read as a turn in depth, not only a sideways slide.
+  part numbers stay as built until then, apart from what the [urgent items](#urgent) change. Known
+  case to look at: a maxed Rail Lance build hits a boss with all three beams, for 150 damage a shot
+  instead of 25.
 - **Turning, not only scrolling up.** Let the ship turn left and right so the flight is no
-  longer only vertical, with a map of the area.
+  longer only vertical, with a map of the area. Aiming and moving separately comes first, as an
+  [urgent item](#urgent).
 
 ## Campaign
 
@@ -200,8 +265,8 @@ Timing the demo pilot (kept alive, stock ships, 40 waves, two seeds per class) o
 PR 19 showed what the campaign has to fix:
 
 - **Levels run out too soon.** At its measured rate, level 30 comes after roughly 70 minutes in a
-  Phantom or Striker and under 3 hours in a Vanguard. Step 5 stretches the curve roughly and
-  step 10 settles it.
+  Phantom or Striker and under 3 hours in a Vanguard. An [urgent item](#urgent) stretches the
+  curve and step 10 settles it.
 - **Difficulty goes flat.** The wave budget stops growing at wave 15 and enemy hit points at wave
   26, so later regions rely on new enemies and tunings.
 - **Runs are short.** Ten waves with two bosses take 4 to 7 minutes, so a 12 minute mission needs
