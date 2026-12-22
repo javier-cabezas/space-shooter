@@ -118,7 +118,7 @@ constexpr std::array kFillUpRadio{
 
 constexpr std::array kDinnerBrief{
     Speech{Bear, "THE STEW'S AT SIX. IT'S MY MOTHER'S RECIPE. SHE WOULD HAVE WAITED FOR YOU. I WON'T."},
-    Speech{Hale, "WE'RE ON THE WRONG SIDE OF THE LANE, AND THE GATE SHUTS IN TWO MINUTES FORTY-FIVE. CLEAR THE WAY TO IT."},
+    Speech{Hale, "WE'RE ON THE WRONG SIDE OF THE LANE, AND THE GATE SHUTS IN THREE MINUTES. CLEAR THE WAY TO IT."},
     Speech{Tanaka, "LAST ONE IN WASHES UP. I COULDN'T TELL YOU WHERE THE SINK IS."},
 };
 constexpr std::array kDinnerReplies{
