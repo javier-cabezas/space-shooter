@@ -152,7 +152,7 @@ its own, and the next starts only after Javier has played it.
   Catch, Hold, Race and Boss.
 - [x] **3. The map** (PR 22). A star chart of region 1 with the six missions so far, unlocking along its
   routes, replay at any time, and wins, best score and fastest time saved per pilot.
-- [ ] **4. Telling the story.** Briefings and debriefs with painted portraits, reply choices, radio
+- [x] **4. Telling the story** (PR 23). Briefings and debriefs with painted portraits, reply choices, radio
   lines in flight and the Statement, for the six missions so far. The font gains a comma and an
   apostrophe.
 - [ ] **5. Region 1, complete.** All 15 missions and the boss. How long each attempt takes, lost ones
