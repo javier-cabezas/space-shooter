@@ -560,7 +560,9 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
         if (res.win.opened.size() > 1) {
             news += std::format(" +{} MORE", res.win.opened.size() - 1);
         }
-        news += std::format("   RANKED {}", ordinal(res.rank_after));
+        if (res.rank_after != res.rank_before) {
+            news += std::format("   RANKED {}", ordinal(res.rank_after));
+        }
     } else if (res.rank_after != res.rank_before) {
         news = std::format("THE BOARD NOW RANKS YOU {}", ordinal(res.rank_after));
     } else if (res.win.best_score || res.win.best_time) {
@@ -1607,10 +1609,11 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     const float x = panel.x + 16.0f;
     const float right = panel.x + panel.w - 16.0f;
     const float width = panel.w - 32.0f;
-    draw_text(m.name, {x, panel.y + 13.0f}, 2.1f, open ? kHighlight : kDimText);
     const std::string kind = m.kind == MissionKind::Boss
                                  ? std::string(mission_kind_name(m.kind))
                                  : std::format("{}  {}", mission_role_name(m.role), mission_kind_name(m.kind));
+    draw_text(m.name, {x, panel.y + 13.0f}, fit_pixel(m.name, 2.1f, width - text_width(kind, 1.6f) - 12.0f),
+              open ? kHighlight : kDimText);
     draw_text(kind, {right - text_width(kind, 1.6f), panel.y + 16.0f}, 1.6f,
               m.kind == MissionKind::Boss ? SDL_Color{240, 120, 105, 255} : SDL_Color{165, 220, 255, 235});
     draw_text_wrapped(m.briefing, {x, panel.y + 38.0f}, width, 1.6f, open ? kText : kDimText, 16.0f);
@@ -1630,7 +1633,8 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     SDL_RenderLine(sdl_, x, panel.y + 152.0f, right, panel.y + 152.0f);
     const float foot = panel.y + 166.0f;
     if (!open) {
-        draw_text(mission_lock_text(m, log), {x, foot}, 1.7f, flashing(game.refused()) ? kRefused : kText);
+        const std::string lock = mission_lock_text(m, log);
+        draw_text(lock, {x, foot}, fit_pixel(lock, 1.7f, width), flashing(game.refused()) ? kRefused : kText);
     } else if (const MissionRecord* r = find_record(log, m.id)) {
         const std::string best =
             std::format("BEST {:07}   FASTEST {}   WON {}", r->best_score, clock_text(r->best_seconds), r->wins);

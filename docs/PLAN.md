@@ -157,7 +157,7 @@ its own, and the next starts only after Javier has played it.
 - [x] **4. Telling the story** (PR 23). Briefings and debriefs with painted portraits, reply choices, radio
   lines in flight and the Statement, for the six missions so far. The font gains a comma and an
   apostrophe.
-- [ ] **5. Region 1, complete.** All 15 missions and the boss. How long each attempt takes, lost ones
+- [ ] **5. Region 1, complete.** All 15 missions, the boss's among them. How long each attempt takes, lost ones
   included, is recorded on the player's own PC only, to check the length. **Checkpoint:** is it fun, and is 60 hours realistic?
   - [ ] Attempt times, kept in `attempts.csv` next to the settings.
   - [ ] The new story, *The Ninth*, in the six missions so far: Tryouts, Home Field, Special

@@ -1957,7 +1957,7 @@ void World::update_parcels(MissionState& m, float dt) {
         }
         t.taken = true;
         if (t.gift) {
-            m.caught = std::max(m.caught - 1, 0);  // there is a fee
+            m.caught = std::max(m.caught - 1, 0);  // it burns one you had
             explode(t.pos, 40.0f, 10);
             rumble({0.4f, 0.4f, 0.15f});
         } else {

@@ -291,7 +291,7 @@ constexpr std::array kMissions{
                 .name = "FILL HER UP",
                 .kind = MissionKind::Hold,
                 .role = MissionRole::Contract,
-                .briefing = "TWO FUEL RINGS AND A CROWD.",
+                .briefing = "DOV WANTS TWO FUEL RINGS HELD. HE SAYS IT'S EASY, SO WHY IS HE PAYING?",
                 .chart = {236.0f, 268.0f},
                 .after = kAfterTryouts,
                 .waves = kFillUp,

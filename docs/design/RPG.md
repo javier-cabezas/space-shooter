@@ -300,7 +300,9 @@ that one is beaten too.
   `.seconds`, from version 5 on. The score and the time are each the best of any win. Older saves
   load with nothing beaten, because wins were not recorded before. Records of missions this build
   doesn't know are kept. Missions beaten under their names in the first story count under the ones
-  they have now.
+  they have now. A file with both names of one mission keeps the best of the two and all the wins. The
+  boss now waits for every story mission, so a pilot who had it open without Special Delivery has to
+  beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight and
   the last wave. The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time` or
@@ -355,11 +357,6 @@ that one is beaten too.
 
 **Planned**
 
-- The five missions that still tell the old story, rewritten: Home Field, Special Delivery, Fill Her Up,
-  Late for Dinner and Victory Lap.
-- A region's boss opening after its five story missions, in order, and any three others.
-- Board notices that answer how a win was flown: on the last hull point, without a hit, or again.
-- The pilot's rank on the Board, from 912th to ninth in the first region.
 - The rest of the 120 missions, the other kinds and a chart for each of the eight regions (from
   step 5 of the campaign in [`docs/PLAN.md`](../PLAN.md)).
 - The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted

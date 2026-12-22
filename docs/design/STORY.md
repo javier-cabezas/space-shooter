@@ -188,10 +188,12 @@ did not ask for in region 2, a friendly voice on Pym's gate in region 3, the med
 order not to look in region 5, the man who has Hale in region 6, and the man on every screen in
 region 7.
 
-**Finch is not human.** She is a Lirri: tall, blue and feathered, with gold eyes and a pair of human
+**Finch is not human.** She is a Lirri: seven feet of shaggy brown fur, with gold eyes, two
+tusks, a Board sash because no uniform fits, and a pair of human
 reading glasses she is proud of. Her people were in the Reach before anyone else and took no side in the
 war. They hear everything, never forget a voice, and **cannot say a thing that is false**. They can
-leave things out, and she has made an art of it. Her own name takes four minutes to say, so she chose
+leave things out, and she has made an art of it. Her own name takes four minutes to say and is
+mostly growling, so she chose
 one from a human book, where she liked the idea of a finch.
 
 That is why the Board hired her. When a Lirri reads the news, nobody checks it. What she passed on
@@ -661,7 +663,7 @@ Relics planned in `RPG.md` keep their powers and names.
 - The pilot is named by the player and answers with one of two short replies (2026-12-21).
 - All classes share one story. Each has a companion with five missions of its own (2026-12-21).
 - Ordinary enemies are mostly machines. **The main villains are human** (2026-12-21).
-- **Odette Finch is an alien** (2026-12-22).
+- **Odette Finch is an alien**, and not a humanoid one: big, furry and shaggy (2026-12-22).
 - The map is a star chart of linked missions. Free flight stays a separate roadmap item
   (2026-12-21).
 - A squadron and its rival aces instead of the bar and its debt, funnier and closer to a space

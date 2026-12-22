@@ -331,7 +331,7 @@ int run_app(const AppOptions& options) {
                 game.set_fullscreen(!game.settings().fullscreen);
             } else if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED) &&
                        !headless) {
-                // Alt-Parcel or a notification: don't let the run carry on unseen.
+                // Alt-Tab or a notification: don't let the run carry on unseen.
                 auto_paused = game.pause() || auto_paused;
             }
         }

@@ -41,7 +41,8 @@ Missions have a script, an objective and an end. They are picked on a star chart
 the next along its routes, and a beaten mission can be flown again at any time. Each pilot's wins,
 best scores and fastest times are saved. You are the rookie of the Ninth Squadron, which has eight
 famous aces to beat, and your squadron talks you through each mission before, during and after it.
-Every win moves you up the Board, which ranks all pilots, and puts a little more on your bounty. The
+Each new mission you beat moves you up the Board, which ranks all pilots, and every one you finish puts
+a little more on your bounty. The
 six so far are from the first region of the story:
 
 - Tryouts: survive ten waves

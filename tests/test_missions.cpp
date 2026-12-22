@@ -710,7 +710,7 @@ TEST_CASE("each courier throws its parcels and one gift, all on the field") {
             CHECK(t.pos.x > Parcel::kRadius);
             CHECK(t.pos.x < kFieldWidth - Parcel::kRadius);
         }
-        // Still to come: what the couriers owe, less what they threw, and the parcels in the air.
+        // Still to come: what the couriers carry, less what they threw, and the parcels in the air.
         int left = w.mission()->couriers_left * (Courier::kThrows - Courier::kGifts);
         for (const Courier& r : w.mission()->couriers) {
             lanes.insert(r.pos.y);

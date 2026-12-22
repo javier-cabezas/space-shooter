@@ -225,21 +225,83 @@ TEST_CASE("the Board has a notice for every way a mission can end") {
     CHECK(first.amount == find_story(m.id)->amount);
     CHECK(mission_charge(m, {.wins = 1, .hull_left = 4}).text == first.text);
     // After that it depends on how often, and on how.
-    for (int wins : {2, 3, 4}) {
-        notice({.wins = wins, .hull_hits = 2, .hull_left = 2});
-    }
-    notice({.wins = 5, .hull_left = 4});  // the fifth is the fifth, even without a scratch
-    notice({.wins = 9, .hull_hits = 2, .hull_left = 2});
-    notice({.wins = 6, .hull_left = 4});
-    notice({.wins = 6, .hull_hits = 3, .hull_left = 1});
-    CHECK(mission_charge(m, {.wins = 6, .hull_hits = 2, .hull_left = 2}).text ==
-          mission_charge(m, {.wins = 2, .hull_hits = 2, .hull_left = 2}).text);  // they come round again
-    CHECK_FALSE(mission_charge(m, {.wins = kMaxWins, .hull_hits = 2, .hull_left = 2}).text.empty());
-    for (const Loss loss : {Loss::ShipLost, Loss::StationLost, Loss::OutOfParcels, Loss::OutOfTime}) {
-        notice({.hull_hits = 1, .loss = loss});
-    }
+    const auto expect = [&](const FlightReport& flight, std::string_view text, std::int64_t amount) {
+        const Charge c = notice(flight);
+        CHECK(c.text == text);
+        CHECK(c.amount == amount);
+    };
+    expect({.wins = 2, .hull_hits = 2, .hull_left = 2}, "AGGRAVATED SHOWING OFF.", 90);
+    expect({.wins = 3, .hull_hits = 2, .hull_left = 2}, "WINNING IT AGAIN. WE HAD FILED IT.", 70);
+    expect({.wins = 4, .hull_hits = 2, .hull_left = 2}, "REPEATED EXCELLENCE. STOP THAT.", 110);
+    expect({.wins = 9, .hull_hits = 2, .hull_left = 2}, "THE SAME CRIME, BUT TIDIER.", 85);
+    expect({.wins = 5, .hull_left = 4}, "FIFTH VISIT. YOU MAY KEEP THE PEN.", 5);
+    expect({.wins = 6, .hull_left = 4}, "NOT ONE SCRATCH. MOST SUSPICIOUS.", 150);
+    expect({.wins = 6, .hull_hits = 3, .hull_left = 1}, "FLYING WHAT WAS LEFT OF A SHIP.", 130);
+    const auto text = [&](const FlightReport& flight) { return mission_charge(m, flight).text; };
+    CHECK(text({.wins = 6, .hull_hits = 2, .hull_left = 2}) == text({.wins = 2, .hull_hits = 2, .hull_left = 2}));
+    CHECK_FALSE(text({.wins = kMaxWins, .hull_hits = 2, .hull_left = 2}).empty());
+    // The fifth is the fifth however it was flown, and no scratch counts for more than one point left.
+    CHECK(text({.wins = 5, .hull_hits = 3, .hull_left = 1}) == text({.wins = 5, .hull_left = 4}));
+    CHECK(text({.wins = 6, .hull_left = 1}) == text({.wins = 6, .hull_left = 4}));
+    expect({.hull_hits = 1, .loss = Loss::ShipLost}, "LITTERING. ONE WHOLE SHIP.", 240);
+    expect({.hull_hits = 1, .loss = Loss::StationLost}, "MISPLACING A STATION.", 180);
+    expect({.hull_hits = 1, .loss = Loss::OutOfParcels}, "REFUSING DELIVERY. REPEATEDLY.", 60);
+    expect({.hull_hits = 1, .loss = Loss::OutOfTime}, "SIGHTSEEING DURING A DOGFIGHT.", 45);
     CHECK(mission_charge(m, {}).text.empty());  // left early
     CHECK(mission_charge(m, {}).amount == 0);
+}
+
+TEST_CASE("the notice for a win after the first answers how the ship was flown") {
+    // The amount for the win after `before` of them, with `shielded` hits on the shield and then
+    // hits on the hull until only `left` of it is left.
+    const auto amount = [](int before, int shielded, int left) {
+        Pilot pilot = new_pilot(Hull::Lance, "NOVA");
+        record_win(pilot.missions, mission("tryouts"), 1, 1);
+        for (int i = 0; i < before; ++i) {
+            record_win(pilot.missions, mission("fill_her_up"), 1, 1);
+        }
+        Game game = on_map(pilot);
+        for (int guard = 0; guard < 6 && game.highlighted_mission().id != "fill_her_up"; ++guard) {
+            press(game, &PlayerInput::right_pressed);
+            press(game, &PlayerInput::down_pressed);
+        }
+        fire(game);
+        REQUIRE(game.screen() == Screen::Playing);
+        World& w = game.world();
+        w.loadout().shield_hits = shielded;
+        const auto hit = [&] {
+            for (int guard = 0; guard < 1000 && w.player().invulnerable(); ++guard) {
+                game.tick({});
+            }
+            Bullet b;
+            b.kind = BulletKind::EnemyOrb;
+            b.radius = 5.0f;
+            b.pos = w.player().position();
+            w.add_bullet(b);
+            game.tick({});
+        };
+        for (int i = 0; i < shielded; ++i) {
+            hit();
+        }
+        CHECK(w.loadout().shield_hits == 0);
+        CHECK(w.mission()->hull_hits == 0);
+        const int full = w.player().hp();
+        while (w.player().hp() > left && w.player().alive()) {
+            hit();
+        }
+        CHECK(w.mission()->hull_hits == full - w.player().hp());
+        win_fill_up(game);
+        REQUIRE(game.screen() == Screen::GameOver);
+        CHECK(w.mission()->hull_left == std::min(left, full));
+        return game.last_result().charge.amount;
+    };
+    constexpr int kUnhurt = 99;
+    CHECK(amount(1, 0, kUnhurt) == 150);
+    CHECK(amount(1, 1, kUnhurt) == 150);  // the shield took it
+    CHECK(amount(1, 0, 2) == 90);
+    CHECK(amount(2, 0, 2) == 70);
+    CHECK(amount(1, 0, 1) == 130);
+    CHECK(amount(4, 0, 1) == 5);
 }
 
 TEST_CASE("amounts are printed in thousands") {
@@ -492,7 +554,7 @@ TEST_CASE("a script that starts over does not repeat its radio lines") {
     }
 }
 
-TEST_CASE("what a pilot owes is saved, and a damaged amount is clamped") {
+TEST_CASE("a pilot's bounty is saved, and a damaged amount is clamped") {
     Pilot p = new_pilot(Hull::Wisp, "NOVA");
     p.bounty = 1'234;
     CHECK(format_pilot(p).find("owed=1234\n") != std::string::npos);

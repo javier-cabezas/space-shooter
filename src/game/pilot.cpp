@@ -40,7 +40,8 @@ std::optional<std::pair<std::size_t, std::string_view>> spare_field(std::string_
 }
 
 /// Reads the "mission.<id>.<field>" lines, in any order. Only a win makes a record, so the wins are
-/// read first and lines for missions without one never take up room.
+/// read first and lines for missions without one never take up room. A mission renamed since can be
+/// there under both names, and then the two records are one.
 MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>& fields) {
     MissionLog log;
     const auto each = [&](auto&& use) {
@@ -53,7 +54,7 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
             const auto dot = key.find('.');
             const auto number = read_number(value);
             if (dot != std::string_view::npos && number && valid_mission_id(key.substr(0, dot))) {
-                const std::string_view id = current_mission_id(key.substr(0, dot));
+                const std::string_view id = key.substr(0, dot);
                 use(id, key.substr(dot + 1), *number, std::ranges::find(log, id, &MissionRecord::id));
             }
         }
@@ -65,7 +66,7 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
         const int wins = static_cast<int>(std::min(number, std::int64_t{kMaxWins}));
         if (it != log.end()) {
             it->wins = wins;
-        } else if (log.size() < kMaxRecords || find_mission(id) != nullptr) {
+        } else if (log.size() < kMaxRecords || find_mission(current_mission_id(id)) != nullptr) {
             // A known mission always gets in, and one with no time gets the slowest.
             log.push_back({std::string(id), wins, 0, kMaxBestSeconds});
         }
@@ -80,8 +81,20 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
             it->best_seconds = static_cast<int>(std::clamp(number, std::int64_t{1}, std::int64_t{kMaxBestSeconds}));
         }
     });
-    trim_log(log);
-    return log;
+    MissionLog merged;
+    for (MissionRecord& r : log) {
+        r.id = std::string(current_mission_id(r.id));
+        const auto it = std::ranges::find(merged, r.id, &MissionRecord::id);
+        if (it == merged.end()) {
+            merged.push_back(std::move(r));
+            continue;
+        }
+        it->wins = std::min(it->wins + r.wins, kMaxWins);
+        it->best_score = std::max(it->best_score, r.best_score);
+        it->best_seconds = std::min(it->best_seconds, r.best_seconds);
+    }
+    trim_log(merged);
+    return merged;
 }
 
 /// A frame's name (lance) or a class's (striker), any case.

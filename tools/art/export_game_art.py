@@ -139,6 +139,9 @@ def main():
     for name, text in gd.all_dock_sprites().items():
         write(SPRITES_DIR, name, text)
     # What the campaign's missions put on the field: the station, the parcels and the gifts.
+    for pattern in ("station_*.svg", "map_*.svg", "kind_*.svg", "face_*.svg", "tab.svg", "bill.svg"):
+        for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), pattern)):
+            os.remove(old)
     for name, text in gm.all_mission_sprites().items():
         write(SPRITES_DIR, name, text)
     for name in ge.NEW_ENEMIES + ["mine"]:
