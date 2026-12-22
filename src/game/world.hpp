@@ -12,6 +12,7 @@
 #include "game/mission.hpp"
 #include "game/player.hpp"
 #include "game/skills.hpp"
+#include "game/story.hpp"
 #include "game/waves.hpp"
 
 namespace shooter {
@@ -85,6 +86,8 @@ public:
     static constexpr int kBossScore = 5000;             // times the boss's loop number plus one
     static constexpr int kScorePerSalvage = 100;        // a kill gives one salvage per this many points
     static constexpr int kBossSalvage = 60;             // times the boss's loop number plus one
+    static constexpr float kShellFuse = 1.0f;  // seconds until a boss's firework bursts
+    static constexpr int kShellShots = 9;      // into this many shots
     static constexpr float kTractorSpeed = 260.0f;      // how fast a tractor module draws power-ups in
     static constexpr float kTraderChance = 0.10f;       // a trader beacon after a wave without a boss
     static constexpr int kTraderCooldownWaves = 2;      // minimum waves between non-boss trader beacons
@@ -418,10 +421,29 @@ private:
     void win_mission();
     void lose_mission(MissionState::Loss loss);
     void update_boss(float dt);
+    /// Goes on to the next step of the boss's script.
+    void next_boss_step(Boss& b);
+    void begin_boss_step(Boss& b);
     void move_boss(Boss& b, float dt);
+    void drift_boss(Boss& b, float dt);
+    void lap_boss(Boss& b, float dt);
+    void dive_boss(Boss& b, float dt);
     void boss_attack(Boss& b, float dt);
-    /// Returns the damage actually dealt (none while invulnerable, capped at phase thresholds).
-    float damage_boss(float damage);
+    void light_spotlights(Boss& b, int count);
+    void update_spotlights(Boss& b, float dt);
+    /// The volley that lands in a spotlight.
+    void land_volley(const Spotlight& light);
+    /// Says over the radio what the boss has to say about it, in a mission.
+    void boss_says(BossCue cue);
+    /// Whether something at `pos` is stopped by the boss: its hull or a gun still working.
+    [[nodiscard]] bool boss_touches(Vec2 pos, float radius) const;
+    /// A shot or a blast at `pos` reaches it. Returns the damage dealt: none on its armour.
+    float hit_boss(Vec2 pos, float radius, float damage);
+    /// A smart bomb: the hull takes it, or the guns share it while they are all that can be hurt.
+    void bomb_boss(float damage);
+    /// Damage to `gun`, or to the hull if it is -1. Returns the damage actually dealt (none while
+    /// invulnerable, less past what its armour takes in at once, capped at phase thresholds).
+    float damage_boss(float damage, int gun = -1);
     void defeat_boss();
     void rumble(Rumble r);
     /// The input with buttons held over from a menu masked out (see hold_buttons()).
@@ -429,6 +451,9 @@ private:
     void fire_orb(Vec2 pos, Vec2 vel, bool big);
     void fire_ring(Vec2 pos, int count, float offset, float speed, bool big);
     void fire_fan(Vec2 pos, int count, float spread_deg, float speed, bool big);
+    /// A shell at the player that bursts into a ring of shots.
+    void fire_shell(Vec2 pos, float speed);
+    void burst_shells(float dt);
     void clear_enemy_shots();
     void explode(Vec2 pos, float size, int sparks);
     void kill_enemy(Enemy& e);

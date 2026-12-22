@@ -41,6 +41,10 @@ struct RadioCall {
     Speech line;
 };
 
+/// What a boss has something to say about: a weapon breaking or a phase ending, never an attack.
+enum class BossCue { FirstGun, FirstPhase, SecondPhase };
+inline constexpr std::size_t kBossCues = 3;
+
 /// A notice from the Board: what the pilot is wanted for, and what it adds to their bounty.
 struct Charge {
     std::string text;  // empty if nothing was charged
@@ -54,6 +58,7 @@ struct MissionStory {
     std::span<const RadioCall> radio;
     std::string_view charge;  // what the first win is wanted for
     std::int64_t amount = 0;
+    std::span<const Speech> boss{};  // one line for each BossCue, or none
 };
 
 // What fits on the screens these are drawn on, in characters (see draw_scene and draw_radio).
@@ -71,6 +76,9 @@ inline constexpr std::int64_t kMaxBounty = 999'999'999;
 [[nodiscard]] const MissionStory* find_story(std::string_view mission_id);
 /// What is said on the radio as wave `wave` of a mission is announced, or nullptr.
 [[nodiscard]] const Speech* radio_call(std::string_view mission_id, int wave);
+
+/// What the boss of a mission says at `cue`, or nullptr.
+[[nodiscard]] const Speech* boss_call(std::string_view mission_id, BossCue cue);
 
 /// How a mission was flown, as far as the Board cares.
 struct FlightReport {

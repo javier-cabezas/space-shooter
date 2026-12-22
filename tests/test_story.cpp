@@ -186,6 +186,21 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
     }
 }
 
+TEST_CASE("a boss has a line for each of its cues, that fits on the radio") {
+    for (const MissionStory& s : stories()) {
+        INFO(s.id);
+        const MissionSpec* m = find_mission(s.id);
+        REQUIRE(m != nullptr);
+        CHECK(s.boss.size() == (m->kind == MissionKind::Boss ? kBossCues : 0U));
+        for (const Speech& line : s.boss) {
+            check_text(line.text, kRadioRow, kRadioRows);
+        }
+    }
+    CHECK(boss_call("victory_lap", BossCue::SecondPhase) != nullptr);
+    CHECK(boss_call("tryouts", BossCue::FirstGun) == nullptr);
+    CHECK(boss_call("nowhere", BossCue::FirstGun) == nullptr);
+}
+
 TEST_CASE("the radio calls once at most as a wave starts, and never over a boss") {
     for (const MissionStory& s : stories()) {
         INFO(s.id);

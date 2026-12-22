@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/math.hpp"
+#include "game/boss.hpp"
 #include "game/field.hpp"
 #include "game/player.hpp"
 #include "game/waves.hpp"
@@ -62,7 +63,7 @@ struct MissionSpec {
     int couriers = 0;            // Catch: ships that fly past throwing them
     float ring_seconds = 0.0f;   // Hold: time to fill each ring
     float clock = 0.0f;          // Race: seconds to clear the lane
-    std::string_view boss_name{};  // Boss: what the warning and the health bar call it
+    BossKind boss = BossKind::Dreadnought;  // Boss: who is waiting at the end
 };
 
 /// Every mission that can be flown, in the order the mission screen lists them.
@@ -144,7 +145,9 @@ struct MissionState {
     /// Why it was lost.
     enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime };
     static constexpr float kWonSeconds = 3.5f;       // the ship flies on this long after winning
+    static constexpr float kWonGrace = 0.1f;         // seconds of safety at a time once it is won
     static constexpr float kRadioSeconds = 6.0f;     // a line on the radio stays this long
+    static constexpr float kBossRadioSeconds = 3.3f;  // and what the boss says as he backs away, this long
     static constexpr float kFirstCourier = 3.0f;     // seconds into a Catch mission
     static constexpr float kCourierInterval = 9.5f;  // between one courier and the next
 
@@ -166,6 +169,7 @@ struct MissionState {
     float clock = 0.0f;  // seconds left in a Race
     const Speech* radio = nullptr;  // what is being said over the radio
     float radio_age = 0.0f;       // for how long so far
+    float radio_seconds = kRadioSeconds;  // and how long it stays
 
     /// Parcels that could still be caught: falling, or not thrown yet.
     [[nodiscard]] int parcels_left() const;
