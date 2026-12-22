@@ -150,12 +150,12 @@ its own, and the next starts only after Javier has played it.
 - [x] **2. Missions** (PR 21). A mission has a kind, scripted waves, an objective and an end. The endless
   run stays as its own mode. Six region 1 missions, one of each kind built so far: Waves, Defend,
   Catch, Hold, Race and Boss.
-- [ ] **3. The map.** A star chart with the first handful of missions, unlocking, replay at any
-  time, and progress saved per pilot.
+- [x] **3. The map** (PR 22). A star chart of region 1 with the six missions so far, unlocking along its
+  routes, replay at any time, and wins, best score and fastest time saved per pilot.
 - [ ] **4. Telling the story.** Portrait briefings, radio lines in flight, reply choices and the
   Statement. The font gains a comma and an apostrophe.
-- [ ] **5. Region 1, complete.** All 15 missions and the boss. Mission times are recorded on the
-  player's own PC only. **Checkpoint:** is it fun, and is 60 hours realistic?
+- [ ] **5. Region 1, complete.** All 15 missions and the boss. How long each attempt takes, lost ones
+  included, is recorded on the player's own PC only, to check the length. **Checkpoint:** is it fun, and is 60 hours realistic?
 - [ ] **6. Regions 2 and 3.** New bosses, the repo tug, the meter and the first fine print, with
   relics and fleet sets.
 - [ ] **7. Regions 4 and 5.** The notary, compound interest and the empty vault.

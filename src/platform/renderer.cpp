@@ -661,8 +661,8 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     }
 
     const Player& p = world.player();
-    // Blink while invulnerable (8 Hz), but not on the way out of a mission that was won. A mission
-    // can also be lost with the ship still flying.
+    // Blink while invulnerable (8 Hz), but not while a run is ending. A mission can also be lost
+    // with the ship still flying.
     const bool visible = p.alive() && (!world.game_over() || world.mission()) &&
                          (!p.invulnerable() || world.ending() || std::fmod(p.invulnerable_time() * 8.0f, 1.0f) < 0.6f);
     if (visible) {

@@ -36,15 +36,16 @@ opens their hangar, where you fit out the ship and choose between a mission and 
 - Paint (Factory, Graphite, Sand or Ivory) and engine trail colour (amber, blue, green or
   violet).
 
-Missions have a script, an objective and an end, and can be flown again at any time. The six so
-far are from the first region of the story:
+Missions have a script, an objective and an end. They are picked on a star chart: beating one opens
+the next along its routes, and a beaten mission can be flown again at any time. Each pilot's wins,
+best scores and fastest times are saved. The six so far are from the first region of the story:
 
 - The Reading of the Will: survive ten waves
 - Opening Hours: keep Halfway station standing behind you
 - The Tab: catch what the regulars throw and leave the red bills
 - Two Drink Minimum: fill two supply rings by staying inside them
 - Last Orders: clear the lane before the clock runs out
-- First Reminder: a boss
+- First Reminder: a boss, once any four of the others are beaten
 
 Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
 The Tab pays for each tab caught instead. The rest of this section

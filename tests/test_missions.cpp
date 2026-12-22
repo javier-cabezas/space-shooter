@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -12,6 +13,7 @@
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
 #include "game/mission.hpp"
+#include "game/progress.hpp"
 #include "game/world.hpp"
 
 using namespace shooter;
@@ -128,10 +130,10 @@ void press(Game& game, bool PlayerInput::* button) {
 }
 
 /// A game in the hangar of its one pilot.
-Game in_hangar() {
+Game in_hangar(const Pilot& pilot = new_pilot(Hull::Lance, "TEST")) {
     Game::Options options;
     options.seed = 4;
-    options.roster.pilots[0] = new_pilot(Hull::Lance, "TEST");
+    options.roster.pilots[0] = pilot;
     Game game(options);
     tap(game, fire());
     tap(game, fire());
@@ -139,17 +141,58 @@ Game in_hangar() {
     return game;
 }
 
-/// On the mission screen, with `kind`'s mission highlighted.
+/// The steps across the chart from one mission to another; fails if there is no way.
+std::vector<bool PlayerInput::*> way(int from, int to) {
+    struct Step {
+        int dx, dy;
+        bool PlayerInput::* button;
+    };
+    constexpr std::array kSteps{Step{0, -1, &PlayerInput::up_pressed}, Step{0, 1, &PlayerInput::down_pressed},
+                                Step{-1, 0, &PlayerInput::left_pressed}, Step{1, 0, &PlayerInput::right_pressed}};
+    std::vector<std::pair<int, std::vector<bool PlayerInput::*>>> seen{{from, {}}};
+    for (std::size_t i = 0; i < seen.size(); ++i) {
+        const auto [at, path] = seen[i];
+        if (at == to) {
+            return path;
+        }
+        for (const Step& s : kSteps) {
+            const int next = mission_neighbour(at, s.dx, s.dy);
+            if (std::ranges::find(seen, next, [](const auto& entry) { return entry.first; }) == seen.end()) {
+                auto longer = path;
+                longer.push_back(s.button);
+                seen.emplace_back(next, std::move(longer));
+            }
+        }
+    }
+    FAIL("no way from mission " << from << " to " << to);
+    return {};
+}
+
+int index_of(const MissionSpec& spec) { return static_cast<int>(&spec - missions().data()); }
+
+/// Steps the highlight on the mission screen to `spec`.
+void step_to(Game& game, const MissionSpec& spec) {
+    for (const auto button : way(index_of(game.highlighted_mission()), index_of(spec))) {
+        press(game, button);
+    }
+    REQUIRE(&game.highlighted_mission() == &spec);
+}
+
+/// On the mission screen, with `kind`'s mission highlighted. The pilot has beaten all but that.
 Game on_missions(MissionKind kind) {
-    Game game = in_hangar();
+    Pilot pilot = new_pilot(Hull::Lance, "TEST");
+    for (const MissionSpec& m : missions()) {
+        if (m.kind != kind) {
+            record_win(pilot.missions, m, 1, kMaxBestSeconds);
+        }
+    }
+    Game game = in_hangar(pilot);
     while (game.hangar_row() != Row::Missions) {
         press(game, &PlayerInput::up_pressed);
     }
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Missions);
-    while (game.highlighted_mission().kind != kind) {
-        press(game, &PlayerInput::down_pressed);
-    }
+    step_to(game, mission_of(kind));
     return game;
 }
 
@@ -199,6 +242,12 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK_FALSE(m.briefing.empty());
         CHECK(drawable(m.name));
         CHECK(drawable(m.briefing));
+        // The mission screen has room for two lines of 41 under the name.
+        if (m.briefing.size() > 41) {
+            const auto first = m.briefing.rfind(' ', 41);
+            REQUIRE(first != std::string_view::npos);
+            CHECK(m.briefing.size() - first - 1 <= 41);
+        }
         CHECK(drawable(m.boss_name));
         CHECK(drawable(mission_objective(m)));
         CHECK(mission_objective(m).size() <= 41);  // one line of the banner, at its text size
@@ -881,6 +930,7 @@ TEST_CASE("nothing interrupts the flight out after a win") {
 
 TEST_CASE("quitting a mission keeps what it earned but not its reward") {
     Game game = on_missions(MissionKind::Race);
+    step_to(game, mission_of(MissionKind::Waves));  // beaten before, so not what is next
     tap(game, fire());
     game.world().spawn_enemy(EnemyKind::Tank, {300.0f, 300.0f});
     strike_everything(game.world());
@@ -898,7 +948,7 @@ TEST_CASE("quitting a mission keeps what it earned but not its reward") {
     CHECK(game.last_result().xp_bonus == 0);
     CHECK_FALSE(game.last_result().mission_cleared);
 
-    // Choosing a pilot opens the list at the top, not at the mission of whoever flew last.
+    // Choosing a pilot opens the map on what is next for them, not on what flew last.
     tap(game, fire());
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Hangar);
@@ -906,7 +956,7 @@ TEST_CASE("quitting a mission keeps what it earned but not its reward") {
         press(game, &PlayerInput::up_pressed);
     }
     tap(game, fire());
-    CHECK(&game.highlighted_mission() == &missions().front());
+    CHECK(&game.highlighted_mission() == &mission_of(MissionKind::Race));
 }
 
 TEST_CASE("restarting from the pause menu flies the same mission") {

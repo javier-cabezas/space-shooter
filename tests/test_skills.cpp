@@ -208,9 +208,9 @@ TEST_CASE("sanitize_skills clamps illegal ranks, missing tier prerequisites and 
     CHECK(spent_skill_points(dirty) == 5);
 }
 
-// ---------------------------------------------------------------- v4 pilot saves & passive stats
+// ---------------------------------------------------------------- pilot saves & passive stats
 
-TEST_CASE("version 4 pilot saves round-trip XP and skill ranks, and clamp hand-edited builds") {
+TEST_CASE("pilot saves round-trip XP and skill ranks, and clamp hand-edited builds") {
     Pilot p = new_pilot(Hull::Lance, "ACE");
     p.xp = xp_for_level(8) + 123;
     REQUIRE(invest_skill(p.level(), p.skills, static_cast<int>(StrikerSkill::Capacitor)));
@@ -219,7 +219,7 @@ TEST_CASE("version 4 pilot saves round-trip XP and skill ranks, and clamp hand-e
     REQUIRE(invest_skill(p.level(), p.skills, static_cast<int>(StrikerSkill::SharpOptics)));
 
     const std::string saved = format_pilot(p);
-    CHECK(saved.find("version=4") != std::string::npos);
+    CHECK(saved.find("version=5") != std::string::npos);
     CHECK(saved.find("xp=") != std::string::npos);
     CHECK(saved.find("skill.capacitor=2") != std::string::npos);
     CHECK(saved.find("skill.quick_charge=1") != std::string::npos);

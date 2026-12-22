@@ -8,6 +8,7 @@
 #include <iterator>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -97,6 +98,29 @@ TEST_CASE("pack_atlas rejects invalid images") {
     RgbaImage comment{"#hidden", 2, 2, std::vector<std::uint8_t>(16, 255)};
     CHECK_FALSE(pack_atlas({comment}, 1));  // the manifest parser would skip it as a comment
     CHECK_FALSE(pack_atlas({ok}, 1, 1 << 30));  // padding large enough to overflow
+}
+
+TEST_CASE("the baked atlas has the star chart's markers and the glyph of every kind of mission") {
+    std::ifstream in(path_from_utf8(test::kSourceDir) / "assets" / "baked" / "atlas.txt");
+    REQUIRE(in);
+    std::stringstream text;
+    text << in.rdbuf();
+    const auto atlas = parse_atlas_manifest(text.str());
+    REQUIRE(atlas);
+    const auto check = [&](std::string_view name, int units) {
+        INFO(name);
+        const AtlasRegion* region = atlas->find(name);
+        REQUIRE(region != nullptr);
+        CHECK(region->w == units * atlas->scale);
+        CHECK(region->h == units * atlas->scale);
+    };
+    for (const std::string_view name : {"map_open", "map_beaten", "map_locked"}) {
+        check(name, 52);
+    }
+    for (const std::string_view name :
+         {"kind_waves", "kind_defend", "kind_catch", "kind_hold", "kind_race", "kind_boss"}) {
+        check(name, 28);
+    }
 }
 
 TEST_CASE("the baked atlas has every power-up icon and animation frame, and no others") {

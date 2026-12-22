@@ -1973,6 +1973,7 @@ void World::win_mission() {
     }
     m.outcome = MissionState::Outcome::Won;
     m.won_timer = MissionState::kWonSeconds;
+    m.seconds = static_cast<int>(run_time());
     player_.make_invulnerable(kWonGrace);  // renewed each tick: nothing can go wrong now
     // Whatever is left of the script goes with it, for no score.
     clear_enemy_shots();

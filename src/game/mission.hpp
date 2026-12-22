@@ -33,12 +33,17 @@ struct MissionWave {
     bool boss = false;
 };
 
+inline constexpr float kChartWidth = 432.0f;
+inline constexpr float kChartHeight = 356.0f;
+
 struct MissionSpec {
-    std::string_view id;    // never changes: the command line uses it, and saves will
+    std::string_view id;    // never changes: the command line and the pilots' saves use it
     std::string_view name;  // as in STORY.md, in the characters the font has
     MissionKind kind = MissionKind::Waves;
     int region = 1;
     std::string_view briefing;
+    Vec2 chart;  // where it is on its region's chart, kChartWidth x kChartHeight
+    std::span<const std::string_view> after{};  // ids of the missions to beat before this one opens
     std::span<const MissionWave> waves;
     int xp = 0;       // paid for finishing it, on top of what the flight earned
     int salvage = 0;  // likewise
@@ -56,6 +61,8 @@ struct MissionSpec {
 /// The mission with this id, or nullptr.
 [[nodiscard]] const MissionSpec* find_mission(std::string_view id);
 
+/// The name of a region, from 1, as the star chart titles it.
+[[nodiscard]] std::string_view region_name(int region);
 [[nodiscard]] std::string_view mission_kind_name(MissionKind kind);
 /// What the pilot has to do, in one line: "CATCH 75 TABS AND LEAVE THE RED BILLS".
 [[nodiscard]] std::string mission_objective(const MissionSpec& spec);
@@ -134,6 +141,7 @@ struct MissionState {
     Outcome outcome = Outcome::Flying;
     Loss loss = Loss::None;
     float won_timer = 0.0f;
+    int seconds = 0;  // how long the win took
     Station station;
     std::vector<HoldRing> rings;
     std::vector<Regular> regulars;

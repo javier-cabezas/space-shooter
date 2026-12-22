@@ -78,6 +78,8 @@ private:
     void draw_cargo(const Game& game, const Prompts& prompts);
     void draw_skills(const Game& game, const Prompts& prompts);
     void draw_missions(const Game& game, const Prompts& prompts);
+    /// The star chart of the highlighted mission's region, its top left corner at `origin`.
+    void draw_chart(const Game& game, const MissionLog& log, Vec2 origin);
     void draw_trader(const Game& game, const Prompts& prompts);
     /// Side-by-side stat table comparing `candidate` against the part fitted in `slot`.
     /// Names the currently equipped part; when `show_ship_totals` is false, compares directly
