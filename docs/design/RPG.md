@@ -408,8 +408,8 @@ that one is beaten too.
   A bomb, a beam or a mine that reaches both guns is shared between them.
 - **Kane talks** over the radio as his first gun breaks and as phases 1 and 2 end, for 3.3 seconds
   while nothing is fired, in a panel under his ship.
-- **How long it takes.** Against Kane, a simulated player with level 3 guns takes 75 to 113 seconds
-  in a stock ship, 68 to 95 in one as region 1 leaves it, and 28 to 72 with everything maxed. The
+- **How long it takes.** Against Kane, a simulated player with level 3 guns takes 75 to 115 seconds
+  in a stock ship, 68 to 96 in one as region 1 leaves it, and 28 to 73 with everything maxed. The
   first two take two to five hits. Before, it was 14 to 36, 12 to 28 and 5 to 15 seconds, without
   one hit. No spot on the field is safe to sit in.
 
