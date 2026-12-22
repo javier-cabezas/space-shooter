@@ -252,11 +252,17 @@ constexpr std::array kReminder{
 
 // ---------------------------------------------------------------- the list
 
+// What has to be beaten before a mission opens. A boss also needs most of its region.
+constexpr std::array<std::string_view, 1> kAfterWill{"reading_of_the_will"};
+constexpr std::array<std::string_view, 1> kAfterHours{"opening_hours"};
+constexpr std::array<std::string_view, 1> kAfterDrinks{"two_drink_minimum"};
+
 constexpr std::array kMissions{
     MissionSpec{.id = "reading_of_the_will",
                 .name = "THE READING OF THE WILL",
                 .kind = MissionKind::Waves,
                 .briefing = "FLY HOME WITH THE DEED WHILE BAILIFFS TRY TO SERVE YOU PAPERS.",
+                .chart = {86.0f, 290.0f},
                 .waves = kWill,
                 .xp = 250,
                 .salvage = 40},
@@ -264,6 +270,8 @@ constexpr std::array kMissions{
                 .name = "OPENING HOURS",
                 .kind = MissionKind::Defend,
                 .briefing = "HOLD THE BAR WHILE THE REGULARS ARGUE OVER WHETHER TO HAVE A PLAN.",
+                .chart = {112.0f, 186.0f},
+                .after = kAfterWill,
                 .waves = kHours,
                 .xp = 300,
                 .salvage = 50,
@@ -272,6 +280,8 @@ constexpr std::array kMissions{
                 .name = "THE TAB",
                 .kind = MissionKind::Catch,
                 .briefing = "REGULARS PAY WHAT THEY OWE GUS BY THROWING IT OUT OF MOVING SHIPS.",
+                .chart = {214.0f, 104.0f},
+                .after = kAfterHours,
                 .waves = kTab,
                 .xp = 300,
                 .salvage = 0,
@@ -281,6 +291,8 @@ constexpr std::array kMissions{
                 .name = "TWO DRINK MINIMUM",
                 .kind = MissionKind::Hold,
                 .briefing = "KEEP TWO SUPPLY RINGS OPEN THROUGH A RUSH.",
+                .chart = {236.0f, 268.0f},
+                .after = kAfterWill,
                 .waves = kDrinks,
                 .xp = 300,
                 .salvage = 50,
@@ -289,6 +301,8 @@ constexpr std::array kMissions{
                 .name = "LAST ORDERS",
                 .kind = MissionKind::Race,
                 .briefing = "CLEAR THE LANE BEFORE THE BAR SHUTS.",
+                .chart = {350.0f, 212.0f},
+                .after = kAfterDrinks,
                 .waves = kOrders,
                 .xp = 350,
                 .salvage = 60,
@@ -297,6 +311,7 @@ constexpr std::array kMissions{
                 .name = "FIRST REMINDER",
                 .kind = MissionKind::Boss,
                 .briefing = "RECEIVER CRABBE BRINGS THE FINAL NOTICE IN PERSON. THE REPAIRS GO ON YOUR BILL.",
+                .chart = {356.0f, 74.0f},
                 .waves = kReminder,
                 .xp = 500,
                 .salvage = 80,
@@ -311,6 +326,8 @@ const MissionSpec* find_mission(std::string_view id) {
     const auto it = std::ranges::find(kMissions, id, &MissionSpec::id);
     return it == kMissions.end() ? nullptr : &*it;
 }
+
+std::string_view region_name(int region) { return region == 1 ? "LAST CALL" : ""; }
 
 std::string_view mission_kind_name(MissionKind kind) {
     switch (kind) {

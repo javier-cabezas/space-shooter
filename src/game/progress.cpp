@@ -1,0 +1,138 @@
+#include "game/progress.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <limits>
+
+#include "game/mission.hpp"
+
+namespace shooter {
+
+namespace {
+
+bool counts_towards_boss(const MissionSpec& spec, int region) {
+    return spec.region == region && spec.kind != MissionKind::Boss;
+}
+
+/// How many missions still have to be beaten before `boss` opens.
+int boss_shortfall(const MissionSpec& boss, const MissionLog& log) {
+    const auto beaten = std::ranges::count_if(missions(), [&](const MissionSpec& m) {
+        return counts_towards_boss(m, boss.region) && mission_beaten(m, log);
+    });
+    return std::max(boss_needs(boss.region) - static_cast<int>(beaten), 0);
+}
+
+/// The first mission `spec` comes after that isn't beaten.
+const MissionSpec* missing_step(const MissionSpec& spec, const MissionLog& log) {
+    for (const std::string_view id : spec.after) {
+        const MissionSpec* before = find_mission(id);
+        if (before != nullptr && !mission_beaten(*before, log)) {
+            return before;
+        }
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+bool valid_mission_id(std::string_view id) {
+    constexpr std::string_view kChars = "abcdefghijklmnopqrstuvwxyz0123456789_";
+    return !id.empty() && id.size() <= 40 && id.find_first_not_of(kChars) == std::string_view::npos;
+}
+
+const MissionRecord* find_record(const MissionLog& log, std::string_view id) {
+    const auto it = std::ranges::find(log, id, &MissionRecord::id);
+    return it == log.end() ? nullptr : &*it;
+}
+
+bool mission_beaten(const MissionSpec& spec, const MissionLog& log) { return find_record(log, spec.id) != nullptr; }
+
+int boss_needs(int region) {
+    const auto others =
+        std::ranges::count_if(missions(), [&](const MissionSpec& m) { return counts_towards_boss(m, region); });
+    return (static_cast<int>(others) * 10 + 13) / 14;  // rounded up
+}
+
+bool mission_open(const MissionSpec& spec, const MissionLog& log) {
+    if (mission_beaten(spec, log)) {
+        return true;
+    }
+    return missing_step(spec, log) == nullptr && (spec.kind != MissionKind::Boss || boss_shortfall(spec, log) == 0);
+}
+
+std::string mission_lock_text(const MissionSpec& spec, const MissionLog& log) {
+    if (mission_open(spec, log)) {
+        return {};
+    }
+    if (const MissionSpec* before = missing_step(spec, log)) {
+        return std::format("BEAT {} FIRST", before->name);
+    }
+    const int left = boss_shortfall(spec, log);
+    return std::format("BEAT {} MORE {} HERE FIRST", left, left == 1 ? "MISSION" : "MISSIONS");
+}
+
+WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t score, int seconds) {
+    WinResult result;
+    std::vector<const MissionSpec*> shut;
+    for (const MissionSpec& m : missions()) {
+        if (!mission_open(m, log)) {
+            shut.push_back(&m);
+        }
+    }
+    score = std::min(score, kMaxBestScore);
+    seconds = std::clamp(seconds, 1, kMaxBestSeconds);
+    const auto it = std::ranges::find(log, spec.id, &MissionRecord::id);
+    if (it == log.end()) {
+        result.first = true;
+        log.push_back({std::string(spec.id), 1, score, seconds});
+    } else {
+        it->wins = std::min(it->wins + 1, kMaxWins);
+        result.best_score = score > it->best_score;
+        result.best_time = seconds < it->best_seconds;
+        it->best_score = std::max(it->best_score, score);
+        it->best_seconds = std::min(it->best_seconds, seconds);
+    }
+    for (const MissionSpec* m : shut) {
+        if (m != &spec && mission_open(*m, log)) {
+            result.opened.push_back(m);
+        }
+    }
+    return result;
+}
+
+int next_mission(const MissionLog& log) {
+    const auto it = std::ranges::find_if(
+        missions(), [&](const MissionSpec& m) { return !mission_beaten(m, log) && mission_open(m, log); });
+    return it == missions().end() ? 0 : static_cast<int>(it - missions().begin());
+}
+
+int mission_neighbour(int from, int dx, int dy) {
+    const auto list = missions();
+    if (from < 0 || from >= static_cast<int>(list.size()) || (dx == 0 && dy == 0)) {
+        return from;
+    }
+    const MissionSpec& here = list[static_cast<std::size_t>(from)];
+    int best = from;
+    float best_cost = std::numeric_limits<float>::max();
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        if (list[i].region != here.region) {
+            continue;
+        }
+        const Vec2 to = list[i].chart - here.chart;
+        // How far it lies the way pressed, and how far off to the side: being off costs double.
+        const float ahead = dy != 0 ? to.y * static_cast<float>(dy) : to.x * static_cast<float>(dx);
+        const float aside = std::abs(dy != 0 ? to.x : to.y);
+        if (ahead <= 0.0f) {
+            continue;
+        }
+        const float cost = ahead + aside * 2.0f;
+        if (cost < best_cost) {
+            best_cost = cost;
+            best = static_cast<int>(i);
+        }
+    }
+    return best;
+}
+
+}  // namespace shooter

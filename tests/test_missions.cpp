@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -128,10 +129,10 @@ void press(Game& game, bool PlayerInput::* button) {
 }
 
 /// A game in the hangar of its one pilot.
-Game in_hangar() {
+Game in_hangar(const Pilot& pilot = new_pilot(Hull::Lance, "TEST")) {
     Game::Options options;
     options.seed = 4;
-    options.roster.pilots[0] = new_pilot(Hull::Lance, "TEST");
+    options.roster.pilots[0] = pilot;
     Game game(options);
     tap(game, fire());
     tap(game, fire());
@@ -139,17 +140,53 @@ Game in_hangar() {
     return game;
 }
 
-/// On the mission screen, with `kind`'s mission highlighted.
+/// The steps across the chart from one mission to another; fails if there is no way.
+std::vector<bool PlayerInput::*> way(int from, int to) {
+    struct Step {
+        int dx, dy;
+        bool PlayerInput::* button;
+    };
+    constexpr std::array kSteps{Step{0, -1, &PlayerInput::up_pressed}, Step{0, 1, &PlayerInput::down_pressed},
+                                Step{-1, 0, &PlayerInput::left_pressed}, Step{1, 0, &PlayerInput::right_pressed}};
+    std::vector<std::pair<int, std::vector<bool PlayerInput::*>>> seen{{from, {}}};
+    for (std::size_t i = 0; i < seen.size(); ++i) {
+        const auto [at, path] = seen[i];
+        if (at == to) {
+            return path;
+        }
+        for (const Step& s : kSteps) {
+            const int next = mission_neighbour(at, s.dx, s.dy);
+            if (std::ranges::find(seen, next, [](const auto& entry) { return entry.first; }) == seen.end()) {
+                auto longer = path;
+                longer.push_back(s.button);
+                seen.emplace_back(next, std::move(longer));
+            }
+        }
+    }
+    FAIL("no way from mission " << from << " to " << to);
+    return {};
+}
+
+int index_of(const MissionSpec& spec) { return static_cast<int>(&spec - missions().data()); }
+
+/// On the mission screen, with `kind`'s mission highlighted. The pilot has beaten all but that.
 Game on_missions(MissionKind kind) {
-    Game game = in_hangar();
+    Pilot pilot = new_pilot(Hull::Lance, "TEST");
+    for (const MissionSpec& m : missions()) {
+        if (m.kind != kind) {
+            record_win(pilot.missions, m, 1, kMaxBestSeconds);
+        }
+    }
+    Game game = in_hangar(pilot);
     while (game.hangar_row() != Row::Missions) {
         press(game, &PlayerInput::up_pressed);
     }
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Missions);
-    while (game.highlighted_mission().kind != kind) {
-        press(game, &PlayerInput::down_pressed);
+    for (const auto button : way(index_of(game.highlighted_mission()), index_of(mission_of(kind)))) {
+        press(game, button);
     }
+    REQUIRE(game.highlighted_mission().kind == kind);
     return game;
 }
 
@@ -898,7 +935,7 @@ TEST_CASE("quitting a mission keeps what it earned but not its reward") {
     CHECK(game.last_result().xp_bonus == 0);
     CHECK_FALSE(game.last_result().mission_cleared);
 
-    // Choosing a pilot opens the list at the top, not at the mission of whoever flew last.
+    // Choosing a pilot opens the map on what is next for them, not on what flew last.
     tap(game, fire());
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Hangar);
@@ -906,7 +943,7 @@ TEST_CASE("quitting a mission keeps what it earned but not its reward") {
         press(game, &PlayerInput::up_pressed);
     }
     tap(game, fire());
-    CHECK(&game.highlighted_mission() == &missions().front());
+    CHECK(index_of(game.highlighted_mission()) == next_mission(game.pilot()->missions));
 }
 
 TEST_CASE("restarting from the pause menu flies the same mission") {

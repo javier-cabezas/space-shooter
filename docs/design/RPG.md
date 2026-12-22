@@ -37,7 +37,7 @@ and relics.
   has no salvage.
 - **Deleting a pilot:** bomb button on the pilots screen, then confirm.
 - **Saves:** each pilot is `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder
-  (`Pilot::kVersion = 4`). Files are written safely (a temp file, then a rename). A file that
+  (`Pilot::kVersion = 5`). Files are written safely (a temp file, then a rename). A file that
   can't be read, isn't a pilot, or comes from a newer version locks its slot and is never
   overwritten. Demo and test runs never read or write saves.
 - **From before pilots:** the first start with no `pilots` folder turns an old `hangar.cfg`
@@ -106,7 +106,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 - **Stock parts:** a new ship has a stock part in each slot that adds nothing (level 0), no
   shield emitter and two empty module bays.
-- **Line key & saves:** pilot saves are version 4 (`Pilot::kVersion = 4`). Every non-stock part
+- **Line key & saves:** pilot saves are version 5 (`Pilot::kVersion = 5`). Every non-stock part
   saves its canonical `line` key (`plasma_core`, etc.) alongside its `rarity`, item `level`,
   `name` and stats; pilot `xp` and non-zero `skill.<key>=<rank>` entries are saved alongside
   them. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels (1, 6, 13) and
@@ -177,7 +177,8 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   defeated, salvage and XP banked, any level-ups and skill points gained, an XP progress bar,
   a rarity tally and the top parts kept with icons and rarity colours, then leads to Retry,
   Hangar, Change Pilot or Title. After a mission it shows the mission's name, says
-  `MISSION COMPLETE` only when the objective was met, gives the reason when it was not, and leads
+  `MISSION COMPLETE` only when the objective was met, gives the reason when it was not, shows the
+  score and time of a win, says what it opened on the map (or that it set a new best), and leads
   to Missions, Fly Again, Hangar or Title after a win and Retry, Missions, Hangar or Title after
   a loss.
 - **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
@@ -255,11 +256,11 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 
 ## Missions
 
-**Built** (`src/game/mission.hpp`, `src/game/mission.cpp`, `World::begin_mission`)
+**Built** (`src/game/mission.hpp`, `src/game/mission.cpp`, `src/game/progress.hpp`,
+`src/game/progress.cpp`, `World::begin_mission`)
 
 A mission is flown from `MISSIONS` in the Hangar. It has a kind, scripted waves, an objective and
-an end. All six below are open to every pilot from the start and can be flown again at any time.
-The story around them is in [`STORY.md`](STORY.md).
+an end. The story around them is in [`STORY.md`](STORY.md).
 
 | Mission | Kind | Objective | XP | Salvage |
 | --- | --- | --- | --- | --- |
@@ -269,6 +270,29 @@ The story around them is in [`STORY.md`](STORY.md).
 | Two Drink Minimum | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
 | Last Orders | Race | Clear 8 waves in 2:45 | 350 | 60 |
 | First Reminder | Boss | Clear 5 waves, then beat the boss | 500 | 80 |
+
+**The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
+missions are beaten. Each mission is a marker with a glyph for its kind: amber when it is open,
+green with a tick when it is beaten, grey with a padlock when it is locked. The stick or arrows
+step to the nearest marker that way. A panel below shows the highlighted mission's briefing,
+objective and reward, and either the pilot's best score, fastest win and number of wins or what has
+to be beaten first.
+
+- **Unlocking.** A new pilot has only The Reading of the Will. It opens Opening Hours and Two Drink
+  Minimum; Opening Hours opens The Tab, and Two Drink Minimum opens Last Orders. A region's boss
+  opens once 10 in 14 of its other missions are beaten, rounded up, whichever they are. With five
+  others built that is any four. A locked mission can be looked at but not flown.
+- **Replay.** A beaten mission can be flown again at any time for the same pay, and it stays open
+  even if the routes change in a later version.
+- **Where the marker starts.** On the first mission the last win opened, else the mission just
+  flown, else the first open one not beaten yet.
+- **Saves.** Each beaten mission is stored in the pilot's file as `mission.<id>.wins`, `.score` and
+  `.seconds`, from version 5 on. The score and the time are each the best of any win. Older saves
+  load with nothing beaten, because wins were not recorded before. Records of missions this build
+  doesn't know are kept.
+- `--mission ID` flies any mission without a pilot, so it ignores the map and records nothing.
+
+**In flight**
 
 - **Threat.** Each scripted wave names the endless-run wave it is as hard as. That number sets
   enemy strength, item level and the boss's salvage, in place of the wave number.
@@ -292,8 +316,9 @@ The story around them is in [`STORY.md`](STORY.md).
 
 **Planned**
 
-- The map, unlocking and progress saved per pilot (step 3 of the campaign in
-  [`docs/PLAN.md`](../PLAN.md)), then the rest of the 120 missions and the other kinds.
+- Briefings with portraits, radio lines and the Statement (step 4 of the campaign in
+  [`docs/PLAN.md`](../PLAN.md)), then the rest of the 120 missions, the other kinds and a chart for
+  each of the eight regions.
 - Longer missions. The six above take 2 to 5 minutes, and the plan counts on 10 to 15.
 
 ## Pilot experience and skills
@@ -337,7 +362,7 @@ The story around them is in [`STORY.md`](STORY.md).
   fighters, wardens, tanks, diving darts, lancers and the boss. Echo Swarm launches on every
   blink and again for every decoy, when it runs out or when a new blink replaces it. Repair
   Dome's cooldown only starts when it repairs a hull point.
-- **Saves (`Pilot::kVersion = 4`):** `xp` and non-zero `skill.<key>=<rank>` lines are stored in
+- **Saves (since version 4):** `xp` and non-zero `skill.<key>=<rank>` lines are stored in
   each pilot's save file and sanitized on load so edited files cannot exceed legal ranks, tier
   thresholds or total points.
 
@@ -367,8 +392,8 @@ flowchart LR
     Hangar <--> Loadout
     Hangar <--> Cargo["Cargo<br/>8x3 grid, bulk dismantle"]
     Hangar <--> Skills["Skills<br/>3x6 tree, respec"]
-    Hangar <--> Missions["Missions<br/>list, briefing, objective, reward"]
-    Missions -- fly --> Flight
+    Hangar <--> Missions["Missions<br/>star chart, briefing, best results"]
+    Missions -- fly an open mission --> Flight
     Hangar -- endless run --> Flight["In flight<br/>crates, salvage, XP"]
     Loadout -- Start --> Flight
     Cargo -- Start --> Flight
@@ -432,7 +457,6 @@ Each step is a PR that is playable on its own.
 - **A fourth class, the Smuggler,** joins Striker, Vanguard and Phantom.
 - **Difficulty tiers** follow level 30: replaying at a higher tier raises enemy strength and
   item level, like Nightmare and Hell.
-- **Missions become places** on the map once the map is built. The endless run stays as a mode of
-  its own.
+- **Missions are places** on the map. The endless run stays as a mode of its own.
 - **Spares, stash and salvage belong to each pilot.** Moving items and salvage between pilots
   comes later, as its own feature (step 8).

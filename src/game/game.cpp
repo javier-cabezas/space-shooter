@@ -171,6 +171,11 @@ void Game::bank_salvage(bool extracted) {
         p->xp = std::min(p->xp + gained_xp, kMaxPilotXp);
         last_result_.level_after = p->level();
         add_salvage(p->salvage, last_salvage_);
+        const bool won = mission && world_->mission_won();
+        if (won) {
+            last_result_.seconds = mission->seconds;
+            last_result_.win = record_win(p->missions, *mission->spec, world_->score(), mission->seconds);
+        }
         const auto& found = world_->found();
         const int stowed = stow_parts(p->spares, found);
         last_result_.loot = run_loot_;
@@ -179,7 +184,7 @@ void Game::bank_salvage(bool extracted) {
         }
         last_result_.lost = static_cast<int>(found.size()) - stowed + world_->parts_left_behind();
         last_parts_ = kept_ + stowed;  // parts bought or stowed while docked were saved then
-        if (last_salvage_ > 0 || stowed > 0 || gained_xp > 0) {
+        if (last_salvage_ > 0 || stowed > 0 || gained_xp > 0 || won) {
             touch(*slot_);
         }
     }
@@ -197,13 +202,14 @@ void Game::launch(const MissionSpec* mission, const PlayerInput& held) {
 }
 
 void Game::open_missions(const PlayerInput& input) {
-    // Back on the mission just flown, if there was one.
-    int line = 0;
-    if (mission_ != nullptr) {
-        const auto it = std::ranges::find(missions(), mission_->id, &MissionSpec::id);
-        line = it == missions().end() ? 0 : static_cast<int>(it - missions().begin());
+    // On what the last flight opened, or else what it flew; and with neither, on what is next.
+    const MissionSpec* at = mission_;
+    if (at != nullptr && last_result_.mission == at && !last_result_.win.opened.empty()) {
+        at = last_result_.win.opened.front();
     }
-    go(Screen::Missions, input, line);
+    const Pilot* p = pilot();
+    go(Screen::Missions, input,
+       at != nullptr ? static_cast<int>(at - missions().data()) : next_mission(p != nullptr ? p->missions : MissionLog{}));
 }
 
 void Game::start_run(const PlayerInput& held) {
@@ -1088,16 +1094,23 @@ void Game::tick_trader(const PlayerInput& input, float dt) {
 }
 
 void Game::tick_missions(const PlayerInput& input, float dt) {
-    if (current() == nullptr || input.back_pressed) {
+    const Pilot* p = pilot();
+    if (p == nullptr || input.back_pressed) {
         back(input);
         return;
     }
-    const auto count = static_cast<int>(missions().size());
-    if (const int dy = nav(input, dt).second; dy != 0) {
-        cursor_ = (cursor_ + dy + count) % count;
+    refused_ += dt;
+    if (const auto [dx, dy] = nav(input, dt); dx != 0 || dy != 0) {
+        const int to = mission_neighbour(cursor_, dx, dy);
+        refused_ = to != cursor_ ? 1e9f : refused_;
+        cursor_ = to;
     }
     if (input.start_pressed || confirm_pressed(input)) {
-        launch(&highlighted_mission(), input);
+        if (mission_open(highlighted_mission(), p->missions)) {
+            launch(&highlighted_mission(), input);
+        } else {
+            refused_ = 0.0f;
+        }
     }
 }
 

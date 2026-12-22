@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "game/hangar.hpp"
+#include "game/progress.hpp"
 #include "game/skills.hpp"
 
 namespace shooter {
@@ -27,7 +28,7 @@ inline constexpr std::string_view kNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 [[nodiscard]] std::string_view class_name(Hull hull);
 
 struct Pilot {
-    static constexpr int kVersion = 4;  // 4: pilot XP, levels and class skill trees
+    static constexpr int kVersion = 5;  // 5: beaten missions
     std::string name;
     Hull hull = Hull::Lance;
     Outfit outfit = stock_outfit(Hull::Lance);
@@ -35,6 +36,7 @@ struct Pilot {
     std::int64_t salvage = 0;
     std::int64_t xp = 0;
     SkillRanks skills{};
+    MissionLog missions;  // beaten so far
 
     [[nodiscard]] int level() const { return pilot_level(xp); }
     [[nodiscard]] int unspent_skill_points() const { return available_skill_points(level(), skills); }

@@ -37,6 +37,31 @@ std::optional<std::pair<std::size_t, std::string_view>> spare_field(std::string_
     return std::pair{static_cast<std::size_t>(*n - 1), key.substr(dot + 1)};
 }
 
+/// Reads a "mission.<id>.<field>" line into the log. Lines for one mission may come in any order.
+void read_mission_field(MissionLog& log, std::string_view field, std::string_view value) {
+    const auto dot = field.find('.');
+    const auto number = read_number(value);
+    if (dot == std::string_view::npos || !number || !valid_mission_id(field.substr(0, dot))) {
+        return;
+    }
+    const std::string_view id = field.substr(0, dot);
+    const std::string_view what = field.substr(dot + 1);
+    auto it = std::ranges::find(log, id, &MissionRecord::id);
+    if (it == log.end()) {
+        if (log.size() >= kMaxRecords) {
+            return;
+        }
+        it = log.insert(log.end(), {std::string(id)});
+    }
+    if (what == "wins") {
+        it->wins = static_cast<int>(std::clamp(*number, std::int64_t{0}, std::int64_t{kMaxWins}));
+    } else if (what == "score") {
+        it->best_score = std::min(static_cast<std::uint64_t>(std::max(*number, std::int64_t{0})), kMaxBestScore);
+    } else if (what == "seconds") {
+        it->best_seconds = static_cast<int>(std::clamp(*number, std::int64_t{1}, std::int64_t{kMaxBestSeconds}));
+    }
+}
+
 /// A frame's name (lance) or a class's (striker), any case.
 std::optional<Hull> read_class(std::string_view text) {
     if (const auto hull = parse_hull(text)) {
@@ -145,6 +170,10 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             }
             continue;
         }
+        if (field.starts_with("mission.")) {
+            read_mission_field(p.missions, std::string_view(field).substr(8), value);
+            continue;
+        }
         if (const auto spare = spare_field(field)) {
             auto& part = spares[spare->first];
             if (!part) {
@@ -179,6 +208,11 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             p.spares.push_back(std::move(*part));
         }
     }
+    // Only a win makes a record: a line with none is dropped, and one with no time gets the slowest.
+    std::erase_if(p.missions, [](const MissionRecord& r) { return r.wins <= 0; });
+    for (MissionRecord& r : p.missions) {
+        r.best_seconds = r.best_seconds > 0 ? r.best_seconds : kMaxBestSeconds;
+    }
     sanitize_skills(p.level(), p.skills);
     add_salvage(p.salvage, invested(levels));
     return p;
@@ -193,6 +227,10 @@ std::string format_pilot(const Pilot& pilot) {
         if (pilot.skills[i] > 0) {
             out += std::format("skill.{}={}\n", list[i].key, pilot.skills[i]);
         }
+    }
+    for (const MissionRecord& r : pilot.missions) {
+        out += std::format("mission.{0}.wins={1}\nmission.{0}.score={2}\nmission.{0}.seconds={3}\n", r.id, r.wins,
+                           r.best_score, r.best_seconds);
     }
     for (std::size_t i = 0; i < pilot.spares.size() && i < static_cast<std::size_t>(kMaxSpares); ++i) {
         out += format_part(pilot.spares[i], std::format("spare{}", i + 1), true);

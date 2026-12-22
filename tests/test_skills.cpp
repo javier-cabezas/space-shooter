@@ -219,7 +219,7 @@ TEST_CASE("version 4 pilot saves round-trip XP and skill ranks, and clamp hand-e
     REQUIRE(invest_skill(p.level(), p.skills, static_cast<int>(StrikerSkill::SharpOptics)));
 
     const std::string saved = format_pilot(p);
-    CHECK(saved.find("version=4") != std::string::npos);
+    CHECK(saved.find("version=5") != std::string::npos);
     CHECK(saved.find("xp=") != std::string::npos);
     CHECK(saved.find("skill.capacitor=2") != std::string::npos);
     CHECK(saved.find("skill.quick_charge=1") != std::string::npos);

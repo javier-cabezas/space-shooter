@@ -5,8 +5,10 @@ from the upper left, with glow kept for what is a light.
   - station_halfway : Halfway, the bar you inherit, along the bottom of the field (360 x 72)
   - tab             : what a regular owes, thrown from a moving ship (30 x 30, round and gold)
   - bill            : one of the Tally's bills, to leave alone (30 x 30, square and red)
+  - map_open, map_beaten, map_locked : a mission's marker on the star chart (52 x 52)
+  - kind_*          : what a mission asks for, drawn on its marker (28 x 28)
 
-A tab and a bill differ in outline as well as colour, so they can be told apart without it.
+A tab and a bill differ in outline as well as colour, so they can be told apart without it. So do the three markers: a beaten one has a tick and a locked one a padlock.
 """
 
 import math
@@ -165,8 +167,82 @@ def bill():
     return svg(30, 30, defs, b)
 
 
+def marker(ring, lit, badge=None):
+    """A round instrument set in brushed steel, its rim lit in the colour of its state."""
+    defs = [linear("m", [(0, hexc(LIGHT, 1.1)), (0.45, hexc(MID)), (1, hexc(DARK))], x2=1),
+            '<radialGradient id="d" cx="0.42" cy="0.36" r="0.8"><stop offset="0" stop-color="#26303f"/>'
+            '<stop offset="1" stop-color="#090c14"/></radialGradient>',
+            glow("g", ring)]
+    b = []
+    if lit:
+        b.append('<circle cx="26" cy="26" r="26" fill="url(#g)" opacity="0.55"/>')
+    b += ['<circle cx="26.8" cy="27.2" r="20.6" fill="#000" opacity="0.45"/>',
+          '<circle cx="26" cy="26" r="20" fill="url(#m)" stroke="#10131a" stroke-width="0.9"/>',
+          '<circle cx="26" cy="26" r="16.6" fill="url(#d)" stroke="#05070c" stroke-width="0.8"/>',
+          '<circle cx="26" cy="26" r="17.4" fill="none" stroke="%s" stroke-width="1.8" opacity="%s"/>'
+          % (hexc(ring), 1 if lit else 0.55),
+          '<path d="M10.5 18 A17.4 17.4 0 0 1 22 9.2" fill="none" stroke="#fff" stroke-opacity="0.55" '
+          'stroke-width="1" stroke-linecap="round"/>']
+    for a in (45, 135, 225, 315):  # rivets
+        r = math.radians(a)
+        b.append('<circle cx="%.2f" cy="%.2f" r="0.9" fill="#d5d9e0" stroke="#1a1d25" stroke-width="0.4"/>'
+                 % (26 + math.cos(r) * 18.7, 26 + math.sin(r) * 18.7))
+    if badge:
+        b.append('<circle cx="40" cy="40" r="8.6" fill="#0c1018" stroke="%s" stroke-width="1.4"/>' % hexc(ring))
+        b.append(badge)
+    return svg(52, 52, defs, b)
+
+
+TICK = ('<path d="M36 40.4 L39 43.4 L44.4 36.8" fill="none" stroke="#c8ffd6" stroke-width="2.4" '
+        'stroke-linecap="round" stroke-linejoin="round"/>')
+PADLOCK = ('<path d="M37.4 39.6 V37.6 a2.6 2.6 0 0 1 5.2 0 V39.6" fill="none" stroke="#c4cad4" stroke-width="1.5"/>'
+           '<rect x="35.9" y="39.4" width="8.2" height="5.8" rx="1.1" fill="#c4cad4"/>'
+           '<circle cx="40" cy="42.2" r="1" fill="#10131a"/>')
+
+
+def kind(paths, col="#ffe6c0"):
+    """One glyph in even strokes on a 28 unit square, with a soft shadow so it reads on the dial."""
+    common = 'fill="none" stroke-linecap="round" stroke-linejoin="round"'
+    b = []
+    for d, w, fill in paths:
+        f = 'fill="%s"' % col if fill else common
+        b.append('<path d="%s" %s stroke="#000" stroke-opacity="0.5" stroke-width="%s" transform="translate(0.7 0.9)"/>'
+                 % (d, common, w))
+        b.append('<path d="%s" %s stroke="%s" stroke-width="%s" stroke-linejoin="round"/>' % (d, f, col, w)
+                 if fill else '<path d="%s" %s stroke="%s" stroke-width="%s"/>' % (d, common, col, w))
+    return svg(28, 28, [], b)
+
+
+KINDS = {
+    # formations coming down
+    "waves": kind([("M7 6 L14 10.5 L21 6", 2.2, False), ("M7 12 L14 16.5 L21 12", 2.2, False),
+                   ("M7 18 L14 22.5 L21 18", 2.2, False)]),
+    # a shield
+    "defend": kind([("M14 4.5 L22 7.5 V13.5 C22 18.8 18.6 22 14 24 C9.4 22 6 18.8 6 13.5 V7.5 Z", 2, False),
+                    ("M14 9 V19 M10 13 H18", 1.8, False)]),
+    # a tab falling into a tray
+    "catch": kind([("M14 5 a3.6 3.6 0 1 0 0.01 0 Z", 1.8, False), ("M5.5 14.5 V22.5 H22.5 V14.5", 2.2, False),
+                   ("M11 15.6 L14 18.4 L17 15.6", 1.8, False)]),
+    # a ring to stay inside
+    "hold": kind([("M14 5 A9 9 0 0 1 23 14 M23 14 A9 9 0 0 1 14 23", 2.4, False),
+                  ("M11 23 A9 9 0 0 1 5 17 M5 11 A9 9 0 0 1 11 5.4", 2, False),
+                  ("M14 10.4 L17 17 L14 15.4 L11 17 Z", 1.2, True)]),
+    # a stopwatch
+    "race": kind([("M14 7.4 a8 8 0 1 0 0.01 0 Z", 2, False), ("M12 4 H16 M14 4 V7", 1.8, False),
+                  ("M14 15.4 L17.6 11.6", 2, False), ("M20.6 7.4 L22 8.8", 1.8, False)]),
+    # the front of a big ship with one eye
+    "boss": kind([("M4.5 8 L10 10 H18 L23.5 8 L22 17.5 L17.4 23 H10.6 L6 17.5 Z", 1.9, False),
+                  ("M14 13 a2.6 2.6 0 1 0 0.01 0 Z", 1.4, True), ("M4.5 8 V4.6 M23.5 8 V4.6", 1.8, False)], "#ffb0a0"),
+}
+
+
 def all_mission_sprites():
-    return {"station_halfway": station(), "tab": tab(), "bill": bill()}
+    sprites = {"station_halfway": station(), "tab": tab(), "bill": bill(),
+               "map_open": marker((255, 190, 96), True),
+               "map_beaten": marker((104, 226, 138), True, TICK),
+               "map_locked": marker((120, 130, 148), False, PADLOCK)}
+    sprites.update({"kind_" + name: text for name, text in KINDS.items()})
+    return sprites
 
 
 if __name__ == "__main__":

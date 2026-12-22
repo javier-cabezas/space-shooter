@@ -107,6 +107,12 @@ pylon strobes and frames a translucent `TRADER DOCK` nameplate above the pad.
 a gold token stamped with a glass and a `bill` a tilted red sheet with a cross, 30 units each, so the two can be
 told apart by shape as well as colour. The rings of a Hold mission are drawn by the renderer.
 
+The star chart's markers are 52-unit dark discs: `map_open` with an amber rim, `map_beaten` with a
+green rim and a tick, `map_locked` with a grey rim and a padlock, so the state reads without the
+colour. A 28-unit glyph for the kind of mission sits on top (`kind_waves`, `kind_defend`,
+`kind_catch`, `kind_hold`, `kind_race`, `kind_boss`), drawn in lines about 2 units wide. The
+renderer draws the routes, the glow and the corners around the highlighted marker.
+
 ## Pipeline
 
 ```

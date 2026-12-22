@@ -67,6 +67,8 @@ public:
         bool mission_cleared = false;
         const MissionSpec* mission = nullptr;  // what was flown; nothing for the endless run
         MissionState::Loss loss = MissionState::Loss::None;
+        int seconds = 0;  // how long a mission that was won took
+        WinResult win;    // what winning it changed on the map
     };
 
     /// The name keyboard: the letters of kNameChars, then Delete and Done, in rows of kKeyColumns.
@@ -152,7 +154,7 @@ public:
     [[nodiscard]] bool naming() const { return naming_; }
     [[nodiscard]] int key() const { return key_; }
 
-    /// On the mission screen: the highlighted mission.
+    /// On the mission screen: the highlighted mission, open or not.
     [[nodiscard]] const MissionSpec& highlighted_mission() const;
     /// The highlighted hangar line (on the hangar screen).
     [[nodiscard]] HangarRow hangar_row() const { return static_cast<HangarRow>(cursor_); }
