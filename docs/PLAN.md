@@ -95,7 +95,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     level 9 at the end of region 1, then three levels in each later region.
   - [x] Existing pilots keep their level and skills: version 7 of the pilot file converts their XP.
   - Step 5 makes missions longer, so it checks the curve again, and the balance pass settles it.
-- [ ] **3. Aim and move separately.** The ship moved in every direction but its main guns only
+- [x] **3. Aim and move separately** (PR 27). The ship moved in every direction but its main guns only
   fired up the screen. Now the player steers the ship and points its guns independently.
   - [x] Gamepad: left stick moves, right stick aims; let go of it and the ship points up again.
     Keyboard and mouse: WASD moves, the mouse aims, left click fires and right click uses the special.
