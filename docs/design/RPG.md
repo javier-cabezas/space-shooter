@@ -20,6 +20,8 @@ and relics.
   class's base plus what the fitted parts add.
 - **Parts come from combat and traders.** Enemies and bosses drop part crates in flight, and
   traders stop by between waves. Unwanted parts are scrapped for salvage.
+- **Two ways to fly.** Missions have a script, an objective and an end. The endless run goes on
+  until the ship is lost or the pilot extracts after a boss.
 - **Pilots grow.** Kills and finished missions give experience up to level 30, and each level
   gives a skill point for the class's three-branch skill tree.
 
@@ -174,13 +176,17 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   (when a boss was beaten or extracted) or `MISSION FAILED`, score, wave reached, bosses
   defeated, salvage and XP banked, any level-ups and skill points gained, an XP progress bar,
   a rarity tally and the top parts kept with icons and rarity colours, then leads to Retry,
-  Hangar, Change Pilot or Title.
+  Hangar, Change Pilot or Title. After a mission it shows the mission's name, says
+  `MISSION COMPLETE` only when the objective was met, gives the reason when it was not, and leads
+  to Missions, Fly Again, Hangar or Title after a win and Retry, Missions, Hangar or Title after
+  a loss.
 - **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
   pays one salvage per full 100 points of the enemy's score, and a boss pays 60 x (loop + 1):
-  60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage.
+  60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage, also to
+  what missions and their tabs pay.
   Dismantling parts in Loadout or Cargo also pays, scaling up with rarity.
-- **Traders (optional docking beacon).** After every boss and after 10% of other waves (at
-  least 2 waves apart), an optional **docking beacon** (`TRADER` / `DOCK`) drifts slowly down
+- **Traders (optional docking beacon),** in the endless run only. After every boss and after 10%
+  of other waves (at least 2 waves apart), an optional **docking beacon** (`TRADER` / `DOCK`) drifts slowly down
   the opposite horizontal lane of the field (never pulled by a Tractor Module). Flying into the
   beacon opens the trader while the run waits; steering past lets it drift away without
   interrupting flight. A trader brings 3 parts rolled 3 waves deeper than the current one
@@ -200,8 +206,6 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 - **Trader:** sealed crates bought blind for one slot, like Kadala in Diablo 3.
 - **Stash:** a store in the hangar for parts not in use, per pilot.
-- **Missions:** reward crates when finishing a mission. The 120 missions on a pilot's map, their
-  places and names are in [`STORY.md`](STORY.md).
 - **Known drops:** the map shows which relics and set pieces a region can drop, so replaying a
   mission is a hunt for something in particular.
 
@@ -249,13 +253,57 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
   space for loot.
 - **Sockets** (crystals set into a part, like gems and runes) are left for later.
 
+## Missions
+
+**Built** (`src/game/mission.hpp`, `src/game/mission.cpp`, `World::begin_mission`)
+
+A mission is flown from `MISSIONS` in the Hangar. It has a kind, scripted waves, an objective and
+an end. All six below are open to every pilot from the start and can be flown again at any time.
+The story around them is in [`STORY.md`](STORY.md).
+
+| Mission | Kind | Objective | XP | Salvage |
+| --- | --- | --- | --- | --- |
+| The Reading of the Will | Waves | Survive 10 waves | 250 | 40 |
+| Opening Hours | Defend | Survive 8 waves with Halfway station (60 hull) still standing | 300 | 50 |
+| The Tab | Catch | Catch 75 tabs out of the 120 that 24 regulars throw | 300 | 1 a tab |
+| Two Drink Minimum | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
+| Last Orders | Race | Clear 8 waves in 2:45 | 350 | 60 |
+| First Reminder | Boss | Clear 5 waves, then beat the boss | 500 | 80 |
+
+- **Threat.** Each scripted wave names the endless-run wave it is as hard as. That number sets
+  enemy strength, item level and the boss's salvage, in place of the wave number.
+- **Defend.** Shots that reach the station cost it 1 hull. Ships that reach it cost 1, 3 or 5 by
+  size and are lost without paying. At zero the mission is lost, whatever ships are left.
+- **Catch.** Each regular throws five tabs and one red bill from the Tally. A tab pays 1 salvage. A
+  bill takes one tab back and does no damage, and the tab that replaces it pays nothing. The mission is lost once too few tabs are left to
+  come.
+- **Hold.** A ring fills while the ship is inside it and drains at a fifth of that speed when it
+  leaves. A full ring stays full. The rings drift further than their own radius, so the ship has
+  to follow them.
+- **Race.** The clock stops while a wave is announced. Clearing the last wave as it runs out wins.
+- **Boss.** The ship can't be hurt once the boss starts to break up.
+- **Catch and Hold repeat their script** until the objective is met, one threat harder each time
+  and at most three.
+- **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
+  hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as
+  `FULL` on the result screen. The ship cannot be hurt after that, and the result
+  screen follows 3.5 seconds later. Losing keeps what the flight earned, without the bonus.
+- **No traders** stop by during a mission.
+
+**Planned**
+
+- The map, unlocking and progress saved per pilot (step 3 of the campaign in
+  [`docs/PLAN.md`](../PLAN.md)), then the rest of the 120 missions and the other kinds.
+- Longer missions. The six above take 2 to 5 minutes, and the plan counts on 10 to 15.
+
 ## Pilot experience and skills
 
 **Built** (`src/game/skills.hpp`, `src/game/skills.cpp`, `src/game/world.cpp`, `src/platform/menus.cpp`)
 
 - **Experience and levels (`1` to `30`):** kills award 10% of the enemy's score as XP (including
   boss kills), and finishing a run after defeating at least one boss adds a mission XP bonus
-  (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). The level curve rises
+  (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
+  fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   smoothly (`xp_step(L) = 200 + 140*(L-1) + 20*(L-1)^2`, so level 2 needs 200 XP and level 30
   needs ~203k cumulative XP). Each level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
@@ -314,12 +362,14 @@ flowchart LR
     Pilots -- new pilot --> Create["Create pilot<br/>class, name, paint, trail"]
     Create -- back --> Pilots
     Create -- create --> Hangar
-    Pilots -- select --> Hangar["Hangar<br/>loadout, cargo, skills, paint, trail, launch"]
+    Pilots -- select --> Hangar["Hangar<br/>loadout, cargo, skills, paint, trail"]
     Hangar -- back --> Pilots
     Hangar <--> Loadout
     Hangar <--> Cargo["Cargo<br/>8x3 grid, bulk dismantle"]
     Hangar <--> Skills["Skills<br/>3x6 tree, respec"]
-    Hangar -- launch --> Flight["In flight<br/>crates, salvage, XP"]
+    Hangar <--> Missions["Missions<br/>list, briefing, objective, reward"]
+    Missions -- fly --> Flight
+    Hangar -- endless run --> Flight["In flight<br/>crates, salvage, XP"]
     Loadout -- Start --> Flight
     Cargo -- Start --> Flight
     Skills -- Start --> Flight
@@ -336,15 +386,17 @@ flowchart LR
     Trader -- END MISSION after boss --> GameOver
     Docked -- back --> Trader
     Docked -- Start --> Flight
-    Flight -- game over --> GameOver["Result screen<br/>salvage, XP, level-up and loot"]
-    GameOver -- retry --> Flight
+    Flight -- game over, mission won or lost --> GameOver["Result screen<br/>salvage, XP, level-up and loot"]
+    GameOver -- retry or fly again --> Flight
+    GameOver -- missions, after a mission --> Missions
     GameOver -- hangar --> Hangar
     GameOver -- change pilot --> Pilots
     GameOver -- title --> Title
 ```
 
-"Loadout, docked" is the loadout screen during a trader stop. A run that ends in any way (game
-over, extracting via END MISSION after a boss, a restart or quitting from the pause menu, or
+Start in the Hangar, Loadout, Cargo and Skills flies the endless run. Trader stops belong to the
+endless run only, and "Loadout, docked" is the loadout screen during one. A run that ends in any
+way (game over, a mission won or lost, extracting via END MISSION after a boss, a restart or quitting from the pause menu, or
 closing the game) banks its salvage, experience and parts first.
 
 **Planned**
@@ -380,6 +432,7 @@ Each step is a PR that is playable on its own.
 - **A fourth class, the Smuggler,** joins Striker, Vanguard and Phantom.
 - **Difficulty tiers** follow level 30: replaying at a higher tier raises enemy strength and
   item level, like Nightmare and Hell.
-- **Missions become places** on the map once turning and the map are built.
+- **Missions become places** on the map once the map is built. The endless run stays as a mode of
+  its own.
 - **Spares, stash and salvage belong to each pilot.** Moving items and salvage between pilots
   comes later, as its own feature (step 8).

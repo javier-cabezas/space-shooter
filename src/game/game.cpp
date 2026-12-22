@@ -1,5 +1,6 @@
 #include "game/game.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <utility>
@@ -15,6 +16,8 @@ using enum Game::Action;
 constexpr std::array kTitleMenu{Start, OpenOptions, OpenControls, Quit};
 constexpr std::array kPauseMenu{Resume, Restart, OpenOptions, OpenControls, QuitToTitle};
 constexpr std::array kGameOverMenu{Retry, OpenHangar, ChangePilot, QuitToTitle};
+constexpr std::array kMissionWonMenu{OpenMissions, FlyAgain, OpenHangar, QuitToTitle};
+constexpr std::array kMissionLostMenu{Retry, OpenMissions, OpenHangar, QuitToTitle};
 constexpr std::array kOptionsMenu{Fullscreen, Rumble, Back};
 constexpr std::array kControlsMenu{Back};
 
@@ -56,6 +59,8 @@ std::string_view action_label(Game::Action action, const Settings& settings) {
         case Restart: return "RESTART";
         case QuitToTitle: return "QUIT TO TITLE";
         case Retry: return "RETRY";
+        case FlyAgain: return "FLY AGAIN";
+        case OpenMissions: return "MISSIONS";
         case ChangePilot: return "CHANGE PILOT";
         case OpenHangar: return "HANGAR";
         case Fullscreen: return settings.fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF";
@@ -74,7 +79,7 @@ Game::Game(const Options& options)
     }
     if (options_.start_hull) {
         run_hull_ = *options_.start_hull;
-        start_run({});
+        launch(options_.start_mission, {});
     }
 }
 
@@ -89,7 +94,12 @@ std::span<const Game::Action> Game::menu() const {
     switch (screen_) {
         case Screen::Title: return kTitleMenu;
         case Screen::Paused: return kPauseMenu;
-        case Screen::GameOver: return kGameOverMenu;
+        case Screen::GameOver:
+            if (mission_ != nullptr && pilot() != nullptr) {
+                return last_result_.mission_cleared ? std::span<const Action>(kMissionWonMenu)
+                                                    : std::span<const Action>(kMissionLostMenu);
+            }
+            return kGameOverMenu;
         case Screen::Options: return kOptionsMenu;
         case Screen::Controls: return kControlsMenu;
         case Screen::Pilots:
@@ -98,6 +108,7 @@ std::span<const Game::Action> Game::menu() const {
         case Screen::Loadout:
         case Screen::Cargo:
         case Screen::Skills:
+        case Screen::Missions:
         case Screen::Playing:
         case Screen::Trader: break;
     }
@@ -117,7 +128,8 @@ bool Game::over_run() const {
         case Screen::Create:
         case Screen::Hangar:
         case Screen::Loadout:
-        case Screen::Skills: break;
+        case Screen::Skills:
+        case Screen::Missions: break;
         case Screen::Cargo:
             return has_world() &&
                    (cargo_return_ == Screen::Playing || cargo_return_ == Screen::Paused ||
@@ -138,9 +150,20 @@ void Game::bank_salvage(bool extracted) {
     last_result_.wave = world_->wave().number;
     last_result_.bosses = world_->bosses_defeated();
     last_result_.salvage = last_salvage_;
-    last_result_.mission_cleared = extracted || world_->bosses_defeated() > 0;
-    const std::int64_t bonus_xp = mission_xp_bonus(world_->bosses_defeated(), extracted);
-    const std::int64_t gained_xp = world_->xp() + bonus_xp;
+    // A mission is cleared by its own objective, and pays its bonus as it is won.
+    const auto& mission = world_->mission();
+    std::int64_t bonus_xp = 0;
+    std::int64_t gained_xp = world_->xp();
+    if (mission) {
+        last_result_.mission = mission->spec;
+        last_result_.loss = mission->loss;
+        last_result_.mission_cleared = world_->mission_won();
+        bonus_xp = world_->mission_won() ? mission->spec->xp : 0;
+    } else {
+        last_result_.mission_cleared = extracted || world_->bosses_defeated() > 0;
+        bonus_xp = mission_xp_bonus(world_->bosses_defeated(), extracted);
+        gained_xp += bonus_xp;
+    }
     last_result_.xp = gained_xp;
     last_result_.xp_bonus = bonus_xp;
     if (Pilot* p = current(); p != nullptr) {
@@ -154,7 +177,7 @@ void Game::bank_salvage(bool extracted) {
         for (int i = 0; i < stowed; ++i) {
             last_result_.loot.push_back(found[static_cast<std::size_t>(i)]);
         }
-        last_result_.lost = static_cast<int>(found.size()) - stowed;
+        last_result_.lost = static_cast<int>(found.size()) - stowed + world_->parts_left_behind();
         last_parts_ = kept_ + stowed;  // parts bought or stowed while docked were saved then
         if (last_salvage_ > 0 || stowed > 0 || gained_xp > 0) {
             touch(*slot_);
@@ -162,12 +185,33 @@ void Game::bank_salvage(bool extracted) {
     }
 }
 
+const MissionSpec& Game::highlighted_mission() const {
+    const auto list = missions();
+    const int last = static_cast<int>(list.size()) - 1;
+    return list[static_cast<std::size_t>(std::clamp(screen_ == Screen::Missions ? cursor_ : 0, 0, last))];
+}
+
+void Game::launch(const MissionSpec* mission, const PlayerInput& held) {
+    mission_ = mission;
+    start_run(held);
+}
+
+void Game::open_missions(const PlayerInput& input) {
+    // Back on the mission just flown, if there was one.
+    int line = 0;
+    if (mission_ != nullptr) {
+        const auto it = std::ranges::find(missions(), mission_->id, &MissionSpec::id);
+        line = it == missions().end() ? 0 : static_cast<int>(it - missions().begin());
+    }
+    go(Screen::Missions, input, line);
+}
+
 void Game::start_run(const PlayerInput& held) {
     bank_salvage();  // a restart keeps what the abandoned run collected
     const Pilot* p = pilot();
     const Hull hull = p != nullptr ? p->hull : run_hull_;
     // Each run gets its own seed so consecutive runs differ, but the sequence is reproducible.
-    world_.emplace(hull, options_.seed + runs_ * 7919U, options_.start_wave,
+    world_.emplace(hull, options_.seed + runs_ * 7919U, mission_ != nullptr ? 1 : options_.start_wave,
                    p != nullptr ? p->outfit : stock_outfit(hull),
                    p != nullptr ? p->skills : SkillRanks{},
                    p != nullptr ? p->xp : std::int64_t{0});
@@ -179,6 +223,9 @@ void Game::start_run(const PlayerInput& held) {
     if (p != nullptr) {
         world_->set_cargo_room(kMaxSpares - static_cast<int>(p->spares.size()));
         world_->set_loot(!options_.auto_restart);
+    }
+    if (mission_ != nullptr) {
+        world_->begin_mission(*mission_);
     }
     world_->hold_buttons(held);  // the confirming press must not also shoot, bomb or use the special
     ++runs_;
@@ -206,7 +253,7 @@ void Game::fresh_panel() {
 }
 
 bool Game::pause() {
-    if (screen_ != Screen::Playing || !world_ || world_->game_over()) {
+    if (screen_ != Screen::Playing || !world_ || world_->ending()) {
         return false;
     }
     go(Screen::Paused, prev_);
@@ -252,7 +299,13 @@ void Game::confirm(Action action, const PlayerInput& input) {
             go(Screen::Playing, input);
             break;
         case Restart:
-        case Retry: start_run(input); break;
+        case Retry:
+        case FlyAgain: start_run(input); break;
+        case OpenMissions:
+            bank_salvage();
+            world_.reset();
+            open_missions(input);
+            break;
         case QuitToTitle:
             bank_salvage();  // quitting mid-run keeps what was collected
             world_.reset();
@@ -267,7 +320,8 @@ void Game::confirm(Action action, const PlayerInput& input) {
             bank_salvage();
             world_.reset();
             if (pilot() != nullptr) {
-                go(Screen::Hangar, input, static_cast<int>(HangarRow::Launch));
+                go(Screen::Hangar, input,
+                   static_cast<int>(mission_ != nullptr ? HangarRow::Missions : HangarRow::Launch));
             } else {
                 go(Screen::Pilots, input);  // a run with no pilot has no hangar
             }
@@ -299,8 +353,9 @@ void Game::back(const PlayerInput& input) {
             break;
         case Screen::Cargo: close_cargo(input, false); break;
         case Screen::Skills: go(Screen::Hangar, input, static_cast<int>(HangarRow::Skills)); break;
+        case Screen::Missions: go(Screen::Hangar, input, static_cast<int>(HangarRow::Missions)); break;
         case Screen::Paused: confirm(Resume, input); break;
-        case Screen::GameOver: cursor_ = index_of(kGameOverMenu, QuitToTitle); break;
+        case Screen::GameOver: cursor_ = static_cast<int>(menu().size()) - 1; break;  // Quit to title
         case Screen::Options:
         case Screen::Controls: {
             const Action from = screen_ == Screen::Options ? OpenOptions : OpenControls;
@@ -365,6 +420,7 @@ void Game::tick_pilots(const PlayerInput& input, float dt) {
         refused_ = 0.0f;  // a save that couldn't be read is never flown or replaced
     } else if (has_pilot) {
         slot_ = cursor_;
+        mission_ = nullptr;  // the mission list opens at the top for each pilot
         go(Screen::Hangar, input, static_cast<int>(HangarRow::Launch));
     } else {
         begin_create(cursor_, input);
@@ -387,6 +443,7 @@ void Game::finish_create(const PlayerInput& input) {
     roster_.pilots[slot] = draft_;
     touch(create_slot_);
     slot_ = create_slot_;
+    mission_ = nullptr;
     go(Screen::Hangar, input, static_cast<int>(HangarRow::Launch));
 }
 
@@ -504,7 +561,7 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         return;
     }
     if (input.start_pressed) {
-        start_run(input);  // Start launches from any line
+        launch(nullptr, input);  // Start launches the endless run from any line
         return;
     }
     // Up and down pick a line; left and right change it, repeating while held.
@@ -515,7 +572,11 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
     const bool confirmed = confirm_pressed(input);
     const HangarRow row = hangar_row();
     if (confirmed && row == HangarRow::Launch) {
-        start_run(input);
+        launch(nullptr, input);
+        return;
+    }
+    if (confirmed && row == HangarRow::Missions) {
+        open_missions(input);
         return;
     }
     if (confirmed && row == HangarRow::Loadout) {
@@ -554,6 +615,7 @@ void Game::tick_hangar(const PlayerInput& input, float dt) {
         case HangarRow::Loadout:
         case HangarRow::Cargo:
         case HangarRow::Skills:
+        case HangarRow::Missions:
         case HangarRow::Launch: break;  // left and right do nothing here
     }
 }
@@ -632,7 +694,7 @@ void Game::tick_loadout(const PlayerInput& input, float dt) {
         if (docked_) {
             undock(input, true);  // Start flies on with the run
         } else {
-            start_run(input);  // Start launches from any slot, as in the hangar
+            launch(nullptr, input);  // Start launches from any slot, as in the hangar
         }
         return;
     }
@@ -738,7 +800,7 @@ void Game::tick_cargo(const PlayerInput& input, float dt) {
         if (cargo_return_ == Screen::Playing || cargo_return_ == Screen::Paused || docked_) {
             close_cargo(input, true);
         } else {
-            start_run(input);
+            launch(nullptr, input);
         }
         return;
     }
@@ -825,7 +887,7 @@ void Game::tick_skills(const PlayerInput& input, float dt) {
         return;
     }
     if (input.start_pressed) {
-        start_run(input);
+        launch(nullptr, input);
         return;
     }
     const auto [dx, dy] = nav(input, dt);
@@ -1025,6 +1087,20 @@ void Game::tick_trader(const PlayerInput& input, float dt) {
     }
 }
 
+void Game::tick_missions(const PlayerInput& input, float dt) {
+    if (current() == nullptr || input.back_pressed) {
+        back(input);
+        return;
+    }
+    const auto count = static_cast<int>(missions().size());
+    if (const int dy = nav(input, dt).second; dy != 0) {
+        cursor_ = (cursor_ + dy + count) % count;
+    }
+    if (input.start_pressed || confirm_pressed(input)) {
+        launch(&highlighted_mission(), input);
+    }
+}
+
 void Game::tick_menu(const PlayerInput& input, float dt) {
     if (screen_ == Screen::GameOver && screen_time_ < kGameOverMenuDelay) {
         return;  // the menu isn't shown yet
@@ -1075,7 +1151,7 @@ void Game::tick(const PlayerInput& input) {
                                 (screen_ == Screen::Hangar || screen_ == Screen::Loadout ||
                                  screen_ == Screen::Skills || screen_ == Screen::Trader ||
                                  screen_ == Screen::Paused ||
-                                 (screen_ == Screen::Playing && world_ && !world_->game_over()));
+                                 (screen_ == Screen::Playing && world_ && !world_->ending()));
     if (can_open_cargo) {
         open_cargo(input);
         prev_ = input.without_edges();
@@ -1088,8 +1164,9 @@ void Game::tick(const PlayerInput& input) {
         case Screen::Loadout: tick_loadout(input, dt); break;
         case Screen::Cargo: tick_cargo(input, dt); break;
         case Screen::Skills: tick_skills(input, dt); break;
+        case Screen::Missions: tick_missions(input, dt); break;
         case Screen::Playing:
-            if (input.pause_pressed && !world_->game_over()) {
+            if (input.pause_pressed && !world_->ending()) {
                 go(Screen::Paused, input);
                 break;
             }

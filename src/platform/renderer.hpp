@@ -58,6 +58,12 @@ private:
     void draw_power_ups(const World& world);
     void draw_crates(const World& world);
     void draw_dock_beacon(const World& world);
+    /// What a mission puts on the field: under the ships (the station, the rings) or among them
+    /// (the regulars and what they throw).
+    void draw_mission_ground(const MissionState& m, float time_seconds);
+    void draw_mission_traffic(const MissionState& m, float time_seconds);
+    /// The mission's objective as a labelled bar, where the boss's health bar goes.
+    void draw_objective_bar(const MissionState& m);
     void draw_pickup_flashes(const World& world);
     void draw_layer(SDL_Texture* tex, float scroll, float alpha = 1.0f, bool mirror = false);
     /// Additive, colour-modulated sprite (shots, explosions, sparks).
@@ -71,6 +77,7 @@ private:
     void draw_loadout(const Game& game, const Prompts& prompts);
     void draw_cargo(const Game& game, const Prompts& prompts);
     void draw_skills(const Game& game, const Prompts& prompts);
+    void draw_missions(const Game& game, const Prompts& prompts);
     void draw_trader(const Game& game, const Prompts& prompts);
     /// Side-by-side stat table comparing `candidate` against the part fitted in `slot`.
     /// Names the currently equipped part; when `show_ship_totals` is false, compares directly

@@ -236,7 +236,9 @@ int run_app(const AppOptions& options) {
     // a normal session starts on the title menu unless --hull was given.
     Game::Options game_options;
     game_options.seed = options.seed;
-    game_options.start_hull = options.demo ? options.hull.value_or(Hull::Lance) : options.hull;
+    game_options.start_hull =
+        options.demo || options.mission != nullptr ? options.hull.value_or(Hull::Lance) : options.hull;
+    game_options.start_mission = options.mission;
     game_options.auto_restart = options.demo;
     game_options.start_wave = options.start_wave;
     game_options.settings = settings;

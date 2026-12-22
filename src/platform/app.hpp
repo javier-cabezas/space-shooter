@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 
+#include "game/mission.hpp"
 #include "game/player.hpp"
 
 namespace shooter {
@@ -14,6 +15,7 @@ struct AppOptions {
     std::optional<int> max_frames;  // quit after N frames (smoke tests)
     bool fullscreen = false;
     bool demo = false;  // autopilot instead of keyboard/gamepad
+    const MissionSpec* mission = nullptr;  // fly this mission straight away (--mission)
     int start_wave = 1;  // first wave of a run (--wave)
     std::filesystem::path screenshot;  // save the last frame as PNG (with max_frames)
     std::filesystem::path asset_dir;

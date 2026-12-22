@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "core/utf8_path.hpp"
+#include "game/mission.hpp"
 #include "platform/app.hpp"
 
 namespace {
@@ -36,13 +37,14 @@ std::filesystem::path find_assets() {
 }
 
 void usage() {
-    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--wave N] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
+    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--wave N | --mission ID] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
 }
 
 }  // namespace
 
 int main(int argc, char* argv[]) {
     shooter::AppOptions options;
+    bool wave_given = false;
     options.asset_dir = find_assets();
     const std::span<char*> args(argv, static_cast<std::size_t>(argc));
     for (std::size_t i = 1; i < args.size(); ++i) {
@@ -73,6 +75,17 @@ int main(int argc, char* argv[]) {
                 return 2;
             }
             options.start_wave = *wave;
+            wave_given = true;
+        } else if (arg == "--mission" && has_value) {
+            options.mission = shooter::find_mission(args[++i]);
+            if (options.mission == nullptr) {
+                usage();
+                SDL_Log("missions:");
+                for (const shooter::MissionSpec& m : shooter::missions()) {
+                    SDL_Log("  %.*s", static_cast<int>(m.id.size()), m.id.data());
+                }
+                return 2;
+            }
         } else if (arg == "--screenshot" && has_value) {
             options.screenshot = shooter::path_from_utf8(args[++i]);  // SDL_main gives UTF-8 argv
         } else if (arg == "--frames" && has_value) {
@@ -86,6 +99,10 @@ int main(int argc, char* argv[]) {
             usage();
             return 2;
         }
+    }
+    if (options.mission != nullptr && wave_given) {
+        usage();  // a mission flies its own script
+        return 2;
     }
     if (!options.screenshot.empty() && options.max_frames.value_or(0) <= 0) {
         SDL_Log("--screenshot needs --frames N with N > 0");

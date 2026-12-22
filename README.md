@@ -15,7 +15,7 @@ Each class flies its own hull frame, with its own primary weapon and special:
 - Phantom (Wisp frame): Phase Drift, a blink dash, and grazing shots charges it
 
 A pilot can be deleted from the pilots screen (bomb button, then confirm). Picking a pilot
-opens their hangar, where you fit out the ship before launching:
+opens their hangar, where you fit out the ship and choose between a mission and the endless run:
 
 - Loadout: the ship is built from six parts (weapon core, wings, engine, plating, reactor and
   shield emitter) and two module bays. A new pilot flies stock parts. Every other part comes
@@ -35,6 +35,20 @@ opens their hangar, where you fit out the ship before launching:
   confirmation, for salvage scaling with level.
 - Paint (Factory, Graphite, Sand or Ivory) and engine trail colour (amber, blue, green or
   violet).
+
+Missions have a script, an objective and an end, and can be flown again at any time. The six so
+far are from the first region of the story:
+
+- The Reading of the Will: survive ten waves
+- Opening Hours: keep Halfway station standing behind you
+- The Tab: catch what the regulars throw and leave the red bills
+- Two Drink Minimum: fill two supply rings by staying inside them
+- Last Orders: clear the lane before the clock runs out
+- First Reminder: a boss
+
+Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
+The Tab pays for each tab caught instead. The rest of this section
+describes the endless run, which goes on until you are shot down or extract after a boss.
 
 Parts are never sold in the hangar. In flight, downed enemies sometimes drop a part crate
 glowing in its rarity colour (grey Scrap, white Standard, blue Tuned, yellow Prototype), and
@@ -89,7 +103,7 @@ Every fifth wave the Dreadnought arrives and fights in three phases, one per thi
 with a breather between them. It comes back stronger each time round.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
-- Story and mission list for the campaign (not built yet): [docs/design/STORY.md](docs/design/STORY.md)
+- Story and mission list for the campaign (six missions built so far): [docs/design/STORY.md](docs/design/STORY.md)
 - RPG design (pilots, ship parts, loot, what is built and what is planned):
   [docs/design/RPG.md](docs/design/RPG.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in
@@ -165,9 +179,11 @@ rumble and fullscreen can be changed in Options and are saved in the per-user se
 ### Command line
 
 ```
-space-shooter [--hull lance|aegis|wisp (skips the menus, flies a stock ship with no pilot)] [--wave N] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
+space-shooter [--hull lance|aegis|wisp (skips the menus, flies a stock ship with no pilot)] [--wave N | --mission ID] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
 ```
 
+`--mission ID` skips the menus and flies one mission, such as `--mission the_tab`, in a stock Lance
+unless `--hull` is given; an unknown ID prints the list.
 `--wave N` starts each run at wave N (`--wave 5` goes straight to the first boss). `--demo` lets an autopilot fly. `--frames` quits after N frames with a fixed frame time, and
 `--screenshot` saves the last frame. CI combines all three for a headless smoke run.
 

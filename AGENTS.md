@@ -20,6 +20,12 @@ the screens around them. Each section has a **Built** part (what the code does) 
 - Design changes the user asks for go into the Planned parts, and into `docs/PLAN.md` when
   they change the roadmap.
 
+## Review with Neon before opening a PR
+
+Every PR first goes through a local review loop with agy Neon in the clone on Javier's PC. Push
+the branch, have Neon review the diff against `main` (read-only), fix what is real, and repeat
+until nothing critical or major is left. Then open the PR.
+
 ## Build, tests, and code style
 
 - Language is C++26 across GCC 14+, Clang 20+, MSVC, and `clang-cl` (see `CMakePresets.json`

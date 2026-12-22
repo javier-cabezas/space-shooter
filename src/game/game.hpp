@@ -24,11 +24,26 @@ namespace shooter {
 
 class Game {
 public:
-    enum class Screen { Title, Pilots, Create, Hangar, Loadout, Cargo, Skills, Playing, Trader, Paused, GameOver, Options, Controls };
+    enum class Screen {
+        Title,
+        Pilots,
+        Create,
+        Hangar,
+        Loadout,
+        Cargo,
+        Skills,
+        Missions,
+        Playing,
+        Trader,
+        Paused,
+        GameOver,
+        Options,
+        Controls,
+    };
 
     /// The lines of the hangar screen, top to bottom.
-    enum class HangarRow { Loadout, Cargo, Skills, Paint, Engine, Launch };
-    static constexpr int kHangarRows = 6;
+    enum class HangarRow { Loadout, Cargo, Skills, Paint, Engine, Missions, Launch };
+    static constexpr int kHangarRows = 7;
 
     /// The lines of the new-pilot screen, top to bottom.
     enum class CreateRow { Class, Name, Paint, Engine, Create };
@@ -50,6 +65,8 @@ public:
         std::vector<Part> loot;  // parts kept from crates and traders this run
         int lost = 0;            // crate parts dropped because cargo was full
         bool mission_cleared = false;
+        const MissionSpec* mission = nullptr;  // what was flown; nothing for the endless run
+        MissionState::Loss loss = MissionState::Loss::None;
     };
 
     /// The name keyboard: the letters of kNameChars, then Delete and Done, in rows of kKeyColumns.
@@ -68,7 +85,9 @@ public:
         Resume,       // pause
         Restart,      // pause: a new run with the same pilot
         QuitToTitle,  // pause, game over
-        Retry,        // game over: a new run with the same pilot
+        Retry,        // game over: the same run or mission again with the same pilot
+        FlyAgain,     // the same, after a mission that was won
+        OpenMissions,  // after a mission: to the mission screen
         ChangePilot,  // game over: to the pilots
         OpenHangar,   // game over: to the same pilot's hangar
         Fullscreen,   // options: toggle
@@ -80,6 +99,7 @@ public:
         std::uint64_t seed = 1;
         std::optional<Hull> start_hull{};  // skip the menus and fly a stock ship, with no pilot
         bool auto_restart = false;       // after game over, restart instead of showing the game-over menu
+        const MissionSpec* start_mission = nullptr;  // with start_hull: fly this instead of the endless run
         int start_wave = 1;              // first wave of each run (for trying out later waves and bosses)
         Settings settings{};
         Roster roster{};  // the pilots as saved
@@ -132,6 +152,8 @@ public:
     [[nodiscard]] bool naming() const { return naming_; }
     [[nodiscard]] int key() const { return key_; }
 
+    /// On the mission screen: the highlighted mission.
+    [[nodiscard]] const MissionSpec& highlighted_mission() const;
     /// The highlighted hangar line (on the hangar screen).
     [[nodiscard]] HangarRow hangar_row() const { return static_cast<HangarRow>(cursor_); }
     /// On the loadout screen: the highlighted slot (the cursor); whether the list of spares
@@ -188,6 +210,9 @@ public:
 private:
     /// `held` is the input on the confirming tick; buttons held then aren't fresh presses.
     void start_run(const PlayerInput& held);
+    /// Starts a run of `mission`, or of the endless mode if it is nullptr.
+    void launch(const MissionSpec* mission, const PlayerInput& held);
+    void open_missions(const PlayerInput& input);
     void go(Screen screen, const PlayerInput& input, int cursor = 0);
     void confirm(Action action, const PlayerInput& input);
     void back(const PlayerInput& input);
@@ -201,6 +226,7 @@ private:
     void tick_loadout(const PlayerInput& input, float dt);
     void tick_cargo(const PlayerInput& input, float dt);
     void tick_skills(const PlayerInput& input, float dt);
+    void tick_missions(const PlayerInput& input, float dt);
     void tick_trader(const PlayerInput& input, float dt);
     void tick_spares(Pilot& p, const PlayerInput& input, float dt);
     void close_spares();
@@ -257,6 +283,7 @@ private:
     Screen cargo_return_ = Screen::Hangar;  // where Back or the Cargo key leaves the cargo hold
     int cargo_return_cursor_ = 0;
     int skill_branch_ = 0;                  // remembered branch column when stepping onto Respec
+    const MissionSpec* mission_ = nullptr;  // what the current or last run flew; nothing for endless
     std::optional<World> world_;
     BackgroundSim menu_background_;
     PlayerInput prev_;

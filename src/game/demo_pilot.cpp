@@ -29,6 +29,33 @@ std::vector<float> beam_columns(const World& world, Vec2 pos) {
     return columns;
 }
 
+/// Where a mission's objective wants the ship to be, if it asks for a place: under a falling
+/// tab, or in a ring that isn't full yet.
+std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
+    const auto& m = world.mission();
+    if (!m || m->outcome != MissionState::Outcome::Flying) {
+        return std::nullopt;
+    }
+    const Tab* best = nullptr;
+    for (const Tab& t : m->tabs) {
+        // Only what can be reached in time, the lowest first.
+        const float seconds = (World::kHeight - 60.0f - t.pos.y) / Tab::kFallSpeed;
+        const bool reachable = std::abs(t.pos.x - pos.x) < seconds * world.player().max_speed() * 0.7f;
+        if (!t.bill && reachable && (best == nullptr || t.pos.y > best->pos.y)) {
+            best = &t;
+        }
+    }
+    if (best != nullptr) {
+        return Vec2{best->pos.x, std::clamp(best->pos.y + 60.0f, World::kHeight - 320.0f, World::kHeight - 60.0f)};
+    }
+    for (const HoldRing& ring : m->rings) {
+        if (!ring.full) {
+            return ring.pos;
+        }
+    }
+    return std::nullopt;
+}
+
 }  // namespace
 
 std::optional<float> beam_escape(std::span<const float> columns, float x, float clearance) {
@@ -112,11 +139,21 @@ PlayerInput demo_input(const World& world) {
         return in;
     }
 
+    // Do what the mission asks for.
+    if (const auto spot = objective_spot(world, pos)) {
+        in.move.x = std::clamp((spot->x - pos.x) / 30.0f, -1.0f, 1.0f);
+        in.move.y = std::clamp((spot->y - pos.y) / 40.0f, -1.0f, 1.0f);
+        return in;
+    }
+
     // Otherwise line up under the closest enemy and hold a cruising height.
     const Enemy* target = nullptr;
     float best = 1e9f;
     for (const auto& e : world.enemies()) {
-        const float d = std::abs(e.pos.x - pos.x) + std::abs(e.pos.y - pos.y) * 0.3f;
+        float d = std::abs(e.pos.x - pos.x) + std::abs(e.pos.y - pos.y) * 0.3f;
+        if (world.mission() && world.mission()->spec->kind == MissionKind::Defend) {
+            d += (World::kHeight - e.pos.y) * 0.8f;  // the closest to the station first
+        }
         if (e.targetable() && e.pos.y < pos.y - 40.0f && d < best) {
             best = d;
             target = &e;

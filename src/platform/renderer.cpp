@@ -34,6 +34,12 @@ std::expected<std::string, std::string> read_text(const std::filesystem::path& p
 constexpr std::array<std::string_view, BackgroundSim::kPlanetCount> kPlanets{"planet_gas", "planet_terran", "planet_ice", "planet_volcanic",
                                                    "planet_moon"};
 
+/// Whether the mission in flight shows how its objective is going, under the counters.
+bool has_objective_bar(const World& world) {
+    const auto& mission = world.mission();
+    return mission && mission->spec->kind != MissionKind::Waves && mission->spec->kind != MissionKind::Boss;
+}
+
 }  // namespace
 
 std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const std::filesystem::path& asset_dir) {
@@ -350,7 +356,11 @@ void Renderer::draw_hud(const World& world) {
         SDL_RenderFillRect(sdl_, &r);
     }
     // Wave number, live run salvage, and pilot level/XP bar under the score.
-    draw_text(std::format("WAVE {}", world.wave().number), {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
+    const auto& mission = world.mission();
+    const bool counted = mission && !mission_repeats(mission->spec->kind);  // a script with an end in sight
+    draw_text(counted ? std::format("WAVE {}/{}", world.wave().number, mission->spec->waves.size())
+                      : std::format("WAVE {}", world.wave().number),
+              {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
     draw_text(std::format("SALVAGE {}", world.salvage()), {12.0f, 59.0f}, 1.6f, {255, 196, 128, 230});
     if (world.loot_enabled()) {
         const std::int64_t total_xp = world.base_xp() + world.xp();
@@ -370,7 +380,7 @@ void Renderer::draw_hud(const World& world) {
         const std::string banner = std::format("LEVEL UP! LV {}", world.level_up_level());
         const float px = 2.2f;
         const float tw = (static_cast<float>(banner.size()) * 6.0f - 1.0f) * px;
-        const float top_y = world.boss() ? 120.0f : 96.0f;
+        const float top_y = world.boss() || has_objective_bar(world) ? 120.0f : 96.0f;
         const SDL_FRect box{(kUiWidth - tw) * 0.5f - 14.0f, top_y, tw + 28.0f, 28.0f};
         SDL_SetRenderDrawColor(sdl_, 12, 22, 18, to_byte(0.82f * fade));
         SDL_RenderFillRect(sdl_, &box);
@@ -417,12 +427,15 @@ void Renderer::draw_hud(const World& world) {
         draw_sprite("pu_bomb", {kUiWidth - 20.0f - static_cast<float>(i) * 22.0f, kUiHeight - 26.0f}, 0.6f);
     }
     draw_boss_bar(world);
+    if (mission && !world.boss()) {
+        draw_objective_bar(*mission);
+    }
     if (!world.game_over()) {
         draw_banners(world);
     }
     // Parts just collected: the newest under the wave/boss/level-up block, each fading out.
     const auto& notices = world.found_notices();
-    const float top = (world.boss() ? 120.0f : 94.0f) + (world.level_up_timer() > 0.0f ? 34.0f : 0.0f);
+    const float top = (world.boss() || has_objective_bar(world) ? 120.0f : 94.0f) + (world.level_up_timer() > 0.0f ? 34.0f : 0.0f);
     float ny = top;
     for (auto it = notices.rbegin(); it != notices.rend() && ny < top + 76.0f; ++it) {
         const float fade_in = std::clamp(it->age / 0.15f, 0.0f, 1.0f);
@@ -441,11 +454,76 @@ void Renderer::draw_hud(const World& world) {
         draw_text(text, {box.x + 30.0f, box.y + 8.0f}, kPixel, {rgb[0], rgb[1], rgb[2], to_byte(a)});
         ny += 30.0f;
     }
-    if (world.game_over()) {
+    if (mission && mission->outcome == MissionState::Outcome::Lost) {
+        draw_text_centered("MISSION FAILED", kUiHeight * 0.42f, 5.0f, {255, 214, 160, 255});
+        draw_text_centered(mission_loss_text(mission->loss), kUiHeight * 0.42f + 52.0f, 2.5f, {255, 170, 150, 230});
+    } else if (world.game_over() && !world.mission_won()) {
         const float pixel = 6.0f;
         const std::string_view text = "GAME OVER";
         const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel;  // no gap after the last cell
         draw_text(text, {(kUiWidth - w) * 0.5f, kUiHeight * 0.42f}, pixel, {255, 214, 160, 255});
+    }
+}
+
+void Renderer::draw_objective_bar(const MissionState& m) {
+    constexpr float kBarW = 300.0f;
+    constexpr float kBarX = (kUiWidth - kBarW) * 0.5f;
+    constexpr float kBarY = 104.0f;
+    constexpr SDL_Color kGood{120, 220, 150, 240};
+    constexpr SDL_Color kWarn{255, 190, 90, 240};
+    constexpr SDL_Color kBad{235, 80, 75, 240};
+    const auto bar = [&](float x, float w, float fraction, SDL_Color color) {
+        const SDL_FRect bg{x, kBarY, w, 8.0f};
+        SDL_SetRenderDrawColor(sdl_, 24, 26, 36, 210);
+        SDL_RenderFillRect(sdl_, &bg);
+        const SDL_FRect fill{x, kBarY, w * std::clamp(fraction, 0.0f, 1.0f), 8.0f};
+        SDL_SetRenderDrawColor(sdl_, color.r, color.g, color.b, color.a);
+        SDL_RenderFillRect(sdl_, &fill);
+    };
+    const auto labels = [&](std::string_view left, std::string_view right, SDL_Color color) {
+        draw_text(left, {kBarX, 90.0f}, 1.5f, {230, 215, 190, 230});
+        const float w = (static_cast<float>(right.size()) * 6.0f - 1.0f) * 1.5f;
+        draw_text(right, {kBarX + kBarW - w, 90.0f}, 1.5f, color);
+    };
+    switch (m.spec->kind) {
+        case MissionKind::Waves:
+        case MissionKind::Boss: break;  // the wave counter and the boss's own bar say it all
+        case MissionKind::Defend: {
+            const float left = static_cast<float>(m.station.hp) / static_cast<float>(std::max(m.station.max_hp, 1));
+            const SDL_Color color = left > 0.5f ? kGood : (left > 0.25f ? kWarn : kBad);
+            labels("HALFWAY", std::format("{}/{}", m.station.hp, m.station.max_hp), color);
+            bar(kBarX, kBarW, left, color);
+            break;
+        }
+        case MissionKind::Catch: {
+            // How many can still be missed, since running short ends the mission at once.
+            const int spare = std::max(m.caught + m.tabs_left() - m.spec->tabs_needed, 0);
+            const SDL_Color color = spare > 10 ? kWarn : kBad;
+            labels(std::format("TABS {}/{}", m.caught, m.spec->tabs_needed), std::format("{} TO SPARE", spare), color);
+            bar(kBarX, kBarW, static_cast<float>(m.caught) / static_cast<float>(std::max(m.spec->tabs_needed, 1)), color);
+            break;
+        }
+        case MissionKind::Hold: {
+            if (m.rings.empty()) {
+                break;
+            }
+            const auto full = std::ranges::count_if(m.rings, &HoldRing::full);
+            labels("RINGS", std::format("{}/{}", full, m.rings.size()), kGood);
+            const float w = (kBarW - 8.0f * static_cast<float>(m.rings.size() - 1)) / static_cast<float>(m.rings.size());
+            float x = kBarX;
+            for (const HoldRing& ring : m.rings) {
+                bar(x, w, ring.held / m.spec->ring_seconds, ring.full ? kGood : (ring.occupied ? kWarn : SDL_Color{150, 140, 120, 230}));
+                x += w + 8.0f;
+            }
+            break;
+        }
+        case MissionKind::Race: {
+            const int seconds = static_cast<int>(std::ceil(m.clock));
+            const SDL_Color color = m.clock > 45.0f ? kGood : (m.clock > 15.0f ? kWarn : kBad);
+            labels("TIME", std::format("{}:{:02}", seconds / 60, seconds % 60), color);
+            bar(kBarX, kBarW, m.clock / m.spec->clock, color);
+            break;
+        }
     }
 }
 
@@ -472,15 +550,34 @@ void Renderer::draw_boss_bar(const World& world) {
         const SDL_FRect notch{kBarX + kBarW * f - 1.0f, 104.0f, 2.0f, 8.0f};
         SDL_RenderFillRect(sdl_, &notch);
     }
-    draw_text("DREADNOUGHT", {kBarX, 92.0f}, 1.5f, {230, 160, 150, 230});
+    draw_text(world.mission() ? world.mission()->spec->boss_name : "DREADNOUGHT", {kBarX, 92.0f}, 1.5f,
+              {230, 160, 150, 230});
 }
 
 void Renderer::draw_banners(const World& world) {
     const World::WaveState& w = world.wave();
+    const auto& mission = world.mission();
+    if (mission && mission->outcome != MissionState::Outcome::Flying) {
+        if (world.mission_won()) {
+            const float shown = MissionState::kWonSeconds - mission->won_timer;
+            const auto a = to_byte(std::clamp(shown / 0.3f, 0.0f, 1.0f));
+            draw_text_centered("MISSION COMPLETE", kUiHeight * 0.36f, 4.5f, {150, 245, 175, a});
+        }
+        return;  // over: no more wave banners
+    }
     if (w.phase == World::WavePhase::Intro) {
         // Fade in quickly, hold, fade out.
-        const float shown = World::kWaveIntroSeconds - w.timer;
+        const float shown = w.intro - w.timer;
         const float a = std::clamp(std::min(shown / 0.3f, w.timer / 0.4f), 0.0f, 1.0f);
+        if (mission && w.number == 1) {
+            // The mission's name, as large as fits, and what to do.
+            const std::string_view name = mission->spec->name;
+            const float pixel = std::min(5.0f, (kUiWidth - 40.0f) / (static_cast<float>(name.size()) * 6.0f));
+            draw_text_centered(name, kUiHeight * 0.36f, pixel, {255, 214, 160, to_byte(a)});
+            draw_text_centered(mission_objective(*mission->spec), kUiHeight * 0.36f + 7.0f * pixel + 18.0f, 1.9f,
+                               {240, 228, 205, to_byte(a)});
+            return;
+        }
         draw_text_centered(std::format("WAVE {}", w.number), kUiHeight * 0.36f, 6.0f,
                            {240, 228, 205, to_byte(a)});
         if (w.boss_defeated) {
@@ -494,7 +591,8 @@ void Renderer::draw_banners(const World& world) {
     } else if (w.phase == World::WavePhase::BossWarning) {
         const float blink = std::fmod(w.timer, 0.5f) > 0.2f ? 1.0f : 0.35f;
         draw_text_centered("WARNING", kUiHeight * 0.36f, 7.0f, {255, 70, 60, to_byte(blink)});
-        draw_text_centered("DREADNOUGHT APPROACHING", kUiHeight * 0.36f + 62.0f, 2.5f, {255, 170, 150, 230});
+        draw_text_centered(std::format("{} APPROACHING", mission ? mission->spec->boss_name : "DREADNOUGHT"),
+                           kUiHeight * 0.36f + 62.0f, 2.5f, {255, 170, 150, 230});
         SDL_SetRenderDrawColor(sdl_, 255, 40, 30, to_byte(0.35f * blink));
         const SDL_FRect top{0.0f, 0.0f, kUiWidth, 6.0f};
         const SDL_FRect bottom{0.0f, kUiHeight - 6.0f, kUiWidth, 6.0f};
@@ -509,6 +607,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     draw_background(world.background(), time_seconds);
     const World::Specials& sp = world.specials();
 
+    if (world.mission()) {
+        draw_mission_ground(*world.mission(), time_seconds);
+    }
     draw_dock_beacon(world);
     draw_power_ups(world);
     draw_crates(world);
@@ -536,6 +637,10 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         }
     }
 
+    if (world.mission()) {
+        draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a tab or a bill
+    }
+
     if (const auto& boss = world.boss()) {
         const Boss& b = *boss;
         const bool shaking = b.state == Boss::State::Transition || b.state == Boss::State::Dying;
@@ -556,9 +661,10 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     }
 
     const Player& p = world.player();
-    // Blink while invulnerable (8 Hz).
-    const bool visible = p.alive() && !world.game_over() &&
-                         (!p.invulnerable() || std::fmod(p.invulnerable_time() * 8.0f, 1.0f) < 0.6f);
+    // Blink while invulnerable (8 Hz), but not on the way out of a mission that was won. A mission
+    // can also be lost with the ship still flying.
+    const bool visible = p.alive() && (!world.game_over() || world.mission()) &&
+                         (!p.invulnerable() || world.ending() || std::fmod(p.invulnerable_time() * 8.0f, 1.0f) < 0.6f);
     if (visible) {
         // Engine flame flickers and grows when thrusting forward.
         const float thrust = std::clamp(-p.velocity().y / p.max_speed(), 0.0f, 1.0f);
@@ -744,6 +850,65 @@ void Renderer::draw_power_ups(const World& world) {
                         SDL_BLENDMODE_BLEND);
         } else {
             draw_sprite(power_up_spec(pu.kind).sprite, at, kScale * pop);
+        }
+    }
+}
+
+void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
+    if (m.spec->kind == MissionKind::Defend) {
+        const Vec2 at{World::kWidth * 0.5f, World::kHeight - 36.0f};  // the sprite is 72 tall
+        if (m.station.hp > 0) {
+            draw_sprite("station_halfway", at);
+            if (m.station.flash > 0.0f) {
+                draw_sprite("station_halfway", at, 1.0f, 0.0f, 0.55f * m.station.flash / Station::kFlashSeconds,
+                            SDL_BLENDMODE_ADD);
+            }
+        } else {
+            SDL_SetTextureColorModFloat(atlas_.get(), 0.32f, 0.3f, 0.32f);  // lights out
+            draw_sprite("station_halfway", at);
+            SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
+        }
+    }
+    for (const HoldRing& ring : m.rings) {
+        // A dim ring that a bright arc closes as it fills, clockwise from the top.
+        constexpr int kSegments = 72;
+        const SDL_FColor base = ring.full ? SDL_FColor{0.45f, 0.95f, 0.6f, 0.35f} : SDL_FColor{1.0f, 0.82f, 0.5f, 0.5f};
+        const SDL_FColor lit = ring.occupied ? SDL_FColor{1.0f, 0.86f, 0.5f, 0.95f} : SDL_FColor{1.0f, 0.7f, 0.35f, 0.7f};
+        const float fraction = ring.held / m.spec->ring_seconds;
+        const auto point = [&](int i) {
+            const float a = 2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / static_cast<float>(kSegments);
+            return ring.pos + Vec2{std::sin(a), -std::cos(a)} * HoldRing::kRadius;
+        };
+        for (int i = 0; i < kSegments; ++i) {
+            const bool filled = !ring.full && static_cast<float>(i) < fraction * static_cast<float>(kSegments);
+            thick_line(point(i), point(i + 1), filled ? 5.0f : 3.0f, filled ? lit : base);
+        }
+        if (ring.full) {
+            draw_tinted("fx_glow", ring.pos, 4.2f, {0.4f, 0.95f, 0.55f}, 0.22f);
+            continue;
+        }
+        const float pulse = 0.5f + 0.5f * std::sin(time_seconds * 3.0f);
+        draw_tinted("fx_glow", ring.pos, 4.7f, {1.0f, 0.72f, 0.36f}, ring.occupied ? 0.3f : 0.1f + 0.08f * pulse);
+        for (int k = 0; k < 4; ++k) {  // four beacons riding the ring
+            draw_tinted("fx_glow", point(kSegments / 4 * k), 0.7f, {1.0f, 0.8f, 0.45f}, 0.9f);
+        }
+    }
+}
+
+void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
+    for (const Regular& r : m.regulars) {
+        const float angle = r.direction > 0.0f ? 90.0f : -90.0f;
+        const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + r.pos.y);
+        draw_sprite(trail_sprite(stock_outfit(r.hull).trail), r.pos - Vec2{r.direction * 21.0f, 0.0f}, 0.75f * flicker, angle,
+                    0.8f, SDL_BLENDMODE_ADD);
+        draw_sprite(paint_sprite(r.hull, r.paint), r.pos, 0.75f, angle);
+    }
+    for (const Tab& t : m.tabs) {
+        // Tabs spin like tossed coins; bills only rock, so their shape stays readable.
+        if (t.bill) {
+            draw_sprite("bill", t.pos, 1.15f, std::sin(t.age * 3.0f) * 14.0f);
+        } else {
+            draw_sprite("tab", t.pos, 1.15f, t.age * 140.0f);
         }
     }
 }
