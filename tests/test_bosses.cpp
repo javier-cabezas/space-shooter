@@ -336,3 +336,184 @@ TEST_CASE("Kane lasts long enough to show everything, and can be beaten in every
     }
     CHECK(won >= 2);
 }
+
+TEST_CASE("overkill on a gun strains the armour only by what it dealt") {
+    World w = kane_world();
+    Boss& b = *w.boss();
+    start_move(w, 0, BossMove::Drift);
+    b.gun_hp[0] = 1.0f;
+    b.strain = 0.0f;
+    shoot(w, b.gun_pos(0), 25.0f);
+    CHECK_FALSE(b.gun_working(0));
+    CHECK(b.strain <= 1.0f);
+}
+
+TEST_CASE("many small hits end the first phase with nothing left of either gun") {
+    World w = kane_world();
+    Boss& b = *w.boss();
+    for (int guard = 0; guard < 120 * 600 && b.phase == 0 && b.state != Boss::State::Transition; ++guard) {
+        b.strain = 0.0f;
+        shoot(w, *b.weak_point({}), 1.37f);
+        CHECK(b.hp == Catch::Approx(b.max_hp * 2.0f / 3.0f + b.gun_hp[0] + b.gun_hp[1]));
+    }
+    REQUIRE(b.state == Boss::State::Transition);
+    CHECK(b.gun_hp[0] == 0.0f);
+    CHECK(b.gun_hp[1] == 0.0f);
+}
+
+TEST_CASE("a Rail Lance hurts the guns it goes through, and not the armour between them") {
+    World w = kane_world();
+    start_move(w, 0, BossMove::Drift);
+    Boss& b = *w.boss();
+    w.loadout().special_charge = 1.0f;
+    PlayerInput hold;
+    hold.special = true;
+    for (int i = 0; i < ticks_for(World::kLanceChargeSeconds); ++i) {
+        b.timer_a = b.timer_b = 100.0f;
+        safe_tick(w, hold);
+    }
+    const float full = b.gun_max_hp();
+    PlayerInput aim;
+    SECTION("up through one") {
+        w.player().teleport({b.gun_pos(1).x, 700.0f}, World::play_bounds());
+        safe_tick(w, aim);
+        CHECK(b.gun_hp[0] == full);
+        CHECK(b.gun_hp[1] == Catch::Approx(full - World::kBeamDamage));
+    }
+    SECTION("up through the middle") {
+        w.player().teleport({b.pos.x, 700.0f}, World::play_bounds());
+        safe_tick(w, aim);
+        CHECK(b.hp == b.max_hp);
+    }
+    SECTION("sideways through both, which share it") {
+        w.player().teleport({20.0f, b.gun_pos(0).y}, World::play_bounds());
+        for (int i = 0; i < 60; ++i) {  // turning takes a moment
+            hold.aim = {1.0f, 0.0f};
+            b.timer_a = b.timer_b = 100.0f;
+            w.player().teleport({20.0f, b.gun_pos(0).y}, World::play_bounds());
+            safe_tick(w, hold);
+        }
+        aim.aim = {1.0f, 0.0f};
+        safe_tick(w, aim);
+        CHECK(b.gun_hp[0] == Catch::Approx(full - World::kBeamDamage * 0.5f));
+        CHECK(b.gun_hp[1] == Catch::Approx(full - World::kBeamDamage * 0.5f));
+    }
+}
+
+TEST_CASE("the guns share a bomb, and the last one left takes it whole") {
+    World w = kane_world();
+    Boss& b = *w.boss();
+    const float full = b.gun_max_hp();
+    PlayerInput bomb;
+    bomb.bomb_pressed = true;
+    safe_tick(w, bomb);
+    CHECK(b.gun_hp[0] == Catch::Approx(full - World::kBombDamage * 0.5f));
+    CHECK(b.gun_hp[1] == Catch::Approx(full - World::kBombDamage * 0.5f));
+    shoot(w, b.gun_pos(0), 1e6f);
+    b.strain = 0.0f;
+    safe_tick(w, bomb);
+    CHECK(b.gun_hp[1] == Catch::Approx(full - World::kBombDamage * 1.5f));
+}
+
+TEST_CASE("a homing shot goes for the gun ahead of it, even if the other is closer") {
+    World w = kane_world(Hull::Wisp);
+    const Boss& b = *w.boss();
+    Bullet bolt;
+    bolt.kind = BulletKind::Bolt;
+    bolt.homing = true;
+    bolt.pos = b.pos + Vec2{-30.0f, 90.0f};  // nearer the port gun, but sent to starboard
+    bolt.ahead = {1.0f, 0.0f};
+    bolt.vel = {0.0f, 200.0f};
+    w.add_bullet(bolt);
+    safe_tick(w);
+    const auto it = std::ranges::find(w.bullets(), BulletKind::Bolt, &Bullet::kind);
+    REQUIRE(it != w.bullets().end());
+    CHECK(it->vel.x > 0.0f);
+}
+
+TEST_CASE("each phase that ends drops guns while they are low, then repairs") {
+    World w = kane_world();
+    w.loadout().weapon_level = GENERATE(1, World::kSureWeaponLevel);
+    const auto expected = w.loadout().weapon_level < World::kSureWeaponLevel ? PowerUpKind::Weapon : PowerUpKind::Heal;
+    start_move(w, 1, BossMove::Drift);
+    const std::size_t before = w.power_ups().size();
+    shoot(w, w.boss()->pos, 1e6f);
+    REQUIRE(w.boss()->state == Boss::State::Transition);
+    CHECK(w.mission()->radio == boss_call("victory_lap", BossCue::SecondPhase));
+    REQUIRE(w.power_ups().size() == before + 1);
+    CHECK(w.power_ups().back().kind == expected);
+}
+
+TEST_CASE("Kane says his piece before he fires again") {
+    World w = kane_world();
+    shoot(w, w.boss()->gun_pos(0), 1e6f);
+    REQUIRE(w.mission()->radio != nullptr);
+    while (w.mission()->radio != nullptr) {
+        safe_tick(w);
+        CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return !b.from_player() && b.age < 0.01f; }));
+    }
+}
+
+TEST_CASE("a boss beaten at the bottom of its dive leaves its reward within reach") {
+    World w = kane_world();
+    w.set_loot(true);
+    start_move(w, 2, BossMove::Dive);
+    while (w.boss()->leg < 2) {
+        safe_tick(w);
+    }
+    shoot(w, w.boss()->pos, 1e6f);
+    REQUIRE(w.boss()->state == Boss::State::Dying);
+    while (w.boss()) {
+        safe_tick(w);
+    }
+    REQUIRE(w.crates().size() == static_cast<std::size_t>(World::kBossCrates));
+    for (const auto& crate : w.crates()) {
+        CHECK(crate.pos.y < World::kHeight * 0.65f);
+    }
+}
+
+TEST_CASE("a boss caught in its dive by the end of the run goes quietly home") {
+    World w = kane_world();
+    w.set_auto_restart(false);
+    start_move(w, 2, BossMove::Dive);
+    w.loadout().shield_hits = 0;
+    while (!w.game_over()) {  // the last ship goes while the column is lit
+        w.boss()->step_time = 0.0f;
+        w.background().asteroids().clear();
+        if (w.player().alive() && !w.player().invulnerable()) {
+            Bullet orb;
+            orb.kind = BulletKind::EnemyOrb;
+            orb.pos = w.player().position();
+            w.add_bullet(orb);
+        }
+        w.tick({});
+    }
+    while (!w.run_finished()) {
+        w.tick({});
+        CHECK(w.boss()->pos.y < Boss::kStationY + 40.0f);
+        CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return !b.from_player() && b.age < 0.01f; }));
+    }
+}
+
+TEST_CASE("the Bulwark turns a firework back as plain flak") {
+    World w(Hull::Aegis, 7);
+    w.set_spawning(false);
+    w.background().asteroids().clear();
+    w.loadout().special_charge = 1.0f;
+    PlayerInput dome;
+    dome.special_pressed = true;
+    safe_tick(w, dome);
+    REQUIRE(w.specials().dome_timer > 0.0f);
+    Bullet shell;
+    shell.kind = BulletKind::EnemyOrbBig;
+    shell.pos = w.player().position() + Vec2{0.0f, -30.0f};
+    shell.vel = {0.0f, 100.0f};
+    shell.fuse = 0.5f;
+    w.add_bullet(shell);
+    for (int i = 0; i < ticks_for(0.6f); ++i) {
+        safe_tick(w);
+    }
+    REQUIRE(w.bullets().size() == 1);
+    CHECK(w.bullets()[0].kind == BulletKind::Flak);
+    CHECK(w.bullets()[0].fuse == 0.0f);
+}

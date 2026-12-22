@@ -393,7 +393,7 @@ that one is beaten too.
 - **Phase 1, the guns.** Only its two wing guns can be hurt, and each is worth a sixth of the boss.
   Losing one makes it back away with its guns quiet for 2.7 seconds, still open to fire. The gun
   left fires faster and wider, and Kane lights one more spotlight.
-- **Phases 2 and 3** open the whole hull. Each phase that ends clears the screen of shots, gives 2.6
+- **Phases 2 and 3** open the whole hull. Each phase that ends, but the last, clears the screen of shots, gives 2.6
   seconds of calm and drops a pickup: a weapon until the guns reach level 3, a repair after that.
 - **Spotlights** follow the ship for 1.2 seconds and stand still for 0.7. Then a volley lands in them
   that costs 2 hull points and throws ten shots outwards. With two or three, the others cut off a way
@@ -405,6 +405,7 @@ that one is beaten too.
 - **Armour.** A boss takes 30 damage in full at once, and that room refills over the fight's pace (93
   seconds for the Victory's whole hull, 50 for the Dreadnought's). Only 12% of anything beyond it
   counts. A plain Rail Lance (25) gets through whole, and the maxed one (150) counts for about 44.
+  A bomb, a beam or a mine that reaches both guns is shared between them.
 - **Kane talks** over the radio as his first gun breaks and as phases 1 and 2 end, for 3.3 seconds
   while nothing is fired, in a panel under his ship.
 - **How long it takes.** Against Kane, a simulated player with level 3 guns takes 75 to 113 seconds

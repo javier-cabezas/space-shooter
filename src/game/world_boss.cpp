@@ -10,6 +10,17 @@
 
 namespace shooter {
 
+namespace {
+
+// Where the middle of a dive's column may be, for the hull to stay on screen.
+constexpr float kDiveLeft = Boss::kHalfWidth + 10.0f;
+constexpr float kDiveRight = World::kWidth - Boss::kHalfWidth - 10.0f;
+
+// The lowest a beaten boss drops its reward, however far down it dived, so there is time to reach it.
+constexpr float kLowestReward = World::kHeight * 0.6f;
+
+}  // namespace
+
 void World::spawn_boss() {
     Boss b;
     b.kind = mission_ ? mission_->spec->boss : BossKind::Dreadnought;
@@ -147,15 +158,20 @@ void World::update_boss(float dt) {
             if (game_over_timer_ <= 0.0f) {
                 boss_attack(b, dt);
                 update_spotlights(b, dt);
+                move_boss(b, dt);
             } else {
                 b.spotlights.clear();
+                drift_boss(b, dt);  // the run is lost: no more moves, it only goes back to its station
             }
-            move_boss(b, dt);
             break;
         case Boss::State::Reeling:
             back_away();
             if (b.state_time >= Boss::kReelSeconds) {
                 set_state(Boss::State::Fighting);
+                // Not before he has finished talking.
+                constexpr float kQuiet = MissionState::kBossRadioSeconds - Boss::kReelSeconds + 0.1f;
+                b.timer_a = std::max(b.timer_a, kQuiet);
+                b.timer_b = std::max(b.timer_b, kQuiet);
                 next_boss_step(b);
             }
             break;
@@ -206,7 +222,7 @@ void World::begin_boss_step(Boss& b) {
             // Down the side the player is further from, so there is time to get out of the way.
             b.lap_side = target.x < kWidth * 0.5f ? 1.0f : -1.0f;
             break;
-        case BossMove::Dive: b.dive_x = target.x; break;
+        case BossMove::Dive: b.dive_x = std::clamp(target.x, kDiveLeft, kDiveRight); break;
     }
 }
 
@@ -280,15 +296,12 @@ void World::lap_boss(Boss& b, float dt) {
 }
 
 void World::dive_boss(Boss& b, float dt) {
-    constexpr float kLeft = Boss::kHalfWidth + 10.0f;
-    constexpr float kRight = kWidth - Boss::kHalfWidth - 10.0f;
     switch (b.leg) {
         case 0: {
             if (b.step_time < Boss::kDiveTrackSeconds) {
                 if (const auto target = enemy_target()) {
-                    b.dive_x = target->x;
+                    b.dive_x = std::clamp(target->x, kDiveLeft, kDiveRight);
                 }
-                b.dive_x = std::clamp(b.dive_x, kLeft, kRight);
             }
             // Over the column by the time it comes down it, however far that was.
             const Vec2 to = Vec2{b.dive_x, Boss::kStationY - 20.0f} - b.pos;
@@ -441,28 +454,32 @@ void World::boss_attack(Boss& b, float dt) {
 // ---------------------------------------------------------------- damage
 
 bool World::boss_touches(Vec2 pos, float radius) const {
-    return boss_->gun_at(pos, radius) >= 0 || boss_->overlaps(pos, radius);
+    return boss_->gun_touched(0, pos, radius) || boss_->gun_touched(1, pos, radius) || boss_->overlaps(pos, radius);
 }
 
 float World::hit_boss(Vec2 pos, float radius, float damage) {
-    const int gun = boss_->gun_at(pos, radius);
-    if (gun < 0 && boss_->armoured()) {
-        return 0.0f;
+    if (!boss_->armoured()) {
+        return damage_boss(damage);
     }
-    return damage_boss(damage, gun);
+    return damage_guns({boss_->gun_touched(0, pos, radius), boss_->gun_touched(1, pos, radius)}, damage);
+}
+
+float World::damage_guns(const std::array<bool, Boss::kGuns>& struck, float damage) {
+    const auto count = std::ranges::count(struck, true);
+    float dealt = 0.0f;
+    for (int i = 0; i < Boss::kGuns; ++i) {
+        if (struck[static_cast<std::size_t>(i)]) {
+            dealt += damage_boss(damage / static_cast<float>(count), i);
+        }
+    }
+    return dealt;
 }
 
 void World::bomb_boss(float damage) {
-    if (!boss_->armoured()) {
+    if (boss_->armoured()) {
+        damage_guns({boss_->gun_working(0), boss_->gun_working(1)}, damage);
+    } else {
         damage_boss(damage);
-        return;
-    }
-    const std::array<bool, Boss::kGuns> working{boss_->gun_working(0), boss_->gun_working(1)};
-    const float share = damage / static_cast<float>(std::max(boss_->guns_working(), 1));
-    for (int i = 0; i < Boss::kGuns; ++i) {
-        if (working[static_cast<std::size_t>(i)]) {
-            damage_boss(share, i);
-        }
     }
 }
 
@@ -472,22 +489,22 @@ float World::damage_boss(float damage, int gun) {
     }
     Boss& b = *boss_;
     const float in_full = std::clamp(Boss::kStrainRoom - b.strain, 0.0f, damage);
-    b.strain += in_full;
     damage = in_full + (damage - in_full) * Boss::kStrainedShare;
     // A hit can't carry past the next phase threshold, so every phase gets fought, nor past the
     // gun it lands on.
     const float floor = b.phase_floor();
-    const float before = b.hp;
     if (gun >= 0) {
         float& left = b.gun_hp[static_cast<std::size_t>(gun)];
         damage = std::min(damage, left);
         left -= damage;
         b.gun_flash[static_cast<std::size_t>(gun)] = 0.05f;
+        b.hp = floor + b.gun_hp[0] + b.gun_hp[1];  // added up afresh, so rounding can't part the two
     } else {
+        damage = std::min(damage, b.hp - floor);
+        b.hp -= damage;
         b.hit_flash = 0.05f;
     }
-    // With both guns gone the phase is over, whatever rounding has left.
-    b.hp = gun >= 0 && b.guns_working() == 0 ? floor : std::max(b.hp - damage, floor);
+    b.strain += std::min(in_full, damage);  // overkill strains nothing
     const auto change = [&](Boss::State state) {
         b.state = state;
         b.state_time = 0.0f;
@@ -518,11 +535,12 @@ float World::damage_boss(float damage, int gun) {
         boss_says(BossCue::FirstGun);
         change(Boss::State::Reeling);
     }
-    return before - b.hp;
+    return damage;
 }
 
 void World::defeat_boss() {
     const Boss b = *boss_;
+    const float reward_y = std::min(b.pos.y, kLowestReward);
     boss_.reset();
     boss_beaten_ = true;
     if (!mission_ || game_over_timer_ <= 0.0f) {
@@ -546,7 +564,7 @@ void World::defeat_boss() {
             // Every boss guarantees at least one Prototype; the second crate is Tuned or better.
             const Rarity floor = i == 0 ? Rarity::Prototype : Rarity::Tuned;
             add_crate(roll_part(loot_rng_, wave_.threat + 2, kMarkLevels[2], floor, mf),
-                      b.pos + Vec2{(static_cast<float>(i) - 0.5f) * 60.0f, 0.0f});
+                      {b.pos.x + (static_cast<float>(i) - 0.5f) * 60.0f, reward_y});
         }
     }
     explode(b.pos, 220.0f, 40);
@@ -557,7 +575,7 @@ void World::defeat_boss() {
     // A reward: a weapon level and repairs, and on Super easy one more from the table.
     if (game_over_timer_ <= 0.0f) {
         auto at = [&](float dx, float dy) {
-            return Vec2{std::clamp(b.pos.x + dx, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin), b.pos.y + dy};
+            return Vec2{std::clamp(b.pos.x + dx, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin), reward_y + dy};
         };
         add_power_up(PowerUpKind::Weapon, at(-50.0f, 0.0f));
         add_power_up(PowerUpKind::Heal, at(50.0f, 0.0f));

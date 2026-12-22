@@ -664,11 +664,11 @@ void Renderer::draw_boss_marks(const Boss& boss, float time_seconds) {
         const Vec2 along = (s.pos - lamp).normalized();
         const Vec2 across = Vec2{-along.y, along.x} * (Spotlight::kRadius * 0.94f);
         if ((s.pos - lamp).length() > Spotlight::kRadius) {
-            const SDL_FColor near = faded(c, 0.34f * fade);
-            const SDL_FColor far = faded(c, 0.05f * fade);
-            const std::array<SDL_Vertex, 3> cone{{{{lamp.x, lamp.y}, near, {}},
-                                                  {{s.pos.x + across.x, s.pos.y + across.y}, far, {}},
-                                                  {{s.pos.x - across.x, s.pos.y - across.y}, far, {}}}};
+            const SDL_FColor at_lamp = faded(c, 0.34f * fade);
+            const SDL_FColor at_pool = faded(c, 0.05f * fade);
+            const std::array<SDL_Vertex, 3> cone{{{{lamp.x, lamp.y}, at_lamp, {}},
+                                                  {{s.pos.x + across.x, s.pos.y + across.y}, at_pool, {}},
+                                                  {{s.pos.x - across.x, s.pos.y - across.y}, at_pool, {}}}};
             SDL_RenderGeometry(sdl_, nullptr, cone.data(), static_cast<int>(cone.size()), nullptr, 0);
         }
         fill_circle(s.pos, Spotlight::kRadius, faded(c, (s.locked() ? 0.26f : 0.16f) * fade));
@@ -808,7 +808,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     draw_power_ups(world);
     draw_crates(world);
 
-    if (world.boss()) {
+    if (world.boss() && !world.game_over()) {
         draw_boss_marks(*world.boss(), time_seconds);
     }
     for (const auto& e : world.enemies()) {

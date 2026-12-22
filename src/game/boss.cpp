@@ -85,13 +85,8 @@ std::optional<Vec2> Boss::weak_point(Vec2 from) const {
     return best;
 }
 
-int Boss::gun_at(Vec2 p, float r) const {
-    for (int i = 0; i < kGuns; ++i) {
-        if (gun_working(i) && (p - gun_pos(i)).length() < r + kGunBoxes[static_cast<std::size_t>(i)].radius) {
-            return i;
-        }
-    }
-    return -1;
+bool Boss::gun_touched(int i, Vec2 p, float r) const {
+    return gun_working(i) && (p - gun_pos(i)).length() < r + kGunBoxes[static_cast<std::size_t>(i)].radius;
 }
 
 bool Boss::overlaps(Vec2 p, float r) const {

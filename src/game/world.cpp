@@ -501,9 +501,14 @@ std::optional<Vec2> World::nearest_target(const Bullet& shot) const {
             consider(e.pos);
         }
     }
-    if (boss_ && boss_->targetable()) {
-        if (const auto weak = boss_->weak_point(shot.pos)) {  // don't waste shots on its armour
-            consider(*weak);
+    if (boss_ && boss_->vulnerable() && boss_->targetable()) {  // don't waste shots on its armour
+        if (!boss_->armoured()) {
+            consider(boss_->pos + Boss::kEyeOffset);
+        }
+        for (int i = 0; i < Boss::kGuns; ++i) {
+            if (boss_->gun_working(i)) {
+                consider(boss_->gun_pos(i));
+            }
         }
     }
     return best;
@@ -1278,9 +1283,10 @@ void World::fire_rail_lance() {
                 if (std::ranges::any_of(Boss::kHitboxes, struck)) {
                     damage_boss(dmg);
                 }
-            } else if (const int gun = struck(Boss::kGunBoxes[0]) && boss_->gun_working(0) ? 0 : 1;
-                       struck(Boss::kGunBoxes[static_cast<std::size_t>(gun)])) {
-                damage_boss(dmg, gun);
+            } else {
+                damage_guns({boss_->gun_working(0) && struck(Boss::kGunBoxes[0]),
+                             boss_->gun_working(1) && struck(Boss::kGunBoxes[1])},
+                            dmg);
             }
         }
         for (auto& a : background_.asteroids()) {

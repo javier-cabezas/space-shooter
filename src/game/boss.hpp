@@ -63,7 +63,7 @@ struct Spotlight {
     static constexpr float kRadius = 62.0f;
     static constexpr float kFollowSeconds = 1.2f;
     static constexpr float kStrikeSeconds = 1.9f;  // from when it is lit: it stands still for 0.7 s first
-    static constexpr float kSpeed = 270.0f;        // faster than any stock ship
+    static constexpr float kSpeed = 270.0f;        // a stock Lance or Wisp can outrun it, an Aegis can't
     static constexpr float kApart = 0.3f;          // seconds between one lighting up and the next
     static constexpr int kDamage = 2;
     static constexpr int kShots = 10;  // thrown outwards as the volley lands
@@ -195,8 +195,8 @@ struct Boss {
         return phase >= kPhases - 1 ? 0.0f
                                     : max_hp * static_cast<float>(kPhases - 1 - phase) / static_cast<float>(kPhases);
     }
-    /// The working gun something of this size at `p` touches, or -1.
-    [[nodiscard]] int gun_at(Vec2 p, float r) const;
+    /// Whether something of this size at `p` touches gun `i`, and it still works.
+    [[nodiscard]] bool gun_touched(int i, Vec2 p, float r) const;
     [[nodiscard]] bool overlaps(Vec2 p, float r) const;
 };
 

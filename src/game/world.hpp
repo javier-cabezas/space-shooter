@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -441,6 +442,8 @@ private:
     float hit_boss(Vec2 pos, float radius, float damage);
     /// A smart bomb: the hull takes it, or the guns share it while they are all that can be hurt.
     void bomb_boss(float damage);
+    /// Shares `damage` out between the guns it struck.
+    float damage_guns(const std::array<bool, Boss::kGuns>& struck, float damage);
     /// Damage to `gun`, or to the hull if it is -1. Returns the damage actually dealt (none while
     /// invulnerable, less past what its armour takes in at once, capped at phase thresholds).
     float damage_boss(float damage, int gun = -1);
