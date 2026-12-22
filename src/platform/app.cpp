@@ -320,6 +320,7 @@ int run_app(const AppOptions& options) {
     };
     bool applied_fullscreen = settings.fullscreen;
     bool cursor_hidden = false;
+    auto flights_seen = game.flights();
     bool mouse_held = false;
     SDL_Rect mouse_field{};
     bool was_playing = false;
@@ -336,10 +337,6 @@ int run_app(const AppOptions& options) {
     for (std::uint64_t frame = 0; running && (!headless || frame < frame_limit); ++frame) {
         SDL_Event event;
         bool auto_paused = false;
-        input.set_flying(game.screen() == Game::Screen::Playing);
-        if (game.screen() == Game::Screen::Playing && game.world().ticks() == 0) {
-            input.release_mouse();  // a new flight
-        }
         while (SDL_PollEvent(&event)) {
             SDL_ConvertEventToRenderCoordinates(sdl_renderer.get(), &event);  // the mouse, in game units
             input.handle_event(event);
@@ -414,8 +411,13 @@ int run_app(const AppOptions& options) {
         }
         save_pilots(false);
         log_attempts(false);
-        // Pausing or leaving a run cuts a long rumble short.
         const bool playing = game.screen() == Game::Screen::Playing;
+        input.set_flying(playing);
+        if (game.flights() != flights_seen) {
+            flights_seen = game.flights();
+            input.release_mouse();  // each flight starts pointing up the screen
+        }
+        // Pausing or leaving a run cuts a long rumble short.
         if (was_playing && !playing) {
             input.stop_rumble();
         }
@@ -426,7 +428,7 @@ int run_app(const AppOptions& options) {
         // In flight the aim marker stands in for the pointer, and while the mouse aims it stays on
         // the field: a shot at the edge mustn't click whatever is beside the window, nor the
         // pointer wander off into the bars of a wide screen.
-        const bool hold_mouse = playing && input.mouse_aims() && !options.demo;
+        const bool hold_mouse = playing && !game.world().ending() && input.mouse_aims() && !options.demo;
         if (!headless && (hold_mouse || mouse_held)) {
             const SDL_Rect field = field_in_window(sdl_renderer.get());
             if (hold_mouse != mouse_held) {

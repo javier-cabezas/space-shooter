@@ -155,6 +155,9 @@ TEST_CASE("a pointer coming back into the window hasn't been moved across it") {
     REQUIRE(m.point());
     m.left();  // while it aims, it goes on aiming
     CHECK(m.point());
+    m.release();  // but once something else has taken over, coming back in doesn't undo that
+    m.moved({10.0f, 100.0f}, 9.0, true);
+    CHECK_FALSE(m.point());
 }
 
 // ---------------------------------------------------------------- the ship
@@ -309,8 +312,8 @@ TEST_CASE("aiming at a point hits what is there, in any direction") {
 
 TEST_CASE("with every skill, a turned ship's shots are the same shots turned") {
     // The same fight twice, once facing up and once turned with everything in it: main guns with
-    // Triple Laser, Side Cannons and Full Salvo, missiles, the dome's flak and Aegis Nova, Tempest
-    // Graze, and a blink with its bolts, Firing Echoes and Echo Swarm.
+    // Triple Laser, Side Cannons and Full Salvo, missiles, the dome's flak, Tempest Graze, and
+    // a blink with its bolts, Firing Echoes and Echo Swarm.
     for (const HullSpec& hull : kHulls) {
         for (const float turn : {kPi / 2.0f, kPi / 4.0f, -2.0f}) {
             INFO(hull.name << " turned by " << turn);

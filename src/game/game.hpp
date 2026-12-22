@@ -136,6 +136,8 @@ public:
     [[nodiscard]] const World& world() const { return *world_; }
     [[nodiscard]] World& world() { return *world_; }
     [[nodiscard]] bool has_world() const { return world_.has_value(); }
+    /// How many flights have been started, restarts included.
+    [[nodiscard]] std::uint64_t flights() const { return runs_; }
     /// True when the current screen is drawn over the frozen run rather than the menu backdrop.
     [[nodiscard]] bool over_run() const;
     /// Backdrop for the menus.
