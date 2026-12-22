@@ -177,9 +177,11 @@ void Game::bank_salvage(bool extracted) {
         last_result_.level_after = p->level();
         add_salvage(p->salvage, last_salvage_);
         const bool won = mission && world_->mission_won();
+        last_result_.rank_before = board_rank(p->missions);
         if (won) {
             last_result_.win = record_win(p->missions, *mission->spec, last_result_.score, last_result_.seconds);
         }
+        last_result_.rank_after = board_rank(p->missions);
         const auto& found = world_->found();
         const int stowed = stow_parts(p->spares, found);
         last_result_.loot = run_loot_;
@@ -189,8 +191,21 @@ void Game::bank_salvage(bool extracted) {
         last_result_.lost = static_cast<int>(found.size()) - stowed + world_->parts_left_behind();
         last_parts_ = kept_ + stowed;  // parts bought or stowed while docked were saved then
         if (mission) {
-            last_result_.charge = mission_charge(*mission->spec, won, last_result_.win.first, mission->loss);
-            p->owed = std::min(p->owed + last_result_.charge.amount, kMaxOwed);
+            const bool decided = mission->outcome != MissionState::Outcome::Flying;
+            attempts_.push_back({.pilot = p->name,
+                                 .hull = p->hull,
+                                 .level = last_result_.level_before,
+                                 .mission = mission->spec->id,
+                                 .won = won,
+                                 .loss = mission->loss,
+                                 .seconds = decided ? mission->seconds : static_cast<int>(world_->run_time()),
+                                 .wave = last_result_.wave});
+            FlightReport flight{.hull_hits = mission->hull_hits, .hull_left = mission->hull_left, .loss = mission->loss};
+            if (const MissionRecord* r = won ? find_record(p->missions, mission->spec->id) : nullptr) {
+                flight.wins = r->wins;
+            }
+            last_result_.charge = mission_charge(*mission->spec, flight);
+            p->bounty = std::min(p->bounty + last_result_.charge.amount, kMaxBounty);
         }
         if (last_salvage_ > 0 || stowed > 0 || gained_xp > 0 || won || last_result_.charge.amount > 0) {
             touch(*slot_);

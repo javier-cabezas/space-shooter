@@ -272,13 +272,13 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK_FALSE(mission_kind_name(m.kind).empty());
         CHECK(m.xp > 0);
         CHECK((m.kind == MissionKind::Defend) == (m.station_hp > 0));
-        CHECK((m.kind == MissionKind::Catch) == (m.tabs_needed > 0));
+        CHECK((m.kind == MissionKind::Catch) == (m.parcels_needed > 0));
         CHECK((m.kind == MissionKind::Hold) == (m.ring_seconds > 0.0f));
         CHECK((m.kind == MissionKind::Race) == (m.clock > 0.0f));
         CHECK((m.kind == MissionKind::Boss) == !m.boss_name.empty());
         if (m.kind == MissionKind::Catch) {
             // Enough is thrown that a good third can be missed.
-            CHECK(m.regulars * (Regular::kThrows - Regular::kBills) * 2 >= m.tabs_needed * 3);
+            CHECK(m.couriers * (Courier::kThrows - Courier::kGifts) * 2 >= m.parcels_needed * 3);
         }
     }
     CHECK(kinds.size() == 6);
@@ -643,14 +643,14 @@ TEST_CASE("losing the station loses the mission with the ship still flying") {
 
 // ---------------------------------------------------------------- Catch
 
-TEST_CASE("a tab counts, a bill takes one back and neither goes below nothing") {
+TEST_CASE("a parcel counts, a gift takes one back and neither goes below nothing") {
     World w = quiet(MissionKind::Catch);
-    const auto drop = [&](bool bill) {
-        Tab t;
+    const auto drop = [&](bool gift) {
+        Parcel t;
         t.pos = w.player().position();
         t.anchor_x = t.pos.x;
-        t.bill = bill;
-        w.mission()->tabs.push_back(t);
+        t.gift = gift;
+        w.mission()->parcels.push_back(t);
         w.tick({});
     };
     drop(true);
@@ -662,81 +662,81 @@ TEST_CASE("a tab counts, a bill takes one back and neither goes below nothing") 
     drop(true);
     CHECK(w.mission()->caught == 1);
     const auto score = w.score();
-    drop(false);  // wins back what the bill took, and isn't paid for twice
+    drop(false);  // wins back what the gift took, and isn't paid for twice
     CHECK(w.mission()->caught == 2);
     CHECK(w.salvage() == 2);
     CHECK(w.score() == score);
     drop(false);
     CHECK(w.salvage() == 3);
-    CHECK(w.player().hp() == w.player().max_hp());  // it costs a tab, not the hull
+    CHECK(w.player().hp() == w.player().max_hp());  // it costs a parcel, not the hull
 }
 
-TEST_CASE("a tractor module draws in tabs but not bills") {
+TEST_CASE("a tractor module draws in parcels but not gifts") {
     Outfit outfit = stock_outfit(Hull::Lance);
     outfit.parts.at(6) = standard_part(PartKind::Module, 0, 3);
     World w(Hull::Lance, 11, 1, outfit);
     w.set_auto_restart(false);
     w.begin_mission(mission_of(MissionKind::Catch));
     w.set_spawning(false);
-    for (const bool bill : {false, true}) {
-        Tab t;
-        t.anchor_x = w.player().position().x + (bill ? -80.0f : 80.0f);
+    for (const bool gift : {false, true}) {
+        Parcel t;
+        t.anchor_x = w.player().position().x + (gift ? -80.0f : 80.0f);
         t.pos = {t.anchor_x, w.player().position().y - 60.0f};
-        t.bill = bill;
-        w.mission()->tabs.push_back(t);
+        t.gift = gift;
+        w.mission()->parcels.push_back(t);
     }
     run(w, 0.2f);
-    REQUIRE(w.mission()->tabs.size() == 2);
-    CHECK(w.mission()->tabs[0].anchor_x < w.player().position().x + 80.0f);
-    CHECK(w.mission()->tabs[1].anchor_x == w.player().position().x - 80.0f);
+    REQUIRE(w.mission()->parcels.size() == 2);
+    CHECK(w.mission()->parcels[0].anchor_x < w.player().position().x + 80.0f);
+    CHECK(w.mission()->parcels[1].anchor_x == w.player().position().x - 80.0f);
 }
 
-TEST_CASE("each regular throws its tabs and one bill, all on the field") {
+TEST_CASE("each courier throws its parcels and one gift, all on the field") {
     World w = quiet(MissionKind::Catch);
     const MissionSpec& spec = *w.mission()->spec;
-    const int all = spec.regulars * (Regular::kThrows - Regular::kBills);
-    CHECK(w.mission()->tabs_left() == all);
+    const int all = spec.couriers * (Courier::kThrows - Courier::kGifts);
+    CHECK(w.mission()->parcels_left() == all);
     // Watch the first few fly past from a corner, where nothing lands on the ship.
     std::set<float> lanes;  // each flies at a height of its own
-    int most_bills = 0;
+    int most_gifts = 0;
     std::size_t most = 0;
     for (int i = 0; i < 120 * 27; ++i) {
         w.player().teleport({16.0f, 860.0f}, World::play_bounds());
         w.tick({});
-        const auto& tabs = w.mission()->tabs;
-        most = std::max(most, tabs.size());
-        most_bills = std::max(most_bills, static_cast<int>(std::ranges::count_if(tabs, &Tab::bill)));
-        for (const Tab& t : tabs) {
-            CHECK(t.pos.x > Tab::kRadius);
-            CHECK(t.pos.x < kFieldWidth - Tab::kRadius);
+        const auto& parcels = w.mission()->parcels;
+        most = std::max(most, parcels.size());
+        most_gifts = std::max(most_gifts, static_cast<int>(std::ranges::count_if(parcels, &Parcel::gift)));
+        for (const Parcel& t : parcels) {
+            CHECK(t.pos.x > Parcel::kRadius);
+            CHECK(t.pos.x < kFieldWidth - Parcel::kRadius);
         }
-        // Still to come: what the regulars owe, less what they threw, and the tabs in the air.
-        int left = w.mission()->regulars_left * (Regular::kThrows - Regular::kBills);
-        for (const Regular& r : w.mission()->regulars) {
+        // Still to come: what the couriers carry, less what they threw, and the parcels in the air.
+        int left = w.mission()->couriers_left * (Courier::kThrows - Courier::kGifts);
+        for (const Courier& r : w.mission()->couriers) {
             lanes.insert(r.pos.y);
-            left += Regular::kThrows - r.thrown - (r.thrown <= r.bill_at ? 1 : 0);
+            left += Courier::kThrows - r.thrown - (r.thrown <= r.gift_at ? 1 : 0);
         }
-        left += static_cast<int>(std::ranges::count_if(tabs, [](const Tab& t) { return !t.bill; }));
-        REQUIRE(w.mission()->tabs_left() == left);
+        left += static_cast<int>(std::ranges::count_if(parcels, [](const Parcel& t) { return !t.gift; }));
+        REQUIRE(w.mission()->parcels_left() == left);
     }
     CHECK(lanes.size() == 3);
-    CHECK(most >= static_cast<std::size_t>(Regular::kThrows));
-    CHECK(most_bills >= Regular::kBills);
+    CHECK(most >= static_cast<std::size_t>(Courier::kThrows));
+    CHECK(most_gifts >= Courier::kGifts);
     CHECK(w.mission()->caught == 0);
-    CHECK(w.mission()->tabs_left() < all);
+    CHECK(w.mission()->parcels_left() < all);
 }
 
-TEST_CASE("the tab mission is won on the last tab and lost once too few are left") {
+TEST_CASE("the parcel mission is won on the last parcel and lost once too few are left") {
     World won = quiet(MissionKind::Catch);
-    won.mission()->caught = won.mission()->spec->tabs_needed;
+    won.mission()->caught = won.mission()->spec->parcels_needed;
     won.tick({});
     CHECK(won.mission_won());
 
     World lost = quiet(MissionKind::Catch);
-    lost.mission()->regulars_left = 1;
+    lost.mission()->couriers_left = 1;
     lost.tick({});
     CHECK(lost.mission()->outcome == Outcome::Lost);
-    CHECK(lost.mission()->loss == Loss::OutOfTabs);
+    CHECK(lost.mission()->loss == Loss::OutOfParcels);
 }
 
 // ---------------------------------------------------------------- Hold
@@ -836,19 +836,19 @@ TEST_CASE("the race clock stops while a wave is announced") {
     CHECK(w.mission()->clock == clock);
 }
 
-TEST_CASE("what the regulars threw keeps falling once the mission is lost") {
+TEST_CASE("what the couriers threw keeps falling once the mission is lost") {
     World w = quiet(MissionKind::Catch);
-    Tab t;
+    Parcel t;
     t.pos = {100.0f, 200.0f};
     t.anchor_x = 100.0f;
-    w.mission()->tabs.push_back(t);
-    w.mission()->regulars_left = 0;
+    w.mission()->parcels.push_back(t);
+    w.mission()->couriers_left = 0;
     w.tick({});
     REQUIRE(w.mission()->outcome == Outcome::Lost);
-    REQUIRE(w.mission()->tabs.size() == 1);
-    const float y = w.mission()->tabs[0].pos.y;
+    REQUIRE(w.mission()->parcels.size() == 1);
+    const float y = w.mission()->parcels[0].pos.y;
     run(w, 1.0f);
-    CHECK(w.mission()->tabs[0].pos.y > y + 50.0f);
+    CHECK(w.mission()->parcels[0].pos.y > y + 50.0f);
 }
 
 // ---------------------------------------------------------------- flying them for real
@@ -1015,9 +1015,9 @@ TEST_CASE("quitting a mission keeps what it earned but not its reward") {
     CHECK(game.last_result().xp == xp);
     CHECK(game.last_result().xp_bonus == 0);
     CHECK_FALSE(game.last_result().mission_cleared);
-    CHECK(game.last_result().charge.text.empty());  // and the Tally charges nothing
+    CHECK(game.last_result().charge.text.empty());  // and the Board has nothing to say
     CHECK(game.last_result().charge.amount == 0);
-    CHECK(game.roster().pilots[0]->owed == 0);
+    CHECK(game.roster().pilots[0]->bounty == 0);
 
     // Choosing a pilot opens the map on what is next for them, not on what flew last.
     tap(game, fire());

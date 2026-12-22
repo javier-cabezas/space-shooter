@@ -10,6 +10,7 @@ add_executable(shooter_tests
     test_missions.cpp
     test_progress.cpp
     test_story.cpp
+    test_attempts.cpp
     test_enemies.cpp
     test_hangar.cpp
     test_pilots.cpp

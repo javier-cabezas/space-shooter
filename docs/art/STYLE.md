@@ -6,7 +6,8 @@ space backdrop. Concept sheets are in [docs/design/round2](../design/round2).
 ## Rules
 
 - **Everything is generated vector art.** Sources are SVG written by Python in `tools/art/`.
-  No hand-edited bitmaps and no third-party art.
+  No hand-edited bitmaps and no third-party art. The one exception is the squadron's portraits,
+  which are 3D renders (see Portraits).
 - **Light comes from the upper left.** Hulls get a top-left highlight, a soft terminator and a
   dark lower-right edge. Planets use the same direction for their day and night sides.
 - **Materials stay muted.** Hulls are brushed grey metal with one accent colour per faction:
@@ -102,10 +103,10 @@ pylon strobes and frames a translucent `TRADER DOCK` nameplate above the pad.
 
 ## Mission sprites
 
-`tools/art/gen_mission.py` draws what only missions show. Halfway station (`station_halfway`, 360 x
-72 units) lies along the bottom edge of the field in the same lit plating as the ships. A `tab` is
-a gold token stamped with a glass and a `bill` a tilted red sheet with a cross, 30 units each, so the two can be
-told apart by shape as well as colour. The rings of a Hold mission are drawn by the renderer.
+`tools/art/gen_mission.py` draws what only missions show. The Perch (`station_perch`, 360 x
+72 units) lies along the bottom edge of the field in the same lit plating as the ships. A `parcel` is
+a round drum in gold bands and a `gift` a square red box with a bow and two crosses, 30 units each, so
+the two can be told apart by shape as well as colour. The rings of a Hold mission are drawn by the renderer.
 
 The star chart's markers are 52-unit dark discs: `map_open` with an amber rim, `map_beaten` with a
 green rim and a tick, `map_locked` with a grey rim and a padlock, so the state reads without the
@@ -115,13 +116,15 @@ renderer draws the routes, the glow and the corners around the highlighted marke
 
 ## Portraits
 
-`tools/art/gen_portraits.py` paints the people of the story as `face_<name>`, 200 x 240 units, from
-the chest up and facing the player. Each is a list of flat shapes, lines and soft shadows that the
-script lights the same way: warm light from the upper left, a dark lower-right edge and a thin rim in
-the colour of the bar's lights, which glow out of focus behind. Everybody has an outline, a headgear
-or hair shape and a main colour of their own, so they can be told apart at the 35 x 42 units the radio
-shows them at. The Tally has no face yet: its voice is `face_tally`, a set on the bar with its seal
-and a sound wave.
+Everybody who talks has a realistic 3D render: a weathered face, clothes or flight gear that have
+been worn, and a dark hangar behind, lit from one warm side with a cold rim. Each has an outline of
+their own, in hair, headgear or collar, so they can be told apart at the 35 x 42 units the radio shows
+them at. An ace has a red light behind them. Ambrose Finch is a Lirri: no
+human face at all, but a heavy muzzle, gold eyes and a grizzled beard in shaggy dark fur, with the
+Board's sash across it. They live in `assets/src/portraits/` as
+`face_<name>.png`, 400 x 480 pixels (200 x 240 units at the bake scale), and `bake.py` packs them
+as they are. The heads are shaped from the public-domain (CC0) MakeHuman base mesh and skins; the
+gear, clothes, hair, scars and light are made for this project.
 
 ## Pipeline
 

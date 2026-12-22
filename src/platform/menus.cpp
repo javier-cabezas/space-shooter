@@ -553,13 +553,18 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
         return lhs->level > rhs->level;
     });
 
-    // What a win changed on the map.
+    // What a win changed on the map and on the Board.
     std::string news;
     if (!res.win.opened.empty()) {
         news = std::format("NEW ON THE MAP: {}", res.win.opened.front()->name);
         if (res.win.opened.size() > 1) {
             news += std::format(" +{} MORE", res.win.opened.size() - 1);
         }
+        if (res.rank_after != res.rank_before) {
+            news += std::format("   RANKED {}", ordinal(res.rank_after));
+        }
+    } else if (res.rank_after != res.rank_before) {
+        news = std::format("THE BOARD NOW RANKS YOU {}", ordinal(res.rank_after));
     } else if (res.win.best_score || res.win.best_time) {
         news = res.win.best_score && res.win.best_time ? "NEW BEST SCORE AND TIME"
                                                        : (res.win.best_score ? "NEW BEST SCORE" : "NEW BEST TIME");
@@ -590,14 +595,14 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
 
     SDL_SetRenderDrawColor(sdl_, 255, 196, 128, to_byte(0.3f * a));
     SDL_RenderLine(sdl_, panel.x + 12.0f, 392.0f, panel.x + panel.w - 12.0f, 392.0f);
-    // The line it added to the Statement, and what that comes to.
+    // The notice from the Board, and what the bounty comes to with it.
     if (!res.charge.text.empty() && p != nullptr) {
         const SDL_Color red{240, 120, 105, alpha};
         SDL_RenderLine(sdl_, panel.x + 12.0f, 578.0f, panel.x + panel.w - 12.0f, 578.0f);
-        draw_text("STATEMENT", {px, 588.0f}, 1.4f, red);
-        const std::string owed = std::format("OWED {} + {}", amount_text(kFirstSum), amount_text(p->owed));
-        draw_text(owed, {right - text_width(owed, 1.4f), 588.0f}, 1.4f, {kDimText.r, kDimText.g, kDimText.b, alpha});
-        const std::string amount = amount_text(res.charge.amount);
+        draw_text("WANTED FOR", {px, 588.0f}, 1.4f, red);
+        const std::string bounty = std::format("BOUNTY {}", amount_text(p->bounty));
+        draw_text(bounty, {right - text_width(bounty, 1.4f), 588.0f}, 1.4f, {kDimText.r, kDimText.g, kDimText.b, alpha});
+        const std::string amount = "+" + amount_text(res.charge.amount);
         const float room = right - px - text_width(amount, 1.5f) - 12.0f;
         draw_text(res.charge.text, {px, 604.0f}, fit_pixel(res.charge.text, 1.5f, room), {kText.r, kText.g, kText.b, alpha});
         draw_text(amount, {right - text_width(amount, 1.5f), 604.0f}, 1.5f, red);
@@ -1600,7 +1605,8 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
         missions(), [&](const MissionSpec& s) { return in_region(s) && mission_beaten(s, log); });
     draw_text_centered(region_name(m.region), 26.0f, 4.0f, kTitle);
     const std::string progress =
-        std::format("{} OF {} BEATEN   OWED {} + {}", beaten, total, amount_text(kFirstSum), amount_text(pilot->owed));
+        std::format("{} OF {} BEATEN   RANKED {}   BOUNTY {}", beaten, total, ordinal(board_rank(log)),
+                                             amount_text(pilot->bounty));
     draw_text_centered(progress, 64.0f, fit_pixel(progress, 1.8f, kChartWidth), kDimText);
     constexpr float kX = kUiLeft + 24.0f;
     draw_chart(game, log, {kX, 88.0f});
@@ -1611,8 +1617,11 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     const float x = panel.x + 16.0f;
     const float right = panel.x + panel.w - 16.0f;
     const float width = panel.w - 32.0f;
-    draw_text(m.name, {x, panel.y + 13.0f}, 2.1f, open ? kHighlight : kDimText);
-    const std::string_view kind = mission_kind_name(m.kind);
+    const std::string kind = m.kind == MissionKind::Boss
+                                 ? std::string(mission_kind_name(m.kind))
+                                 : std::format("{}  {}", mission_role_name(m.role), mission_kind_name(m.kind));
+    draw_text(m.name, {x, panel.y + 13.0f}, fit_pixel(m.name, 2.1f, width - text_width(kind, 1.6f) - 12.0f),
+              open ? kHighlight : kDimText);
     draw_text(kind, {right - text_width(kind, 1.6f), panel.y + 16.0f}, 1.6f,
               m.kind == MissionKind::Boss ? SDL_Color{240, 120, 105, 255} : SDL_Color{165, 220, 255, 235});
     draw_text_wrapped(m.briefing, {x, panel.y + 38.0f}, width, 1.6f, open ? kText : kDimText, 16.0f);
@@ -1623,7 +1632,7 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     if (m.salvage > 0) {
         reward += std::format("  {} SALVAGE", m.salvage);
     } else if (m.kind == MissionKind::Catch) {
-        reward += "  1 SALVAGE A TAB";
+        reward += "  1 SALVAGE A PARCEL";
     }
     reward += std::format("  {} XP", m.xp);
     draw_text("REWARD", {x, panel.y + 114.0f}, 1.4f, kDimText);
@@ -1632,7 +1641,8 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     SDL_RenderLine(sdl_, x, panel.y + 152.0f, right, panel.y + 152.0f);
     const float foot = panel.y + 166.0f;
     if (!open) {
-        draw_text(mission_lock_text(m, log), {x, foot}, 1.7f, flashing(game.refused()) ? kRefused : kText);
+        const std::string lock = mission_lock_text(m, log);
+        draw_text(lock, {x, foot}, fit_pixel(lock, 1.7f, width), flashing(game.refused()) ? kRefused : kText);
     } else if (const MissionRecord* r = find_record(log, m.id)) {
         const std::string best =
             std::format("BEST {:07}   FASTEST {}   WON {}", r->best_score, clock_text(r->best_seconds), r->wins);

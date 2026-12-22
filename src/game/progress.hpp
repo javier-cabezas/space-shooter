@@ -35,11 +35,14 @@ inline constexpr int kMaxBestSeconds = 99 * 60 + 59;
 [[nodiscard]] const MissionRecord* find_record(const MissionLog& log, std::string_view id);
 [[nodiscard]] bool mission_beaten(const MissionSpec& spec, const MissionLog& log);
 
-/// How many of a region's other missions open its boss: 10 of 14 once the region is complete,
-/// and the same share of what there is until then.
+/// The id a mission has now, for one saved under the name it had before.
+[[nodiscard]] std::string_view current_mission_id(std::string_view id);
+
+/// A region's boss opens once every story mission there is beaten and this many of the others:
+/// 3 of 9 once the region is complete, and the same share of what there is until then.
 [[nodiscard]] int boss_needs(int region);
-/// Whether the pilot may fly it: everything it comes after is beaten and, for a boss, enough of
-/// its region. A beaten mission always stays open.
+/// Whether the pilot may fly it: everything it comes after is beaten and, for a boss, what
+/// boss_needs() says. A beaten mission always stays open.
 [[nodiscard]] bool mission_open(const MissionSpec& spec, const MissionLog& log);
 /// What still keeps it shut, in one line, or nothing if it is open.
 [[nodiscard]] std::string mission_lock_text(const MissionSpec& spec, const MissionLog& log);
@@ -55,6 +58,15 @@ struct WinResult {
 void trim_log(MissionLog& log);
 /// Adds a win to the log.
 WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t score, int seconds);
+
+/// Where a new pilot stands on the Board, and where beating Kane puts them, which is as high as
+/// the Board goes.
+inline constexpr int kFirstRank = 912;
+inline constexpr int kTopRank = 9;
+/// The pilot's place on the Board: every mission beaten in the first region moves them up.
+[[nodiscard]] int board_rank(const MissionLog& log);
+/// A place as the Board prints it: "912TH", "471ST".
+[[nodiscard]] std::string ordinal(int n);
 
 /// The mission to point a pilot at: the first that is open and not beaten, or else the first.
 /// These two are indices into missions().

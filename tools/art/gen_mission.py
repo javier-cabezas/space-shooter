@@ -2,13 +2,14 @@
 """Sprites for the campaign's missions in the locked round 2 style: painted hard-surface metal lit
 from the upper left, with glow kept for what is a light.
 
-  - station_halfway : Halfway, the bar you inherit, along the bottom of the field (360 x 72)
-  - tab             : what a regular owes, thrown from a moving ship (30 x 30, round and gold)
-  - bill            : one of the Tally's bills, to leave alone (30 x 30, square and red)
+  - station_perch   : the Perch, the Ninth's home, along the bottom of the field (360 x 72)
+  - parcel          : supplies thrown from a moving ship (30 x 30, a round drum with gold bands)
+  - gift            : one of Kane's, to leave alone (30 x 30, a square red box with a bow)
   - map_open, map_beaten, map_locked : a mission's marker on the star chart (52 x 52)
   - kind_*          : what a mission asks for, drawn on its marker (28 x 28)
 
-A tab and a bill differ in outline as well as colour, so they can be told apart without it. So do the three markers: a beaten one has a tick and a locked one a padlock.
+A parcel and a gift differ in outline as well as colour, so they can be told apart without it. So do
+the three markers: a beaten one has a tick and a locked one a padlock.
 """
 
 import math
@@ -17,6 +18,7 @@ import os
 LIGHT, MID, DARK = (168, 172, 182), (104, 110, 122), (42, 46, 56)
 WARM = (255, 190, 104)
 NEON = (255, 112, 92)
+SIGN = (128, 204, 255)
 
 
 def hexc(c, k=1.0):
@@ -40,12 +42,13 @@ def svg(w, h, defs, body):
 
 # The sign's letters as strokes on a 4 x 6 grid, so the art needs no font.
 LETTERS = {
+    "C": [[(4, 1), (3, 0), (1, 0), (0, 1), (0, 5), (1, 6), (3, 6), (4, 5)]],
+    "E": [[(4, 0), (0, 0), (0, 6), (4, 6)], [(0, 3), (3, 3)]],
     "H": [[(0, 0), (0, 6)], [(4, 0), (4, 6)], [(0, 3), (4, 3)]],
-    "A": [[(0, 6), (2, 0), (4, 6)], [(0.8, 4), (3.2, 4)]],
-    "L": [[(0, 0), (0, 6), (4, 6)]],
-    "F": [[(4, 0), (0, 0), (0, 6)], [(0, 3), (3, 3)]],
-    "W": [[(0, 0), (1, 6), (2, 2), (3, 6), (4, 0)]],
-    "Y": [[(0, 0), (2, 3), (4, 0)], [(2, 3), (2, 6)]],
+    "P": [[(0, 6), (0, 0), (3, 0), (4, 1), (4, 2.4), (3, 3.4), (0, 3.4)]],
+    "R": [[(0, 6), (0, 0), (3, 0), (4, 1), (4, 2.4), (3, 3.4), (0, 3.4)], [(2, 3.4), (4, 6)]],
+    "T": [[(0, 0), (4, 0)], [(2, 0), (2, 6)]],
+    " ": [],
 }
 
 
@@ -57,9 +60,9 @@ def sign(text, x, y, k, step):
     d = " ".join(paths)
     common = 'fill="none" stroke-linecap="round" stroke-linejoin="round"'
     return [
-        '<path d="%s" %s stroke="%s" stroke-width="4.6" opacity="0.35" filter="url(#blur)"/>' % (d, common, hexc(NEON)),
-        '<path d="%s" %s stroke="%s" stroke-width="1.7"/>' % (d, common, hexc(NEON)),
-        '<path d="%s" %s stroke="#ffe9e0" stroke-width="0.7"/>' % (d, common),
+        '<path d="%s" %s stroke="%s" stroke-width="4.6" opacity="0.35" filter="url(#blur)"/>' % (d, common, hexc(SIGN)),
+        '<path d="%s" %s stroke="%s" stroke-width="1.7"/>' % (d, common, hexc(SIGN)),
+        '<path d="%s" %s stroke="#eef9ff" stroke-width="0.7"/>' % (d, common),
     ]
 
 
@@ -110,7 +113,14 @@ def station():
         window(36 + i * 17, 41, 9, 6, lit)
     for i, lit in enumerate((True, False, True)):
         window(243 + i * 17, 41, 9, 6, lit)
-    # The bar itself: a rounded house in the middle with one long bright window and its sign.
+    # Its guns are in pieces on the floor inside: only the mounts are left, and one barrel on the deck.
+    for x in (88, 272):
+        b.append('<path d="M%d 34 l3 -7 h14 l3 7 Z" fill="url(#hull)" stroke="#14171d" stroke-width="0.8"/>' % (x - 10))
+        b.append('<ellipse cx="%d" cy="27" rx="7" ry="2" fill="#0d1016" stroke="#6a707c" stroke-width="0.8"/>' % x)
+        b.append('<path d="M%d 27 q3 -8 8 -4" fill="none" stroke="#c8863c" stroke-width="1"/>' % x)
+    b.append('<path d="M108 32.6 L125 29.4" stroke="#14171d" stroke-width="4.4" stroke-linecap="round"/>'
+             '<path d="M108 32.4 L125 29.2" stroke="#8a909c" stroke-width="2.8" stroke-linecap="round"/>')
+    # The mess: a rounded house in the middle with one long bright window and the station's sign.
     b.append('<ellipse cx="180" cy="52" rx="84" ry="26" fill="url(#warm)" opacity="0.35"/>')
     b.append('<path d="M126 62 V34 Q126 20 142 20 H218 Q234 20 234 34 V62 Z" fill="url(#hull)" stroke="#14171d" '
              'stroke-width="1"/>')
@@ -118,52 +128,58 @@ def station():
     window(136, 46, 88, 11)
     for x in (154, 172, 190, 208):
         b.append('<path d="M%d 46 V57" stroke="#3a2a1c" stroke-width="1"/>' % x)
-    for x in (147, 181, 199):  # regulars at the bar
+    for x in (147, 163, 181, 199, 217):  # the squadron at the table
         b.append('<path d="M%.1f 57 v-3.4 a2.6 2.6 0 0 1 5.2 0 v3.4 Z M%.1f 50.6 a1.7 1.7 0 1 0 0.01 0 Z" '
                  'fill="#3a2418"/>' % (x - 2.6, x))
     b.append('<rect x="140" y="26" width="80" height="16" rx="3" fill="#12141b" stroke="#000" stroke-width="0.6"/>')
-    b.extend(sign("HALFWAY", 145.5, 29.4, 1.5, 10.6))
+    b.extend(sign("THE PERCH", 143.4, 30.1, 1.3, 8.5))
     # Docking lights at both ends.
     for x in (12, 348):
         b.append('<circle cx="%d" cy="52" r="9" fill="url(#warm)"/><circle cx="%d" cy="52" r="1.9" fill="#fff4dc"/>' % (x, x))
     return svg(w, h, defs, b)
 
 
-def tab():
+def parcel():
     gold = (246, 190, 82)
     defs = [
-        '<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9ac"/>'
+        '<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4d9a8"/>'
+        '<stop offset="0.5" stop-color="#b98a50"/><stop offset="1" stop-color="#5c3d1e"/></linearGradient>',
+        '<linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffedb8"/>'
         '<stop offset="0.5" stop-color="%s"/><stop offset="1" stop-color="#7c4e18"/></linearGradient>' % hexc(gold),
         glow("s", gold),
     ]
-    b = ['<circle cx="15" cy="15" r="15" fill="url(#s)" opacity="0.6"/>',
-         '<circle cx="15.8" cy="16" r="10.6" fill="#000" opacity="0.4"/>',
-         '<circle cx="15" cy="15" r="10.4" fill="url(#g)" stroke="#4a2c0c" stroke-width="0.9"/>']
-    for i in range(12):  # a milled edge
-        a = math.radians(i * 30)
-        b.append('<path d="M%.2f %.2f L%.2f %.2f" stroke="#6a4214" stroke-width="0.9"/>'
-                 % (15 + math.cos(a) * 8.6, 15 + math.sin(a) * 8.6, 15 + math.cos(a) * 10.0, 15 + math.sin(a) * 10.0))
-    b.append('<circle cx="15" cy="15" r="7.6" fill="none" stroke="#6a4214" stroke-width="0.8"/>')
-    # A glass, stamped in the middle.
-    b.append('<path d="M11 11 H19 L17.8 19.4 H12.2 Z" fill="#6a4214"/>'
-             '<path d="M12.3 14 H17.7 L17 18.4 H13 Z" fill="#ffe2a0"/>')
-    b.append('<path d="M7.6 11.4 A8.4 8.4 0 0 1 12 7.2" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="1.2" '
+    b = ['<circle cx="15" cy="15" r="15" fill="url(#s)" opacity="0.65"/>',
+         '<circle cx="15.8" cy="16" r="10.8" fill="#000" opacity="0.4"/>',
+         '<circle cx="15" cy="15" r="10.6" fill="url(#g)" stroke="#3c260c" stroke-width="0.9"/>',
+         '<circle cx="15" cy="15" r="9" fill="none" stroke="url(#r)" stroke-width="2"/>']
+    # Two straps over the lid, buckled where they cross.
+    for turn in (0, 90):
+        b.append('<g transform="rotate(%d 15 15)"><path d="M4.6 15 H25.4" stroke="#3c260c" stroke-width="4.2"/>'
+                 '<path d="M4.8 15 H25.2" stroke="url(#r)" stroke-width="2.8"/></g>' % turn)
+    b.append('<rect x="11.4" y="11.4" width="7.2" height="7.2" rx="1.4" fill="url(#r)" stroke="#3c260c" stroke-width="0.9"/>'
+             '<rect x="13.3" y="13.3" width="3.4" height="3.4" rx="0.6" fill="#3c260c"/>')
+    b.append('<path d="M7 11.2 A9 9 0 0 1 11.6 6.7" fill="none" stroke="#fff" stroke-opacity="0.85" stroke-width="1.2" '
              'stroke-linecap="round"/>')
     return svg(30, 30, defs, b)
 
 
-def bill():
-    defs = [linear("p", [(0, "#ff8a74"), (0.5, "#d43c30"), (1, "#7c1a18")], x2=1),
-            glow("s", (255, 64, 48))]
-    b = ['<rect x="0" y="0" width="30" height="30" fill="url(#s)" opacity="0.55"/>',
-         '<g transform="rotate(-12 15 15)">',
-         '<rect x="7.2" y="5.2" width="17" height="22" fill="#000" opacity="0.4"/>',
-         '<path d="M6 4 H19 L23 8 V26 H6 Z" fill="url(#p)" stroke="#3c0c0a" stroke-width="0.9"/>',
-         '<path d="M19 4 V8 H23 Z" fill="#ffc0b0" stroke="#3c0c0a" stroke-width="0.6"/>']
-    for y, x2 in ((11, 20), (14, 18.4)):
-        b.append('<path d="M8.6 %s H%s" stroke="#ffe4dc" stroke-width="1.3"/>' % (y, x2))
-    b.append('<path d="M10.4 17.4 L18.6 23.4 M18.6 17.4 L10.4 23.4" stroke="#fff" stroke-width="2" '
-             'stroke-linecap="round"/></g>')
+def gift():
+    ribbon = "#ffd98a"
+    defs = [linear("p", [(0, "#ff7a62"), (0.5, "#d2342a"), (1, "#741412")], x2=1),
+            linear("lid", [(0, "#ff9a84"), (1, "#c42a22")], x2=1), glow("s", (255, 64, 48))]
+    edge = 'stroke="#360a08" stroke-width="0.9" stroke-linejoin="round"'
+    b = ['<rect x="0" y="0" width="30" height="30" fill="url(#s)" opacity="0.6"/>',
+         '<rect x="5.8" y="12.4" width="20" height="14" fill="#000" opacity="0.4"/>',
+         '<rect x="5.4" y="13" width="19.2" height="12.6" fill="url(#p)" %s/>' % edge,
+         '<rect x="4" y="9.4" width="22" height="5" rx="0.8" fill="url(#lid)" %s/>' % edge,
+         '<path d="M15 9.6 V25.4" stroke="#7a4a12" stroke-width="4"/>'
+         '<path d="M15 9.6 V25.4" stroke="%s" stroke-width="2.8"/>' % ribbon]
+    for d in ("M15 9.4 C10 9.6 6.6 6.8 8.4 4.4 C10.2 2.2 14.2 5 15 9.4 Z", "M15 9.4 C20 9.6 23.4 6.8 21.6 4.4 C19.8 2.2 15.8 5 15 9.4 Z"):
+        b.append('<path d="%s" fill="%s" stroke="#7a4a12" stroke-width="0.9"/>' % (d, ribbon))
+    b.append('<circle cx="15" cy="9" r="1.9" fill="#fff0c8" stroke="#7a4a12" stroke-width="0.7"/>')
+    # A cross on each side of the ribbon, for anyone who can't see that it is red.
+    for x in (9.4, 20.6):
+        b.append('<path d="M%.1f 17.6 l3.4 4 m0 -4 l-3.4 4" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>' % (x - 1.7))
     return svg(30, 30, defs, b)
 
 
@@ -218,7 +234,7 @@ KINDS = {
     # a shield
     "defend": kind([("M14 4.5 L22 7.5 V13.5 C22 18.8 18.6 22 14 24 C9.4 22 6 18.8 6 13.5 V7.5 Z", 2, False),
                     ("M14 9 V19 M10 13 H18", 1.8, False)]),
-    # a tab falling into a tray
+    # a parcel falling into a tray
     "catch": kind([("M14 5 a3.6 3.6 0 1 0 0.01 0 Z", 1.8, False), ("M5.5 14.5 V22.5 H22.5 V14.5", 2.2, False),
                    ("M11 15.6 L14 18.4 L17 15.6", 1.8, False)]),
     # a ring to stay inside
@@ -235,7 +251,7 @@ KINDS = {
 
 
 def all_mission_sprites():
-    sprites = {"station_halfway": station(), "tab": tab(), "bill": bill(),
+    sprites = {"station_perch": station(), "parcel": parcel(), "gift": gift(),
                "map_open": marker((255, 190, 96), True),
                "map_beaten": marker((104, 226, 138), True, TICK),
                "map_locked": marker((120, 130, 148), False, PADLOCK)}

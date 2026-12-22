@@ -403,7 +403,7 @@ private:
     void update_station(Station& station);
     void drift_traffic(MissionState& mission, float dt);
     void update_rings(MissionState& m, float dt);
-    void update_tabs(MissionState& m, float dt);
+    void update_parcels(MissionState& m, float dt);
     void win_mission();
     void lose_mission(MissionState::Loss loss);
     void update_boss(float dt);

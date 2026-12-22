@@ -18,304 +18,306 @@ constexpr WaveGroup with(Formation f, float x) { return {f, 0.0f, x, false}; }
 /// After the breather, opening the wave's second half.
 constexpr WaveGroup rest(Formation f, float x) { return {f, 0.0f, x, true}; }
 
-// ---------------------------------------------------------------- The Reading of the Will
+// ---------------------------------------------------------------- Tryouts
 
-constexpr std::array kWill1{
+constexpr std::array kTryouts1{
     after(0.0f, DroneColumn, 300.0f), after(4.0f, DroneColumn, 150.0f), after(3.0f, DroneColumn, 450.0f),
     rest(DroneVee, 300.0f),           after(3.5f, DroneColumn, 220.0f), after(2.0f, DroneColumn, 380.0f),
 };
-constexpr std::array kWill2{
+constexpr std::array kTryouts2{
     after(0.0f, DartPair, 180.0f),    after(2.5f, DartPair, 420.0f), after(2.5f, DroneColumn, 300.0f),
     after(3.0f, DartPair, 300.0f),    rest(DartSweep, 300.0f),       after(3.5f, DroneVee, 220.0f),
     after(2.5f, DartPair, 480.0f),
 };
-constexpr std::array kWill3{
+constexpr std::array kTryouts3{
     after(0.0f, FighterPair, 300.0f), after(4.0f, DroneColumn, 130.0f), with(DroneColumn, 470.0f),
     after(4.0f, DartPair, 300.0f),    rest(FighterPair, 180.0f),        after(2.5f, DroneVee, 400.0f),
     after(3.0f, DartSweep, 300.0f),
 };
-constexpr std::array kWill4{
+constexpr std::array kTryouts4{
     after(0.0f, DroneWall, 300.0f),   after(3.0f, DroneWall, 260.0f), after(3.0f, DroneWall, 340.0f),
     after(3.0f, FighterPair, 300.0f), rest(TankEscort, 300.0f),       after(4.0f, DartPair, 120.0f),
     with(DartPair, 480.0f),
 };
-constexpr std::array kWill5{
+constexpr std::array kTryouts5{
     after(0.0f, SplitterDrop, 300.0f), after(3.5f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
     after(3.0f, FighterPair, 220.0f),  after(3.0f, DartSweep, 300.0f),   rest(TankEscort, 200.0f),
     after(3.0f, DroneVee, 400.0f),     after(3.0f, FighterPair, 400.0f),
 };
-constexpr std::array kWill6{
+constexpr std::array kTryouts6{
     after(0.0f, DroneWall, 300.0f),   after(2.5f, FighterPair, 160.0f), with(FighterPair, 440.0f),
     after(4.0f, DartSweep, 300.0f),   after(3.0f, DroneVee, 300.0f),    rest(TankPair, 300.0f),
     after(4.0f, DroneColumn, 100.0f), with(DroneColumn, 500.0f),        after(3.0f, FighterTrio, 300.0f),
 };
-constexpr std::array kWill7{
+constexpr std::array kTryouts7{
     after(0.0f, SowerRun, 300.0f), after(3.0f, DroneColumn, 300.0f), after(3.5f, DartPair, 160.0f),
     with(DartPair, 440.0f), rest(FighterTrio, 300.0f), after(4.0f, DroneColumn, 120.0f),
     with(DroneColumn, 480.0f), after(3.0f, DartSweep, 300.0f),
 };
-constexpr std::array kWill8{
+constexpr std::array kTryouts8{
     after(0.0f, DartSweep, 300.0f), after(2.5f, DartSweep, 300.0f), after(3.0f, SplitterDrop, 160.0f),
     with(SplitterDrop, 440.0f), rest(TankEscort, 300.0f), after(3.0f, FighterPair, 140.0f),
     with(FighterPair, 460.0f), after(3.5f, DroneVee, 300.0f),
 };
-constexpr std::array kWill9{
+constexpr std::array kTryouts9{
     after(0.0f, TankEscort, 160.0f), after(3.0f, TankEscort, 440.0f), after(4.0f, DroneWall, 300.0f),
     after(3.0f, DartPair, 300.0f), rest(SowerRun, 300.0f), after(3.0f, FighterTrio, 300.0f),
     after(4.0f, DroneVee, 200.0f), after(2.5f, DroneVee, 400.0f),
 };
-constexpr std::array kWill10{
+constexpr std::array kTryouts10{
     after(0.0f, FighterTrio, 300.0f), after(3.0f, DroneWall, 300.0f), after(3.0f, DroneWall, 300.0f),
     after(3.0f, SplitterDrop, 300.0f), rest(TankPair, 300.0f), after(3.0f, DartSweep, 300.0f),
     after(3.0f, FighterPair, 140.0f), with(FighterPair, 460.0f), after(4.0f, DroneColumn, 200.0f),
     with(DroneColumn, 400.0f), after(3.0f, DroneVee, 300.0f),
 };
-constexpr std::array kWill{
-    MissionWave{1, kWill1}, MissionWave{2, kWill2}, MissionWave{2, kWill3}, MissionWave{3, kWill4},
-    MissionWave{3, kWill5}, MissionWave{4, kWill6}, MissionWave{4, kWill7}, MissionWave{5, kWill8},
-    MissionWave{5, kWill9}, MissionWave{6, kWill10},
+constexpr std::array kTryouts{
+    MissionWave{1, kTryouts1}, MissionWave{2, kTryouts2}, MissionWave{2, kTryouts3}, MissionWave{3, kTryouts4},
+    MissionWave{3, kTryouts5}, MissionWave{4, kTryouts6}, MissionWave{4, kTryouts7}, MissionWave{5, kTryouts8},
+    MissionWave{5, kTryouts9}, MissionWave{6, kTryouts10},
 };
 
-// ---------------------------------------------------------------- Opening Hours
+// ---------------------------------------------------------------- Home Field
 
-// Nearly everything here comes down the middle: what gets past the ship lands on the bar.
-constexpr std::array kHours1{
+// Nearly everything here comes down the middle: what gets past the ship lands on the Perch.
+constexpr std::array kHomeField1{
     after(0.0f, DroneColumn, 300.0f), after(4.0f, DroneColumn, 200.0f), after(3.5f, DroneColumn, 400.0f),
     rest(DroneVee, 300.0f),           after(4.0f, DroneColumn, 160.0f), after(2.5f, DroneColumn, 440.0f),
 };
-constexpr std::array kHours2{
+constexpr std::array kHomeField2{
     after(0.0f, DroneVee, 220.0f),    after(3.5f, DroneVee, 380.0f),    after(3.5f, FighterPair, 300.0f),
     rest(DroneWall, 300.0f),          after(4.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f),
 };
-constexpr std::array kHours3{
+constexpr std::array kHomeField3{
     after(0.0f, DartPair, 300.0f),    after(2.5f, DartPair, 180.0f),  after(2.5f, DartPair, 420.0f),
     after(3.0f, DroneColumn, 300.0f), rest(TankEscort, 300.0f),       after(5.0f, DartSweep, 300.0f),
     after(3.0f, DroneVee, 300.0f),
 };
-constexpr std::array kHours4{
+constexpr std::array kHomeField4{
     after(0.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),     after(4.5f, DroneWall, 300.0f),
     after(3.5f, SplitterDrop, 300.0f), rest(DroneWall, 250.0f),      after(3.0f, DroneWall, 350.0f),
     after(3.5f, DartPair, 300.0f),
 };
-constexpr std::array kHours5{
+constexpr std::array kHomeField5{
     after(0.0f, TankEscort, 200.0f),  after(4.0f, DroneColumn, 440.0f), after(3.0f, FighterPair, 400.0f),
     after(3.0f, DroneVee, 260.0f),    rest(TankPair, 300.0f),           after(5.0f, DartSweep, 300.0f),
     after(3.0f, DroneColumn, 160.0f), with(DroneColumn, 440.0f),        after(3.0f, FighterPair, 300.0f),
 };
-constexpr std::array kHours6{
+constexpr std::array kHomeField6{
     after(0.0f, DroneWall, 300.0f), after(3.0f, DroneWall, 300.0f), after(3.0f, FighterPair, 160.0f),
     with(FighterPair, 440.0f), after(4.0f, DartPair, 300.0f), rest(SplitterDrop, 220.0f),
     after(3.0f, SplitterDrop, 380.0f), after(4.0f, DroneVee, 300.0f),
 };
-constexpr std::array kHours7{
+constexpr std::array kHomeField7{
     after(0.0f, TankEscort, 300.0f), after(4.0f, DartSweep, 300.0f), after(3.0f, DroneColumn, 220.0f),
     with(DroneColumn, 380.0f), rest(FighterTrio, 300.0f), after(4.0f, DroneWall, 300.0f),
     after(3.0f, DartPair, 200.0f), with(DartPair, 400.0f),
 };
-constexpr std::array kHours8{
+constexpr std::array kHomeField8{
     after(0.0f, SplitterDrop, 300.0f), after(3.0f, DroneWall, 260.0f), after(3.0f, DroneWall, 340.0f),
     after(3.5f, FighterPair, 300.0f), rest(TankPair, 300.0f), after(4.0f, DroneVee, 300.0f),
     after(3.0f, DartSweep, 300.0f), after(3.0f, DroneColumn, 200.0f), with(DroneColumn, 400.0f),
     after(3.0f, DroneWall, 300.0f),
 };
-constexpr std::array kHours{
-    MissionWave{1, kHours1}, MissionWave{2, kHours2}, MissionWave{3, kHours3}, MissionWave{3, kHours4},
-    MissionWave{4, kHours5}, MissionWave{4, kHours6}, MissionWave{5, kHours7}, MissionWave{5, kHours8},
+constexpr std::array kHomeField{
+    MissionWave{1, kHomeField1}, MissionWave{2, kHomeField2}, MissionWave{3, kHomeField3}, MissionWave{3, kHomeField4},
+    MissionWave{4, kHomeField5}, MissionWave{4, kHomeField6}, MissionWave{5, kHomeField7}, MissionWave{5, kHomeField8},
 };
 
-// ---------------------------------------------------------------- The Tab
+// ---------------------------------------------------------------- Special Delivery
 
-// Light and steady, with room to chase what falls. The script repeats until the last regular.
-constexpr std::array kTab1{
+// Light and steady, with room to chase what falls. The script repeats until the last courier.
+constexpr std::array kDelivery1{
     after(4.0f, DroneColumn, 300.0f), after(6.0f, DartPair, 150.0f), after(5.0f, DroneColumn, 460.0f),
     rest(DartPair, 450.0f),           after(5.0f, DroneVee, 300.0f),
 };
-constexpr std::array kTab2{
+constexpr std::array kDelivery2{
     after(0.0f, FighterPair, 300.0f), after(6.0f, DroneColumn, 140.0f), after(5.0f, DartPair, 400.0f),
     rest(DroneVee, 220.0f),           after(5.0f, DartSweep, 300.0f),
 };
-constexpr std::array kTab3{
+constexpr std::array kDelivery3{
     after(0.0f, SplitterDrop, 300.0f), after(6.0f, DroneColumn, 460.0f), after(4.0f, DroneColumn, 140.0f),
     rest(FighterPair, 300.0f),         after(5.0f, DartPair, 300.0f),
 };
-constexpr std::array kTab{MissionWave{1, kTab1}, MissionWave{2, kTab2}, MissionWave{3, kTab3}};
+constexpr std::array kDelivery{MissionWave{1, kDelivery1}, MissionWave{2, kDelivery2}, MissionWave{3, kDelivery3}};
 
-// ---------------------------------------------------------------- Two Drink Minimum
+// ---------------------------------------------------------------- Fill Her Up
 
 // Darts and aimed shots: what makes staying in one place hard.
-constexpr std::array kDrink1{
+constexpr std::array kFillUp1{
     after(0.0f, DartPair, 180.0f),    after(3.0f, DartPair, 420.0f),  after(3.0f, FighterPair, 300.0f),
     after(4.0f, DroneColumn, 180.0f), rest(DartSweep, 300.0f),        after(4.0f, DroneColumn, 420.0f),
     after(3.0f, FighterPair, 180.0f),
 };
-constexpr std::array kDrink2{
+constexpr std::array kFillUp2{
     after(0.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),      after(5.0f, DartSweep, 300.0f),
     after(4.0f, DroneVee, 300.0f),    rest(TankEscort, 300.0f),       after(4.0f, DartPair, 180.0f),
     with(DartPair, 420.0f),           after(3.0f, DroneColumn, 300.0f),
 };
-constexpr std::array kDrink3{
+constexpr std::array kFillUp3{
     after(0.0f, SplitterDrop, 200.0f), after(3.0f, SplitterDrop, 400.0f), after(4.0f, DroneWall, 300.0f),
     after(3.0f, DartPair, 300.0f),     rest(FighterTrio, 300.0f),         after(4.0f, DartSweep, 300.0f),
     after(3.0f, DroneColumn, 160.0f),  with(DroneColumn, 440.0f),
 };
-constexpr std::array kDrink4{
+constexpr std::array kFillUp4{
     after(0.0f, DroneWall, 300.0f), after(3.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),
     after(4.0f, DartPair, 180.0f), with(DartPair, 420.0f), rest(TankEscort, 180.0f),
     after(3.0f, DroneVee, 420.0f), after(4.0f, DartSweep, 300.0f),
 };
-constexpr std::array kDrink5{
+constexpr std::array kFillUp5{
     after(0.0f, SowerRun, 300.0f), after(4.0f, DartSweep, 300.0f), after(3.0f, FighterTrio, 300.0f),
     rest(SplitterDrop, 300.0f), after(3.0f, DroneColumn, 160.0f), with(DroneColumn, 440.0f),
     after(3.0f, DartPair, 300.0f),
 };
-constexpr std::array kDrinks{
-    MissionWave{2, kDrink1}, MissionWave{3, kDrink2}, MissionWave{4, kDrink3}, MissionWave{4, kDrink4},
-    MissionWave{5, kDrink5},
+constexpr std::array kFillUp{
+    MissionWave{2, kFillUp1}, MissionWave{3, kFillUp2}, MissionWave{4, kFillUp3}, MissionWave{4, kFillUp4},
+    MissionWave{5, kFillUp5},
 };
 
-// ---------------------------------------------------------------- Last Orders
+// ---------------------------------------------------------------- Late for Dinner
 
 // No breathers: the clock doesn't stop for them.
-constexpr std::array kOrders1{
+constexpr std::array kDinner1{
     after(0.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f),   after(2.0f, DroneVee, 300.0f),
     after(2.0f, DartPair, 160.0f),    with(DartPair, 440.0f),      after(2.0f, DroneWall, 300.0f),
 };
-constexpr std::array kOrders2{
+constexpr std::array kDinner2{
     after(0.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),   after(2.0f, DroneVee, 300.0f),
     after(2.0f, DartSweep, 300.0f),   after(2.0f, DroneWall, 300.0f), after(2.0f, DroneColumn, 300.0f),
 };
-constexpr std::array kOrders3{
+constexpr std::array kDinner3{
     after(0.0f, TankEscort, 300.0f),  after(2.5f, DartPair, 120.0f),  with(DartPair, 480.0f),
     after(2.0f, DroneWall, 300.0f),   after(2.0f, FighterPair, 300.0f), after(2.0f, DroneVee, 300.0f),
 };
-constexpr std::array kOrders4{
+constexpr std::array kDinner4{
     after(0.0f, SplitterDrop, 160.0f), with(SplitterDrop, 440.0f),    after(2.5f, DartSweep, 300.0f),
     after(2.0f, FighterTrio, 300.0f),  after(2.5f, DroneWall, 300.0f), after(2.0f, DroneWall, 300.0f),
 };
-constexpr std::array kOrders5{
+constexpr std::array kDinner5{
     after(0.0f, TankPair, 300.0f),    after(2.5f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
     after(2.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),        after(2.5f, DartSweep, 300.0f),
     after(2.0f, DroneVee, 300.0f),    after(2.0f, DroneWall, 300.0f),
 };
-constexpr std::array kOrders6{
+constexpr std::array kDinner6{
     after(0.0f, DartSweep, 300.0f), after(1.5f, DartSweep, 300.0f), after(2.5f, FighterPair, 180.0f),
     with(FighterPair, 420.0f), after(2.5f, DroneVee, 300.0f), after(2.0f, SplitterDrop, 300.0f),
     after(2.0f, DroneWall, 300.0f),
 };
-constexpr std::array kOrders7{
+constexpr std::array kDinner7{
     after(0.0f, TankEscort, 160.0f), with(TankEscort, 440.0f), after(3.0f, DartPair, 300.0f),
     after(2.0f, DroneWall, 300.0f), after(2.0f, FighterTrio, 300.0f), after(2.5f, DroneVee, 200.0f),
     after(2.0f, DroneVee, 400.0f),
 };
-constexpr std::array kOrders8{
+constexpr std::array kDinner8{
     after(0.0f, FighterTrio, 300.0f), after(2.0f, DroneWall, 300.0f), after(2.0f, SplitterDrop, 160.0f),
     with(SplitterDrop, 440.0f), after(3.0f, TankPair, 300.0f), after(2.5f, DartSweep, 300.0f),
     after(2.0f, DroneColumn, 120.0f), with(DroneColumn, 480.0f), after(2.0f, FighterPair, 300.0f),
     after(2.0f, DroneWall, 300.0f),
 };
-constexpr std::array kOrders{
-    MissionWave{2, kOrders1}, MissionWave{3, kOrders2}, MissionWave{3, kOrders3}, MissionWave{4, kOrders4},
-    MissionWave{4, kOrders5}, MissionWave{5, kOrders6}, MissionWave{5, kOrders7}, MissionWave{6, kOrders8},
+constexpr std::array kDinner{
+    MissionWave{2, kDinner1}, MissionWave{3, kDinner2}, MissionWave{3, kDinner3}, MissionWave{4, kDinner4},
+    MissionWave{4, kDinner5}, MissionWave{5, kDinner6}, MissionWave{5, kDinner7}, MissionWave{6, kDinner8},
 };
 
-// ---------------------------------------------------------------- First Reminder
+// ---------------------------------------------------------------- Victory Lap
 
-constexpr std::array kReminder1{
+constexpr std::array kLap1{
     after(0.0f, DroneWall, 300.0f),   after(3.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),
     after(4.0f, DartPair, 300.0f),    rest(TankEscort, 300.0f),         after(4.0f, DroneVee, 300.0f),
     after(3.0f, DartSweep, 300.0f),
 };
-constexpr std::array kReminder2{
+constexpr std::array kLap2{
     after(0.0f, DartSweep, 300.0f),    after(3.0f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
     after(3.0f, SplitterDrop, 300.0f), rest(FighterTrio, 300.0f),        after(4.0f, DroneWall, 300.0f),
     after(3.0f, DartPair, 180.0f),     with(DartPair, 420.0f),
 };
-constexpr std::array kReminder3{
+constexpr std::array kLap3{
     after(0.0f, TankPair, 300.0f),    after(4.0f, FighterPair, 300.0f), after(3.0f, DroneVee, 220.0f),
     rest(TankEscort, 180.0f),         after(3.0f, SplitterDrop, 420.0f), after(4.0f, FighterTrio, 300.0f),
     after(3.0f, DroneWall, 300.0f),
 };
-constexpr std::array kReminder4{
+constexpr std::array kLap4{
     after(0.0f, SowerRun, 300.0f), after(3.0f, DartPair, 300.0f), after(3.0f, DroneColumn, 160.0f),
     with(DroneColumn, 440.0f), rest(SplitterDrop, 180.0f), with(SplitterDrop, 420.0f),
     after(4.0f, FighterPair, 300.0f), after(3.0f, DartSweep, 300.0f),
 };
-constexpr std::array kReminder5{
+constexpr std::array kLap5{
     after(0.0f, FighterPair, 160.0f), with(FighterPair, 440.0f), after(3.5f, DroneWall, 300.0f),
     after(3.0f, TankEscort, 300.0f), rest(DartSweep, 300.0f), after(3.0f, TankPair, 300.0f),
     after(4.0f, DroneVee, 200.0f), with(DartPair, 480.0f), after(3.0f, DroneWall, 300.0f),
 };
-constexpr std::array kReminder{
-    MissionWave{3, kReminder1}, MissionWave{3, kReminder2}, MissionWave{4, kReminder3}, MissionWave{4, kReminder4},
-    MissionWave{5, kReminder5}, MissionWave{5, {}, true},
+constexpr std::array kLap{
+    MissionWave{3, kLap1}, MissionWave{3, kLap2}, MissionWave{4, kLap3}, MissionWave{4, kLap4},
+    MissionWave{5, kLap5}, MissionWave{5, {}, true},
 };
 
 // ---------------------------------------------------------------- the list
 
-// What has to be beaten before a mission opens. A boss also needs most of its region.
-constexpr std::array<std::string_view, 1> kAfterWill{"reading_of_the_will"};
-constexpr std::array<std::string_view, 1> kAfterHours{"opening_hours"};
-constexpr std::array<std::string_view, 1> kAfterDrinks{"two_drink_minimum"};
+// What has to be beaten before a mission opens. What a boss needs is in progress.cpp.
+constexpr std::array<std::string_view, 1> kAfterTryouts{"tryouts"};
+constexpr std::array<std::string_view, 1> kAfterHomeField{"home_field"};
+constexpr std::array<std::string_view, 1> kAfterFillHerUp{"fill_her_up"};
 
 constexpr std::array kMissions{
-    MissionSpec{.id = "reading_of_the_will",
-                .name = "THE READING OF THE WILL",
+    MissionSpec{.id = "tryouts",
+                .name = "TRYOUTS",
                 .kind = MissionKind::Waves,
-                .briefing = "FLY HOME WITH THE DEED WHILE BAILIFFS TRY TO SERVE YOU PAPERS.",
+                .briefing = "BEAT TEN WAVES OF RAIDERS AND YOU'RE IN THE NINTH. TANAKA'S MONEY IS ON WAVE SIX.",
                 .chart = {86.0f, 290.0f},
-                .waves = kWill,
+                .waves = kTryouts,
                 .xp = 250,
                 .salvage = 40},
-    MissionSpec{.id = "opening_hours",
-                .name = "OPENING HOURS",
+    MissionSpec{.id = "home_field",
+                .name = "HOME FIELD",
                 .kind = MissionKind::Defend,
-                .briefing = "HOLD THE BAR WHILE THE REGULARS ARGUE OVER WHETHER TO HAVE A PLAN.",
+                .briefing = "WREN HAS THE PERCH'S GUNS IN PIECES ON THE FLOOR, AND KANE HAS NOTICED.",
                 .chart = {112.0f, 186.0f},
-                .after = kAfterWill,
-                .waves = kHours,
+                .after = kAfterTryouts,
+                .waves = kHomeField,
                 .xp = 300,
                 .salvage = 50,
                 .station_hp = 60},
-    MissionSpec{.id = "the_tab",
-                .name = "THE TAB",
+    MissionSpec{.id = "special_delivery",
+                .name = "SPECIAL DELIVERY",
                 .kind = MissionKind::Catch,
-                .briefing = "REGULARS PAY WHAT THEY OWE GUS BY THROWING IT OUT OF MOVING SHIPS.",
+                .briefing = "DOV DROPS OUR SUPPLIES ON THE MOVE. THE RED ONES ARE FROM KANE.",
                 .chart = {214.0f, 104.0f},
-                .after = kAfterHours,
-                .waves = kTab,
+                .after = kAfterHomeField,
+                .waves = kDelivery,
                 .xp = 300,
                 .salvage = 0,
-                .tabs_needed = 75,
-                .regulars = 24},
-    MissionSpec{.id = "two_drink_minimum",
-                .name = "TWO DRINK MINIMUM",
+                .parcels_needed = 75,
+                .couriers = 24},
+    MissionSpec{.id = "fill_her_up",
+                .name = "FILL HER UP",
                 .kind = MissionKind::Hold,
-                .briefing = "KEEP TWO SUPPLY RINGS OPEN THROUGH A RUSH.",
+                .role = MissionRole::Contract,
+                .briefing = "DOV WANTS TWO FUEL RINGS HELD. HE SAYS IT'S EASY, SO WHY IS HE PAYING?",
                 .chart = {236.0f, 268.0f},
-                .after = kAfterWill,
-                .waves = kDrinks,
+                .after = kAfterTryouts,
+                .waves = kFillUp,
                 .xp = 300,
                 .salvage = 50,
                 .ring_seconds = 100.0f},
-    MissionSpec{.id = "last_orders",
-                .name = "LAST ORDERS",
+    MissionSpec{.id = "late_for_dinner",
+                .name = "LATE FOR DINNER",
                 .kind = MissionKind::Race,
-                .briefing = "CLEAR THE LANE BEFORE THE BAR SHUTS.",
+                .role = MissionRole::Contract,
+                .briefing = "BE THROUGH THE LANE BEFORE THE GATE SHUTS, AND BEFORE BEAR STARTS.",
                 .chart = {350.0f, 212.0f},
-                .after = kAfterDrinks,
-                .waves = kOrders,
+                .after = kAfterFillHerUp,
+                .waves = kDinner,
                 .xp = 350,
                 .salvage = 60,
                 .clock = 165.0f},
-    MissionSpec{.id = "first_reminder",
-                .name = "FIRST REMINDER",
+    MissionSpec{.id = "victory_lap",
+                .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
-                .briefing = "RECEIVER CRABBE BRINGS THE FINAL NOTICE IN PERSON. THE REPAIRS GO ON YOUR BILL.",
+                .briefing = "KANE IN THE VICTORY, HIS FLAGSHIP. HE HAS INVITED PEOPLE.",
                 .chart = {356.0f, 74.0f},
-                .waves = kReminder,
+                .waves = kLap,
                 .xp = 500,
                 .salvage = 80,
-                .boss_name = "FIRST REMINDER"},
+                .boss_name = "THE VICTORY"},
 };
 
 }  // namespace
@@ -327,7 +329,7 @@ const MissionSpec* find_mission(std::string_view id) {
     return it == kMissions.end() ? nullptr : &*it;
 }
 
-std::string_view region_name(int region) { return region == 1 ? "LAST CALL" : ""; }
+std::string_view region_name(int region) { return region == 1 ? "VICTORY LANE" : ""; }
 
 std::string_view mission_kind_name(MissionKind kind) {
     switch (kind) {
@@ -341,17 +343,25 @@ std::string_view mission_kind_name(MissionKind kind) {
     return "";
 }
 
+std::string_view mission_role_name(MissionRole role) {
+    switch (role) {
+        case MissionRole::Story: return "STORY";
+        case MissionRole::Contract: return "CONTRACT";
+    }
+    return "";
+}
+
 std::string mission_objective(const MissionSpec& spec) {
     switch (spec.kind) {
         case MissionKind::Waves: return std::format("SURVIVE {} WAVES", spec.waves.size());
-        case MissionKind::Defend: return std::format("KEEP HALFWAY STANDING FOR {} WAVES", spec.waves.size());
-        case MissionKind::Catch: return std::format("CATCH {} TABS AND LEAVE THE RED BILLS", spec.tabs_needed);
+        case MissionKind::Defend: return std::format("KEEP THE PERCH STANDING FOR {} WAVES", spec.waves.size());
+        case MissionKind::Catch: return std::format("CATCH {} PARCELS AND LEAVE THE RED ONES", spec.parcels_needed);
         case MissionKind::Hold: return "STAY INSIDE EACH RING UNTIL IT FILLS";
         case MissionKind::Race: {
             const int seconds = static_cast<int>(spec.clock);
             return std::format("CLEAR {} WAVES IN {}:{:02}", spec.waves.size(), seconds / 60, seconds % 60);
         }
-        case MissionKind::Boss: return std::format("BEAT THE {}", spec.boss_name);
+        case MissionKind::Boss: return std::format("BEAT {}", spec.boss_name);
     }
     return {};
 }
@@ -360,20 +370,20 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
     switch (loss) {
         case MissionState::Loss::None: return "";
         case MissionState::Loss::ShipLost: return "NO SHIPS LEFT";
-        case MissionState::Loss::StationLost: return "HALFWAY IS OUT OF ACTION";
-        case MissionState::Loss::OutOfTabs: return "NOT ENOUGH TABS CAUGHT";
+        case MissionState::Loss::StationLost: return "THE PERCH IS OUT OF ACTION";
+        case MissionState::Loss::OutOfParcels: return "NOT ENOUGH PARCELS CAUGHT";
         case MissionState::Loss::OutOfTime: return "OUT OF TIME";
     }
     return "";
 }
 
-int MissionState::tabs_left() const {
-    int left = regulars_left * (Regular::kThrows - Regular::kBills);
-    for (const Regular& r : regulars) {
-        left += Regular::kThrows - r.thrown;
-        left -= r.thrown <= r.bill_at ? 1 : 0;  // one of those is its bill
+int MissionState::parcels_left() const {
+    int left = couriers_left * (Courier::kThrows - Courier::kGifts);
+    for (const Courier& r : couriers) {
+        left += Courier::kThrows - r.thrown;
+        left -= r.thrown <= r.gift_at ? 1 : 0;  // one of those is its gift
     }
-    left += static_cast<int>(std::ranges::count_if(tabs, [](const Tab& t) { return !t.bill && !t.taken; }));
+    left += static_cast<int>(std::ranges::count_if(parcels, [](const Parcel& t) { return !t.gift && !t.taken; }));
     return left;
 }
 

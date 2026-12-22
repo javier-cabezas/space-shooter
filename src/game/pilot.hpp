@@ -29,7 +29,7 @@ inline constexpr std::string_view kNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 [[nodiscard]] std::string_view class_name(Hull hull);
 
 struct Pilot {
-    static constexpr int kVersion = 7;  // 5: beaten missions, 6: the Statement, 7: slower levels, challenge
+    static constexpr int kVersion = 7;  // 5: beaten missions, 6: the bounty, 7: slower levels, challenge
     std::string name;
     Hull hull = Hull::Lance;
     Outfit outfit = stock_outfit(Hull::Lance);
@@ -39,7 +39,7 @@ struct Pilot {
     Challenge challenge = Challenge::Normal;  // chosen in the hangar, for every flight
     SkillRanks skills{};
     MissionLog missions;  // beaten so far
-    std::int64_t owed = 0;  // what the Tally has charged them, on top of the first sum
+    std::int64_t bounty = 0;  // what every notice from the Board adds up to
 
     [[nodiscard]] int level() const { return pilot_level(xp); }
     [[nodiscard]] int unspent_skill_points() const { return available_skill_points(level(), skills); }

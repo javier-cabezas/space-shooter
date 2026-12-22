@@ -1,451 +1,557 @@
-# Story: Collateral
+# Story: The Ninth
 
-This file is the story of record, chosen by Javier on 2026-12-21. **Built so far:** six region 1
-missions (The Reading of the Will, Opening Hours, The Tab, Two Drink Minimum,
-Last Orders and First Reminder), on the star chart of their region, with their briefings, debriefs, radio
-lines and Statement. Mags, Pell, Anselm, Dov, Crabbe and the Tally's hold screen have their portraits.
-The dialogue is in `src/game/story.cpp`. Everything else is still to come. The order it gets built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for
-pilots, parts and loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file
-changes in the same PR.
+This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
+after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
+**Built so far:** six missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
+Dinner and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
+things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
+loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
 
 ## In short
 
-You inherit a bar on a failing space station, its regulars, and a debt with its own battle
-fleet. The lender is the Tally. It does not want you dead, because dead people do not pay. You
-and the regulars decide to rob it, one vault at a time, until you open the biggest vault of all
-and find that the Tally has been bankrupt for sixty years. One man already knew, and he has been
-waiting to buy everything you love for nothing.
+You are the new pilot of the Ninth Squadron, the last one left of nine. Eight famous aces hold the
+lanes of the Reach, and every one of them hates your commander, Marcus Hale. They have a reason.
+Twelve years ago, on the last night of the war, Hale turned his squadron around and the other eight
+did not come home. You take the lanes back one ace at a time, and find out what he tried to tell
+them in the four seconds before his radio was cut.
 
-**The question:** what is a promise worth when the only thing holding everyone together is what
-they owe?
+**The question:** what is a win worth if you come home alone?
 
-**The answer the story argues for:** debt between people who know each other is just another word
-for a community. The trouble starts when nobody is left at the other end of it.
+**The answer the story argues for:** nobody can promise to bring everyone back. You can promise to
+go back for them.
 
-**The tone:** a warm caper with a crew. The jokes come from people wanting things, never from
-the setting winking at itself. Regions 5 and 6 go quiet on purpose.
+**The tone:** a squadron comedy with something serious under it. The jokes come from people who know
+each other too well, and from villains who mean every word. It stays funny to the end. Only the
+finale of region 5 and one mission of region 6 go silent, on purpose.
 
 ## The world
 
-**The Margin** is eight regions at the edge of settled space where everything was built on
-credit: the stations, the ice, the air. Every coin in it is a Tally note, a promise that the
-Tally will pay. **The Tally** repossesses what falls behind, up to and including towns.
+**The Reach** is nine lanes at the edge of settled space. Everything the towns there eat, breathe
+and burn comes down a lane, so whoever holds one holds the towns on it. The Ninth had the smallest.
+Last month Viktor Kane took that too, and had signs made. That is why Hale is hiring.
+
+**The Board** ranks every pilot alive. The top eight are the aces, and each has a lane, a flagship
+and as many war machines as they care to run. They charge the towns for protection, mostly from each
+other.
 
 These facts explain things the player already does:
 
 | In the game | In the story |
 | --- | --- |
-| You are shot down and try again | The Tally tows debtors home and adds the towing to the bill |
-| Any beaten mission can be replayed | The Tally restocks whatever you rob within the day. It is policy |
-| Ordinary enemies are machines, villains are people | Collection craft fly themselves. The people in charge are Receivers and other local contractors, licensed by automatic writ for a cut. None of them has ever met anyone from Head Office, and they get the same hold music you do. Machines report straight to Head Office, not to them |
-| Beaten villains come back | Nobody is killed. A beaten Receiver is towed home and billed, like you |
-| Traders take salvage, not money | Dov says he is allergic to notes. He guessed the truth years ago, and even the Tally pays him in seized goods |
-| Parts come from combat and from traders, never a station shop | Repossessed goods. You are repossessing them back |
-| The trader's pad and HANGAR stop | Dov's landing pads, one favour each |
-| Loot is better in later regions | The Tally keeps its best goods closest to home |
+| You are shot down and try again | Ships break up and cockpits do not. Bear tows you home and keeps a bill, which grows |
+| Any beaten mission can be replayed | The machines come off a production line. The lane needs flying again tomorrow |
+| Ordinary enemies are machines, villains are people | The war was won by machines that fly themselves. The aces only tell them where |
+| The machines do not shoot the aces | They leave each other alone, by a signal. Every flagship carries one of those transponders |
+| Beaten aces come back | They eject too, and some of them have nowhere else to eat |
+| Traders take salvage, not money | Dov will take anything he can weigh |
+| Parts come from combat and from traders | Wren can rebuild anything you bring her. She cannot make it from nothing |
+| Loot is better in later regions | The higher the ace, the better the machines |
 
-### The Statement
+### The Board notice
 
-Your debt is a number on the map, and every mission adds a line to it on the result screen:
+The result screen prints a notice after every mission: what you are wanted for, and what it adds to
+your bounty.
 
-- `TOWING. 1 SHIP. 1 PILOT. 240.`
-- `DAMAGE TO OUR PROPERTY WHILE STEALING IT. 900.`
-- `AMBIENT AIR. 12.` and below it `AIR USED WHILE OBJECTING TO AIR CHARGE. 12.`
+- `SHOWING OFF WITHOUT A LICENCE. 310.`
+- `EXCESSIVE SURVIVAL IN A CLOSED LANE. 310.`
+- `FAILURE TO BE SHOT DOWN ON SCHEDULE. 400.`
 
-It never blocks anything and never has to be paid. The first sum, what Mags borrowed, is printed
-separately and never changes. The Statement is the running joke, and it is also how the Adjuster
-talks to you. One person writes every line by hand, and from region 5 they stop being about money.
+It never blocks anything and never has to be paid. An ace files the claim and one person writes
+every notice by hand: the Board's announcer, Ambrose Finch. Notices answer how you flew as well as
+what you did, such as winning on your last hull point, taking no hits, or winning the same mission a
+fifth time. That keeps the joke fresh over sixty hours. Later he starts fining himself.
 
-- Region 5: `NO CHARGE TODAY. IT WAS WELL FLOWN.`
-- Region 7: `ITEM. SIXTY YEARS BACK PAY. APPLIED TO HALFWAY AIR. BALANCE 0.`
-- Region 7: `ITEM. I HAVE NOT SEEN THE SKY SINCE MARCH.`
-- Region 8: `ITEM. I LEFT THE DOOR ON THE LATCH.`
+- Region 6: `WITHHOLDING EVIDENCE. FINCH, AMBROSE. 800.`
+- Region 8: `LEAVING A CHANNEL OPEN. FINCH, A. 99,999.`
+
+The Board will not give Tanaka a bounty at all. It says she is a pilot using a dead woman's name,
+and has written to her about it.
+
+### Your rank
+
+You start 912th. Every first win in Victory Lane moves you up, and beating Kane makes you ninth.
+There it stops, for the rest of the game, and the Board does not say why. The seats above you were
+never won by counting kills: each ace flew with the squadron of the same number. When you beat one,
+that row on the Board reads `VACANT`, starting with Kane's.
 
 ## The secret history
 
 What really happened, so that every mission can be written against it.
 
-1. Sixty years ago the Tally failed. A junior liquidator, **Pell Ostrander**, was sent to close
-   it. His meeting was at nine, with a clerk named **Constance Imber**.
-2. On the way he worked out what closing it meant. Every note in the Margin would be worthless
-   by noon, and four million people would own nothing. He stopped at a station called Halfway
-   for one drink, to think. He has been on the same stool ever since, under four owners. Mags says
-   he came with the lease.
-3. Constance waited. Under the rules only a liquidator can end it, in one of two ways: dissolve the
-   Tally, or assign it to somebody who can stand behind it. Until then collections continue. So she
-   continued them, alone, for sixty years. She is the Adjuster, and every other department too.
-4. Nine years ago the Tally called in the contracts of 41 dockworkers on Halfway. **Mags Oduya**
-   borrowed to buy them out. She had no credit, so **Gus Tarrant**, who owned the bar, signed.
-5. Two years ago Gus broke into the Reserve to steal the loan papers and found the vault empty.
-   He could not tell anyone without ending the world, and could not go home without telling Mags.
-   So he filed his own death certificate from the vault's terminal and stayed, living on supplies
-   that drones still deliver for a staff that left long ago. He knew a debt passes to the heir. He
-   had forgotten that he once made you his heir, on a napkin.
-6. **Cornelius Stroud** once owed the Tally everything. He bought his Receiver's licence for Safe
-   Harbour on credit, and eleven years ago worked out from Head Office's delays that nobody was
-   there. He had no proof and told nobody. He decided never to owe again, and began turning notes
-   into salvage through other people's hands. To be assigned the Tally he needs a liquidator, and
-   Constance has refused his letters ever since, on the correct form.
-7. In region 6 you stake a page of the Reserve's ledgers at Lucasta's table, and she sells you out
-   to Stroud. The page is his proof, and it tells him who Pell is. Pell will not sign.
-8. So Stroud publishes the page. The run on the bank is his crime, and partly your doing. It also
-   counts as an emergency, and in an emergency a Receiver, First Class, may requisition the
-   flagship. Constance's own rulebook has to hand him the Final Notice. He needs it to keep Pell
-   from reaching her before nine and assigning or dissolving what Stroud thinks of as his.
+1. The war over the lanes lasted nine years. Nine squadrons fought it, about a hundred pilots, under
+   **General Edmund Thorne**. By the end he had a fleet of machines that could finish it in a night.
+   They fire on every ship that does not carry one of their own transponders.
+2. Twelve years ago he sent all nine squadrons to **Lantern**, a station in the ice, to hold the
+   enemy fleet in place, and led the First himself. He had transponders for all of them. He did not
+   hand them out, because that would have told everyone what was coming, and somebody would have
+   refused to go. At 21:12 he turned for home alone. At 21:13 the machines launched, into the middle
+   of the battle, firing on both fleets. The war was over by morning.
+3. The machines came out of the ice haze from behind, unlit, with every scope full of noise. To the
+   other squadrons it looked as if the enemy had come through a gap in the line. **Marcus Hale** was
+   on point for the Ninth and the only one close enough to see that they were ours. He thought they
+   had gone wrong. He warned his own twelve first, on their own channel. At 21:14 he called
+   everybody else.
+4. The controller that night, **Ambrose Finch**, was ordered to cut the relay to the fleet. He did,
+   after four seconds. What eight squadrons heard was `HALE TO ALL SQUADRONS. NINTH IS TURNING
+   BACK.` His console went on recording: `THOSE ARE OUR MACHINES. GET OUT. EVERYBODY GET OUT.` It
+   also has Thorne on it, two minutes earlier, on his private channel, going home.
+5. **Viktor Kane**, eleven years on Hale's wing, had already broken formation to chase an enemy ace.
+   He missed. He found the Eighth a pilot short, and stayed with them so as not to face Hale. Then
+   his engine stalled, and the machines ignored a cold ship. That is how the great Viktor Kane
+   survived Lantern: parked. He is loud so that nobody asks.
+6. Eight squadrons stayed, 96 pilots. One left early. Seven came back, one from each of the others.
+   Thorne told them that Hale had run and that the enemy came through the hole he left. It was the
+   truth about somebody, only not about Hale. Then he gave each of them a lane and a seat on the
+   Board. The official history says that the First was the last squadron to leave.
+7. So there are 88 names on the memorial. One is **Kira Tanaka**, of the Fifth. Her leader saw her
+   burn, reported her dead and flew home. **Tomas Okoro**, in a rescue tug nobody had sent, found
+   her in the ice nine hours later.
+8. Bear also saw that the holes in the wrecks were the wrong size. He reported it to Thorne, who
+   told him it was an enemy prototype. He chose to believe that, because he wanted the war to stay
+   over.
+9. **Rosalind Ellis**, who led the Second, was right behind the First. She saw Thorne go and she saw
+   the launch. Thorne did not threaten her. He asked after her daughter, by name. She took the seat,
+   stopped speaking and never came home. Wren was fourteen. She knows exactly who the Second is, and
+   does not discuss it.
+10. The rest of the Ninth came home and left Hale one by one, because he could not prove what he saw
+    and would not make excuses. Tanaka came to him six years ago, and Bear after her. They have heard what people
+    say, and have never asked him, which he knows. He has never told Wren, or you. What he cannot
+    forgive is the order he did it in: his own twelve first, and four seconds for everybody else.
+    Under fire, he has said the important word first ever since.
+11. Thorne has carried it too, and drew the other conclusion. If nobody flies, nobody is ever left
+    out there. The machines are almost ready to run the lanes alone, and the aces have only been
+    keeping the seats warm.
+
+**Who knows what, at the start:** Thorne and Rosalind know everything. Finch knows what is on the
+tape. Bear suspects and will not think about it. Hale knows the machines did it, believes they went
+wrong, and takes Thorne for another survivor. He learns in region 5 that they were built that way,
+and in region 6 that Thorne left. Tanaka knows only that somebody left her. The other six aces
+believe Hale ran.
 
 **Clues to plant early,** so the twists are fair but not obvious:
 
 | Region | Clue | How it passes at the time |
 | --- | --- | --- |
-| 1 | Pell's bottle has a wax seal and has never been opened | An old man's habit |
-| 1 | Every form, from Towing to Appeals, carries the initials C.I. | A joke about paperwork |
-| 1 | Mags will not open the urn the Tally sent. There is a fee for that | She is grieving |
-| 1 | One crate on the barge you rob is addressed to C. Stroud, Safe Harbour, and is full of salvage | Rich people's shipping |
-| 2 | A standing bid from Safe Harbour buys everything solid and no paper at all | A collector |
-| 2 | Gus's ship is in an auction list, seized near the Reserve. His death certificate is in his own handwriting | The Tally is careless |
-| 2 to 4 | Every department transfers you to the same voice | More bad service |
-| 3 | The couriers carry stamped paper, not bullion | Pell says the real reserve stays on ice |
-| 4 | A vault addresses Pell as an officer who is late for an appointment | He blames a clerical echo |
-| 4 | Somebody has forced a hatch with a bar-tap wrench | Teddy calls it amateur work |
-| 4 | The creditors at Stroud's grand dinner are all mannequins | A trap, or the rich being odd |
-| 4 | Stroud, who owns a bank vault, will only be paid in salvage | He calls it an old habit |
-| 5 | Among the ledgers are eleven years of polite letters from Stroud, all refused by C.I. | You have other things on your mind |
-| 5 | Nobody has read Nine Percent's reports for years | It is hurt, and you comfort it |
-
-The urn is knocked over in region 5. It is full of packing gravel.
+| 1 | In a fight, Hale puts the important word first | A commander's habit |
+| 1 | Two perfectly matching wings turn up in a yard Wren had already searched | She is good at finding things |
+| 1 | You reach ninth and stop | The Board is petty |
+| 1 | The Board lists an L. Hale in third. He says: `NO RELATION. ANY MORE.` | A joke, and it is also a joke |
+| 1 | Finch: `I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT.` | He is bored with his job. In fact he cannot say that Kane is winning |
+| 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
+| 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
+| 2 | The oldest machine in the ring has its transponder bay welded shut from the factory | Shoddy work |
+| 3 | Pym's log has the First gone at 21:13 and Hale turning at 21:14 | Pym calls it an error, and it bothers him |
+| 3 | One ship turned at 21:12. Its name is cut out of the page | Pym is furious about the page |
+| 4 | The machines in Amari's show carry Lantern serial numbers | War surplus |
+| 4 | Thorne asks Wren whether the wings fitted | He seems to remember everybody |
+| 4 | Pilots thank Thorne for letting them stop | He is kind to tired people |
+| 5 | The light at Lantern has to be wound by hand, and it is wound | Kovar's job, surely. She says not |
 
 ## Cast
 
 | Character | Who | Wants | Flaw | Secret | Where they end up |
 | --- | --- | --- | --- | --- | --- |
-| You | A pilot you name, heir to the bar | To keep one thing that is yours | Says yes too fast | None. You are the only one | Decides what a debt is |
-| Mags Oduya, 51 | Barkeep and planner | The bar open and everybody in it | Plans for everything but people | The debt is hers | Lets somebody else hold the plan |
-| Pell Ostrander, 87 | Bookkeeper, last stool on the left | To be left alone | Honest one day too late | He is the liquidator | Keeps a nine o'clock appointment |
-| Nine Percent | Collection drone who defected | To understand gifts | Charges interest on kindness | Still reports your position, out of politeness | Gives something and does not write it down |
-| Lucasta Hale, 44 | Rival captain of the House Edge | To retire undefeated | Cannot leave a table | Her crew of thirty is held against her debts | Folds a winning hand for you |
-| Teddy Blanc, 38 | Safecracker | One perfect job | Vain | Her hands have shaken for a year | Ruins a beautiful lock to save people, then opens the last door by knocking |
-| Anselm Boateng, 60 | The bar's doorman | To be forgiven | Apologises instead of explaining | He was the local bailiff who served the 41 | Serves one last paper, on Stroud, and does not apologise for it |
-| Wick, 16 | Thief who returns things | To belong somewhere | Tests people by robbing them | She was listed as collateral at birth, for 11400 | Deletes her own entry |
-| Dov Marchetti, 55 | Trader, owner of the pads | To be owed favours, never money | Sells to both sides | Knew the Tally was hollow and kept its fleet in spare parts anyway | Stops hedging |
-| Gus Tarrant, 66 | Dead, for tax purposes | To come home | Runs from the conversation | He is alive in the vault | Washes glasses for a very long time |
-| Constance Imber, 84 | The Adjuster | To be relieved at nine | Follows every rule | She is the entire Tally | Goes outside |
+| You | A pilot you name, the Ninth's rookie | To be good enough to stay | Says yes before asking what | None. You are the only one with no grudge from that night, which is why the others end up following you | Leads the Ninth. What that means depends on the ending |
+| Commander Marcus Hale, 58 | Leads the Ninth | Everyone home | Carries it alone, and calls that duty | What he saw, and who he warned first. His eyes are going | On your wing, once. Then it depends on the ending |
+| Kira Tanaka, 37 | Best shot in the Reach | To be counted | Turns everything into a score so she need not feel it | She is one of the 88 | Depends on the ending |
+| Tomas "Bear" Okoro, 45 | Flies the heavy gunship and the tow line | Nobody written off, ever | Cheerful out of stubbornness, and laughs off what he should say | He reported the holes and took a comfortable answer | Says it out loud, in front of everyone |
+| Wren Ellis, 26 | Flight engineer | Every ship back in one piece | Left fighter school because she could not walk past an empty chair | Who her mother is. Everyone knows, and nobody mentions it | Depends on the ending |
+| Dov Marchetti, 55 | Trader, owner of the landing pads | Never to be owed anything by a hero again | Puts a price on everything, apologies included | He lost his own crews on lanes nobody guarded. He sells to Thorne, whose machines at least turn up | Gives something away, and has to sit down |
+| Ambrose Finch, about 60 in our years | The voice of the Board, and a Lirri | To read out one true thing | Does as he is told, beautifully | He cut the relay, and kept the tape | Opens it |
 
-### The villains
+### The aces
 
-The machines you shoot down belong to people, and those people are who you are really fighting.
-Each region has a human villain with a face, a voice and a ship. **Cornelius Stroud is the main
-one.**
+Eight human villains, one to a region. Each has a face, a voice, a flagship and an honest grudge
+against Hale. **General Thorne is the main one.** Beating an ace never kills them, and what they do
+next is half the story.
 
-| Villain | Region and ship | Wants | Underneath | What becomes of them |
+| Ace | Region and flagship | Wants | Underneath | What becomes of them |
 | --- | --- | --- | --- | --- |
-| Basil Crabbe, 49, Receiver, Second Class, of Halfway | 1, First Reminder | To be promoted | In debt himself: he borrowed to lease the licence, and your debt is what he needs to keep it | Loses it. From region 3 he is the bar's worst regular, and in region 7 he carries people's boxes |
-| Philippa Grice, 62, auctioneer | 2, the Broker. Returns in 7 | A fair price for everything | Believes a price is the only honest proof that a thing matters. She admires what she sells, your ship included | Stroud will not pay her tow. The Broker goes up for sale, and Dov bids on it so that she can keep it |
-| Otto Pym, 57, tollmaster | 3, the Gate. Returns in 7 | Exact change | He let someone through on credit once and was billed for it. The rule saves him from deciding who deserves mercy | When notes are worthless, ten means nothing. He opens the gate, and leaves it open |
-| **Cornelius Stroud, 58, Receiver, First Class, of Safe Harbour** | 4, Safe Harbour. Gives the orders in 7. Flies the Final Notice in 8 | To be the one person everybody owes | Cannot bear to be in anybody's debt | Depends on the ending |
-| Ilse Kovar, 53, contractor guarding the ice around the Reserve | 5, the Dredge | To have guarded something | Gave twenty years to what she thought paid for four million people's air. She was never cleared to open the door | Looks inside when the fight ends. In region 8 she cuts you a lane |
-| Lucasta Hale, 44 | 6, the House Edge | Her crew back | Cannot take a gift. You free her crew first, so she fights you to settle what she owes | Learns to fold, and joins you |
+| Viktor "Victory" Kane, 48, the Eighth | 1, the Victory | To be admired, chiefly by Hale | He broke formation for a kill, missed it, and survived because his engine stalled | Turns up at the Perch for dinner and never quite leaves. Your worst wingman and, by region 8, not your worst friend |
+| Philippa "Magpie" Grice, 62, the Seventh | 2, the Broker | One piece of every ship she beats | It began with the wingtips of her own squadron. While she has a piece of somebody, they are not all gone | Gives the pieces back, labelled. Labels everything in the mess, including Kane |
+| Otto "Metronome" Pym, 57, the Sixth | 3, the Gate | Everything on time, and he will shout until it is | He counted his squadron out, and then counted for nine hours | His log is the first proof. He corrects the record, which hurts him more than losing. Times the soup |
+| Celeste Amari, 44, the Fifth | 4, the Encore | To control the story, so that nobody checks it | On air she is warm and off air she is ice. Every night she tells how brave Lieutenant Tanaka died. She left her there | Meets Tanaka. Tells the true version live, and gives her the Fifth |
+| Ilse Kovar, 53, the Fourth | 5, the Dredge | To have guarded something worth guarding | Twelve years keeping people off 88 graves, as ordered. Nobody told her what the order hid | Opens the field to the families. Breaks the ice for you in region 8 |
+| Lucasta Hale, 55, the Third | 6, the House Edge | To prove that loyalty is a bet for fools | She was married to him. He turned back and she flew on, and she has never asked him why, because he might answer | Hears the tape. Does not forgive him. Has left a beacon lit for him for twelve years and will deny it |
+| Rosalind Ellis, 54, the Second | 7, the Quiet | Her daughter left alone | She bought Wren's safety with silence, and has been leaving her parts ever since | Comes home, and is handed a wrench |
+| **General Edmund Thorne, 67, the First** | 8, the Lantern | That nobody is ever left out there again | He is the one who turned back and left them. He gave Hale the blame because he could not carry it | Depends on the ending |
 
-**Stroud agrees with this story, and that is what makes him dangerous.** He too thinks a debt needs
-a person at the other end. He wants it to be him. He pays your tow, your drinks and your station's
-air before you can refuse, because a person who owes him is a person who stays. He remembers
-everyone's name. For eleven years he has laid dinner for mannequins, rehearsing for the night when
-the Margin has nowhere else to sit. Pell, Gus and Dov kept the secret because they were afraid of
-what it would do. Stroud kept it because he saw his chance to be needed.
+**Thorne agrees with this story, and that is what makes him dangerous.** He counts the ones who did
+not come home, like Hale does. He goes to Lantern alone every year, winds the light and reads out
+all 88 names. He knows their children's birthdays. He did the sum, a hundred pilots against another
+nine years, and then could not stay to be part of it. Now he has a better sum, where nobody flies at
+all. He is kind, he is grateful, and he retires people for their own good. Many of them are glad.
 
-**He is in the story from the start:** a name on a crate and Crabbe's idol in region 1, the
-standing bid in region 2, a friendly voice from a passing yacht in region 3, your host in region 4,
-a bundle of letters in region 5, and the buyer at the table in region 6.
+**He is in the story from the start:** a telegram of congratulations in region 1, a promotion you
+did not ask for in region 2, a friendly voice on Pym's gate in region 3, the medal in region 4, the
+order not to look in region 5, the man who has Hale in region 6, and the man on every screen in
+region 7.
 
-**Constance is not the villain.** She is the voice against you for eight regions because she keeps
-her word, and the one who could release her broke his.
+**Finch is not human.** He is a Lirri: seven feet of shaggy dark fur with gold eyes, and a Board sash
+because no uniform fits. His people were in the Reach before anyone else and took no side in the war.
+They hear everything, never forget a voice, and **cannot say a thing that is false**. They can leave
+things out, and he has made an art of it. His own name takes four minutes to say and is mostly
+growling, so he chose one from a human book, where he liked the idea of a finch.
+
+That is why the Board hired him. When a Lirri reads the news, nobody checks it. What he passed on
+from Lantern was true, every word, and it was half a sentence. He has read half sentences ever since,
+and he knows exactly what they did. It is also why there is a tape: to a Lirri, wiping a voice is
+killing somebody. The other Lirri you meet run relays, light buoys and post offices, and are the
+people everyone asks to witness a bet.
+
+The rule covers facts, not opinions. The charge on a notice is his opinion of your flying, and he has
+plenty of those.
+
+**Finch is not the villain.** He is the voice against you because he reads what he is given. From
+the start he also slips you warnings, phrased as regulations.
 
 ### How each one talks
 
-Every voice has one rule, so a line is recognisable without a portrait.
+Each voice has a way of standing in the world and one habit that makes a line recognisable. The
+habit is seasoning. A character whose every line is the habit is a catchphrase, not a person.
 
-| Voice | Rule | Samples |
+| Voice | Stance and habit | Samples |
 | --- | --- | --- |
-| Mags | Letters her plans. Never says she is worried | `PLAN A IS GOOD. LEARN PLAN C.` / `EAT SOMETHING. THAT IS PLAN B.` |
-| Pell | Corrects you, then helps | `TECHNICALLY WE ARE NOT STEALING. TECHNICALLY.` / `IT IS LATER THAN I MEANT IT TO BE.` |
-| Nine Percent | Exact numbers for feelings | `YOU SAVED ME. I OWE YOU 1.09 RESCUES.` / `MORALE IS DOWN 14 PERCENT SINCE HALFWAY. SHOULD I COMPOUND IT?` |
-| Lucasta | Compliments you as she beats you | `LOVELY VAULT. I LEFT YOU THE DOOR.` / `THE ODDS SAY YOU DIE HERE. I BET AGAINST THEM. DO NOT COST ME MONEY.` |
-| Teddy | Talks to the locks, not to you | `SEVEN PINS AND A BRASS SLEEVE. SOMEBODY WENT CHEAP ON YOUR SPRINGS.` / `IGNORE THE RATTLE. THAT IS JUST THE HULL.` |
-| Anselm | Polite under fire | `PARDON ME. THAT PANEL WAS DENTED BEFORE YOU HIT MY SHIELD.` / `I USED TO KNOCK FIRST. IT DID NOT HELP.` |
-| Wick | Lists what she took | `ONE DOCK PASS. ONE IGNITION KEY. HALF A MINT. YOU LEAVE YOUR LATCH OPEN.` / `I AM WORTH 11400. I CHECKED.` |
-| Dov | Answers with a price | `FOUR HUNDRED. FIVE IF YOU ASK WHERE IT CAME FROM. THREE IF YOU DO NOT.` / `NO NOTES. THEY GIVE ME A RASH.` |
-| Gus | Makes light of it to dodge the question | `I WAS GOING TO CALL. THEN I WAS DEAD. IT GOT AWAY FROM ME.` / `IT WAS THE ONLY PLACE THEY NEVER CHECK.` |
-| Stroud | Always the host. Every threat is an offer | `STAY FOR DINNER. I ALREADY PAID YOUR TOW AND YOUR BAR TAB.` / `I AM NOT ANGRY. I HAVE SIMPLY BOUGHT YOUR AIR.` / `SOMEONE HAS TO OWN THE LIGHTS. YOU WOULD RATHER IT WAS A FACE YOU KNOW.` / in region 8, when the rule breaks: `STOP THE CLOCK. I PAID FOR THIS FLEET. DO NOT LEAVE MY TABLE.` |
-| Crabbe | Bluster, with the worry showing | `RECEIVER SECOND CLASS CRABBE HERE. PLEASE AVOID THE PAINT. IT IS A RENTAL.` |
-| Grice | Appraises everything, fondly | `SLIGHTLY USED PORT WING. STILL ATTACHED. DO I HEAR THREE HUNDRED?` |
-| Pym | Counts | `THAT IS NINE. THE TOLL IS TEN. I CAN WAIT.` |
-| Kovar | Logs everything, for nobody | `LOG SEVEN THOUSAND THREE HUNDRED. DOOR OPEN. SUSPECT IN SIGHT. ENGAGING.` |
-| Constance | Forms and procedure, until they slip | `TRANSFERRING YOU TO COLLECTIONS. PLEASE HOLD. HELLO. THIS IS COLLECTIONS.` / `PLEASE HOLD. PLEASE. DO HOLD.` |
+| Hale | Dry and calm. States the bad fact, then turns it. Under fire only: the important word first | `THE RADAR'S OUT. GOOD. NOW YOU'LL LOOK OUT OF THE WINDOW.` / `LEFT. I'LL EXPLAIN WHEN YOU'RE ALIVE.` / `DINNER'S AT SIX. COME HOME. IF YOU DON'T, I HAVE TO DO THE SPEECH AGAIN TOMORROW.` |
+| Tanaka | Competes at everything. When you beat her, she invents a smaller category | `THAT'S FOURTEEN. YOU HAVE NINE AND A HALF. BEAR HELPED.` / `SECOND HELPING. CHEWING IS FOR THIRD PLACE.` |
+| Bear | Will not let anyone be written off, and is usually cooking | `PORT ENGINE'S ON FIRE. GOOD. MY SANDWICH WAS ON THAT SIDE, GOING COLD.` / `STOP ARGUING. NOBODY DIES BEFORE SUPPER.` |
+| Wren | Calls disasters by their part number. Frank about machines and hopeless about people | `THAT LIGHT MEANS NOTHING. PLEASE TELL ME IF IT BLINKS.` / `YOU CAN HAVE FOUR GUNS OR A TOILET. I ASKED TANAKA. YOU HAVE FOUR GUNS.` |
+| Kane | Always on stage. His own publicity keeps backfiring | `YOU'RE FLYING UNDER KANE'S MOON. WIPE YOUR FEET.` / `I LET YOU WIN. IT TOOK EVERYTHING I HAD.` |
+| Dov | Prices everything, to avoid being thanked | `FOUR HUNDRED. SIX IF YOU WANT A RECEIPT. SEVEN IF YOU WANT THE RIGHT NAME ON IT.` / `LAST HERO I TRUSTED OWES ME A TUG.` |
+| Finch | Official notices, with help hidden in them. Never a lie, so listen for what he does not say | `THIS IS AN OFFICIAL WARNING. PLEASE DO NOT DUCK LEFT IN THREE SECONDS. THANK YOU.` / when he slips: `THIS IS A RECORDED MESSAGE. I AM RECORDING IT NOW. HELLO.` |
+| Grice | Fond, and already choosing what to keep | `I'LL HAVE THE LEFT WING. IT NEVER SUITED YOU.` / `EJECT CLEANLY, DEAR. SCORCH MARKS ARE TERRIBLE FOR THE VALUE.` |
+| Pym | An air traffic controller at the end of his rope | `GATE FOUR SHUTS IN SIX SECONDS. YOU ARE RUINING MY QUARTER-HOUR AVERAGE.` / `YOU ARE EARLY. GO BACK AND BE SHOT ON TIME.` |
+| Amari | A live broadcast. Adores you on air. Off air, talks only to Dave, her sound man | `FOLKS, THIS BRAVE ROOKIE WILL NOW SHOW US THE EMERGENCY EJECT. APPLAUD!` / `CUT THEIR MIC, DAVE. THEY'RE IN MY LIGHT.` |
+| Kovar | Reads you her log about you, as she writes it | `DAY 4,340. VISITOR. SHOT AT VISITOR. FEEL BETTER.` / `TRESPASSER, SECTOR FOUR. LOGGED AS DEBRIS. SAVES PAPERWORK.` |
+| Lucasta | Quotes the odds and is charming about it | `FOUR TO ONE YOU SURVIVE THIS PASS. DON'T GET COCKY, I NEEDED TO MOVE THE LINE.` / `TELL MARCUS HE STILL FLIES LIKE HE'S PARKING.` |
+| Rosalind | Hardly speaks, and only about your engine | `YOUR LEFT INTAKE IS RATTLING. HAVE IT SEEN TO.` / `WHO SHIMMED THAT THRUSTER? IT'S GOOD WORK. TELL THEM.` |
+| Thorne | Congratulates you. Every threat is a promotion | `WELL FLOWN. I'M MOVING YOU TO A DESK.` / `MARCUS, YOU'VE DONE ENOUGH. I MEAN THAT AS AN ORDER.` / in region 8, when it breaks: `SIT DOWN. ALL OF YOU. I AM TRYING TO SAVE YOUR LIVES.` |
 
 ### Rules for the comedy
 
 Sixty hours is a long time to stay funny, so the jokes have limits.
 
 - One joke per exchange, and then somebody wants something.
+- The jokes come from two people rubbing against each other, not one person doing their bit alone.
+  The pairs: Tanaka and Kane, who both need to be best. Wren and Dov, over what things are worth.
+  Bear and Hale, over what counts as resting. Wren and Bear, over what he keeps in the engine bay.
 - A joke is never repeated. A running gag has to change each time it comes back.
-- Nobody jokes about being hurt, and nobody jokes in the last mission of regions 4 to 7.
-- The villains are funny because they are sincere. Stroud is never the butt of a joke until region
+- **The mess at the Perch is where the comedy lives.** From region 2 every briefing there has at
+  least one beaten ace in it: Grice has labelled Kane's mug, Pym times the soup, Amari has views on
+  the lighting. Hale allows no weapons at the table.
+- People joke when things are bad, because these people do. Only the last three missions of region 5
+  and Empty Chair in region 6 have no jokes at all.
+- The villains are funny because they are sincere. Thorne is never the butt of a joke until region
   8.
-- When a character stops using their rule, something is wrong. That is the signal to the player.
-- Your pilot answers with one of two short replies. Neither is ever the wrong one.
+- When a character drops their habit, something is wrong. That is the signal to the player.
+- Your pilot answers with one of two short replies, one deadpan and one that makes trouble. Neither
+  is ever the wrong one.
+
+**Gags that change as they go:** Tanaka's categories. Bear's tow bill. Kane's name on things: on the
+signs, then on bills, then on a target, then on something he gives away. The memorial statue of
+Tanaka, who disagrees with its nose, and which keeps turning up in places it should not be. Hale's
+speech, which you hear in Tryouts and give yourself in the last scene.
+
+## The climax
+
+It is the same for everyone. At 21:13 on the anniversary, at Lantern, Thorne will hand every lane to
+the machines. All pilots are ordered to stay docked, for their own safety, and the freight will fly
+itself. The Ninth goes to stop him, the aces you beat come too, and behind them come hundreds of
+pilots nobody invited.
+
+Thorne launches. He believes the sky is empty. When he is told it is not he does not believe it,
+because he gave an order and he has forgotten what pilots are like. It is Lantern again, and he has
+done it again.
+
+Finch gets the relay open, and can hold it for four seconds. It is yours. The player picks what to
+say:
+
+- `MACHINES BEHIND YOU. ALL TURN NOW.`
+- `NINTH IS GOING BACK FOR THEM. COME WITH US.`
+
+Either way the whole field turns, and the choice changes who arrives first in the last battle and
+what they say. This time the sentence gets finished.
 
 ## Endings
 
-There is one climax, not two. Stroud's emergency writ runs out when Constance's shift does, so
-getting Pell to her by nine is what beats him. At nine the Final Notice goes dark around Stroud in
-the middle of a sentence. The bill for borrowing a flagship falls due at once, and it is every
-piece of salvage he has. Anselm brings it to him.
+Thorne is beaten and alive. What is left is the machines, the truth and the Board. The three endings
+are truth, safety and freedom, and each one costs the other two. All three are always available. The
+seven missions marked **Wing** below, one for each beaten ace, make every ending better: each ace
+you finished one for is there in the last scene, and does something about it.
 
-Then Pell and Constance finally sit down, and you are the only other person in the room. A
-liquidator can dissolve the Tally or assign it. Each ending gives something real and costs
-something real.
+- **Read it out.** Finch broadcasts the tape, and nobody has ever known a Lirri to lie. Hale's name is cleared, 88 families know, Thorne
+  answers for it and so do the aces who took a seat. The machines are scrapped that night. *The
+  price:* safety. There are not enough pilots. Two outer lanes go dark for years, and their towns
+  ration air. The Ninth stays together and flies relief until it is thin with tiredness, and not
+  everybody comes home every time.
+- **Take the seat.** You become First, and the machines answer to you. The lanes are full and safe
+  by evening, and no one will ever be left out there. *The price:* freedom, and your friends. Only
+  machines may fly, and you are the one who enforces it. You keep what happened at 21:12 in a
+  drawer, because the seat does not survive it. The last flight is the Ninth's last legal patrol.
+  Hale shakes your hand and does not come back. Tanaka and Wren leave for the rim. The map screen
+  moves to Thorne's office, which has a chair for visitors. He is your adviser, under house arrest,
+  and the worst part is how often he is right.
+- **Nine squadrons.** No Board, no seats and no machines. Everyone who can fly is needed at once,
+  aces included, so there is an amnesty: no trials and no broadcast. The aces rebuild their
+  squadrons and teach recruits what they should have been told. *The price:* the truth, and the
+  crew. The families are told quietly, at their own doors, and **Hale's name is never cleared**. He
+  says that is all right, and means it, and it is not all right. Tanaka takes the Fifth, Bear the
+  rescue wing, and Wren goes to the Second. Thorne is left at Lantern, alone, to wind the light. The
+  mess has one table laid. Then a rookie walks in, and the speech is yours: `THIS IS THE NINTH.
+  THERE ARE EIGHT OTHERS.`
 
-- **Close the account.** Pell dissolves it. Every debt ends, and the money is gone for good. *The
-  price:* the Margin shrinks. Stroud's salvage goes back to the towns and softens the blow, but the
-  long-haul air tankers stop, Safe Harbour empties, and Halfway turns off half its lights to get
-  through the lean years. Honest, free and hard. *Stroud* is left in a grand hotel with his
-  mannequins and nobody who owes him anything. Always available.
-- **Keep the books open.** Pell assigns it to you. You take Constance's chair and declare the notes
-  good again, with Stroud's salvage behind them. People believe it because it is you, and everyone
-  stays safe. *The price:* you. The map screen moves from the bar to her office, the crew visits
-  when it can, and the last line of your last Statement is in your own handwriting. *Stroud* owes
-  more than anyone, and he owes it to you. Always available.
-- **Split the tab.** Pell assigns it to everybody, the way people do at the end of a night. Each
-  town takes on a share of what the others owe, so nobody needs a lender. *The price:* the bar.
-  Halfway's deed goes on the table as the shared guarantee, the one thing you wanted to keep. It is
-  never a quiet neighbourhood place again: it is where the towns argue, for good. *Stroud* gets a
-  stool at the bar and a share like anybody, and has to learn to owe people. It opens if you
-  finished six of the eight missions marked **Town** below.
-
-Each ending closes with one short flight of its own, on top of the 120. In all three Constance
-sees the sky, and the reason differs. After any ending every mission stays open, with the crew's
-lines changed to match.
-
-One more thing is a joke with a lock on it. Pay back the first sum in salvage and the reply is
-`THANK YOU. THERE IS A FEE FOR EARLY REPAYMENT.` and a hidden mission opens.
+Each ending closes with one short flight of its own, on top of the 120. After any ending the map
+stays open: beaten missions are flown again as memories, with the crew's lines changed to match, and
+the missions marked *After the end* open.
 
 ## The eight regions
 
-Each region has 15 missions: five story, one boss, five about characters, three contracts and
-one hidden. The kinds in the second column are explained under "Mission kinds".
+Each region has 15 missions: five story, one boss, five about characters, three contracts and one
+hidden. The kinds in the second column are explained under "Mission kinds".
 
-One of the five character missions in regions 2 to 6 belongs to the companion of your pilot's
-class, marked **Class** below and listed under "Class missions". So a pilot's map has 120
-missions, and the game holds 135.
+One of the five character missions in regions 2 to 6 belongs to the companion of your pilot's class,
+marked **Class** below and listed under "Class missions". So a pilot's map has 120 missions, and the
+game holds 135.
 
-A region's boss opens after 10 of its other 14 missions. In two regions the ten must include what
-the boss follows from: An Hour Ago and Thirty Names in region 6, and Sixty Years Late in region 8.
-Region 5 has its own order, explained there.
+**What opens what.** The five story missions of a region open in order, so the plot cannot be
+skipped or shuffled. The boss opens after all five and any three others. Until a region is complete,
+its boss asks for the same share of the other missions there are. Missions marked *After* open when
+the region's boss is beaten. Region 5 has its own order, explained there.
 
-### 1. Last Call
+### 1. Victory Lane
 
-*A cratered moon, a half-empty station and the only light left on.* You learn to fly, meet the
-regulars and find out what you have inherited.
-
-| Mission | Kind | What happens |
-| --- | --- | --- |
-| **Story:** The Reading of the Will | Waves | Fly home with the deed while bailiffs try to serve you papers |
-| **Story:** Opening Hours | Defend | Hold the bar while the regulars argue over whether to have a plan |
-| **Story:** The Tab | Catch | Regulars pay what they owe Gus by throwing it out of moving ships |
-| **Story:** Nine Percent | Tow | Bring in a damaged collection drone that keeps thanking you, itemised |
-| **Story:** A Small Job | Crack | Rob one collection barge. It goes well, which worries Mags. One crate is addressed to C. Stroud |
-| **Boss:** First Reminder | Boss | Basil Crabbe brings the Final Notice in person, as his idol Stroud would. The repairs go on your bill |
-| **Character:** Gus Kept a List | Catch | **Town.** Finish the favours Gus promised people |
-| **Character:** Plan C | Race | Mags times your escape route before she tells you what it is for |
-| **Character:** The Usual | Escort | Fetch a bottle for Pell. It is sixty years old. He puts it with the other one |
-| **Character:** Anselm Takes the Door | Defend | Anselm files objections that freeze half the raid. You deal with the half that will not queue |
-| **Character:** Wick Was Here | Chase | Get your ship's keys back from someone much faster |
-| **Contract:** Two Drink Minimum | Hold | Keep two supply rings open through a rush |
-| **Contract:** Happy Hour | Waves | Everything fires twice as fast, you included |
-| **Contract:** Last Orders | Race | Clear the lane before the clock |
-| **Hidden:** The Left-Hand Stool | Quiet | Follow Pell to a radio buoy. He listens to nine o'clock strike, then goes home |
-
-### 2. Pawn Row
-
-*A ringed giant where everything ever repossessed is for sale.* The crew needs a safecracker,
-and she is in hock.
+*A cratered moon with one man's name on it.* You learn to fly, meet the squadron, and take your
+first lane.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** Window Shopping | Quiet | Photograph three auction lots without being noticed |
-| **Story:** Stripped | Bare | Your parts are seized. Start on stock and win them back in flight |
-| **Story:** Teddy Blanc's Hands | Escort | Get Teddy out. She asks you to fly gently and will not say why |
-| **Story:** Going Twice | Catch | Steal a lot from Philippa Grice's auction while the bidders shoot. Safe Harbour is outbidding everyone |
-| **Story:** Lot Forty-One | Hold | Copy a list of 41 names. Mags goes quiet when she sees it |
-| **Boss:** The Broker | Boss | Grice's crane barge lifts a part off your ship and opens the bidding. Hit the arm to get it back |
-| **Character:** Dov Is Allergic | Haul | Move Dov's stock before the auditors count it. One customer always pays in salvage, and sends wine |
-| **Character:** Exact Return | Chase | **Town.** Wick gives forty people back things they had forgotten losing |
-| **Character:** Fair Market Value | Tow | Nine Percent tries to buy a present and asks what it should cost |
-| **Character:** The Name on the Lot | Defend | Anselm finds his own signature on the 41 papers |
+| **Story:** Tryouts | Waves | Ten waves of Kane's raiders. You are in, and there is a price on you |
+| **Story:** Home Field | Defend | Kane goes for the Perch while Wren has half of it in pieces on the floor |
+| **Story:** Special Delivery | Catch | Dov drops supplies on the move. The red ones are from Kane, with his compliments. Do not catch those |
+| **Story:** Bring It Back | Tow | Tow Bear home, for once. He gives directions |
+| **Story:** Name in Lights | Crack | Take down the forty-metre sign that powers Kane's defences, letter by letter |
+| **Boss:** Victory Lap | Boss | Kane in the Victory. He has invited people |
+| **Character:** The Empty Table | Catch | The mess is laid for nine squadrons. Kane took the plates when he left. Catch them as he dumps them, and dodge the exploding souvenirs |
+| **Character:** Keeping Count | Race | Tanaka wants to know exactly how much better she is |
+| **Character:** Sunday Lunch | Escort | Get Bear's shopping home. He is flying it himself and will not go round |
+| **Character:** Both Wings | Defend | Wren is outside with a welder, and will not come in for a raid. She has nearly finished |
+| **Character:** Hale's Hour | Quiet | He flies out alone each week and switches off the radio. Follow him |
+| **Contract:** Fill Her Up | Hold | Two fuel rings and a crowd |
+| **Contract:** Fan Club | Waves | Everything fires twice as fast, you included |
+| **Contract:** Late for Dinner | Race | Be through the lane before Kane shuts it, and before Bear starts |
+| **Hidden:** The Ninth Seat | Race | Somebody leaves parts in scrapyards at night. Keep her on your scope until she drops the crate. You will not catch her |
+
+*Turn:* a telegram from General Thorne: `WELL FLOWN.` The Board makes you ninth. Kane, being towed:
+`ASK HIM ABOUT LANTERN.`
+
+### 2. The Boneyard
+
+*A ringed giant, and the ring is ships.* Everything lost in the war drifted here. Magpie Grice knows
+whose it all was.
+
+| Mission | Kind | What happens |
+| --- | --- | --- |
+| **Story:** Finders | Quiet | Photograph three wrecks without waking what sleeps in them. On the way home you ask Hale. `YES. I TURNED BACK.` He does not say why, and you can hear that he is not saying it |
+| **Story:** Stripped | Bare | Thorne promotes you to a desk. The transfer ship takes your parts with it. Win them back in flight |
+| **Story:** Bigger Numbers | Tow | Bring home the bridge of a dead battleship, because its dials are huge. Then Wren tells you who they are for, and makes you promise |
+| **Story:** Fair Swap | Catch | Kane stalls Grice with charm while you shoot open her scrap chute. Catch his tail fin and the Ninth's old recorder. Leave the mines |
+| **Story:** Read the Wall | Hold | Copy the names on Grice's wall. She gives you her side of it, and she is not lying |
+| **Boss:** The Broker | Boss | Her crane takes a part off your ship and she writes the label. Hit the arm to get it back |
+| **Character:** House Guest | Defend | Kane has moved into the spare room. So have his enemies |
+| **Character:** The Wrong Holes | Haul | Bear asks you to move some hull plates and not to look at them |
+| **Character:** Her Whole Squadron | Escort | **Wing.** *After.* Guard Grice's tug while she brings twelve wingtips to one place |
+| **Character:** The Label | Chase | A scavenger has made off with a wing. The name on it is from the Ninth, and he is alive and owes Bear money |
 | **Character:** Class | Class | The first job with your companion |
-| **Contract:** As Seen | Bare | Fly the lane in stock parts |
+| **Contract:** As Seen | Bare | Guns and engine only, and double salvage |
 | **Contract:** Bulk Lot | Haul | Bring home a hold that is far too full |
 | **Contract:** No Reserve | Waves | Wardens in every group |
-| **Hidden:** Lot Zero | Crack | The first thing the Tally ever repossessed: a desk |
+| **Hidden:** Lot Zero | Crack | The oldest crate in the ring is a machine from the first batch. Its transponder bay is welded shut from the factory |
 
-### 3. The Toll Road
+*Turn:* the question is no longer whether Hale turned back. It is why he will not defend himself.
 
-*A volcanic lane where every gate wants exact change.* You learn how the Tally moves its money,
-and that someone keeps getting there first.
+### 3. The Count
+
+*A volcanic lane that opens and shuts like a valve.* Everything runs on Otto Pym's clock, and Pym
+has the only complete record of that night.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** Exact Change | Race | Run Otto Pym's nine gates, which open only between volleys |
-| **Story:** Follow the Money | Tail | Stay behind a courier without being seen |
-| **Story:** Heavy Paper | Tow | Steal its crates. They are full of stamped paper. Pell says the real reserve stays on ice |
-| **Story:** Lovely Vault | Crack | Lucasta Hale got there first. She left the door |
-| **Story:** Rush Hour | Escort | Take a convoy of toll dodgers through at once. A yacht pays its way past, and its owner wishes you luck |
-| **Boss:** The Gate | Boss | Pym's own fortress: two halves that open only to fire |
-| **Character:** A Gentleman's Wager | Race | Race Lucasta. She cheats, and tells you how |
-| **Character:** The Regular Route | Decoy | **Town.** Mags visits one of the 41. Keep an audit sweep off her berth |
-| **Character:** Politeness | Hold | Trace who keeps reporting your position. It is Nine Percent, and it is sorry |
-| **Character:** Both Sides | Haul | Dov's delivery is for the Tally. He asks you not to look |
+| **Story:** On the Beat | Race | Run nine gates that open only between volleys, and be shouted at in all of them |
+| **Story:** Follow the Post | Tail | Stay behind the courier who carries Pym's log |
+| **Story:** Dead Reckoning | Dark | Hale leads you through in the dark, by ear, and it is the best flying you have seen |
+| **Story:** 21:14 | Crack | Open the clock tower. The log has the First gone a minute before Hale turned, and a page with a name cut out |
+| **Story:** Rush Hour | Escort | Get a town's convoy through at once. Someone on the gate waves you past and says well flown |
+| **Boss:** The Gate | Boss | Pym's fortress: two halves that open on ten |
+| **Character:** Kane Is Early | Chase | He steals your ship to beat Pym's clock, arrives four minutes early and blames the seat |
+| **Character:** Roll Call | Hold | **Wing.** *After.* Pym counts his squadron in, out loud, and the machines will not let him finish. Hold the ring until he does |
+| **Character:** Half a Point | Decoy | Tanaka's thrusters jam. Draw the fire while she shoots. She leaves you the last one, and will not discuss it |
+| **Character:** Both Sides | Decoy | Keep Pym's customs drones off Dov's barge, until you see whose frigate it is meeting |
 | **Character:** Class | Class | The second job with your companion |
-| **Contract:** Peak Hours | Waves | Collection agents in every group |
+| **Contract:** Peak Hours | Waves | Jammers, on a ten-second beat |
 | **Contract:** Loose Change | Catch | A ruptured toll barge, and three minutes |
 | **Contract:** Weigh Station | Disarm | Shoot the guns off a toll house and leave the scales |
-| **Hidden:** The Free Road | Dark | An unlit lane from before the Tally. Find and relight its three beacons |
+| **Hidden:** The Second Hand | Tail | A small machine is going round Pym's old buoys, erasing one minute from each |
 
-### 4. Safe Harbour
+*Turn:* Hale did not break the line. The First was gone before he moved. The machines Pym logged as
+`UNIDENTIFIED` came from behind.
 
-*A blue resort world for people who are owed money.* The crew's best plan, and what is left of it.
+### 4. Encore
+
+*A blue resort world with a statue of a pilot on every beach.* Celeste Amari is the most loved
+person in the Reach, and she does eight shows a week.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** The Guest List | Quiet | Arrive as somebody else. Cornelius Stroud greets you by your real name, and shows you to a table |
-| **Story:** Dress Rehearsal | Tail | Shadow a patrol yacht through its checkpoints and copy the timing |
-| **Story:** The Real Thing | Crack | Mags's drawings are twenty years old. Teddy makes up the rest as you fly |
-| **Story:** Clause Nineteen | Hold | Keep Pell in range of the vault while he reads it the rules. It knows his name |
-| **Story:** Combination | Defend | Teddy works on the door by hand. Keep the patrols off her |
-| **Boss:** Safe Harbour | Boss | Stroud turns the vault on you: three rings moving against each other. He loses gracefully and pays your tow |
-| **Character:** Teddy Does Not Practise | Hold | Her hands. She tells you, and nobody else |
-| **Character:** The Good Table | Escort | Anselm takes the crew to dinner in the wrong uniform. Stroud sends over a bottle, and an offer |
-| **Character:** Thirty Chairs | Decoy | **Town.** Lucasta's crew is not allowed to leave her ship. Get their letters home |
-| **Character:** What Wick Took | Chase | She stole her own file |
+| **Story:** Plus One | Quiet | Arrive as guests. Tanaka sees the statue. It is of her, and it is about how she died |
+| **Story:** Stunt Double | Tail | Shadow Amari's fleet through a rehearsal. Her stage machines carry Lantern serial numbers |
+| **Story:** The Nose | Disarm | Tanaka wants the guns off the statue barge. Only the guns. Mostly |
+| **Story:** Well Flown | Escort | See General Thorne's shuttle through an attack. He pins a medal on you, and asks Wren if the wings fitted. The other pilots in the queue are there to thank him |
+| **Story:** Matinee | Defend | The show where Lieutenant Tanaka dies, with Lieutenant Tanaka in the audience. Then the stage machines lock on to the crowd |
+| **Boss:** The Encore | Boss | Three rings of stage lights, and one warm gold lane with flowers in it |
+| **Character:** Nine Hours | Hold | *After.* Tanaka's engine dies. Hold a ring round her until Bear can hook on, as he did the first time. She tells you about the ice, and does not keep score |
+| **Character:** True Version | Decoy | **Wing.** *After.* Amari tells it live, and plays herself. Keep Thorne's machines off the transmitter |
+| **Character:** Autographs | Decoy | Kane buzzes Amari's signing. Draw two fan clubs' security out over the water |
+| **Character:** Understudy | Race | Wren flies a fighter. She is good, and hates that you saw |
 | **Character:** Class | Class | The third job with your companion |
-| **Contract:** House Wine | Waves | No power-ups |
-| **Contract:** Dead Bolt | Crack | One mistake locks it |
-| **Contract:** Room Service | Haul | Deliver without a scratch on it |
-| **Hidden:** The Creditors' Ball | Disarm | Take the guns off Stroud's gala yacht. Every guest at the table is a mannequin |
+| **Contract:** No Props | Waves | No power-ups |
+| **Contract:** One Take | Crack | One mistake locks it |
+| **Contract:** Thin Ice | Tow | A leaking reactor. Drop it to let it cool, and do not lose it |
+| **Hidden:** Backstage | Quiet | Photograph a hangar where machines are being repainted white, with doves |
 
-### 5. The Reserve
+*Turn:* 88 names on the memorial, and one of them is on your left. If they got that wrong, what
+else? And why is a stage show flying machines from Lantern?
 
-*Ice, silence and thirty metres of door.* The biggest vault in the Margin, and the end of the
-first story you thought you were in.
+### 5. Lantern
 
-This region runs in three parts. First come eight missions of preparation. Beating five of them,
-Thirty Metres of Door included, opens the finale: The Folding Chair, Paperwork and the boss, flown
-in that order. The four marked *after* open once you are home.
+*Ice, wrecks and one light still burning.* Where it happened. You are not allowed to be here, and
+neither was anybody else.
+
+This region runs in three parts. First come seven missions of preparation: No Entry, Seven of You
+and Day 4,340 in that order, and the four without a mark. Beating the first three and any two others
+opens the finale: Friendly Lights, The Log and the boss, flown in that order. The five marked
+*after* open once you are home. Wrong Order and The Right Size have to be beaten before region 6
+opens.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** Courtesy Call | Dark | Cross an unlit trench past sleeping sentries while the Adjuster talks. She does not mention money |
-| **Story:** Seven of You | Decoy | Every regular who can fly pretends to be you. Ilse Kovar, outside on the ice, logs all seven |
-| **Story:** Thirty Metres of Door | Crack | The perfect job. Teddy's hands shake on the last lock, so you hold it steady together |
-| **Story:** The Folding Chair | Quiet | The vault is empty except for Gus. The only mission in the region without a shot |
-| **Story:** Paperwork | Tow | Escape with sixty years of ledgers in tow, and one man's letters. Drop the line to dodge, then hook it again |
-| **Boss:** The Dredge | Boss | Kovar's ice cutter, digging after you. She thinks you emptied the vault, until she looks inside |
-| **Character:** So a Dead Man | Escort | *After.* Take Gus home. He is funny the whole way, until the dock is in sight |
-| **Character:** Whose Debt | Defend | *After.* Mags tells you. She has a plan for how to, and drops it |
-| **Character:** One Drink | Hold | *After.* Pell tells you. It takes him most of the night |
-| **Character:** Rounding Error | Tow | Nine Percent finds out that nobody has read its reports for years |
+| **Story:** No Entry | Dark | Cross an unlit field past sleeping machines while Finch reads you the regulations. They turn out to be directions |
+| **Story:** Seven of You | Decoy | Everyone who can fly pretends to be you, Dov included, at his usual rate. Kovar logs all seven, with remarks |
+| **Story:** Day 4,340 | Crack | Get into Lantern station. The light is wound by hand, and Kovar has never been let inside |
+| **Story:** Friendly Lights | Quiet | Fly the night again, from the flight recorders. Every hole is from behind. The only mission in the region without a shot |
+| **Story:** The Log | Tow | Tow the recorders out through the ice. Drop the line to dodge, then hook it again |
+| **Boss:** The Dredge | Boss | Kovar's ice cutter, digging after you. She thinks you have robbed the graves, until she plays one |
+| **Character:** Wrong Order | Escort | *After.* Fly Hale home. He tells you what he saw, and who he warned first |
+| **Character:** The Right Size | Defend | *After.* Guard Bear's tug while he pulls the last plates from the ice. He tells you who he reported them to, and that he liked the answer |
+| **Character:** Flowers | Tail | *After.* Follow an unmarked shuttle to the light. A man winds it, and reads out 88 names without a list. It is Thorne |
+| **Character:** Relief Watch | Hold | **Wing.** *After.* Take Kovar's shift so she can sleep |
 | **Character:** Class | Class | The fourth job with your companion |
-| **Contract:** Cold Storage | Race | Get out before the cold stops your engine |
+| **Contract:** Cold Start | Race | Get out before the cold stops your engine |
 | **Contract:** Fragile | Haul | The hold must not be hit |
-| **Contract:** Audit | Waves | Lancers in every group |
-| **Hidden:** Two Years | Defend | *After.* How Gus spent them, flown from the inside of the door in a borrowed tug |
+| **Contract:** Searchlights | Dark | Lancers in every group, and no light but their beams |
+| **Hidden:** Eighty-Eight | Defend | *After.* Tanaka crosses a name off, properly. Then she asks for a bounty |
 
-### 6. Hale's Table
+*Turn:* the machines killed them, and they were built to. Thorne launched them, and there is a tape.
+Finch: `THE BOARD HAS FILED NO RECORD OF A TAPE. THE BOARD IS LOOKING AT IT.`
 
-*A casino in a nebula that has never once closed.* The crew comes apart. Pell has left, Mags
-will not plan, Gus will not talk about it, and Lucasta is offered a deal.
+### 6. The Long Odds
+
+*A casino in a nebula that has never once closed.* The squadron comes apart, and Lucasta Hale is
+taking bets on how long it lasts.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** House Rules | Bare | Buy a seat with the only stake you have: one page of the ledgers |
-| **Story:** All In | Race | Race Lucasta through a live battle |
-| **Story:** An Hour Ago | Defend | Lucasta has sold you to Stroud, and calls to tell you the odds. He gets the page |
-| **Story:** Thirty Names | Disarm | Free her crew without sinking the ship they are locked in |
-| **Story:** Nobody's Plan | Chase | Wick steals one thing from everyone and leaves it all on the same table at Halfway |
-| **Boss:** The House Edge | Boss | You have freed her crew, and Lucasta will not owe you for it. She uses every class's special |
-| **Character:** The Forty-One | Defend | **Town.** They already knew. They have been paying Mags back in drinks |
-| **Character:** The Paper I Served | Disarm | Anselm explains, for once, and does not apologise |
+| **Story:** House Rules | Bare | Finch sends the tape out through the casino, where nobody searches. Lucasta impounds it. To win it back you stake your ship |
+| **Story:** The Turn | Defend | Hale flies in to tell her himself, on a beacon she says is broken. Thorne has followed him. Hold the way out until the Ninth is clear. Hale cuts his engines and gives himself up to buy you the time |
+| **Story:** Empty Chair | Dark | Tanaka blames you, Wren blames Bear and Bear has stopped eating. Search for Hale, with nobody talking |
+| **Story:** Kane's Plan | Chase | A distress call and a forty-metre hologram, both of himself, to lure out Thorne's dispatch yacht. The patrols shoot the hologram first. Nobody tells him why. You give the orders, because you are the only one nobody is angry with |
+| **Story:** His to Tell | Disarm | Thorne is taking Finch and the tape home under escort. Shoot the guns off and leave Finch at the controls. He has a copy |
+| **Boss:** The House Edge | Boss | Lucasta will hear the tape if you win. She uses every class's special |
+| **Character:** The Name on the Ship | Disarm | Under the gold paint her ship still says HALE. Cutters are here to strip it for a debt. Take their torches off |
+| **Character:** Table for Four | Hold | The crew are on four separate patrols, not speaking. Hold the one spot where the radio reaches everybody until somebody does |
 | **Character:** Hedge | Decoy | Dov picks a side. It costs him the pads |
-| **Character:** The Stool Is Empty | Dark | Search the unlit lane to Head Office. Find Pell before Stroud's people do |
+| **Character:** Thirty Years | Escort | **Wing.** *After.* Take Lucasta to where she last saw him. She finds his old transponder, and with it where he is being held |
 | **Character:** Class | Class | The last job with your companion |
 | **Contract:** House Rake | Waves | Every wave raises the reward and what you lose |
 | **Contract:** Under the Felt | Dark | The lane is hidden until you pay for a look |
 | **Contract:** Marked Deck | Catch | One crate in five is a mine |
-| **Hidden:** A Friendly Game | Race | Lucasta, no stakes. She does not cheat |
+| **Hidden:** A Friendly Game | Race | *After.* Lucasta, no stakes. She does not cheat |
 
-### 7. The Run
+*Turn:* she hears all of it. Four seconds, then the rest, then one more voice at 21:12, saying that
+the First is going home. `MARCUS IS AN IDIOT. HE'S BEEN SORRY FOR SOMEBODY ELSE'S CRIME.`
 
-*Everywhere you have been, all at once.* Stroud has published the page. Every note in the Margin
-is worthless, everyone finds out in the same hour, and he is the only one still buying.
+### 7. Peace Day
+
+*Everywhere you have been, all at once.* Thorne announces that no pilot will ever have to fly again.
+The machines have been painted white. Everyone is to stay docked, and most of them are grateful.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** The Queue | Defend | Hold a line of frightened ships together while Pell, at last, tells people what to do |
-| **Story:** No Refunds | Disarm | Panicked creditors seize whatever they can while Stroud buys it from them. These ships have people in them |
-| **Story:** Good Neighbours | Tow | Two towns fight over a water barge. Tow it to both of them while they cut at your line |
-| **Story:** The Price of Air | Crack | Halfway's air is behind a beautiful lock. Teddy breaks it with a hammer |
-| **Story:** Moving Day | Escort | Get everyone off the station. Gus tries to stay behind, and Mags goes back for him. Crabbe carries boxes |
-| **Boss:** Repossession | Boss | Grice and Pym are towing Halfway away for Stroud. Cut the lines |
-| **Character:** 1.00 | Decoy | Nine Percent draws fire away from a stranger and does not send a bill |
-| **Character:** Signed Off | Crack | Break into the registry barge so Wick can delete entry 11400 herself |
-| **Character:** The Jar on the Bar | Catch | **Town.** Mags stops charging. People keep paying anyway |
-| **Character:** Allergic to Goodbyes | Haul | **Town.** Dov gives away his stock |
-| **Character:** Last Shift | Defend | **Town.** Anselm holds the door while the neighbours move out |
+| **Story:** Grounded | Waves | Every ship in the Reach is told to land. Tanaka points at Hale's chair until you sit in it |
+| **Story:** Stand Down | Disarm | Pilots you know are flying for Thorne because they are tired and he has promised they can stop. Stop them without hurting them |
+| **Story:** Both Towns | Tow | The freight flies itself now, to where the sum says. Two towns are not in the sum. Tow one water barge to both |
+| **Story:** Somebody's Mother | Chase | The ship that leaves the parts, again. This time she lets you catch her, and Wren is on the radio |
+| **Story:** Everybody Out | Escort | Get the Perch evacuated. Kane carries boxes. They are not his |
+| **Boss:** The Quiet | Boss | Rosalind has orders to tow the Perch away, with a machine to see that she does |
+| **Character:** The List | Haul | *After.* Bring Wren's tools out of the empty Perch. She does not say much to her mother. She hands her a wrench |
+| **Character:** Visiting Hours | Quiet | Get a letter to Hale. It is mostly Tanaka's score |
+| **Character:** The Second | Defend | **Wing.** *After.* Rosalind tells the other aces what she saw, on a closed channel. It takes her four tries to start |
+| **Character:** Last Supper | Escort | Fly beside Bear's galley tug, round everyone who has nowhere to land |
+| **Character:** Not For Sale | Haul | A crate of transponders through the blockade, so grounded pilots can fly. Dov invents a debt to explain it, and then signs for nothing and has to sit down |
 | **Contract:** Panic Buying | Catch | Everything falls at once |
-| **Contract:** Bank Holiday | Chase | Run down a bullion ship through the clouds of worthless paper it throws at you |
-| **Contract:** Overdraft | Waves | Start with one hull point and earn the rest back |
-| **Hidden:** Night Deposit | Tail | Someone is paying strangers' debts. Constance is spending sixty years of unclaimed salary |
+| **Contract:** Air Show | Chase | Run down the parade's flagship through its own fireworks |
+| **Contract:** Minimum Crew | Waves | Start with one hull point and earn the rest back |
+| **Hidden:** Night Desk | Tail | A small Board drone is going round the docks at night, undoing clamps |
 
-### 8. Head Office
+*Turn:* the handover is at Lantern, on the anniversary, at 21:13. Hale is there. So is every machine
+there is.
 
-*A lamp in one window of a building the size of a moon.* Everyone who owes you turns up.
+### 8. The First
+
+*Lantern again, with all the lights on.* There used to be eight others.
+
+The boss follows Four Seconds straight away. Even, True Colours and the three contracts can be flown
+at any time, and three of them have to be, before Four Seconds. The missions marked *After the end*
+open when the story is over.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** Favours Owed | Waves | Fight your way up the lane. Friends join you group by group. So does Pym, whose gate is open, and Kovar, cutting ice |
-| **Story:** Please Hold | Race | She tries to keep you on the line. The maze is her switchboard |
-| **Story:** Everyone Takes a Lane | Defend | Each friend you kept holds one lane |
-| **Story:** The Night Shift | Quiet | One floor lit. One coat on the hook. Nobody else |
-| **Story:** Sixty Years Late | Escort | Take Pell to his nine o'clock, with Stroud right behind you |
-| **Boss:** Final Notice | Boss | Stroud has the helm until nine. Constance is on the radio, cancelling his writs one weapon at a time |
-| **Character:** The Last Door | Crack | Teddy knocks |
-| **Character:** Serving Papers | Tail | Anselm hands the 41 eviction papers back to Stroud, one by one, and does not apologise |
-| **Character:** Fold | Decoy | Lucasta loses on purpose, in public |
-| **Character:** What Are You Having | Hold | Gus and Mags finally have the conversation. Stay in range or the line drops |
-| **Character:** Window Seat | Disarm | Shoot the frozen shutters off one lit window |
+| **Story:** Eight Others | Waves | Fight your way in. The aces join you one at a time, each in their own way, and Kane last, to be noticed |
+| **Story:** Desk Job | Crack | Break Hale out. He will not leave until he has finished copying Thorne's patrol keys, on the back of the pension he was offered |
+| **Story:** Wingman | Escort | Hale flies on your wing. He cannot see them. You tell him where, important word first |
+| **Story:** Everyone Takes a Lane | Defend | Each ace you made a friend of holds one lane. Hold the rest |
+| **Story:** Four Seconds | Hold | 21:13. The machines launch into a full sky. Finch opens the relay. What do you say? |
+| **Boss:** The Lantern | Boss | Thorne, with every machine there is, still congratulating you |
+| **Character:** Even | Race | Tanaka ties with you, on purpose, and has the form ready |
+| **Character:** True Colours | Haul | Wren repaints the Ninth before the battle. Everyone wants a say, and Kane has brought stencils |
+| **Character:** Kane's Lane | Tow | **Wing.** He tows his beacons out to the towns, free, for anyone to steer by. They still have his name on. It takes him all night |
+| **Character:** Still Painted On | Quiet | *After the end.* Marcus and Lucasta have the conversation. Fly between them. Nobody shoots |
+| **Character:** Say It Again | Disarm | *After the end.* Clear the jammers off the relay without hurting the dish. Finch reads 87 names, and stops. Tanaka is grinning |
 | **Contract:** Overtime | Waves | It does not stop until you do |
-| **Contract:** Small Print | Dark | Every enemy has fine print |
-| **Contract:** Closing Time | Race | The whole lane, one life |
-| **Hidden:** Paid in Full | Waves | You paid. There is a fee |
+| **Contract:** Black Ice | Dark | Every machine in the field, and no lights |
+| **Contract:** Last One Home | Race | The whole lane, one life |
+| **Hidden:** Ninth | Waves | *After the end.* Fly Tryouts again, as the examiner |
 
 ### Class missions
 
-| Region | Striker, with Teddy | Vanguard, with Anselm | Phantom, with Wick | Smuggler, with Dov |
+| Region | Striker, with Tanaka | Vanguard, with Bear | Phantom, with Kane | Smuggler, with Dov |
 | --- | --- | --- | --- | --- |
-| 2 | Warm Hands | The Polite Way In | Finders | Nothing to Declare |
-| 3 | A Lock With Opinions | Door Policy | Keepers | Two Sets of Books |
-| 4 | Left-Handed | The Man Who Knocked | Item 11400 | A Rash |
-| 5 | The One I Missed | Standing Between | Next of Kin | Somebody Else's Cargo |
-| 6 | Let Me Watch You Do It | Not Sorry | Put It Back | On the House |
+| 2 | One Shot | Standing In Front | How to Be Noticed | Nothing to Declare |
+| 3 | Breathe Out | Door Policy | How to Leave | Two Sets of Books |
+| 4 | Spotlight | Somebody's Shield | How to Bow | A Tax Write-Off |
+| 5 | The One I Missed | Twelve Tows | How It Really Went | Somebody Else's Cargo |
+| 6 | Your Shot | Let Me Take This One | How to Wait | On the House |
 
-- **Teddy** teaches a Striker precision, and learns to let someone else hold the drill.
-- **Anselm** teaches a Vanguard to stand in the way, and stops hiding behind doing his job.
-- **Wick** teaches a Phantom to get in, and is caught by someone who does not send her away.
+- **Tanaka** teaches a Striker to need only one shot, and learns to let someone else take it.
+- **Bear** teaches a Vanguard to stand in front of people, and lets someone stand in front of him.
+- **Kane** teaches a Phantom to be somewhere else, with style. In region 5 he tells you, and nobody
+  else, about the stalled engine.
 - **Dov** teaches a Smuggler to sell to anyone, and learns what it costs.
 
 ## Mission kinds
 
-Each kind is one set of rules in the mission data, so 135 missions come from 17 building blocks
-plus their own scripts, foes and dialogue.
+Each kind is one set of rules in the mission data, so 135 missions come from 17 building blocks plus
+their own scripts, foes and dialogue.
 
 | Kind | Rule |
 | --- | --- |
@@ -471,44 +577,33 @@ plus their own scripts, foes and dialogue.
 
 ## Enemies
 
-These are the machines. The eight built enemies keep their behaviour and gain a job at the Tally.
-The sprites stay: rust red and oxide green is what a fleet looks like after sixty years without a
-repaint.
-
-| Today | At the Tally | What it is there to do |
-| --- | --- | --- |
-| Drone | Bailiff | Turns up in numbers and will not leave |
-| Dart | Process server | Must touch you for it to count |
-| Fighter | Collection agent | Keeps its distance and keeps asking |
-| Tank | Strongbox | Slow, armoured and worth opening |
-| Splitter | Joint account | Close one and you are dealing with two |
-| Sower and its mines | Clause layer | Leaves things for you to run into later |
-| Warden | Guarantor | Stands in front of somebody else's debt |
-| Lancer | Auditor | Finds you, draws a line, then acts on it |
-| Dreadnought | The Final Notice | Drifts past half-rebuilt behind regions 3, 5 and 7, larger each time |
+These are the war machines, built to win one night at Lantern and still being built. The eight in
+the game keep their names, their behaviour and their rust red and oxide green, which is what a fleet
+looks like when nobody is left to paint it. They fire on anything without one of their own
+transponders.
 
 **Four new ones,** each asking for a different answer:
 
 | New enemy | From | What it does | Answer | Kept fair by |
 | --- | --- | --- | --- | --- |
-| Repo tug | Region 2 | Grabs a falling power-up and leaves with it | Shoot it before the edge and it drops everything | Never takes a part crate, and winds up before it grabs |
-| Meter | Region 3 | Drains your special while you are inside its ring | Leave the ring, or break it from any distance | A bright line to your ship while it drains |
-| Notary | Region 4 | Makes one ally untouchable, and changes which every few seconds | Find the notary at the back | A gold line to that ally. It cannot protect another notary or a boss |
-| Compound interest | Region 5 | One that becomes two, then four | Do not leave it for later | A countdown ring on the hull, weak hulls, and never more than four |
+| Scavenger | Region 2 | Grabs a falling power-up and leaves with it | Shoot it before the edge and it drops everything | Never takes a part crate, and winds up before it grabs |
+| Jammer | Region 3 | Drains your special while you are inside its ring | Leave the ring, or break it from any distance | A bright line to your ship while it drains |
+| Shepherd | Region 4 | Makes one ally untouchable, and changes which every few seconds | Find the shepherd at the back | A gold line to that ally. It cannot protect another shepherd or a boss |
+| Mender | Region 5 | One that becomes two, then four | Do not leave it for later | A countdown ring on the hull, weak hulls, and never more than four |
 
-**Fine print** makes later regions harder without only adding hull points. From region 3 an enemy
-can carry one clause, never two. Each clause has to be readable at full speed from the enemy's
-outline, not from an icon.
+**Tuning** makes later regions harder without only adding hull points. Every ace has their machines
+set up their own way, so from region 3 an enemy can carry one tuning, never two. Each has to be
+readable at full speed from the enemy's outline, not from an icon.
 
-| Clause | Effect | How you see it |
+| Tuning | Effect | How you see it |
 | --- | --- | --- |
-| Non-transferable | Piercing shots hurt it but stop there | A heavy front bumper |
-| Early termination | Bursts into shots if destroyed close to you | A dotted ring at that distance |
-| Binding | Slows you while you are near | A solid ring at that distance |
-| Joint and several | Shares damage with its group | Lines between them |
-| Subject to change | Swaps places with an ally once, never next to you | A glowing arc for a second first |
-| Automatic renewal | Comes back once with a third of its hull | The wreck keeps glowing |
-| Unsecured | Takes double damage and drops twice as much | Bright gold |
+| Armoured nose | Piercing shots hurt it but stop there | A heavy front bumper |
+| Dead man's switch | Bursts into shots if destroyed close to you | A dotted ring at that distance |
+| Drag field | Slows you while you are near | A solid ring at that distance |
+| Linked | Shares damage with its group | Lines between them |
+| Swapper | Swaps places with an ally once, never next to you | A glowing arc for a second first |
+| Second wind | Comes back once with a third of its hull | The wreck keeps glowing |
+| Stripped down | Takes double damage and drops twice as much | Bright gold |
 
 ## Bosses
 
@@ -517,65 +612,67 @@ Villains talk only when a weapon breaks or a phase ends, while the guns are quie
 
 | Region | Boss | Who | How it fights, and what gives them away | Rule that keeps it fair |
 | --- | --- | --- | --- | --- |
-| 1 | First Reminder | Basil Crabbe | The Dreadnought as it is built today, with a show-off spotlight before each big volley. When a part breaks he backs away to check the paint | The spotlight marks where the volley will land |
-| 2 | The Broker | Philippa Grice | A crane lifts a part off your ship and three gavel lights count down: going once, going twice, sold. Break the arm first | The part always comes back, win or lose. In stock parts it takes weapon levels instead |
+| 1 | The Victory | Viktor Kane | The Dreadnought as it is built today, with a show-off spotlight before each big volley. When a part breaks he backs away to check the paint | The spotlight marks where the volley will land |
+| 2 | The Broker | Philippa Grice | A crane lifts a part off your ship and three lights count down while she writes the label. Break the arm first | The part always comes back, win or lose. In stock parts it takes weapon levels instead |
 | 3 | The Gate | Otto Pym | Ten bars light one by one with his shots. On ten the two halves open, every time | There is always a safe lane with a shot at the gap |
-| 4 | Safe Harbour | Cornelius Stroud | Three calm rings, and one warm gold lane with a gift in it. Take the gift without braking the ring and the door closes behind you | Shooting a brake stops a ring where you want it. The gift is real if you do |
-| 5 | The Dredge | Ilse Kovar | Her scanner looks for the ledgers, not for you. When it finds them she comes straight down that column | Drop the line whenever you need to move. She stops to pick it up |
+| 4 | The Encore | Celeste Amari | Three calm rings of stage lights, and one warm gold lane with flowers in it. Take the flowers without braking the ring and the curtain closes behind you | Shooting a brake stops a ring where you want it. The flowers are a real power-up if you do |
+| 5 | The Dredge | Ilse Kovar | Her scanner looks for the recorders, not for you. When it finds them she comes straight down that column | Drop the line whenever you need to move. She stops to pick it up |
 | 6 | The House Edge | Lucasta Hale | The rail beam, the dome, the blink and the cloak. A gold chip marks how close you dare to stay. Hold your nerve and she lowers her guard to salute | A large ship, a colour for each move, and never a beam straight out of the cloak |
-| 7 | Repossession | Grice and Pym | Two tugs drag Halfway up the screen. His pulls on a steady beat, and hers lunges at anything valuable that drifts past | The station stays out of the lane you dodge in |
-| 8 | Final Notice | Cornelius Stroud | A lit clock on the prow runs from 8:55 to 9:00. His patterns start immaculate and lose their manners as it moves. At nine every gun dies mid-charge | Each weapon destroyed moves the clock on, so strong ships win sooner and tough ships outlast it |
+| 7 | The Quiet | Rosalind Ellis | Two tugs drag the Perch up the screen. Hers pulls on a steady beat and never quite hits you. The machine's lunges at anything that drifts past. Break its line and she lets go of her own | The station stays out of the lane you dodge in |
+| 8 | The Lantern | Edmund Thorne | Eight lamps on the hull. Seven fight like the seven aces, and as each goes dark the ace it belonged to calls in. The last is Thorne's own, and Hale calls in on that one. His patterns start as a parade and lose their order as the lamps go out | Each lamp is dimmed by the answer you learned in that region |
 
 ## Classes, skills and loot
 
-Names already in the game stay unless listed here. Numbers do not change in this step: the
-balance pass comes after the enemies above exist.
+Names already in the game stay unless listed here. Numbers do not change in this step: the balance
+pass comes after the enemies above exist.
 
-| Class | In the crew | Its special | Its skill branches |
+| Class | In the squadron | Its special | Its skill branches |
 | --- | --- | --- | --- |
-| Striker | The cracker. Opens things from a distance | Rail Lance: a drill for vault doors | Rail Mastery is doors, Gunnery is guards, Afterburners is leaving |
-| Vanguard | The door. Stands where the trouble is | Bulwark: a blast screen from a bank lobby | Bulwark is cover, Fortress is patience, Broadside is the other approach |
-| Phantom | The cat. In and out | Phase Drift: a courier's shortcut through walls | Phase is in, Graze is nerve, Echoes is an alibi |
-| Smuggler | The inside job | Cloak: a genuine Tally transponder | Contraband, Tricks and Gunrunner, as already planned |
+| Striker | The shot. One pass, one hit | Rail Lance, from Tanaka's old ship | Rail Mastery is the shot, Gunnery is what you do until then, Afterburners is leaving |
+| Vanguard | The one in front | Bulwark, off a rescue tug | Bulwark is cover, Fortress is patience, Broadside is the other approach |
+| Phantom | The one they cannot find | Phase Drift, which Kane says he invented | Phase is in, Graze is nerve, Echoes is an alibi |
+| Smuggler | The one who was never here | Cloak: a genuine machine transponder, which overheats in seconds | Contraband, Tricks and Gunrunner, as already planned |
 
 | Loot | In the story |
 | --- | --- |
-| Salvage | The only thing in the Margin that is worth what it says |
-| Scrap, Standard, Tuned | Repossessed goods, by how well they were kept |
-| Prototype | Seized from an inventor before it could be sold |
-| Relic | An unclaimed deposit. Each has the name of who left it and why they never came back |
-| Fleet set | The Defaulters: nine ships that refused to pay in the week the Tally failed. They were right. It replaces the Graveyard Fleet |
-| Carried artifacts | Pledges. People pawned them, and somebody would like them back |
+| Salvage | What the machines are made of, and what everything costs |
+| Scrap, Standard, Tuned | Machine parts, by how well they came off |
+| Prototype | Built for an ace and never delivered |
+| Relic | A part from one of the ships lost at Lantern. Each has the name of who flew it |
+| Fleet set | The Graveyard Fleet keeps its name: nine ships, one from each squadron |
+| Carried artifacts | Things pilots kept in their cockpits. Somebody would like them back |
 
-Relics planned in `RPG.md` keep their powers. Two change name to fit: Heart of the Dreadnought
-becomes **Heart of the Final Notice**, and Supernova Seed becomes **Time at the Bar**.
+Relics planned in `RPG.md` keep their powers and names.
 
 ## How it is told
 
 - **Radio in flight:** up to 44 characters a row and two rows at a time, which is what fits the
   screen at the game's small text size. A line plays for six seconds as a wave is announced, never
   during a boss's attack.
-- **Briefings and debriefs at the bar:** portraits, three to five short exchanges and at most one
+- **Briefings and debriefs at the Perch:** portraits, three to five short exchanges and at most one
   reply choice. Always skippable, and readable again from the map.
-- **The Statement:** one new line after each mission.
+- **The Board notice:** one new line after each mission.
 - **Painted panels:** one for each region's turning point, eight in all.
-- **The bar itself:** the background of the map screen. It fills with people, trophies and stools
-  as you go, and in region 6 it is empty.
-- **Every department is one voice.** Whichever office calls in regions 1 to 4, the same person
-  answers after three seconds of hold music.
+- **The mess at the Perch:** the background of the map screen. It is laid for nine squadrons and
+  used by one. The tables fill as beaten aces turn up for dinner, and after The Turn in region 6 it
+  is empty.
+- **The Board is one voice.** Every notice, rank and warning is read by the same person.
 
 ## Agreed with Javier
 
-Settled on 2026-12-21:
-
-- Seeing everything takes about 60 hours, and reaching an ending about 45.
-- The pilot is named by the player and answers with one of two short replies.
-- All classes share one story. Each has a companion with five missions of its own.
-- Ordinary enemies are mostly machines. **The main villains are human.**
-- Portraits are painted, like the ships (chosen on 2026-12-21 over a comic poster and a neon sign).
-- The map is a star chart of linked missions. Free flight stays a separate roadmap item.
-- A region's boss opens after 10 of its other 14 missions, except in region 5. The missions
-  that must be among the ten in regions 6 and 8 were added later, after the villain review.
+- Seeing everything takes about 60 hours, and reaching an ending about 45 (2026-12-21).
+- The pilot is named by the player and answers with one of two short replies (2026-12-21).
+- All classes share one story. Each has a companion with five missions of its own (2026-12-21).
+- Ordinary enemies are mostly machines. **The main villains are human** (2026-12-21).
+- **Ambrose Finch is an alien**, male, and not a humanoid one: big, furry and shaggy, without
+  glasses (2026-12-22).
+- The map is a star chart of linked missions. Free flight stays a separate roadmap item
+  (2026-12-21).
+- A squadron and its rival aces instead of the bar and its debt, funnier and closer to a space
+  shooter, with a conventional team led by a seasoned pilot (2026-12-22).
+- Portraits are realistic 3D renders of professionals in real flight gear. Hale has the gravity of
+  someone who has seen too much, and Tanaka a face hardened by what it cost her (2026-12-22).
+- Tryouts with this cast, played and approved (2026-12-22).
 
 ## Left open
 

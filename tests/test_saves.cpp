@@ -296,3 +296,28 @@ TEST_CASE("a hangar.cfg that can't be read is left alone and nothing is saved") 
     CHECK_FALSE(fs::exists(dir.path() / "pilots"));
     CHECK(fs::is_directory(dir.path() / "hangar.cfg"));
 }
+
+TEST_CASE("text is added to the end of a file, after a header only when the file is new or empty") {
+    const TempDir dir;
+    const fs::path path = dir.path() / "attempts.csv";
+    std::string error;
+    REQUIRE(append_text_file(path, "a,b\n", "1,2\n", false, error));
+    REQUIRE(append_text_file(path, "a,b\n", "3,4\n5,6\n", false, error));
+    CHECK(read(path) == "a,b\n1,2\n3,4\n5,6\n");
+    write(path, "");
+    REQUIRE(append_text_file(path, "a,b\n", "7,8\n", true, error));
+    CHECK(read(path) == "a,b\n7,8\n");
+    CHECK(error.empty());
+
+    CHECK_FALSE(append_text_file(dir.path() / "missing" / "attempts.csv", "a\n", "1\n", false, error));
+    CHECK_FALSE(error.empty());
+    CHECK_FALSE(fs::exists(dir.path() / "missing"));
+}
+
+#ifdef __linux__
+TEST_CASE("text that can't be written is reported") {
+    std::string error;
+    CHECK_FALSE(append_text_file("/dev/full", "a,b\n", "1,2\n", false, error));  // always out of space
+    CHECK_FALSE(error.empty());
+}
+#endif

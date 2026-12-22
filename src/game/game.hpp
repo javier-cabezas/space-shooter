@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/attempts.hpp"
 #include "game/background.hpp"
 #include "game/hangar.hpp"
 #include "game/pilot.hpp"
@@ -72,7 +73,9 @@ public:
         MissionState::Loss loss = MissionState::Loss::None;
         int seconds = 0;  // how long a mission that was won took
         WinResult win;    // what winning it changed on the map
-        Charge charge;    // what the Tally put on the pilot's Statement for it
+        Charge charge;    // the Board's notice for it
+        int rank_before = 0;  // the pilot's place on the Board
+        int rank_after = 0;
     };
 
     /// The name keyboard: the letters of kNameChars, then Delete and Done, in rows of kKeyColumns.
@@ -234,6 +237,9 @@ public:
     /// The strongest rumble the run asked for since the last call, if rumble is on.
     [[nodiscard]] std::optional<World::Rumble> take_rumble();
 
+    /// The mission attempts that have ended since the last call, for the file kept of them.
+    [[nodiscard]] std::vector<Attempt> take_attempts() { return std::exchange(attempts_, {}); }
+
 private:
     /// `held` is the input on the confirming tick; buttons held then aren't fresh presses.
     void start_run(const PlayerInput& held);
@@ -313,6 +319,7 @@ private:
     std::vector<Part> run_loot_;  // parts kept during the current run (bought or stowed while docked)
     std::int64_t last_salvage_ = 0;
     RunResult last_result_;
+    std::vector<Attempt> attempts_;  // not taken yet
     bool banked_ = true;  // the current run's salvage is with its pilot (or there is no run)
     float refused_ = 1e9f;
     Screen screen_ = Screen::Title;

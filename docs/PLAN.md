@@ -81,7 +81,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [x] Normal cuts the random drops to a fifth, gives two power-ups for a boss instead of three, and
     keeps the mid-wave one, which is a weapon power-up until the guns reach level 3.
   - [x] Missions without mid-wave drops (only the Race so far) get a pickup with every other wave.
-  - [x] Every mission can still be won on Normal in every class. The closest is Opening Hours in a stock
+  - [x] Every mission can still be won on Normal in every class. The closest is Home Field in a stock
     Vanguard: the demo pilot, which doesn't protect the station, wins 11 of 20 flights, against 19 of
     20 on Super easy.
   - [ ] Check that again once aiming changes.
@@ -186,8 +186,9 @@ design pass" doc.
   - [ ] A fourth class, the Smuggler: a new hull frame and a cloak special.
   - [ ] Moving items and salvage between pilots.
   - [ ] Difficulty tiers after level 30.
-- **A story and a campaign map.** The story is settled: *Collateral*, a heist caper about a bar, a
-  crew and a lender that failed sixty years ago without anyone noticing. It is written up in
+- **A story and a campaign map.** The story is *The Ninth*: a small squadron takes eight lanes back from
+  eight famous aces, each with a grudge against its commander. It replaced *Collateral* after
+  Javier played the first missions (2026-12-22). It is written up in
   [`docs/design/STORY.md`](design/STORY.md) and built in the steps under "Campaign" below.
 - [ ] **Balance pass over all skills and weapons.** Comes after the story and the enemies'
   capabilities are defined, so everything is tuned against the real fights. Skill, weapon and
@@ -205,7 +206,8 @@ be flown again at any time. The story, cast and mission list are in
 [`docs/design/STORY.md`](design/STORY.md). Each step is one or a few pull requests, playable on
 its own, and the next starts only after Javier has played it.
 
-- [x] **1. Story lock** (PR 20). The story, cast, regions, mission list and endings on paper.
+- [x] **1. Story lock** (PR 20, rewritten as *The Ninth* in step 5). The story, cast, regions, mission
+  list and endings on paper.
 - [x] **2. Missions** (PR 21). A mission has a kind, scripted waves, an objective and an end. The endless
   run stays as its own mode. Six region 1 missions, one of each kind built so far: Waves, Defend,
   Catch, Hold, Race and Boss.
@@ -214,11 +216,21 @@ its own, and the next starts only after Javier has played it.
 - [x] **4. Telling the story** (PR 23). Briefings and debriefs with painted portraits, reply choices, radio
   lines in flight and the Statement, for the six missions so far. The font gains a comma and an
   apostrophe.
-- [ ] **5. Region 1, complete.** All 15 missions and the boss. How long each attempt takes, lost ones
+- [ ] **5. Region 1, complete.** All 15 missions, the boss's among them. How long each attempt takes, lost ones
   included, is recorded on the player's own PC only, to check the length. **Checkpoint:** is it fun, and is 60 hours realistic?
-- [ ] **6. Regions 2 and 3.** New bosses, the repo tug, the meter and the first fine print, with
+  - [x] Attempt times (PR 26), kept in `attempts.csv` next to the settings.
+  - [x] The new story (PR 26), *The Ninth*, in the six missions so far: Tryouts, Home Field, Special
+    Delivery, Fill Her Up, Late for Dinner and Victory Lap, with the pilot's rank on the Board,
+    notices that answer how a win was flown, and the old names and faces gone.
+  - [ ] Five missions on the kinds already built: Fan Club, The Empty Table, Keeping Count, Both
+    Wings and The Ninth Seat.
+  - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)
+    and Hale's Hour (Quiet).
+  - [x] The story missions of a region open in order (PR 26), and its boss after all five and any three
+    others, in place of 10 in 14. Until the region is complete, the same share of what there is.
+- [ ] **6. Regions 2 and 3.** New bosses, the scavenger, the jammer and the first tunings, with
   relics and fleet sets.
-- [ ] **7. Regions 4 and 5.** The notary, compound interest and the empty vault.
+- [ ] **7. Regions 4 and 5.** The shepherd, the mender and the night at Lantern.
 - [ ] **8. Class missions and the Smuggler.** Five missions per class with its companion.
 - [ ] **9. Regions 6 to 8.** The last act and the endings.
 - [ ] **10. Balance pass** over weapons, skills, parts and levels (see Roadmap notes), then a full
@@ -250,7 +262,7 @@ PR 19 showed what the campaign has to fix:
   Phantom or Striker and under 3 hours in a Vanguard. The first [urgent items](#urgent)
   stretched the curve since, and step 10 settles it.
 - **Difficulty goes flat.** The wave budget stops growing at wave 15 and enemy hit points at wave
-  26, so later regions rely on new enemies and fine print.
+  26, so later regions rely on new enemies and tunings.
 - **Runs are short.** Ten waves with two bosses take 4 to 7 minutes, so a 12 minute mission needs
   objectives, not only more waves. The six missions of step 2 also take the demo pilot only 2 to 5
   minutes each, well under the table above. Step 5 has to lengthen them or change the table.

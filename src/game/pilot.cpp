@@ -40,9 +40,11 @@ std::optional<std::pair<std::size_t, std::string_view>> spare_field(std::string_
 }
 
 /// Reads the "mission.<id>.<field>" lines, in any order. Only a win makes a record, so the wins are
-/// read first and lines for missions without one never take up room.
+/// read first and lines for missions without one never take up room. A mission renamed since can be
+/// there under both names, and then the two records are one.
 MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>& fields) {
     MissionLog log;
+    std::size_t unknown = 0;
     const auto each = [&](auto&& use) {
         for (const auto& [field, value] : fields) {
             constexpr std::string_view kPrefix = "mission.";
@@ -65,7 +67,7 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
         const int wins = static_cast<int>(std::min(number, std::int64_t{kMaxWins}));
         if (it != log.end()) {
             it->wins = wins;
-        } else if (log.size() < kMaxRecords || find_mission(id) != nullptr) {
+        } else if (find_mission(current_mission_id(id)) != nullptr || unknown++ < kMaxRecords) {
             // A known mission always gets in, and one with no time gets the slowest.
             log.push_back({std::string(id), wins, 0, kMaxBestSeconds});
         }
@@ -80,8 +82,20 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
             it->best_seconds = static_cast<int>(std::clamp(number, std::int64_t{1}, std::int64_t{kMaxBestSeconds}));
         }
     });
-    trim_log(log);
-    return log;
+    MissionLog merged;
+    for (MissionRecord& r : log) {
+        r.id = std::string(current_mission_id(r.id));
+        const auto it = std::ranges::find(merged, r.id, &MissionRecord::id);
+        if (it == merged.end()) {
+            merged.push_back(std::move(r));
+            continue;
+        }
+        it->wins = std::min(it->wins + r.wins, kMaxWins);
+        it->best_score = std::max(it->best_score, r.best_score);
+        it->best_seconds = std::min(it->best_seconds, r.best_seconds);
+    }
+    trim_log(merged);
+    return merged;
 }
 
 /// How a pilot file spells the challenge.
@@ -149,7 +163,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     std::string name;
     std::optional<std::int64_t> salvage;
     std::optional<std::int64_t> xp;
-    std::int64_t owed = 0;
+    std::int64_t bounty = 0;
     std::vector<std::pair<std::string, std::string>> fields;
     bool known_version = true;
     std::int64_t version = 1;  // a file with no version line is taken as the first
@@ -174,9 +188,9 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             if (const auto v = read_number(value)) {
                 xp = std::clamp(*v, std::int64_t{0}, kMaxPilotXp);
             }
-        } else if (key == "owed") {
+        } else if (key == "owed") {  // its name in the first saves that had it
             if (const auto v = read_number(value)) {
-                owed = std::clamp(*v, std::int64_t{0}, kMaxOwed);
+                bounty = std::clamp(*v, std::int64_t{0}, kMaxBounty);
             }
         } else {
             fields.emplace_back(std::string(key), std::string(value));  // read once the class is known
@@ -188,7 +202,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     Pilot p = new_pilot(*hull, name);
     p.salvage = salvage.value_or(0);
     p.xp = xp.value_or(0);
-    p.owed = owed;
+    p.bounty = bounty;
     Upgrades levels;  // a version 1 pilot's stat levels, refunded now that parts replace them
     std::array<std::optional<Part>, kMaxSpares> spares{};
     std::array<bool, kMaxSpares> spare_kind{};  // a spare whose kind can't be read is dropped, never guessed
@@ -255,7 +269,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
 std::string format_pilot(const Pilot& pilot) {
     std::string out = std::format("# Space Shooter pilot\nversion={}\nname={}\nclass={}\nsalvage={}\nxp={}\nowed={}\n{}",
                                   Pilot::kVersion, pilot.name, lower_ascii(hull_spec(pilot.hull).name), pilot.salvage,
-                                  pilot.xp, pilot.owed, format_outfit(pilot.outfit));
+                                  pilot.xp, pilot.bounty, format_outfit(pilot.outfit));
     out += std::format("challenge={}\n", pilot.challenge == Challenge::SuperEasy ? kSuperEasy : kNormal);
     const auto list = class_skills(pilot.hull);
     for (std::size_t i = 0; i < list.size(); ++i) {

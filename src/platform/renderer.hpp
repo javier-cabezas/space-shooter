@@ -59,7 +59,7 @@ private:
     void draw_crates(const World& world);
     void draw_dock_beacon(const World& world);
     /// What a mission puts on the field: under the ships (the station, the rings) or among them
-    /// (the regulars and what they throw).
+    /// (the couriers and what they throw).
     void draw_mission_ground(const MissionState& m, float time_seconds);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
     /// What is being said over the radio, `top` units down the screen.
