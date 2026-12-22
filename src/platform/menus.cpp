@@ -687,9 +687,10 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
     const float flicker = 0.88f + 0.12f * std::sin(time_seconds * 37.0f);
     if (view == View::Above) {
         draw_tinted("fx_glow", at + Vec2{0.0f, 6.0f}, 7.0f * scale / 1.9f, hull_accent(hull), 0.28f);
-        draw_flames(hull, outfit, at, 0.0f, {.scale = scale, .alpha = 0.95f}, flicker);
         const std::string close_up = std::format("top_{}", look);
-        draw_model(has_model(close_up) ? std::string_view(close_up) : name, at, 0.0f, {.scale = scale});
+        const std::string_view picture = find_model(close_up) != nullptr ? std::string_view(close_up) : name;
+        draw_flames(hull, outfit, at, 0.0f, {.scale = scale, .alpha = 0.95f}, flicker, picture);
+        draw_model(picture, at, 0.0f, {.scale = scale});
         return;
     }
     const Vec2 ship = at + Vec2{0.0f, std::sin(time_seconds * 1.6f) * 3.0f};
@@ -705,9 +706,9 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
     constexpr float kFirstHeading = 112.0f;
     constexpr float kTilt = 58.0f * kRadians;
     const ModelSheet& s = model->sheet;
-    const int last = std::max(s.headings - 1, 1);
-    const float at_frame = (0.5f - 0.5f * std::cos(time_seconds * 0.7f)) * static_cast<float>(last);
-    const float heading = (kFirstHeading + s.sweep * at_frame / static_cast<float>(last)) * kRadians;
+    const auto last = static_cast<float>(s.headings - 1);
+    const float at_frame = (0.5f - 0.5f * std::cos(time_seconds * 0.7f)) * last;
+    const float heading = (kFirstHeading + s.sweep * at_frame / std::max(last, 1.0f)) * kRadians;
     const float size = scale * 1.6f;  // foreshortened, it has room to be bigger than the ship from above
     const Vec2 tail = model_point({0.0f, 1.0f}, heading, 0.0f, kTilt);
     const float flame_deg = std::atan2(-tail.x, tail.y) / kRadians;

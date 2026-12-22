@@ -233,20 +233,22 @@ const Renderer::Model* Renderer::find_model(std::string_view name) {
 }
 
 void Renderer::manage_ships(const Game& game) {
-    // The big views of the ships are only for the menus, and couriers come in every paint: keep what the
-    // screen needs, and load the couriers' ships as their mission starts instead of one by one in flight.
-    const bool flying = game.over_run();
-    if (flying == ships_for_flight_) {
+    // The big views of the ships are for the menus outside a world, which lasts until its debrief is over.
+    // Couriers come in every paint, so their ships are loaded as their mission starts, not one by one in flight.
+    const bool in_world = game.has_world();
+    if (in_world == ships_for_world_) {
         return;
     }
-    ships_for_flight_ = flying;
+    ships_for_world_ = in_world;
     for (Model& m : models_) {
-        if (is_ship(m.sheet.name) && m.sheet.name.starts_with(kFlightView) != flying) {
+        if (is_ship(m.sheet.name) && m.sheet.name.starts_with(kFlightView) != in_world) {
             m.texture.reset();
         }
     }
-    const auto& mission = game.world().mission();
-    if (flying && mission && mission->spec->kind == MissionKind::Catch) {
+    if (!in_world) {
+        return;
+    }
+    if (const auto& mission = game.world().mission(); mission && mission->spec->kind == MissionKind::Catch) {
         for (const auto& paints : kPaintSprites) {
             for (const std::string_view ship : paints) {
                 static_cast<void>(find_model(ship));
@@ -271,8 +273,8 @@ void Renderer::draw_model_frame(const Model& model, int frame, Vec2 centre, floa
 
 void Renderer::draw_model(std::string_view name, Vec2 centre, float turn_deg, const ModelLook& look) {
     if (const Model* model = find_model(name); model != nullptr) {
-        const auto [frame, rest] = model->sheet.frame(turn_deg, look.bank);
-        draw_model_frame(*model, frame, centre, rest, look);
+        const ModelSheet::Frame frame = model->sheet.frame(turn_deg, look.bank);
+        draw_model_frame(*model, frame.index, centre, frame.turn_deg, look);
         return;
     }
     constexpr float kFlatBank = 8.0f;  // a flat sprite leans into its bank instead
@@ -293,19 +295,23 @@ std::span<const Vec2> Renderer::engines(Hull hull) {
     return {};
 }
 
-void Renderer::draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size) {
+void Renderer::draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size,
+                           std::string_view ship) {
     const std::string_view flame = trail_sprite(outfit.trail);
-    const float turn = turn_deg * std::numbers::pi_v<float> / 180.0f;
-    if (!has_model(paint_sprite(hull, outfit.paint))) {
-        draw_sprite(flame, centre + rotated({0.0f, 26.0f * look.scale}, turn), size * look.scale, turn_deg, look.alpha,
+    constexpr float kRadians = std::numbers::pi_v<float> / 180.0f;
+    const Model* model = find_model(ship.empty() ? paint_sprite(hull, outfit.paint) : ship);
+    if (model == nullptr) {
+        draw_sprite(flame, centre + rotated({0.0f, 26.0f * look.scale}, turn_deg * kRadians), size * look.scale, turn_deg, look.alpha,
                     SDL_BLENDMODE_ADD);
         return;
     }
-    constexpr float kMaxBank = 32.0f * std::numbers::pi_v<float> / 180.0f;  // max_bank in render.py
-    const float heading = model_heading(turn, kModelTilt);
+    // On the engines of the frame that is drawn, which is only near the heading and bank asked for.
+    constexpr float kMaxBank = 32.0f * kRadians;  // max_bank in render.py
+    const ModelSheet::Frame frame = model->sheet.frame(turn_deg, look.bank);
+    const float heading = model_heading(frame.heading_deg * kRadians, kModelTilt);
     for (const Vec2 engine : engines(hull)) {
-        const Vec2 at = model_point(engine + Vec2{0.0f, 4.0f}, heading, std::clamp(look.bank, -1.0f, 1.0f) * kMaxBank, kModelTilt);
-        draw_sprite(flame, centre + at * look.scale, size * 0.85f * look.scale, turn_deg, look.alpha, SDL_BLENDMODE_ADD);
+        const Vec2 at = model_point(engine + Vec2{0.0f, 4.0f}, heading, frame.bank * kMaxBank, kModelTilt);
+        draw_sprite(flame, centre + rotated(at, frame.turn_deg * kRadians) * look.scale, size * 0.85f * look.scale, turn_deg, look.alpha, SDL_BLENDMODE_ADD);
     }
 }
 
@@ -1052,7 +1058,7 @@ void Renderer::draw_power_ups(const World& world) {
 
 void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
     if (m.spec->kind == MissionKind::Defend) {
-        const Vec2 at{World::kWidth * 0.5f, World::kHeight - 36.0f};  // the sprite is 72 tall
+        const Vec2 at{World::kWidth * 0.5f, World::kHeight - 36.0f};  // the station itself is 72 tall
         if (m.station.hp > 0) {
             draw_model("station_perch", at);
             if (m.station.flash > 0.0f) {
@@ -1074,8 +1080,8 @@ void Renderer::draw_fuel_ring(const HoldRing& ring, float filled, float time_sec
     draw_tinted("fx_glow", ring.pos, 5.4f, light, ring.full ? 0.2f : (ring.occupied ? 0.28f : 0.08f + 0.06f * pulse));
     // load_models() made sure of these.
     const Model& collar = *find_model("ring_collar");
-    const auto [frame, rest] = collar.sheet.frame(ring.turned);  // it looks the same every quarter turn
-    draw_model_frame(collar, frame, ring.pos, rest, {});
+    const ModelSheet::Frame frame = collar.sheet.frame(ring.turned);  // it looks the same every quarter turn
+    draw_model_frame(collar, frame.index, ring.pos, frame.turn_deg, {});
     draw_model_frame(*find_model(ring.full ? "ring_green" : "ring"), 0, ring.pos, 0.0f, {});
     if (!ring.full && filled > 0.0f) {
         // The gauge: the hoop with its lamps lit, cut to a wedge that opens clockwise from the top.
@@ -1090,7 +1096,7 @@ void Renderer::draw_wedge(const Model& model, Vec2 centre, float share) {
     std::array<SDL_Vertex, kSteps + 2> v{};
     std::array<int, static_cast<std::size_t>(kSteps) * 3> index{};
     const auto vertex = [&](Vec2 out) {
-        // `out` is in half frames from the middle; the picture may not fill its texture.
+        // `out` is in half frames from the middle.
         const Vec2 at = centre + Vec2{out.x * half.x, out.y * half.y};
         return SDL_Vertex{.position = {at.x, at.y},
                           .color = {1.0f, 1.0f, 1.0f, 1.0f},

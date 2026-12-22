@@ -99,7 +99,7 @@ Each hull has its factory paint plus three schemes that change only the hull, pa
 | Ivory | (206, 198, 178) | (88, 84, 78) | (186, 122, 14) |
 
 They are rendered as `player_<hull>_p1` to `_p3`, with `show_` for the hangar and `top_` for the loadout.
-The flat sprites of the same names in the atlas are only drawn if a sheet can't be read. Engine trails are `fx_flame` (amber),
+The atlas has flat sprites with the `player_` names, which are only drawn if a sheet can't be read. Engine trails are `fx_flame` (amber),
 `fx_flame_blue`, `fx_flame_green` and `fx_flame_violet`.
 
 ## Part icons

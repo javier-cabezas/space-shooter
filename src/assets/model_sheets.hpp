@@ -25,6 +25,8 @@ struct ModelSheet {
     struct Frame {
         int index = 0;
         float turn_deg = 0.0f;
+        float heading_deg = 0.0f;  // which way the model points in it
+        float bank = 0.0f;         // and how far it is banked, from -1 to 1
     };
     /// The frame of a sheet that goes all the way round: `turn_deg` clockwise from its first
     /// heading, `bank` from -1 (all the way to its left) to 1.

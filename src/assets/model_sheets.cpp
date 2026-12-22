@@ -16,8 +16,12 @@ ModelSheet::Frame ModelSheet::frame(float turn_deg, float bank) const {
     if (heading < 0) {
         heading += headings;
     }
-    const float level = (std::clamp(bank, -1.0f, 1.0f) + 1.0f) * 0.5f * static_cast<float>(banks - 1);
-    return {.index = static_cast<int>(std::lround(level)) * headings + heading, .turn_deg = turn_deg - nearest * step};
+    const float steps = static_cast<float>(banks - 1);
+    const float level = std::round((std::clamp(bank, -1.0f, 1.0f) + 1.0f) * 0.5f * steps);
+    return {.index = static_cast<int>(level) * headings + heading,
+            .turn_deg = turn_deg - nearest * step,
+            .heading_deg = nearest * step,
+            .bank = banks > 1 ? 2.0f * level / steps - 1.0f : 0.0f};
 }
 
 float model_heading(float turn, float tilt) { return std::atan2(std::sin(turn) * std::cos(tilt), std::cos(turn)); }
@@ -46,8 +50,8 @@ std::expected<std::vector<ModelSheet>, std::string> parse_model_sheets(std::stri
             return std::unexpected(std::format(
                 "line {}: expected '<name> <width> <height> <scale> <columns> <headings> <sweep> <banks>'", line_no));
         }
-        if (s.frame_w <= 0 || s.frame_h <= 0 || !(s.scale > 0.0f) || s.columns <= 0 || s.headings <= 0 ||
-            !(s.sweep > 0.0f) || s.banks <= 0) {
+        if (s.frame_w <= 0 || s.frame_h <= 0 || !(s.scale > 0.0f) || !std::isfinite(s.scale) || s.columns <= 0 || s.headings <= 0 ||
+            !(s.sweep > 0.0f) || !std::isfinite(s.sweep) || s.banks <= 0) {
             return std::unexpected(std::format("line {}: sheet '{}' has an invalid size", line_no, s.name));
         }
         if (std::ranges::contains(sheets, s.name, &ModelSheet::name)) {

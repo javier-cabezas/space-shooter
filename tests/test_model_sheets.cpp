@@ -34,6 +34,7 @@ TEST_CASE("model sheets reject bad input") {
     CHECK_FALSE(parse_model_sheets("a 10 10 2 1 1 360\n"));                         // missing field
     CHECK_FALSE(parse_model_sheets("a 10 10 2 1 1 360 1 9\n"));                     // one too many
     CHECK_FALSE(parse_model_sheets("a 10 0 2 1 1 360 1\n"));                        // empty frame
+    CHECK_FALSE(parse_model_sheets("a 10 10 inf 1 1 360 1\n"));                     // no such scale
     CHECK_FALSE(parse_model_sheets("a 10 10 2 0 1 360 1\n"));                       // no columns
     CHECK_FALSE(parse_model_sheets("a 9 9 2 1 1 360 1\na 9 9 2 1 1 360 1\n"));      // duplicate
 }
@@ -52,6 +53,13 @@ TEST_CASE("a model sheet picks the nearest frame and leaves the rest to turn") {
     CHECK(sheet.frame(356.0f).index == kLevel);  // round to the first heading, not past the last
     CHECK_THAT(sheet.frame(356.0f).turn_deg, WithinAbs(-4.0, 1e-3));
 
+    // What the frame shows, for placing things on the ship in it.
+    CHECK_THAT(sheet.frame(356.0f).heading_deg, WithinAbs(360.0, 1e-3));
+    CHECK_THAT(sheet.frame(93.0f).heading_deg, WithinAbs(90.0, 1e-3));
+    CHECK_THAT(sheet.frame(0.0f).bank, WithinAbs(0.0, 1e-6));
+    CHECK_THAT(sheet.frame(0.0f, 0.6f).bank, WithinAbs(0.5, 1e-6));
+    CHECK_THAT(sheet.frame(0.0f, -9.0f).bank, WithinAbs(-1.0, 1e-6));
+
     CHECK(sheet.frame(0.0f, -1.0f).index == 0);
     CHECK(sheet.frame(0.0f, 1.0f).index == 4 * 32);
     CHECK(sheet.frame(0.0f, 0.5f).index == 3 * 32);
@@ -68,6 +76,7 @@ TEST_CASE("a model sheet with one frame, or one quarter turn, still points where
     CHECK(one.frame(170.0f, -1.0f).index == 0);
     CHECK_THAT(one.frame(170.0f).turn_deg, WithinAbs(170.0, 1e-3));
     CHECK(one.frame(0.0f, -9.0f).index == 0);
+    CHECK(one.frame(0.0f, -9.0f).bank == 0.0f);
 
     // The fuel ring's collar: 18 frames that cover a quarter turn, after which it looks the same again.
     const ModelSheet quarter{.name = "b", .frame_w = 1, .frame_h = 1, .headings = 18, .sweep = 90.0f};

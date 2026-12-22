@@ -73,11 +73,13 @@ private:
     void draw_model(std::string_view name, Vec2 centre, float turn_deg = 0.0f) { draw_model(name, centre, turn_deg, {}); }
     /// Where the engines of a hull's 3D model are, from its middle, nose up.
     [[nodiscard]] static std::span<const Vec2> engines(Hull hull);
-    /// Lets go of the ships the screen no longer needs as a flight starts or ends.
+    /// Lets go of the ships that are no longer needed as a world is entered or left.
     void manage_ships(const Game& game);
     /// The engine flames of a ship drawn by draw_model at `centre` with the same turn and look;
-    /// draw them first. `size` is how big they burn.
-    void draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size);
+    /// draw them first. `size` is how big they burn, and `ship` what draw_model will draw, unless it is
+    /// the ship as it flies.
+    void draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size,
+                     std::string_view ship = {});
     /// A 3D model rendered from several angles (assets/baked/models). A player's ship is loaded the
     /// first time it is drawn, because only a few of the ships and paints are ever seen.
     struct Model {
@@ -192,7 +194,7 @@ private:
     }();
     std::vector<Model> models_;
     std::filesystem::path model_dir_;
-    bool ships_for_flight_ = false;
+    bool ships_for_world_ = false;
     TexturePtr atlas_;
     TexturePtr font_;
     TexturePtr backdrop_;

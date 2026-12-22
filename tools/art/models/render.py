@@ -44,7 +44,7 @@ class Sheet:
 
 SHEETS = {
     "station_perch": Sheet("perch", (372, 92), samples=128),
-    "ring": Sheet("fuel_ring", (168, 168), tilt=0, lens=60, samples=96, bloom=0.0),
+    "ring": Sheet("fuel_ring", (168, 168), tilt=0, lens=60, samples=96),
     "ring_amber": Sheet("fuel_ring", (168, 168), build=dict(lamps="amber"), tilt=0, lens=60, samples=96),
     "ring_green": Sheet("fuel_ring", (168, 168), build=dict(lamps="green"), tilt=0, lens=60, samples=96),
     "ring_collar": Sheet("fuel_ring", (168, 168), build=dict(part="collar", lamps="amber"), headings=18, sweep=90.0, tilt=0, lens=60,
@@ -116,7 +116,7 @@ def render_sheet(name, spec):
         frame = os.path.join(tmp, "frame.png")
         for i in range(count):
             b, k = divmod(i, spec.headings)
-            heading = spec.facing + spec.sweep * k / (spec.headings if spec.loops else spec.headings - 1)
+            heading = spec.facing + spec.sweep * k / (spec.headings if spec.loops else max(spec.headings - 1, 1))
             bank = 0.0 if spec.banks == 1 else spec.max_bank * (2.0 * b / (spec.banks - 1) - 1.0)
             kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
             kit.render(frame, spec.samples)
