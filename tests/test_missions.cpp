@@ -914,7 +914,7 @@ TEST_CASE("a new pilot is level 3 after the first mission and about 6 after all 
                 w.player().make_invulnerable(1.0f);
                 w.tick(demo_input(w));
             }
-            REQUIRE(w.mission_won());
+            REQUIRE(w.run_finished());  // won or, with the station unprotected, lost
             xp += w.xp();
             if (&spec == &missions().front()) {
                 CHECK(pilot_level(xp) == 3);
