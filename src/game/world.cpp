@@ -347,7 +347,10 @@ void World::tick(const PlayerInput& raw_input) {
     if (input.aim_at) {
         aim_mark_ = input.aim_at;  // the mouse's own cursor is hidden, so this shows even between ships
     } else if (player_.alive() && player_.aiming()) {
-        aim_mark_ = player_.mount({0.0f, -kStickAimDistance});
+        // Always on the line of fire: near an edge it comes closer instead of sliding along it.
+        const Vec2 ahead = player_.forward();
+        const float room = distance_to_edge(player_.position(), ahead, field()) - kStickAimMargin;
+        aim_mark_ = player_.position() + ahead * std::clamp(room, 0.0f, kStickAimDistance);
     } else {
         aim_mark_.reset();
     }
@@ -868,6 +871,9 @@ void World::hold_buttons(const PlayerInput& held) {
 
 PlayerInput World::unheld(const PlayerInput& input) {
     PlayerInput in = input;
+    if (in.aim_at) {
+        in.aim_at = clamp_to(*in.aim_at, field());  // a pointer in the bars beside the field aims at its edge
+    }
     // A release, or a fresh press latched since the last tick, ends a hold.
     if (fire_held_over_) {
         if (!input.fire || input.fire_pressed) {
@@ -1273,7 +1279,8 @@ void World::fire_rail_lance() {
             damage_boss(dmg);
         }
         for (auto& a : background_.asteroids()) {
-            if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < kHeight && in_lane(a.pos, a.radius())) {
+            if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < kHeight && a.pos.x > -a.radius() &&
+                a.pos.x < kWidth + a.radius() && in_lane(a.pos, a.radius())) {
                 destroy_asteroid(a);
             }
         }

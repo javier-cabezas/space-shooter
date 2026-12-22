@@ -68,6 +68,17 @@ struct Rect {
     return from + std::clamp(diff, -max_step, max_step);
 }
 
+/// How far it is from `from`, a point in `r`, to the edge of `r` going along the unit vector `dir`.
+[[nodiscard]] inline float distance_to_edge(Vec2 from, Vec2 dir, const Rect& r) {
+    auto axis = [&](float at, float step, float low, float size) {
+        if (std::abs(step) < 1e-4f) {
+            return r.w + r.h;  // never leaves this way
+        }
+        return std::max((step > 0.0f ? low + size - at : low - at) / step, 0.0f);
+    };
+    return std::min(axis(from.x, dir.x, r.x, r.w), axis(from.y, dir.y, r.y, r.h));
+}
+
 /// Wraps `v` into [0, period).
 [[nodiscard]] inline float wrap(float v, float period) {
     float m = std::fmod(v, period);

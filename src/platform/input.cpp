@@ -55,10 +55,9 @@ bool is_bound_key(SDL_Scancode k) {
            is_up_key(k) || is_down_key(k) || is_pause_key(k) || is_back_key(k) || is_cargo_key(k);
 }
 
-/// Axes the game reads: both sticks and the triggers.
+/// Axes that count on their own: the left stick and the triggers. The right stick has its own rule.
 bool is_used_axis(Uint8 axis) {
     return axis == SDL_GAMEPAD_AXIS_LEFTX || axis == SDL_GAMEPAD_AXIS_LEFTY ||
-           axis == SDL_GAMEPAD_AXIS_RIGHTX || axis == SDL_GAMEPAD_AXIS_RIGHTY ||
            axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
 }
 
@@ -215,6 +214,8 @@ void Input::handle_event(const SDL_Event& event) {
         // With a pad in use a move alone may be a knock of the desk: only a click takes over.
         mouse_.moved({event.motion.x, event.motion.y}, seconds(event.motion.timestamp),
                      flying_ && prompts_.device == Prompts::Device::Keyboard);
+    } else if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) {
+        mouse_.left();
     } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && flying_ &&
                (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
         prompts_.device = Prompts::Device::Keyboard;
@@ -258,7 +259,11 @@ void Input::handle_event(const SDL_Event& event) {
     } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && from_active_pad(event.gaxis.which)) {
         const float value = static_cast<float>(event.gaxis.value) / 32767.0f;
         const bool down = value > kTriggerDown;
-        if (std::abs(value) > kTriggerDown && is_used_axis(event.gaxis.axis)) {
+        const bool aim_axis =
+            event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHTX || event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHTY;
+        // The right stick counts as in use as soon as it aims, whichever way it is pushed.
+        if ((std::abs(value) > kTriggerDown && is_used_axis(event.gaxis.axis)) ||
+            (aim_axis && aim_stick(gamepad_).length() > 0.0f)) {
             prompts_.device = Prompts::Device::Gamepad;
         }
         if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {

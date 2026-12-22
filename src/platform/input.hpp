@@ -37,6 +37,8 @@ public:
 
     /// The mouse aims and shoots only in flight; the menus don't use it.
     void set_flying(bool flying);
+    /// Every flight starts pointing up the screen, until the mouse is moved or clicked again.
+    void release_mouse() { mouse_.release(); }
     /// Whether the mouse is what aims now.
     [[nodiscard]] bool mouse_aims() const { return flying_ && mouse_.point().has_value(); }
 

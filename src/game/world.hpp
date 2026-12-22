@@ -41,7 +41,8 @@ public:
     static constexpr float kLanceChargeSeconds = 1.0f;
     static constexpr float kBeamStart = 24.0f;  // the Rail Lance beam starts this far ahead of the ship
     static constexpr float kTwinBeamOffset = 42.0f;
-    static constexpr float kStickAimDistance = 170.0f;  // the aim marker is this far ahead of the ship
+    static constexpr float kStickAimDistance = 170.0f;  // the aim marker is this far ahead of the ship,
+    static constexpr float kStickAimMargin = 14.0f;     // or this far from the edge if that is nearer
     static constexpr float kBeamHalfWidth = 16.0f;
     static constexpr float kBeamDamage = 25.0f;
     static constexpr float kBeamSeconds = 0.35f;
@@ -329,6 +330,8 @@ public:
     /// Seconds since this run started (resets after game over).
     [[nodiscard]] float run_time() const { return static_cast<float>(run_ticks_) * static_cast<float>(kTickSeconds); }
 
+    /// The whole field.
+    [[nodiscard]] static constexpr Rect field() { return {0.0f, 0.0f, kWidth, kHeight}; }
     /// Area the player's centre may occupy.
     [[nodiscard]] static constexpr Rect play_bounds() { return {16.0f, 48.0f, kWidth - 32.0f, kHeight - 72.0f}; }
     [[nodiscard]] static constexpr Vec2 player_start() { return {kWidth * 0.5f, kHeight - 110.0f}; }

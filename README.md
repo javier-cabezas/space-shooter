@@ -181,8 +181,8 @@ ctest --preset windows-msvc-release
 
 The ship turns to face where you aim, and every shot goes that way. With no aim it points up the
 screen: when you let go of the right stick, or play on the keyboard alone. The mouse starts to aim
-when you clearly move it or click, so a nudge changes nothing, and the arrow keys take over again
-once it has been still for three seconds. While it aims, the pointer stays inside the window;
+when you clearly move it or click in a flight, so a nudge changes nothing, and the arrow keys take
+over again once it has been still for three seconds. While it aims, the pointer stays on the field;
 pausing frees it.
 
 Buttons are named by position: on a Nintendo pad "A" above means the bottom face button, and on

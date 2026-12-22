@@ -44,6 +44,13 @@ public:
         }
     }
 
+    /// The pointer left the window: where it comes back says nothing about how it was moved.
+    void left() {
+        if (!active_) {
+            seen_ = false;
+        }
+    }
+
     /// Something else aims from now on.
     void release() {
         active_ = false;

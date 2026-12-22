@@ -1,7 +1,8 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include <vector>
+#include <cstddef>
+#include <cstdint>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -39,6 +40,17 @@ PlayerInput aim_stick(Vec2 aim) {
     PlayerInput in;
     in.aim = aim;
     return in;
+}
+
+/// A quiet world whose pilot has every skill at its top rank.
+World skilled_world(Hull hull) {
+    SkillRanks all{};
+    all.fill(kMaxSkillRank);
+    World w(hull, 5, 1, stock_outfit(hull), all);
+    w.set_spawning(false);
+    w.background().asteroids().clear();
+    w.player().teleport(kMiddle, World::play_bounds());
+    return w;
 }
 
 /// The mean direction of the player's shots.
@@ -133,6 +145,18 @@ TEST_CASE("the arrow keys take the aim back only from a mouse lying still") {
     CHECK(m.point());
 }
 
+TEST_CASE("a pointer coming back into the window hasn't been moved across it") {
+    MouseAim m;
+    m.moved({10.0f, 100.0f}, 1.0, true);
+    m.left();
+    m.moved({590.0f, 100.0f}, 5.0, true);
+    CHECK_FALSE(m.point());
+    m.moved({560.0f, 100.0f}, 5.1, true);
+    REQUIRE(m.point());
+    m.left();  // while it aims, it goes on aiming
+    CHECK(m.point());
+}
+
 // ---------------------------------------------------------------- the ship
 
 TEST_CASE("the ship turns to face the aim, and back up when there is none") {
@@ -206,6 +230,40 @@ TEST_CASE("the aim marker is at the mouse, or ahead of the ship, and gone withou
     CHECK_FALSE(w.aim_mark());
 }
 
+TEST_CASE("a pointer beside the field aims at the field's edge, where the marker is") {
+    World w = quiet_world(Hull::Lance);
+    PlayerInput in;
+    in.aim_at = Vec2{1100.0f, 200.0f};
+    run(w, 40, in);
+    REQUIRE(w.aim_mark());
+    CHECK(*w.aim_mark() == Vec2{World::kWidth, 200.0f});
+    CHECK(w.player().facing() == Approx(heading_of(*w.aim_mark() - w.player().position())));
+}
+
+TEST_CASE("near an edge the stick's marker comes closer but stays on the line of fire") {
+    World w = quiet_world(Hull::Lance);
+    w.player().teleport({World::kWidth - 60.0f, 450.0f}, World::play_bounds());
+    const Vec2 way = Vec2{3.0f, -1.0f}.normalized();
+    run(w, 40, aim_stick(way));
+    REQUIRE(w.aim_mark());
+    const Vec2 to = *w.aim_mark() - w.player().position();
+    CHECK(w.aim_mark()->x < World::kWidth);
+    CHECK(to.length() > 20.0f);
+    CHECK(to.length() < World::kStickAimDistance);
+    check_direction(to.normalized(), way);
+}
+
+TEST_CASE("the ship leans to whichever of its own sides it moves to") {
+    PlayerInput in = aim_stick({1.0f, 0.0f});  // facing right, its right side is down the screen
+    in.move = {0.0f, 1.0f};
+    World w = quiet_world(Hull::Lance);
+    run(w, 40, in);
+    CHECK(w.player().bank() > 0.8f);
+    in.move = {1.0f, 0.0f};
+    run(w, 60, in);
+    CHECK(std::abs(w.player().bank()) < 0.05f);
+}
+
 // ---------------------------------------------------------------- the weapons
 
 TEST_CASE("every class's main guns fire where the ship points") {
@@ -249,6 +307,100 @@ TEST_CASE("aiming at a point hits what is there, in any direction") {
     }
 }
 
+TEST_CASE("with every skill, a turned ship's shots are the same shots turned") {
+    // The same fight twice, once facing up and once turned with everything in it: main guns with
+    // Triple Laser, Side Cannons and Full Salvo, missiles, the dome's flak and Aegis Nova, Tempest
+    // Graze, and a blink with its bolts, Firing Echoes and Echo Swarm.
+    for (const HullSpec& hull : kHulls) {
+        for (const float turn : {kPi / 2.0f, kPi / 4.0f, -2.0f}) {
+            INFO(hull.name << " turned by " << turn);
+            World up = skilled_world(hull.hull);
+            World turned = skilled_world(hull.hull);
+            auto play = [&](World& w, float by) {
+                auto way = [by](Vec2 v) { return rotated(v, by); };
+                PlayerInput in = aim_stick(way({0.0f, -1.0f}));
+                run(w, 40, in);
+                w.loadout().special_charge = 1.0f;
+                w.loadout().missile_timer = 5.0f;
+                in.fire = true;
+                in.move = way({0.5f, 0.0f});
+                in.special_pressed = hull.hull != Hull::Lance;
+                w.tick(in);
+                in.special_pressed = false;
+                in.move = {};
+                for (int i = 0; i < 6; ++i) {  // one shot into the dome, or past the ship
+                    Bullet orb;
+                    orb.kind = BulletKind::EnemyOrb;
+                    orb.radius = 5.0f;
+                    orb.pos = w.player().position() + way({18.0f, -4.0f});
+                    orb.vel = way({30.0f, 60.0f});
+                    w.add_bullet(orb);
+                    w.tick(in);
+                }
+                run(w, 28, in);  // short enough for every shot to be on the field still
+            };
+            play(up, 0.0f);
+            play(turned, turn);
+            const auto& a = up.bullets();
+            const auto& b = turned.bullets();
+            REQUIRE(a.size() > 8);
+            REQUIRE(a.size() == b.size());
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                REQUIRE(a[i].kind == b[i].kind);
+                const Vec2 pos = rotated(a[i].pos - up.player().position(), turn);
+                const Vec2 got = b[i].pos - turned.player().position();
+                CHECK((got - pos).length() < 1.0f);
+                CHECK((b[i].vel - rotated(a[i].vel, turn)).length() < 1.0f);
+            }
+        }
+    }
+}
+
+TEST_CASE("Shrapnel Kill bursts on along the aim") {
+    World w = skilled_world(Hull::Lance);
+    run(w, 40, aim_stick({1.0f, 0.0f}));
+    w.spawn_enemy(EnemyKind::Mine, {420.0f, 450.0f}, 0.0f);
+    Bullet b;
+    b.kind = BulletKind::Laser;
+    b.pos = w.enemies().front().pos;
+    w.add_bullet(b);
+    w.tick(aim_stick({1.0f, 0.0f}));
+    REQUIRE(w.bullets().size() == 2);
+    check_direction(volley_direction(w), {1.0f, 0.0f});
+}
+
+TEST_CASE("Twin Lance's side beams run beside a turned beam, and nothing off the field is struck") {
+    World w = skilled_world(Hull::Lance);
+    PlayerInput in = aim_stick({1.0f, 0.0f});
+    w.loadout().special_charge = 1.0f;
+    in.special = true;
+    run(w, static_cast<int>(w.lance_charge_seconds() * 120.0f) + 5, in);
+    const Vec2 p = w.player().position();
+    w.spawn_enemy(EnemyKind::Tank, p + Vec2{120.0f, -World::kTwinBeamOffset - 20.0f}, 0.0f);
+    w.spawn_enemy(EnemyKind::Tank, p + Vec2{200.0f, World::kTwinBeamOffset + 20.0f}, 0.0f);
+    w.spawn_enemy(EnemyKind::Tank, p + Vec2{120.0f, -150.0f}, 0.0f);
+    w.spawn_enemy(EnemyKind::Tank, p + Vec2{-120.0f, 0.0f}, 0.0f);
+    for (const float x : {World::kWidth - 60.0f, World::kWidth + 120.0f}) {
+        BackgroundSim::Asteroid rock;
+        rock.pos = {x, p.y};
+        rock.hp = 5.0f;
+        w.background().asteroids().push_back(rock);
+    }
+    in.special = false;
+    w.tick(in);
+    REQUIRE(w.specials().beam_timer > 0.0f);
+    const float full = enemy_spec(EnemyKind::Tank).hp;
+    // The two beside the beam are hurt; the one well off to the side and the one behind are not.
+    REQUIRE(w.enemies().size() >= 2);
+    CHECK(w.enemies().back().hp == full);
+    CHECK(w.enemies()[w.enemies().size() - 2].hp == full);
+    for (std::size_t i = 0; i + 2 < w.enemies().size(); ++i) {
+        CHECK(w.enemies()[i].hp < full);
+    }
+    REQUIRE(w.background().asteroids().size() == 1);
+    CHECK(w.background().asteroids().front().pos.x > World::kWidth);
+}
+
 TEST_CASE("missiles leave the way the ship points") {
     World w = quiet_world(Hull::Lance);
     run(w, 40, aim_stick({0.0f, 1.0f}));
@@ -275,20 +427,17 @@ TEST_CASE("the Rail Lance fires along the aim, both ways across the field") {
         in.aim = to_first();
         w.tick(in);
     }
-    std::vector<float> before;
-    for (const Enemy& e : w.enemies()) {
-        before.push_back(e.hp);
-    }
-    REQUIRE(before.size() == 4);
+    REQUIRE(w.enemies().size() == 4);
+    const float full = w.enemies().front().hp;
     in.special = false;
     const Vec2 to = to_first();
     in.aim = to;
     w.tick(in);
     REQUIRE(w.specials().beam_timer > 0.0f);
     CHECK(w.specials().beam_facing == Approx(heading_of(to)));
-    const auto damaged = std::ranges::count_if(w.enemies(), [&](const Enemy& e) { return e.hp < before[0] - 1.0f; });
-    const auto gone = static_cast<std::ptrdiff_t>(before.size() - w.enemies().size());
-    CHECK(damaged + gone == 2);  // both on the line, neither of the others
+    for (const Enemy& e : w.enemies()) {
+        CHECK((e.hp < full) == (e.pos.x > kMiddle.x + 30.0f));  // both on the line, neither of the others
+    }
 }
 
 TEST_CASE("the dome sends shots back the way the ship points") {
@@ -310,6 +459,9 @@ TEST_CASE("the dome sends shots back the way the ship points") {
         const Bullet& b = w.bullets().front();
         CHECK(b.kind == BulletKind::Flak);
         CHECK(b.vel.x * way.x + b.vel.y * way.y >= 219.0f);
+        const Vec2 own = rotated(b.vel, -heading_of(way));
+        const Vec2 came = rotated({0.0f, 150.0f}, -heading_of(way));
+        CHECK(own.x == Approx(came.x * 0.5f).margin(0.01));  // half its drift to the side
     }
 }
 

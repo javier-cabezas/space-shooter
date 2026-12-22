@@ -628,17 +628,6 @@ namespace {
 
 float degrees(float radians) { return radians * 180.0f / std::numbers::pi_v<float>; }
 
-/// How far it is from `from` to the edge of the field going along the unit vector `dir`.
-float field_exit(Vec2 from, Vec2 dir) {
-    auto axis = [](float at, float step, float size) {
-        if (std::abs(step) < 1e-4f) {
-            return World::kWidth + World::kHeight;  // never leaves this way
-        }
-        return std::max((step > 0.0f ? size - at : -at) / step, 0.0f);
-    };
-    return std::min(axis(from.x, dir.x, World::kWidth), axis(from.y, dir.y, World::kHeight));
-}
-
 }  // namespace
 
 void Renderer::draw_aim_mark(const World& world, float time_seconds) {
@@ -646,7 +635,7 @@ void Renderer::draw_aim_mark(const World& world, float time_seconds) {
         return;
     }
     // Four ticks around a dot, on a dark edge so it reads over explosions and bright planets.
-    const Vec2 at = clamp_to(*world.aim_mark(), {0.0f, 0.0f, World::kWidth, World::kHeight});
+    const Vec2 at = *world.aim_mark();
     const Tint3 accent = hull_accent(world.hull());
     const auto soft = [](float c) { return 0.45f + 0.55f * c; };
     const SDL_FColor bright{soft(accent.r), soft(accent.g), soft(accent.b), 0.95f};
@@ -858,7 +847,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         const Vec2 along = rotated({0.0f, -1.0f}, sp.beam_facing);
         auto draw_beam = [&](float side, float scale, float alpha) {
             const Vec2 from = sp.beam_from + rotated({side, -World::kBeamStart}, sp.beam_facing);
-            const float length = field_exit(from, along) + 90.0f;  // its thin end is out of sight
+            const float length = distance_to_edge(from, along, World::field()) + 90.0f;  // its thin end is out of sight
             const Vec2 mid = from + along * (length * 0.5f);
             const float outer = 22.0f * scale * fade;
             const float inner = 7.0f * scale * fade;

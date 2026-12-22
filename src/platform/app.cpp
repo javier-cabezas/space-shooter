@@ -178,6 +178,18 @@ std::pair<int, int> initial_window_size(bool headless) {
     return {static_cast<int>(std::lround(World::kWidth * scale)), static_cast<int>(std::lround(World::kHeight * scale))};
 }
 
+/// The part of the window the field is drawn in, between the bars, in window coordinates.
+SDL_Rect field_in_window(SDL_Renderer* renderer) {
+    float x0 = 0.0f;
+    float y0 = 0.0f;
+    float x1 = 0.0f;
+    float y1 = 0.0f;
+    SDL_RenderCoordinatesToWindow(renderer, 0.0f, 0.0f, &x0, &y0);
+    SDL_RenderCoordinatesToWindow(renderer, World::kWidth, World::kHeight, &x1, &y1);
+    const auto px = [](float v) { return static_cast<int>(std::lround(v)); };
+    return {px(x0), px(y0), std::max(px(x1) - px(x0), 1), std::max(px(y1) - px(y0), 1)};
+}
+
 }  // namespace
 
 int run_app(const AppOptions& options) {
@@ -309,6 +321,7 @@ int run_app(const AppOptions& options) {
     bool applied_fullscreen = settings.fullscreen;
     bool cursor_hidden = false;
     bool mouse_held = false;
+    SDL_Rect mouse_field{};
     bool was_playing = false;
     bool autopilot_flying = false;
     FixedStep clock(World::kTickSeconds);
@@ -324,6 +337,9 @@ int run_app(const AppOptions& options) {
         SDL_Event event;
         bool auto_paused = false;
         input.set_flying(game.screen() == Game::Screen::Playing);
+        if (game.screen() == Game::Screen::Playing && game.world().ticks() == 0) {
+            input.release_mouse();  // a new flight
+        }
         while (SDL_PollEvent(&event)) {
             SDL_ConvertEventToRenderCoordinates(sdl_renderer.get(), &event);  // the mouse, in game units
             input.handle_event(event);
@@ -408,11 +424,19 @@ int run_app(const AppOptions& options) {
             running = false;
         }
         // In flight the aim marker stands in for the pointer, and while the mouse aims it stays on
-        // the window: a shot at the edge mustn't click whatever is beside it.
-        if (const bool hold_mouse = playing && input.mouse_aims() && !options.demo;
-            hold_mouse != mouse_held && !headless) {
-            mouse_held = hold_mouse;
-            SDL_SetWindowMouseGrab(window.get(), hold_mouse);
+        // the field: a shot at the edge mustn't click whatever is beside the window, nor the
+        // pointer wander off into the bars of a wide screen.
+        const bool hold_mouse = playing && input.mouse_aims() && !options.demo;
+        if (!headless && (hold_mouse || mouse_held)) {
+            const SDL_Rect field = field_in_window(sdl_renderer.get());
+            if (hold_mouse != mouse_held) {
+                mouse_held = hold_mouse;
+                SDL_SetWindowMouseGrab(window.get(), hold_mouse);
+                SDL_SetWindowMouseRect(window.get(), hold_mouse ? &field : nullptr);
+            } else if (!SDL_RectsEqual(&field, &mouse_field)) {
+                SDL_SetWindowMouseRect(window.get(), &field);  // the window changed size
+            }
+            mouse_field = field;
         }
         if (playing != cursor_hidden && !headless) {
             cursor_hidden = playing;
