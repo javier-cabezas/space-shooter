@@ -12,29 +12,29 @@ using enum Speaker;
 // ---------------------------------------------------------------- Tryouts
 
 constexpr std::array kTryoutsBrief{
-    Speech{Roxy, "WELCOME TO THE LEFTOVERS, ROOKIE. WORST SQUADRON IN THE GALAXY. WE'RE RANKED NINE HUNDRED AND TWELFTH."},
-    Speech{Duke, "OUT OF NINE HUNDRED AND ELEVEN. THEY PUT US BEHIND A WEATHER BALLOON."},
-    Speech{Skid, "I LOST TO THAT BALLOON! IT CAME OUT OF NOWHERE!"},
+    Speech{Roxy, "WELCOME TO THE LEFTOVERS, ROOKIE. RANKED 912TH. PERSONALLY I'M TOP TEN. THESE THREE DRAG MY AVERAGE DOWN."},
+    Speech{Skid, "SIXTY-ONE SHIPS TOTALLED! THE SCRAPYARD NAMED A CRANE AFTER ME. YOU DON'T GET THAT IN THE TOP TEN!"},
+    Speech{Duke, "912TH IS MY BETTER SIDE. NOBODY DOWN HERE HAS THESE TEETH, AND GLOWPASTE PAYS PER MENTION. GLOWPASTE."},
     Speech{Roxy, "TODAY'S YOUR TRYOUT. TEN WAVES OF RAIDERS, LIVE AMMO. SHOOT EVERYTHING THAT ISN'T SKID."},
 };
 constexpr std::array kTryoutsReplies{
-    Reply{"AND IF I HIT SKID?", {Skid, "YOU WON'T BE THE FIRST. TODAY."}},
+    Reply{"AND IF I HIT SKID?", {Skid, "YOU'LL HAVE TO BE QUICK. I USUALLY GET TO MYSELF FIRST!"}},
     Reply{"WHERE'S THE LAST ROOKIE?",
-          {Roxy, "LASTED ELEVEN SECONDS. BRAKKA SANG AT THE FUNERAL. HE WASN'T DEAD. HE JUST COULDN'T GET A WORD IN."}},
+          {Roxy, "GOT THREE KILLS IN TEN SECONDS, THEN QUIT WHEN I LOGGED THEM UNDER MY NAME. NO TEAM SPIRIT."}},
 };
 constexpr std::array kTryoutsDebrief{
-    Speech{Roxy, "TEN WAVES AND BOTH WINGS STILL ON. YOU'RE HIRED. YOU'RE ALSO OUR BEST PILOT NOW, WHICH IS EMBARRASSING."},
+    Speech{Roxy, "TEN WAVES AND BOTH WINGS STILL ON. YOU'RE HIRED. THIRD-BEST PILOT WE HAVE, AFTER ME AND ME ON A BAD DAY."},
     Speech{Skid, "I ONLY EJECTED TWICE! PERSONAL BEST!"},
-    Speech{Vic, "VIC VICTORY HERE. I'VE ORDERED A TROPHY FOR BEATING YOU. YOUR SHIP'S ON IT. IT'S ON FIRE."},
+    Speech{Vic, "VIC VICTORY HERE. THOSE WERE MY RAIDERS. I'VE ORDERED A TROPHY FOR BEATING YOU. YOUR SHIP'S ON IT. IT'S ON FIRE."},
     Speech{Duke, "THAT DOES LOOK GOOD. WHO'S YOUR TROPHY GUY?"},
-    Speech{Roxy, "HE OWNS THIS WHOLE SECTOR. SO WE'RE TAKING IT. THEN THE NEXT ONE. ALL THE WAY TO NUMBER ONE."},
+    Speech{Roxy, "HE OWNS THIS SECTOR, SO WE'RE TAKING IT. AND WHY IS THE BOUNTY ON THE ROOKIE? I'VE BEEN A MENACE FOR YEARS!"},
 };
 constexpr std::array kTryoutsRadio{
-    RadioCall{1, {Duke, "THIS DOGFIGHT IS SPONSORED BY ZOOM COLA. ZOOM COLA. LEGALLY, IT'S A DRINK."}},
-    RadioCall{3, {Skid, "MAYDAY, I'M ON FIRE! FALSE ALARM. THAT'S THE HEATED SEAT."}},
+    RadioCall{1, {Duke, "WAVE ONE IS BROUGHT TO YOU BY ZOOM COLA! SHOOT WIDE OF MY HULL, THE LOGO'S FRESH."}},
+    RadioCall{3, {Skid, "GOOD NEWS, I'M ON FIRE! I DON'T NEED THE COCKPIT HEATER TODAY!"}},
     RadioCall{5, {Brakka, "DID YOU SEE THAT EXPLOSION? SO MANY COLOURS. BRAKKA NEEDS A MOMENT."}},
-    RadioCall{7, {Vic, "VIC VICTORY, RANKED NUMBER EIGHT. CUTE TRYOUT. WHO LEFT THE TARGETS IN CHARGE?"}},
-    RadioCall{9, {Roxy, "THAT'S TWELVE KILLS FOR ME! FINE, SOME WERE YOURS. FINE, ALL OF THEM."}},
+    RadioCall{7, {Vic, "VIC VICTORY, RANKED EIGHTH! IGNORE THE FIREWORKS. I'M CELEBRATING EARLY."}},
+    RadioCall{9, {Roxy, "TWELVE KILLS FOR ME! YES, YOU PULLED THE TRIGGER, ROOKIE, BUT I POINTED AT THEM."}},
 };
 
 // ---------------------------------------------------------------- Opening Hours
@@ -228,14 +228,14 @@ Charge mission_charge(const MissionSpec& spec, bool won, bool first, MissionStat
     if (won) {
         const MissionStory* story = find_story(spec.id);
         return first && story != nullptr ? Charge{std::string(story->charge), story->amount}
-                                         : Charge{"THE SAME CRIME, WITH MORE PRACTICE.", 90};
+                                         : Charge{"AGGRAVATED SHOWING OFF.", 90};
     }
     switch (loss) {
         case MissionState::Loss::None: break;  // left early
-        case MissionState::Loss::ShipLost: return {"PARKING. IN PIECES.", 240};
-        case MissionState::Loss::StationLost: return {"LOSING A STATION. HOW?", 180};
-        case MissionState::Loss::OutOfTabs: return {"LITTERING. IN SPACE.", 60};
-        case MissionState::Loss::OutOfTime: return {"LOITERING.", 45};
+        case MissionState::Loss::ShipLost: return {"IMPERSONATING SKID.", 240};
+        case MissionState::Loss::StationLost: return {"MISPLACING A STATION.", 180};
+        case MissionState::Loss::OutOfTabs: return {"CRIMINAL NEGLECT OF SHINY THINGS.", 60};
+        case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
     }
     return {};
 }

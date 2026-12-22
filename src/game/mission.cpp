@@ -261,7 +261,7 @@ constexpr std::array kMissions{
     MissionSpec{.id = "reading_of_the_will",
                 .name = "TRYOUTS",
                 .kind = MissionKind::Waves,
-                .briefing = "SURVIVE TEN WAVES AND YOU'RE ON THE TEAM. THE LAST ROOKIE ALMOST SURVIVED ONE.",
+                .briefing = "SURVIVE TEN WAVES AND YOU'RE ON THE TEAM. SURVIVE NINE AND SKID GETS YOUR SEAT.",
                 .chart = {86.0f, 290.0f},
                 .waves = kWill,
                 .xp = 250,
