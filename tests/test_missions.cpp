@@ -966,6 +966,8 @@ TEST_CASE("quitting a mission keeps what it earned but not its reward") {
     CHECK(game.last_result().xp_bonus == 0);
     CHECK_FALSE(game.last_result().mission_cleared);
     CHECK(game.last_result().charge.text.empty());  // and the Tally charges nothing
+    CHECK(game.last_result().charge.amount == 0);
+    CHECK(game.roster().pilots[0]->owed == 0);
 
     // Choosing a pilot opens the map on what is next for them, not on what flew last.
     tap(game, fire());

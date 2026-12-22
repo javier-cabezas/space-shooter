@@ -490,8 +490,8 @@ TEST_CASE("what a pilot owes is saved, and a damaged amount is clamped") {
     CHECK(parse_pilot(head + "owed=\n")->owed == 0);
     CHECK(parse_pilot(head + "owed=99999999999999\n")->owed == kMaxOwed);
     CHECK(parse_pilot(head + "owed=1200\nowed=lots\n")->owed == 1'200);  // the damaged line is passed over
-    REQUIRE(parse_pilot(head + "owed=99999999999999999999\n").has_value());
-    CHECK(parse_pilot(head + "owed=99999999999999999999\n")->owed >= 0);
+    CHECK(parse_pilot(head + "owed=99999999999999999999\n")->owed == kMaxOwed);
+    CHECK(parse_pilot(head + "owed=-99999999999999999999\n")->owed == 0);
 
     // A pilot from before the Statement owes nothing yet and keeps what they have beaten.
     record_win(p.missions, mission("reading_of_the_will"), 100, 90);
