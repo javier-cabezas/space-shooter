@@ -78,7 +78,7 @@ of the endless run on four seeds per class, and each of the six missions once pe
 - [ ] **1. Fewer power-ups, with today's rate as "Super easy".** A power-up drops every 5 to 7
   seconds: 9 to 13 a minute in the endless run and 8 to 10 in missions. They come from kills
   (`drop_chance` in `combat.hpp`, 5% for a drone up to 60% for a tank or warden), asteroids (8%), a
-  guaranteed one in the middle of each wave, and three from each boss.
+  guaranteed one in the middle of each ordinary wave, and three from each boss.
   - [ ] A difficulty setting with two modes to start. **Super easy** keeps today's rate. **Normal** is
     the default, with a target of one every 15 to 20 seconds.
   - [ ] Normal keeps the drops a player counts on, the mid-wave one and the boss's, and cuts the
@@ -182,8 +182,9 @@ design pass" doc.
   [`docs/design/STORY.md`](design/STORY.md) and built in the steps under "Campaign" below.
 - [ ] **Balance pass over all skills and weapons.** Comes after the story and the enemies'
   capabilities are defined, so everything is tuned against the real fights. Skill, weapon and
-  part numbers stay as built until then, apart from what the [urgent items](#urgent) change. Known case to look at: a maxed Rail Lance build hits a
-  boss with all three beams, for 150 damage a shot instead of 25.
+  part numbers stay as built until then, apart from what the [urgent items](#urgent) change. Known
+  case to look at: a maxed Rail Lance build hits a boss with all three beams, for 150 damage a shot
+  instead of 25.
 - **Turning, not only scrolling up.** Let the ship turn left and right so the flight is no
   longer only vertical, with a map of the area. Aiming and moving separately comes first, as an
   [urgent item](#urgent).
