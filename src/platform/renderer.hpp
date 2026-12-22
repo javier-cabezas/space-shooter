@@ -73,16 +73,19 @@ private:
     void draw_model(std::string_view name, Vec2 centre, float turn_deg = 0.0f) { draw_model(name, centre, turn_deg, {}); }
     /// Where the engines of a hull's 3D model are, from its middle, nose up.
     [[nodiscard]] static std::span<const Vec2> engines(Hull hull);
+    /// Lets go of the ships the screen no longer needs as a flight starts or ends.
+    void manage_ships(const Game& game);
     /// The engine flames of a ship drawn by draw_model at `centre` with the same turn and look;
     /// draw them first. `size` is how big they burn.
     void draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size);
-    /// A 3D model rendered from several angles (assets/baked/models). Its texture is loaded the first
-    /// time it is drawn: a player only ever sees a few of the ships and paints.
+    /// A 3D model rendered from several angles (assets/baked/models). A player's ship is loaded the
+    /// first time it is drawn, because only a few of the ships and paints are ever seen.
     struct Model {
         ModelSheet sheet;
         TexturePtr texture;
-        bool tried = false;
+        bool broken = false;  // it could not be loaded
     };
+    [[nodiscard]] bool has_model(std::string_view name) const;
     /// The model, ready to draw, or nullptr if there is none.
     [[nodiscard]] const Model* find_model(std::string_view name);
     void draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look);
@@ -189,6 +192,7 @@ private:
     }();
     std::vector<Model> models_;
     std::filesystem::path model_dir_;
+    bool ships_for_flight_ = false;
     TexturePtr atlas_;
     TexturePtr font_;
     TexturePtr backdrop_;

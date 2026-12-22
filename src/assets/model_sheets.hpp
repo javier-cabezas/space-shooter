@@ -5,6 +5,8 @@
 #include <string_view>
 #include <vector>
 
+#include "core/math.hpp"
+
 namespace shooter {
 
 /// One 3D model rendered from many angles into a sheet of equal frames, assets/baked/models/<name>.png:
@@ -30,6 +32,14 @@ struct ModelSheet {
     [[nodiscard]] int frames() const { return headings * banks; }
     [[nodiscard]] int rows() const { return (frames() + columns - 1) / columns; }
 };
+
+/// How far the camera that renders the models leans back (CAMERA_TILT in tools/art/models/kit.py), in radians.
+inline constexpr float kModelTilt = 28.0f * 3.14159265f / 180.0f;
+/// The heading a model was given so that its nose points `turn` on the screen (heading_for in kit.py).
+[[nodiscard]] float model_heading(float turn, float tilt);
+/// Where a point of a model shows, from the middle of its picture. `on_ship` is in game units with the nose
+/// up the screen, level with the middle of the ship; `bank` is to its right, and `tilt` is the camera's lean.
+[[nodiscard]] Vec2 model_point(Vec2 on_ship, float heading, float bank, float tilt);
 
 /// Reads models.txt, written by tools/art/models/render.py: a line for each sheet,
 /// `<name> <frame width> <frame height> <scale> <columns> <headings> <sweep> <banks>`.

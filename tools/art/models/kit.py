@@ -35,7 +35,7 @@ def reset():
     return scene
 
 
-def _sun(name, direction, energy, color, angle):
+def _sun(name, direction, energy, color, angle, diffuse=True, glossy=True):
     """A sun shining from `direction` (x right, y up the screen, z towards the viewer)."""
     light = bpy.data.lights.new(name, "SUN")
     light.energy = energy
@@ -44,12 +44,20 @@ def _sun(name, direction, energy, color, angle):
     ob = bpy.data.objects.new(name, light)
     ob.rotation_euler = Vector(direction).to_track_quat("Z", "Y").to_euler()
     bpy.context.collection.objects.link(ob)
+    ob.visible_diffuse = diffuse
+    ob.visible_glossy = glossy
     return ob
+
+
+SHINE = 0.55  # of the key light's strength
 
 
 def light_rig(key=4.2, rim=2.6, fill=0.35):
     """The style guide's light: warm from the upper left, a cold rim from the lower right."""
-    _sun("key", (-0.75, 0.55, 0.95), key, (1.0, 0.94, 0.86), 6)
+    _sun("key", (-0.75, 0.55, 0.95), key, (1.0, 0.94, 0.86), 6, glossy=False)
+    # Its shine is spread wide and dimmer: a small sun turns a whole flat wing white at the one angle where
+    # it mirrors it, which flashes as a ship banks.
+    _sun("shine", (-0.75, 0.55, 0.95), key * SHINE, (1.0, 0.94, 0.86), 55, diffuse=False)
     _sun("rim", (0.95, -0.35, 0.18), rim, (0.42, 0.62, 1.0), 10)
     _sun("fill", (0.2, -0.8, 0.7), fill, (0.8, 0.75, 1.0), 60)
     world = bpy.data.worlds.new("space")

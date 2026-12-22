@@ -63,6 +63,38 @@ TEST_CASE("a model sheet picks the nearest frame and leaves the rest to turn") {
     }
 }
 
+TEST_CASE("a model sheet with one frame, or one quarter turn, still points where it should") {
+    const ModelSheet one{.name = "a", .frame_w = 1, .frame_h = 1};
+    CHECK(one.frame(170.0f, -1.0f).index == 0);
+    CHECK_THAT(one.frame(170.0f).turn_deg, WithinAbs(170.0, 1e-3));
+    CHECK(one.frame(0.0f, -9.0f).index == 0);
+
+    // The fuel ring's collar: 18 frames that cover a quarter turn, after which it looks the same again.
+    const ModelSheet quarter{.name = "b", .frame_w = 1, .frame_h = 1, .headings = 18, .sweep = 90.0f};
+    CHECK(quarter.frame(45.0f).index == 9);
+    CHECK(quarter.frame(89.0f).index == 0);
+    CHECK_THAT(quarter.frame(89.0f).turn_deg, WithinAbs(-1.0, 1e-3));
+    CHECK(quarter.frame(270.0f + 10.0f).index == 2);
+}
+
+TEST_CASE("points of a model follow it as it turns and banks") {
+    constexpr float kRight = 3.14159265f / 2.0f;
+    const Vec2 tail{0.0f, 20.0f};
+    // Nose up: the tail is below, drawn a little closer by the leaning camera.
+    CHECK_THAT(model_point(tail, 0.0f, 0.0f, kModelTilt).y, WithinAbs(20.0 * std::cos(kModelTilt), 1e-3));
+    // Nose to the right: the tail is to the left, at its full length.
+    CHECK_THAT(model_point(tail, kRight, 0.0f, kModelTilt).x, WithinAbs(-20.0, 1e-3));
+    // Banked to its right, the right wing drops, which shows as lower on the screen, and the left one rises.
+    CHECK(model_point({20.0f, 0.0f}, 0.0f, 0.5f, kModelTilt).y > 4.0f);
+    CHECK(model_point({-20.0f, 0.0f}, 0.0f, 0.5f, kModelTilt).y < -4.0f);
+    // A heading corrected for the lean puts the tail exactly opposite to where the nose should point.
+    for (const float turn : {0.4f, 0.8f, 2.0f, -1.1f}) {
+        const Vec2 at = model_point(tail, model_heading(turn, kModelTilt), 0.0f, kModelTilt).normalized();
+        CHECK_THAT(at.x, WithinAbs(-std::sin(turn), 1e-3));
+        CHECK_THAT(at.y, WithinAbs(std::cos(turn), 1e-3));
+    }
+}
+
 TEST_CASE("the baked models have every ship in every paint, and their sheets are the size they say") {
     const auto dir = path_from_utf8(test::kSourceDir) / "assets" / "baked" / "models";
     std::ifstream in(dir / "models.txt");

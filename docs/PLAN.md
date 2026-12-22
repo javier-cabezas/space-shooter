@@ -117,7 +117,8 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [x] Method: each ship is modelled in 3D and rendered ahead of time from many angles, so it banks and
     turns with real depth while the light stays where it is. The game keeps its renderer and works on any
     PC. 32 headings and 5 angles of bank are enough: the few degrees between two headings are made up by
-    turning the picture. A paint is loaded the first time it is shown, about 15 MB of texture each.
+    turning the picture. A paint is loaded the first time it is shown: about 13 MB of texture for flying and
+    about 10 MB for the hangar, which is freed when a flight starts.
   - [x] The hangar and the create-pilot screen show a large ship turning from side to side, in the pilot's
     paint and engine colour. The loadout shows it still, because its slot markers point at fixed places on
     the ship.

@@ -105,10 +105,13 @@ struct Station {
 struct HoldRing {
     static constexpr float kRadius = 60.0f;
     static constexpr float kSway = 92.0f;       // it drifts further than its radius, so parking loses it
+    static constexpr float kIdleTurn = 14.0f;  // degrees a second
+    static constexpr float kPumpTurn = 48.0f;
     static constexpr float kDrainRate = 0.2f;  // an unfinished ring empties this fast when left
     Vec2 anchor;
     Vec2 pos;
     float held = 0.0f;  // seconds filled so far
+    float turned = 0.0f;  // degrees its fuel arms have gone round: faster while they pump, until it is full
     bool occupied = false;
     bool full = false;
 };

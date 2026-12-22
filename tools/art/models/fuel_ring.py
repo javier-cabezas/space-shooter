@@ -31,6 +31,8 @@ def build(part="hoop", lamps="off"):
             "amber": light_mat("lamp", (255, 92, 0), 1.9),
             "green": light_mat("lamp", (10, 255, 50), 1.5)}[lamps]
 
+    beacon = glow if lamps == "green" else light_mat("beacon", (255, 92, 0), 1.9)  # the same in "ring" and "ring_amber"
+
     if part == "hoop":
         # The hoop: a square-shouldered tube, light plating between dark clamps.
         m.lathe([(-0.55, 5.55), (0.20, 5.42), (0.50, 5.60), (0.58, 5.95), (0.50, 6.42), (0.15, 6.62), (-0.55, 6.50), (-0.55, 5.55)],
@@ -61,7 +63,7 @@ def build(part="hoop", lamps="off"):
         # Approach lights on short masts.
         _around(m, 4, 6.85, lambda k, x, y, a: (
             m.lathe([(0.0, 0.20), (0.35, 0.16), (0.45, 0.10), (0.45, 0.0)], yellow, axis="Z", at=(x, y, 0.10), n=20),
-            m.ball((x, y, 0.62), 0.14, glow)))
+            m.ball((x, y, 0.62), 0.14, beacon)))
         return m
 
     # The collar: a slim toothed ring just inside the hoop, and four arms that reach for the ship.

@@ -20,6 +20,16 @@ ModelSheet::Frame ModelSheet::frame(float turn_deg, float bank) const {
     return {.index = static_cast<int>(std::lround(level)) * headings + heading, .turn_deg = turn_deg - nearest * step};
 }
 
+float model_heading(float turn, float tilt) { return std::atan2(std::sin(turn) * std::cos(tilt), std::cos(turn)); }
+
+Vec2 model_point(Vec2 on_ship, float heading, float bank, float tilt) {
+    // As kit.py poses a model: rolled about its length, then turned, then seen by the leaning camera.
+    const float x = on_ship.x * std::cos(bank);
+    const float up = -on_ship.x * std::sin(bank);
+    const Vec2 ground = rotated({x, on_ship.y}, heading);
+    return {ground.x, ground.y * std::cos(tilt) - up * std::sin(tilt)};
+}
+
 std::expected<std::vector<ModelSheet>, std::string> parse_model_sheets(std::string_view text) {
     std::vector<ModelSheet> sheets;
     int line_no = 0;

@@ -1925,6 +1925,7 @@ void World::update_rings(MissionState& m, float dt) {
         if (ring.full) {
             continue;
         }
+        ring.turned = wrap(ring.turned + (ring.occupied ? HoldRing::kPumpTurn : HoldRing::kIdleTurn) * dt, 360.0f);
         ring.held = std::max(ring.held + (ring.occupied ? dt : -HoldRing::kDrainRate * dt), 0.0f);
         if (ring.held >= need) {
             ring.held = need;

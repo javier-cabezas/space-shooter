@@ -168,6 +168,19 @@ void Renderer::draw_sprite(std::string_view name, Vec2 centre, float scale, floa
     }
 }
 
+namespace {
+
+/// What the sheets of a player's ship are called: in flight, in the hangar and on the loadout screen.
+constexpr std::string_view kFlightView = "player_";
+constexpr std::string_view kHangarView = "show_";
+constexpr std::string_view kLoadoutView = "top_";
+
+bool is_ship(std::string_view model) {
+    return model.starts_with(kFlightView) || model.starts_with(kHangarView) || model.starts_with(kLoadoutView);
+}
+
+}  // namespace
+
 std::expected<void, std::string> Renderer::load_models(const std::filesystem::path& dir) {
     auto text = read_text(dir / "models.txt");
     if (!text) {
@@ -177,11 +190,30 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     if (!sheets) {
         return std::unexpected(std::format("models.txt: {}", sheets.error()));
     }
-    for (ModelSheet& sheet : *sheets) {
-        models_.push_back({.sheet = std::move(sheet), .texture = {}});
-    }
     model_dir_ = dir;
+    for (ModelSheet& sheet : *sheets) {
+        Model model{.sheet = std::move(sheet), .texture = {}};
+        if (!is_ship(model.sheet.name)) {
+            // What missions put on the field is part of the game's art like the atlas: it has to be there.
+            auto texture = load_texture(sdl_, dir / std::format("{}.png", model.sheet.name));
+            if (!texture) {
+                return std::unexpected(texture.error());
+            }
+            model.texture = std::move(*texture);
+        }
+        models_.push_back(std::move(model));
+    }
+    for (const std::string_view name : {"ring", "ring_amber", "ring_green", "ring_collar", "station_perch"}) {
+        if (!has_model(name)) {
+            return std::unexpected(std::format("models.txt: no '{}'", name));
+        }
+    }
     return {};
+}
+
+bool Renderer::has_model(std::string_view name) const {
+    const auto it = std::ranges::find(models_, name, [](const Model& m) -> std::string_view { return m.sheet.name; });
+    return it != models_.end() && !it->broken;
 }
 
 const Renderer::Model* Renderer::find_model(std::string_view name) {
@@ -189,15 +221,38 @@ const Renderer::Model* Renderer::find_model(std::string_view name) {
     if (it == models_.end()) {
         return nullptr;
     }
-    if (!it->tried) {
-        it->tried = true;
+    if (!it->texture && !it->broken) {
         if (auto texture = load_texture(sdl_, model_dir_ / std::format("{}.png", name)); texture) {
             it->texture = std::move(*texture);
         } else {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", texture.error().c_str());  // the flat sprite is drawn instead
+            it->broken = true;  // the flat sprite is drawn instead
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", texture.error().c_str());
         }
     }
     return it->texture ? &*it : nullptr;
+}
+
+void Renderer::manage_ships(const Game& game) {
+    // The big views of the ships are only for the menus, and couriers come in every paint: keep what the
+    // screen needs, and load the couriers' ships as their mission starts instead of one by one in flight.
+    const bool flying = game.over_run();
+    if (flying == ships_for_flight_) {
+        return;
+    }
+    ships_for_flight_ = flying;
+    for (Model& m : models_) {
+        if (is_ship(m.sheet.name) && m.sheet.name.starts_with(kFlightView) != flying) {
+            m.texture.reset();
+        }
+    }
+    const auto& mission = game.world().mission();
+    if (flying && mission && mission->spec->kind == MissionKind::Catch) {
+        for (const auto& paints : kPaintSprites) {
+            for (const std::string_view ship : paints) {
+                static_cast<void>(find_model(ship));
+            }
+        }
+    }
 }
 
 void Renderer::draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look) {
@@ -241,19 +296,16 @@ std::span<const Vec2> Renderer::engines(Hull hull) {
 void Renderer::draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size) {
     const std::string_view flame = trail_sprite(outfit.trail);
     const float turn = turn_deg * std::numbers::pi_v<float> / 180.0f;
-    if (find_model(paint_sprite(hull, outfit.paint)) == nullptr) {
+    if (!has_model(paint_sprite(hull, outfit.paint))) {
         draw_sprite(flame, centre + rotated({0.0f, 26.0f * look.scale}, turn), size * look.scale, turn_deg, look.alpha,
                     SDL_BLENDMODE_ADD);
         return;
     }
-    // The 3D models are seen by a camera that leans back 28 degrees, which
-    // squeezes the picture from top to bottom, and a roll brings the engines closer together.
-    constexpr float kSqueeze = 0.883f;
-    constexpr float kMaxBank = 0.56f;  // radians, as render.py rolls them
+    constexpr float kMaxBank = 32.0f * std::numbers::pi_v<float> / 180.0f;  // max_bank in render.py
+    const float heading = model_heading(turn, kModelTilt);
     for (const Vec2 engine : engines(hull)) {
-        const Vec2 at = rotated({engine.x * std::cos(look.bank * kMaxBank), engine.y + 4.0f}, turn);
-        draw_sprite(flame, centre + Vec2{at.x, at.y * kSqueeze} * look.scale, size * 0.85f * look.scale, turn_deg, look.alpha,
-                    SDL_BLENDMODE_ADD);
+        const Vec2 at = model_point(engine + Vec2{0.0f, 4.0f}, heading, std::clamp(look.bank, -1.0f, 1.0f) * kMaxBank, kModelTilt);
+        draw_sprite(flame, centre + at * look.scale, size * 0.85f * look.scale, turn_deg, look.alpha, SDL_BLENDMODE_ADD);
     }
 }
 
@@ -1020,25 +1072,14 @@ void Renderer::draw_fuel_ring(const HoldRing& ring, float filled, float time_sec
     const Tint3 light = ring.full ? Tint3{0.4f, 0.95f, 0.55f} : Tint3{1.0f, 0.66f, 0.3f};
     const float pulse = 0.5f + 0.5f * std::sin(time_seconds * 3.0f);
     draw_tinted("fx_glow", ring.pos, 5.4f, light, ring.full ? 0.2f : (ring.occupied ? 0.28f : 0.08f + 0.06f * pulse));
-    const Model* off = find_model("ring");
-    const Model* amber = find_model("ring_amber");
-    const Model* green = find_model("ring_green");
-    const Model* collar = find_model("ring_collar");
-    if (off == nullptr || amber == nullptr || green == nullptr || collar == nullptr) {
-        return;
-    }
-    // The collar's fuel arms turn, faster while they pump, and stop once the ship is full.
-    if (!ring.full) {
-        const ModelSheet& s = collar->sheet;
-        const float turn = wrap(time_seconds * 14.0f, s.sweep);
-        const int frame = static_cast<int>(turn / s.sweep * static_cast<float>(s.headings)) % s.headings;
-        const float rest = turn - static_cast<float>(frame) * s.sweep / static_cast<float>(s.headings);
-        draw_model_frame(*collar, frame, ring.pos, rest, {});
-    }
-    draw_model_frame(ring.full ? *green : *off, 0, ring.pos, 0.0f, {});
+    // load_models() made sure of these.
+    const Model& collar = *find_model("ring_collar");
+    const auto [frame, rest] = collar.sheet.frame(ring.turned);  // it looks the same every quarter turn
+    draw_model_frame(collar, frame, ring.pos, rest, {});
+    draw_model_frame(*find_model(ring.full ? "ring_green" : "ring"), 0, ring.pos, 0.0f, {});
     if (!ring.full && filled > 0.0f) {
         // The gauge: the hoop with its lamps lit, cut to a wedge that opens clockwise from the top.
-        draw_wedge(*amber, ring.pos, std::min(filled, 1.0f));
+        draw_wedge(*find_model("ring_amber"), ring.pos, std::min(filled, 1.0f));
     }
 }
 

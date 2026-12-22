@@ -29,6 +29,7 @@ class Sheet:
     build: dict = field(default_factory=dict)
     headings: int = 1      # evenly spaced, clockwise
     sweep: float = 360.0   # the angle they cover together
+    loops: bool = True     # the last heading is one step short of the first, as when it goes all the way round
     facing: float = 0.0    # the heading of the first
     banks: int = 1
     max_bank: float = 0.0
@@ -55,11 +56,11 @@ for ship, tall, room in (("lance", 68, 1.0), ("aegis", 72, 1.1), ("wisp", 68, 1.
     for paint in ("factory", "p1", "p2", "p3"):
         name = ship if paint == "factory" else "%s_%s" % (ship, paint)
         look = dict(paint=paint)
-        SHEETS["player_" + name] = Sheet(ship, (72 if room == 1.0 else 78,) * 2, build=look, headings=32, banks=5, max_bank=32)
+        SHEETS["player_" + name] = Sheet(ship, (72 if room == 1.0 else 78,) * 2, build=look, headings=32, banks=5, max_bank=32, samples=32)
         # In the hangar: seen from the front, lower down, swaying to be looked at.
-        SHEETS["show_" + name] = Sheet(ship, (round(76 * room), round(48 * room)), build=look, headings=25, sweep=76.0,
+        SHEETS["show_" + name] = Sheet(ship, (round(76 * room), round(48 * room)), build=look, headings=25, sweep=76.0, loops=False,
                                        facing=112.0, tilt=58, lens=round(138 * room),
-                                       scale=5, columns=5, exact=False, samples=64)
+                                       scale=5, columns=5, exact=False, samples=48)
         # On the loadout screen: as in flight, but close up.
         SHEETS["top_" + name] = Sheet(ship, (64, tall), build=look, scale=6, samples=128)
 
@@ -115,8 +116,7 @@ def render_sheet(name, spec):
         frame = os.path.join(tmp, "frame.png")
         for i in range(count):
             b, k = divmod(i, spec.headings)
-            full = spec.sweep >= 360.0 or name == "ring_collar"
-            heading = spec.facing + spec.sweep * k / (spec.headings if full else spec.headings - 1)
+            heading = spec.facing + spec.sweep * k / (spec.headings if spec.loops else spec.headings - 1)
             bank = 0.0 if spec.banks == 1 else spec.max_bank * (2.0 * b / (spec.banks - 1) - 1.0)
             kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
             kit.render(frame, spec.samples)
