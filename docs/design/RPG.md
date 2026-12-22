@@ -206,6 +206,9 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 **Planned**
 
+- **Fewer power-ups (urgent):** a Normal mode with fewer random power-ups becomes the default, and
+  today's rate stays as a Super easy mode. Crates, salvage and experience are the same in both (see
+  "Urgent" in [`docs/PLAN.md`](../PLAN.md)).
 - **Trader:** sealed crates bought blind for one slot, like Kadala in Diablo 3.
 - **Stash:** a store in the hangar for parts not in use, per pilot.
 - **Known drops:** the map shows which relics and set pieces a region can drop, so replaying a
@@ -394,6 +397,11 @@ that one is beaten too.
 
 **Planned**
 
+- **Slower levels at the start (urgent):** a steeper curve, aiming for level 3 after the first mission
+  and level 6 at the end of region 1. The demo pilot reaches level 7 in the first mission today.
+  Existing pilots keep their level and skills (see "Urgent" in [`docs/PLAN.md`](../PLAN.md)).
+- **Aim and move separately (urgent):** the right stick or the mouse aims while the ship moves on its
+  own. The skills that shape a shot, beam or dome follow the aim.
 - **Balance pass over all skills and weapons,** once the story and the enemies' capabilities are
   settled (see [`docs/PLAN.md`](../PLAN.md)). Until then the numbers above are provisional; Rail
   Lance with Twin Lance, Shield Breaker and Wide Beam against bosses is a known case to look at.
@@ -458,6 +466,9 @@ way (game over, a mission won or lost, extracting via END MISSION after a boss, 
 closing the game) banks its salvage, experience and parts first.
 
 **Planned**
+
+The hangar and loadout show the ship as a large 3D render turning slowly, in the pilot's paint and
+engine colour (urgent, see [`docs/PLAN.md`](../PLAN.md)). A difficulty setting picks Normal or Super easy.
 
 The hangar adds a tab for the stash (step 6). Parts are still bought only at trader stops in
 flight.
