@@ -4,16 +4,20 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "core/fixed_step.hpp"
 #include "core/utf8_path.hpp"
 #include "core/window_fit.hpp"
+#include "game/attempts.hpp"
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
 #include "game/hangar.hpp"
@@ -280,6 +284,28 @@ int run_app(const AppOptions& options) {
             pilots_dirty[slot] = !done;
         }
     };
+    // How long each mission attempt took, kept on this computer only. Lines that can't be written
+    // (the file is open in a spreadsheet, say) wait for the next attempt or the exit.
+    std::string attempt_lines;
+    auto log_attempts = [&](bool force) {
+        const std::vector<Attempt> ended = game.take_attempts();
+        if (dir.empty()) {
+            return;
+        }
+        for (const Attempt& attempt : ended) {
+            const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+            attempt_lines += format_attempt(attempt, std::format("{:%FT%TZ}", now));
+        }
+        if (attempt_lines.empty() || (ended.empty() && !force)) {
+            return;
+        }
+        std::string error;
+        if (append_text_file(dir / "attempts.csv", kAttemptHeader, attempt_lines, force, error)) {
+            attempt_lines.clear();
+        } else {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot note the attempt: %s", error.c_str());
+        }
+    };
     bool applied_fullscreen = settings.fullscreen;
     bool cursor_hidden = false;
     bool was_playing = false;
@@ -368,6 +394,7 @@ int run_app(const AppOptions& options) {
             }
         }
         save_pilots(false);
+        log_attempts(false);
         // Pausing or leaving a run cuts a long rumble short.
         const bool playing = game.screen() == Game::Screen::Playing;
         if (was_playing && !playing) {
@@ -395,6 +422,7 @@ int run_app(const AppOptions& options) {
     // Closing the window mid-run keeps what the run collected, as quitting to the title would.
     game.bank_salvage();
     save_pilots(true);
+    log_attempts(true);
     if (want_screenshot && !screenshot_saved) {
         exit_code = 1;  // failed, or the run was quit before the last frame
     }

@@ -9,6 +9,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -124,6 +125,26 @@ TEST_CASE("the baked atlas has the star chart's markers and the glyph of every k
     }
 }
 
+TEST_CASE("the baked atlas has what the missions put on the field, and nothing of the first story's") {
+    std::ifstream in(path_from_utf8(test::kSourceDir) / "assets" / "baked" / "atlas.txt");
+    REQUIRE(in);
+    std::stringstream text;
+    text << in.rdbuf();
+    const auto atlas = parse_atlas_manifest(text.str());
+    REQUIRE(atlas);
+    for (const auto& [name, w, h] : {std::tuple{"station_perch", 360, 72}, {"parcel", 30, 30}, {"gift", 30, 30}}) {
+        INFO(name);
+        const AtlasRegion* region = atlas->find(name);
+        REQUIRE(region != nullptr);
+        CHECK(region->w == w * atlas->scale);
+        CHECK(region->h == h * atlas->scale);
+    }
+    for (const char* name : {"station_halfway", "tab", "bill"}) {
+        INFO(name);
+        CHECK(atlas->find(name) == nullptr);
+    }
+}
+
 TEST_CASE("the baked atlas has a portrait of everybody who talks") {
     std::ifstream in(path_from_utf8(test::kSourceDir) / "assets" / "baked" / "atlas.txt");
     REQUIRE(in);
@@ -132,13 +153,14 @@ TEST_CASE("the baked atlas has a portrait of everybody who talks") {
     const auto atlas = parse_atlas_manifest(text.str());
     REQUIRE(atlas);
     using enum Speaker;
-    for (const Speaker who : {Mags, Pell, Anselm, Dov, Crabbe, Constance}) {
+    for (const Speaker who : {Hale, Tanaka, Bear, Wren, Dov, Finch, Kane}) {
         INFO(speaker_name(who));
         const AtlasRegion* face = atlas->find(speaker_face(who));
         REQUIRE(face != nullptr);
         CHECK(face->w == 200 * atlas->scale);
         CHECK(face->h == 240 * atlas->scale);
     }
+    CHECK(std::ranges::count_if(atlas->regions, [](const AtlasRegion& r) { return r.name.starts_with("face_"); }) == 7);
 }
 
 TEST_CASE("the baked atlas has every power-up icon and animation frame, and no others") {

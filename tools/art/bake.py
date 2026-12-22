@@ -3,6 +3,8 @@
 
   * sprites/*.svg      -> rendered at SCALE x with resvg, then packed into
                           atlas.png + atlas.txt by the atlas_baker tool
+  * portraits/*.png    -> packed into the same atlas as they are: 3D renders of
+                          200 x 240 units, already at SCALE x
   * backgrounds/*.svg  -> rendered at SCALE x as standalone PNGs
   * icon.svg           -> rendered at standard OS sizes into icon.png (256 px),
                           smaller runtime PNGs (16, 32, 64 px) and icon.ico
@@ -82,6 +84,7 @@ def main():
                 dst = os.path.join(tmp, name + ".png")
                 render(args.resvg, src, dst, SCALE)
                 pngs.append(dst)
+            pngs += sorted(glob.glob(os.path.join(ROOT, "assets", "src", "portraits", "*.png")))
             subprocess.run([args.baker, os.path.join(args.out, "atlas.png"), os.path.join(args.out, "atlas.txt"),
                             str(SCALE), *pngs], check=True)
         for src in sorted(glob.glob(os.path.join(ROOT, "assets", "src", "backgrounds", "*.svg"))):

@@ -34,6 +34,13 @@ struct TextFile {
 /// `error` says why) if it failed; the temporary file is then removed.
 bool write_text_file(const std::filesystem::path& path, std::string_view text, std::string& error);
 
+/// Adds `text` to the end of the file at `path`, after `header` if the file is new or empty. For a
+/// log: opening it gets the short retries only with `retry`, as they would hold up a game in
+/// flight. False (and `error` says why) if it failed; what was written of it is then taken back if
+/// it can be, so that the caller may try again later.
+bool append_text_file(const std::filesystem::path& path, std::string_view header, std::string_view text, bool retry,
+                      std::string& error);
+
 /// Removes a file, with the same short retries. A file already gone counts as removed.
 bool remove_file(const std::filesystem::path& path, std::string& error);
 

@@ -1,7 +1,8 @@
 # Space Shooter
 
 An original vertical space shoot 'em up written in C++26 for Windows and Linux.
-All artwork, music and sound are made for this project.
+All artwork, music and sound are made for this project; the 3D portraits start from the public-domain
+(CC0) MakeHuman head and skins.
 
 **Status: Phase 5, menus and gamepad polish done; sound, music and high scores next.** The art
 is locked ([style guide](docs/art/STYLE.md)).
@@ -38,18 +39,21 @@ opens their hangar, where you fit out the ship and choose between a mission and 
 
 Missions have a script, an objective and an end. They are picked on a star chart: beating one opens
 the next along its routes, and a beaten mission can be flown again at any time. Each pilot's wins,
-best scores and fastest times are saved. The crew talks you through each one before, during and after
-it, and the lender you all owe adds a line to your bill. The six so far are from the first region of the story:
+best scores and fastest times are saved. You are the rookie of the Ninth Squadron, which has eight
+famous aces to beat, and your squadron talks you through each mission before, during and after it.
+Each new mission you beat moves you up the Board, which ranks all pilots, and every one you finish puts
+a little more on your bounty. The
+six so far are from the first region of the story:
 
-- The Reading of the Will: survive ten waves
-- Opening Hours: keep Halfway station standing behind you
-- The Tab: catch what the regulars throw and leave the red bills
-- Two Drink Minimum: fill two supply rings by staying inside them
-- Last Orders: clear the lane before the clock runs out
-- First Reminder: a boss, once any four of the others are beaten
+- Tryouts: survive ten waves
+- Home Field: keep the Perch, your station, standing behind you
+- Special Delivery: catch the parcels thrown to you and leave the red ones
+- Fill Her Up: fill two fuel rings by staying inside them
+- Late for Dinner: clear the lane before the clock runs out
+- Victory Lap: Viktor Kane, the first ace, once the first three and one of the other two are beaten
 
 Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
-The Tab pays for each tab caught instead. The rest of this section
+Special Delivery pays for each parcel caught instead. The rest of this section
 describes the endless run, which goes on until you are shot down or extract after a boss.
 
 Parts are never sold in the hangar. In flight, downed enemies sometimes drop a part crate
@@ -74,7 +78,9 @@ the game is shown as unreadable and never overwritten. The first time the game s
 `pilots` folder, a `hangar.cfg` from before pilots is turned into a pilot for each hull it
 upgraded or repainted. The new files are written to `pilots.tmp` and only renamed to `pilots`
 once all of them are written, so an interrupted start changes nothing and is tried again
-(`hangar.cfg` is then renamed `hangar.cfg.old`). Demo and test runs never read or write any of
+(`hangar.cfg` is then renamed `hangar.cfg.old`). How long each mission attempt took, and how it
+ended, is added to `attempts.csv` in the same folder. It is there to check the campaign's length,
+stays on your computer and can be deleted at any time. Demo and test runs never read or write any of
 these. A pilot saved before parts existed keeps its look and gets back in salvage what its
 old Speed, Armour, Firepower and Special levels cost.
 
@@ -184,7 +190,7 @@ rumble and fullscreen can be changed in Options and are saved in the per-user se
 space-shooter [--hull lance|aegis|wisp (skips the menus, flies a stock ship with no pilot)] [--wave N | --mission ID] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
 ```
 
-`--mission ID` skips the menus and flies one mission, such as `--mission the_tab`, in a stock Lance
+`--mission ID` skips the menus and flies one mission, such as `--mission special_delivery`, in a stock Lance
 unless `--hull` is given; an unknown ID prints the list.
 `--wave N` starts each run at wave N (`--wave 5` goes straight to the first boss). `--demo` lets an autopilot fly. `--frames` quits after N frames with a fixed frame time, and
 `--screenshot` saves the last frame. CI combines all three for a headless smoke run.

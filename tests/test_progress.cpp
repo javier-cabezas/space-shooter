@@ -65,13 +65,13 @@ Game on_map(const Pilot& pilot) {
     return game;
 }
 
-/// From the map, to Two Drink Minimum.
+/// From the map, to Fill Her Up.
 void to_hold(Game& game) {
     for (int guard = 0; guard < 6 && game.highlighted_mission().kind != MissionKind::Hold; ++guard) {
         press(game, &PlayerInput::right_pressed);
         press(game, &PlayerInput::down_pressed);
     }
-    REQUIRE(&game.highlighted_mission() == &mission("two_drink_minimum"));
+    REQUIRE(&game.highlighted_mission() == &mission("fill_her_up"));
 }
 
 /// Skips what is being said, if anybody is talking.
@@ -161,88 +161,202 @@ TEST_CASE("what a mission comes after exists, in its own region") {
 
 TEST_CASE("beating a mission opens the ones after it, and says which") {
     MissionLog log;
-    const MissionSpec& will = mission("reading_of_the_will");
-    const MissionSpec& hours = mission("opening_hours");
-    CHECK_FALSE(mission_open(hours, log));
-    CHECK(mission_lock_text(hours, log) == "BEAT THE READING OF THE WILL FIRST");
-    const WinResult win = record_win(log, will, 5000, 200);
+    const MissionSpec& tryouts = mission("tryouts");
+    const MissionSpec& home = mission("home_field");
+    CHECK_FALSE(mission_open(home, log));
+    CHECK(mission_lock_text(home, log) == "BEAT TRYOUTS FIRST");
+    const WinResult win = record_win(log, tryouts, 5000, 200);
     CHECK(win.first);
     CHECK_FALSE(win.best_score);  // a first win has nothing to beat
     CHECK_FALSE(win.best_time);
     REQUIRE(win.opened.size() == 2);
-    CHECK(win.opened[0] == &hours);
-    CHECK(win.opened[1] == &mission("two_drink_minimum"));
-    CHECK(mission_open(hours, log));
-    CHECK_FALSE(mission_open(mission("the_tab"), log));
-    CHECK(record_win(log, will, 5000, 200).opened.empty());  // flying it again opens nothing
+    CHECK(win.opened[0] == &home);
+    CHECK(win.opened[1] == &mission("fill_her_up"));
+    CHECK(mission_open(home, log));
+    CHECK_FALSE(mission_open(mission("special_delivery"), log));
+    CHECK(record_win(log, tryouts, 5000, 200).opened.empty());  // flying it again opens nothing
 }
 
-TEST_CASE("a boss opens once enough of its region is beaten, whichever missions those are") {
+TEST_CASE("a boss opens after every story mission of its region and some of the others") {
     const MissionSpec& boss = boss_of(1);
-    const auto others = std::ranges::count_if(missions(), [&](const MissionSpec& m) { return m.region == 1 && &m != &boss; });
-    const int needs = boss_needs(1);
-    CHECK(needs * 14 >= others * 10);  // 10 of 14, or the same share
-    CHECK((needs - 1) * 14 < others * 10);
-    for (const MissionSpec& skipped : missions()) {
-        if (skipped.region != 1 || &skipped == &boss) {
-            continue;
+    std::vector<const MissionSpec*> story;
+    std::vector<const MissionSpec*> others;
+    for (const MissionSpec& m : missions()) {
+        if (m.region == 1 && &m != &boss) {
+            (m.role == MissionRole::Story ? story : others).push_back(&m);
         }
-        INFO("skipping " << skipped.id);
-        MissionLog log;
+    }
+    REQUIRE_FALSE(story.empty());
+    REQUIRE_FALSE(others.empty());
+    const int needs = boss_needs(1);
+    CHECK(needs * 9 >= static_cast<int>(others.size()) * 3);  // 3 of 9, or the same share
+    CHECK((needs - 1) * 9 < static_cast<int>(others.size()) * 3);
+
+    // The story comes in order: each mission of it opens the next.
+    MissionLog log;
+    for (const MissionSpec* m : story) {
+        INFO(m->id);
+        CHECK(mission_open(*m, log));
+        CHECK(mission_lock_text(boss, log) == "BEAT " + std::string(m->name) + " FIRST");
+        for (const MissionSpec* later : story) {
+            CHECK(mission_open(*later, log) == (later == m || mission_beaten(*later, log)));
+        }
+        record_win(log, *m, 1, 1);
+    }
+    // Then any of the others will do, and the win that makes it enough says so.
+    for (const MissionSpec* skipped : others) {
+        INFO("skipping " << skipped->id);
+        MissionLog mine = log;
         int beaten = 0;
-        for (const MissionSpec& m : missions()) {
-            if (m.region == 1 && &m != &boss && &m != &skipped) {
-                CHECK(mission_open(boss, log) == (beaten >= needs));
-                const WinResult win = record_win(log, m, 1, 1);
+        for (const MissionSpec* m : others) {
+            if (m != skipped) {
+                CHECK(mission_open(boss, mine) == (beaten >= needs));
+                const WinResult win = record_win(mine, *m, 1, 1);
                 ++beaten;
-                // The win that makes it enough says so, and no other does.
                 CHECK((std::ranges::find(win.opened, &boss) != win.opened.end()) == (beaten == needs));
             }
         }
-        CHECK(mission_open(boss, log) == (beaten >= needs));
+        CHECK(mission_open(boss, mine) == (beaten >= needs));
     }
-    MissionLog one;
-    record_win(one, mission("reading_of_the_will"), 1, 1);
-    CHECK(mission_lock_text(boss, one) == "BEAT 3 MORE MISSIONS HERE FIRST");
-    record_win(one, mission("opening_hours"), 1, 1);
-    record_win(one, mission("the_tab"), 1, 1);
-    CHECK(mission_lock_text(boss, one) == "BEAT 1 MORE MISSION HERE FIRST");
+    CHECK_FALSE(mission_open(boss, log));
+    CHECK(mission_lock_text(boss, log) == "BEAT 1 MORE MISSION HERE FIRST");
+    // All of the others don't make up for one of the story.
+    MissionLog aside;
+    for (const MissionSpec* m : others) {
+        record_win(aside, *m, 1, 1);
+    }
+    CHECK_FALSE(mission_open(boss, aside));
+    // With enough of them beaten first, the last story mission is the one that opens it.
+    MissionLog backwards;
+    for (const MissionSpec* m : others) {
+        record_win(backwards, *m, 1, 1);
+    }
+    for (const MissionSpec* m : story) {
+        INFO(m->id);
+        CHECK_FALSE(mission_open(boss, backwards));
+        CHECK(mission_lock_text(boss, backwards) == "BEAT " + std::string(m->name) + " FIRST");
+        const WinResult win = record_win(backwards, *m, 1, 1);
+        CHECK((std::ranges::find(win.opened, &boss) != win.opened.end()) == (m == story.back()));
+    }
+    CHECK(mission_open(boss, backwards));
+}
+
+TEST_CASE("every win in the first region moves the pilot up the Board, and beating Kane makes them ninth") {
+    MissionLog log;
+    CHECK(board_rank(log) == kFirstRank);
+    int last = kFirstRank;
+    for (const MissionSpec& m : missions()) {
+        if (m.region == 1 && m.kind != MissionKind::Boss) {
+            record_win(log, m, 1, 1);
+            CHECK(board_rank(log) < last);
+            last = board_rank(log);
+            record_win(log, m, 2, 1);  // winning it again doesn't
+            CHECK(board_rank(log) == last);
+        }
+    }
+    CHECK(last > kTopRank);
+    log.push_back({"from_a_later_game", 1, 0, 1});
+    CHECK(board_rank(log) == last);
+    record_win(log, boss_of(1), 1, 1);
+    CHECK(board_rank(log) == kTopRank);
+
+    // Whatever was left for after Kane, ninth is ninth.
+    MissionLog hurried;
+    record_win(hurried, boss_of(1), 1, 1);
+    CHECK(board_rank(hurried) == kTopRank);
+    record_win(hurried, mission("late_for_dinner"), 1, 1);
+    CHECK(board_rank(hurried) == kTopRank);
+}
+
+TEST_CASE("places on the Board are written out") {
+    CHECK(ordinal(912) == "912TH");
+    CHECK(ordinal(471) == "471ST");
+    CHECK(ordinal(2) == "2ND");
+    CHECK(ordinal(243) == "243RD");
+    CHECK(ordinal(10) == "10TH");
+    CHECK(ordinal(11) == "11TH");
+    CHECK(ordinal(12) == "12TH");
+    CHECK(ordinal(113) == "113TH");
+    CHECK(ordinal(20) == "20TH");
+}
+
+TEST_CASE("missions beaten under the names of the first story are still beaten") {
+    const std::string head = "class=lance\nname=NOVA\n";
+    const auto p = parse_pilot(head +
+                               "mission.reading_of_the_will.wins=3\nmission.reading_of_the_will.score=900\n"
+                               "mission.reading_of_the_will.seconds=241\nmission.the_tab.wins=1\n"
+                               "mission.special_delivery.wins=2\n");
+    REQUIRE(p.has_value());
+    REQUIRE(p->missions.size() == 2);
+    CHECK(p->missions[0] == MissionRecord{"tryouts", 3, 900, 241});
+    CHECK(p->missions[1] == MissionRecord{"special_delivery", 3, 0, kMaxBestSeconds});
+    CHECK(format_pilot(*p).find("reading_of_the_will") == std::string::npos);
+    CHECK(board_rank(p->missions) == 471);
+    using Names = std::pair<std::string_view, std::string_view>;
+    for (const auto& [old, now] :
+         {Names{"reading_of_the_will", "tryouts"}, Names{"opening_hours", "home_field"},
+          Names{"the_tab", "special_delivery"}, Names{"two_drink_minimum", "fill_her_up"},
+          Names{"last_orders", "late_for_dinner"}, Names{"first_reminder", "victory_lap"}}) {
+        INFO(old);
+        CHECK(find_mission(old) == nullptr);
+        CHECK(find_mission(now) != nullptr);
+        CHECK(current_mission_id(old) == now);
+    }
+    CHECK(current_mission_id("from_a_later_game") == "from_a_later_game");
+}
+
+TEST_CASE("a file with both names of a mission keeps the best of each, in any order") {
+    const std::string head = "class=lance\nname=NOVA\n";
+    const std::string before =
+        "mission.reading_of_the_will.wins=3\nmission.reading_of_the_will.score=50000\n"
+        "mission.reading_of_the_will.seconds=200\n";
+    const std::string after = "mission.tryouts.wins=1\nmission.tryouts.score=20000\nmission.tryouts.seconds=120\n";
+    for (const std::string& text : {before + after, after + before}) {
+        const auto p = parse_pilot(head + text);
+        REQUIRE(p.has_value());
+        REQUIRE(p->missions.size() == 1);
+        CHECK(p->missions[0] == MissionRecord{"tryouts", 4, 50'000, 120});
+    }
+    // A name without a win is nothing beaten, so its score and time don't count for the other.
+    const auto p = parse_pilot(head + before + "mission.tryouts.wins=0\nmission.tryouts.score=99999\nmission.tryouts.seconds=1\n");
+    REQUIRE(p.has_value());
+    REQUIRE(p->missions.size() == 1);
+    CHECK(p->missions[0] == MissionRecord{"tryouts", 3, 50'000, 200});
+    const auto full = parse_pilot(head + "mission.reading_of_the_will.wins=" + std::to_string(kMaxWins) + "\n" + after);
+    REQUIRE(full.has_value());
+    CHECK(full->missions[0].wins == kMaxWins);
 }
 
 TEST_CASE("a mission can come after several, and a boss can ask for one in particular") {
-    static constexpr std::array<std::string_view, 2> kBoth{"opening_hours", "two_drink_minimum"};
-    MissionSpec both = mission("the_tab");
+    static constexpr std::array<std::string_view, 2> kBoth{"home_field", "fill_her_up"};
+    MissionSpec both = mission("special_delivery");
     both.id = "after_both";
     both.after = kBoth;
     MissionLog log;
-    record_win(log, mission("reading_of_the_will"), 1, 1);
-    CHECK(mission_lock_text(both, log) == "BEAT OPENING HOURS FIRST");
-    record_win(log, mission("opening_hours"), 1, 1);
+    record_win(log, mission("tryouts"), 1, 1);
+    CHECK(mission_lock_text(both, log) == "BEAT HOME FIELD FIRST");
+    record_win(log, mission("home_field"), 1, 1);
     CHECK_FALSE(mission_open(both, log));
-    CHECK(mission_lock_text(both, log) == "BEAT TWO DRINK MINIMUM FIRST");
-    record_win(log, mission("two_drink_minimum"), 1, 1);
+    CHECK(mission_lock_text(both, log) == "BEAT FILL HER UP FIRST");
+    record_win(log, mission("fill_her_up"), 1, 1);
     CHECK(mission_open(both, log));
 
-    static constexpr std::array<std::string_view, 1> kMust{"last_orders"};
+    // A boss can ask for one of the others by name, on top of the story.
+    static constexpr std::array<std::string_view, 1> kMust{"late_for_dinner"};
     MissionSpec boss = boss_of(1);
     boss.id = "picky_boss";
     boss.after = kMust;
-    CHECK(mission_lock_text(boss, log) == "BEAT LAST ORDERS FIRST");
-    MissionLog other = log;
-    record_win(other, mission("the_tab"), 1, 1);
-    CHECK_FALSE(mission_open(boss, other));  // enough beaten, but not the one it asks for
-    record_win(other, mission("last_orders"), 1, 1);
-    CHECK(mission_open(boss, other));
-    MissionLog few;
-    record_win(few, mission("last_orders"), 1, 1);
-    CHECK_FALSE(mission_open(boss, few));  // the one it asks for, but not enough
-    CHECK(mission_lock_text(boss, few) == "BEAT 3 MORE MISSIONS HERE FIRST");
+    CHECK(mission_lock_text(boss, log) == "BEAT LATE FOR DINNER FIRST");
+    record_win(log, mission("special_delivery"), 1, 1);
+    CHECK_FALSE(mission_open(boss, log));  // enough of the others beaten, but not the one it asks for
+    record_win(log, mission("late_for_dinner"), 1, 1);
+    CHECK(mission_open(boss, log));
 }
 
 TEST_CASE("a beaten mission stays open even if its way there isn't beaten") {
     MissionLog log;
-    record_win(log, mission("the_tab"), 1, 1);  // a save from before the routes changed
-    CHECK(mission_open(mission("the_tab"), log));
+    record_win(log, mission("special_delivery"), 1, 1);  // a save from before the routes changed
+    CHECK(mission_open(mission("special_delivery"), log));
 }
 
 TEST_CASE("a record keeps the best score and the fastest win") {
@@ -321,24 +435,24 @@ TEST_CASE("every marker can be reached with the stick from any other, and a step
     CHECK(mission_neighbour(-1, 1, 0) == -1);
     CHECK(mission_neighbour(count, 1, 0) == count);
     // The nearest marker that way, not just any, and no step off the edge.
-    const int will = index_of(mission("reading_of_the_will"));
-    CHECK(mission_neighbour(will, 0, -1) == index_of(mission("opening_hours")));
-    CHECK(mission_neighbour(will, 1, 0) == index_of(mission("two_drink_minimum")));
-    CHECK(mission_neighbour(will, -1, 0) == will);
-    CHECK(mission_neighbour(will, 0, 1) == will);
+    const int tryouts = index_of(mission("tryouts"));
+    CHECK(mission_neighbour(tryouts, 0, -1) == index_of(mission("home_field")));
+    CHECK(mission_neighbour(tryouts, 1, 0) == index_of(mission("fill_her_up")));
+    CHECK(mission_neighbour(tryouts, -1, 0) == tryouts);
+    CHECK(mission_neighbour(tryouts, 0, 1) == tryouts);
 }
 
 // ---------------------------------------------------------------- saves
 
 TEST_CASE("a pilot's beaten missions are saved and read back") {
     Pilot p = new_pilot(Hull::Aegis, "NOVA");
-    record_win(p.missions, mission("reading_of_the_will"), 61'550, 245);
-    record_win(p.missions, mission("reading_of_the_will"), 50'000, 201);
-    record_win(p.missions, mission("two_drink_minimum"), 0, 199);
+    record_win(p.missions, mission("tryouts"), 61'550, 245);
+    record_win(p.missions, mission("tryouts"), 50'000, 201);
+    record_win(p.missions, mission("fill_her_up"), 0, 199);
     const std::string text = format_pilot(p);
-    CHECK(text.find("mission.reading_of_the_will.wins=2\n") != std::string::npos);
-    CHECK(text.find("mission.reading_of_the_will.score=61550\n") != std::string::npos);
-    CHECK(text.find("mission.reading_of_the_will.seconds=201\n") != std::string::npos);
+    CHECK(text.find("mission.tryouts.wins=2\n") != std::string::npos);
+    CHECK(text.find("mission.tryouts.score=61550\n") != std::string::npos);
+    CHECK(text.find("mission.tryouts.seconds=201\n") != std::string::npos);
     const auto back = parse_pilot(text);
     REQUIRE(back.has_value());
     CHECK(*back == p);
@@ -354,25 +468,25 @@ TEST_CASE("a pilot from before the map has beaten nothing") {
 TEST_CASE("damaged mission lines are clamped or dropped, and unknown missions are kept") {
     const auto p = parse_pilot(
         "class=lance\nname=NOVA\n"
-        "mission.the_tab.seconds=-5\nmission.the_tab.wins=99999999999\nmission.the_tab.score=-3\n"
-        "mission.opening_hours.score=900\n"             // no wins: not beaten
-        "mission.last_orders.wins=0\n"                  // nor this
-        "mission.last_orders.wins=many\n"
-        "mission.Bad Name!.wins=1\nmission..wins=1\nmission.wins=1\nmission.the_tab.colour=3\n"
+        "mission.special_delivery.seconds=-5\nmission.special_delivery.wins=99999999999\nmission.special_delivery.score=-3\n"
+        "mission.home_field.score=900\n"             // no wins: not beaten
+        "mission.late_for_dinner.wins=0\n"                  // nor this
+        "mission.late_for_dinner.wins=many\n"
+        "mission.Bad Name!.wins=1\nmission..wins=1\nmission.wins=1\nmission.special_delivery.colour=3\n"
         "mission.from_a_later_game.wins=2\n");
     const auto high = parse_pilot(
-        "class=lance\nname=NOVA\nmission.the_tab.wins=1\nmission.the_tab.score=9999999999999\n"
-        "mission.the_tab.seconds=999999\nmission.last_orders.wins=-4\nmission.opening_hours.wins=1\n"
-        "mission.opening_hours.seconds=0\n"
+        "class=lance\nname=NOVA\nmission.special_delivery.wins=1\nmission.special_delivery.score=9999999999999\n"
+        "mission.special_delivery.seconds=999999\nmission.late_for_dinner.wins=-4\nmission.home_field.wins=1\n"
+        "mission.home_field.seconds=0\n"
         "mission." + std::string(40, 'a') + ".wins=1\nmission." + std::string(41, 'b') + ".wins=1\n");
     REQUIRE(high.has_value());
     REQUIRE(high->missions.size() == 3);
-    CHECK(high->missions[0] == MissionRecord{"the_tab", 1, kMaxBestScore, kMaxBestSeconds});
-    CHECK(high->missions[1] == MissionRecord{"opening_hours", 1, 0, 1});
+    CHECK(high->missions[0] == MissionRecord{"special_delivery", 1, kMaxBestScore, kMaxBestSeconds});
+    CHECK(high->missions[1] == MissionRecord{"home_field", 1, 0, 1});
     CHECK(high->missions[2].id == std::string(40, 'a'));
     REQUIRE(p.has_value());
     REQUIRE(p->missions.size() == 2);
-    CHECK(p->missions[0] == MissionRecord{"the_tab", kMaxWins, 0, 1});
+    CHECK(p->missions[0] == MissionRecord{"special_delivery", kMaxWins, 0, 1});
     CHECK(p->missions[1] == MissionRecord{"from_a_later_game", 2, 0, kMaxBestSeconds});
     CHECK(parse_pilot(format_pilot(*p)) == p);
 }
@@ -393,20 +507,20 @@ TEST_CASE("junk lines can't crowd out a mission that was beaten") {
         const std::string id = "mission.m" + std::to_string(i);
         text += id + ".colour=3\n" + id + (i % 2 == 0 ? ".score=9\n" : ".wins=0\n");
     }
-    const auto junk = parse_pilot(text + "mission.the_tab.wins=2\nmission.from_a_later_game.wins=1\n");
+    const auto junk = parse_pilot(text + "mission.special_delivery.wins=2\nmission.from_a_later_game.wins=1\n");
     REQUIRE(junk.has_value());
     REQUIRE(junk->missions.size() == 2);
-    CHECK(junk->missions[0].id == "the_tab");
+    CHECK(junk->missions[0].id == "special_delivery");
     CHECK(junk->missions[1].id == "from_a_later_game");
 
     std::string full = "class=lance\nname=NOVA\n";
     for (std::size_t i = 0; i < kMaxRecords; ++i) {
         full += "mission.later_" + std::to_string(i) + ".wins=1\n";
     }
-    const auto kept = parse_pilot(full + "mission.the_tab.wins=2\n");
+    const auto kept = parse_pilot(full + "mission.special_delivery.wins=2\n");
     REQUIRE(kept.has_value());
     CHECK(kept->missions.size() == kMaxRecords);  // the last unknown one made room
-    CHECK(find_record(kept->missions, "the_tab") != nullptr);
+    CHECK(find_record(kept->missions, "special_delivery") != nullptr);
 }
 
 // ---------------------------------------------------------------- the map screen
@@ -438,30 +552,32 @@ TEST_CASE("a locked mission can be looked at but not flown") {
 
 TEST_CASE("winning a mission is saved with the pilot and points at what it opened") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("reading_of_the_will"), 1, 1);
+    record_win(pilot.missions, mission("tryouts"), 1, 1);
     Game game = on_map(pilot);
-    REQUIRE(&game.highlighted_mission() == &mission("opening_hours"));  // the next one to beat
+    REQUIRE(&game.highlighted_mission() == &mission("home_field"));  // the next one to beat
     to_hold(game);
     const auto version = game.pilot_version(0);
     fire(game);
     skip_scene(game);
     win_hold(game);
-    const MissionRecord* r = find_record(game.pilot()->missions, "two_drink_minimum");
+    const MissionRecord* r = find_record(game.pilot()->missions, "fill_her_up");
     REQUIRE(r != nullptr);
     CHECK(r->wins == 1);
     CHECK(r->best_seconds == 3);  // to the win, not to the end of the flight out
     CHECK(game.last_result().seconds == 3);
     CHECK(game.last_result().win.first);
     REQUIRE(game.last_result().win.opened.size() == 1);
+    CHECK(game.last_result().rank_before == 655);
+    CHECK(game.last_result().rank_after == 471);
     CHECK(game.pilot_version(0) != version);
     to_map(game);
-    CHECK(&game.highlighted_mission() == &mission("last_orders"));
+    CHECK(&game.highlighted_mission() == &mission("late_for_dinner"));
 }
 
 TEST_CASE("a beaten mission can be flown again from the map, for a better record") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("reading_of_the_will"), 1, 1);
-    record_win(pilot.missions, mission("two_drink_minimum"), 0, 300);
+    record_win(pilot.missions, mission("tryouts"), 1, 1);
+    record_win(pilot.missions, mission("fill_her_up"), 0, 300);
     Game game = on_map(pilot);
     to_hold(game);
     const auto version = game.pilot_version(0);
@@ -470,23 +586,25 @@ TEST_CASE("a beaten mission can be flown again from the map, for a better record
     CHECK_FALSE(game.last_result().win.first);
     CHECK(game.last_result().win.best_time);
     CHECK(game.last_result().win.opened.empty());
-    const MissionRecord* r = find_record(game.pilot()->missions, "two_drink_minimum");
+    CHECK(game.last_result().rank_before == 471);
+    CHECK(game.last_result().rank_after == 471);
+    const MissionRecord* r = find_record(game.pilot()->missions, "fill_her_up");
     REQUIRE(r != nullptr);
     CHECK(r->wins == 2);
     CHECK(r->best_seconds == 3);
     CHECK(game.pilot_version(0) != version);
     to_map(game);
-    CHECK(&game.highlighted_mission() == &mission("two_drink_minimum"));  // it opened nothing
+    CHECK(&game.highlighted_mission() == &mission("fill_her_up"));  // it opened nothing
 }
 
 TEST_CASE("losing a mission records nothing and leads back to it") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("reading_of_the_will"), 1, 1);
-    record_win(pilot.missions, mission("opening_hours"), 1, 1);
+    record_win(pilot.missions, mission("tryouts"), 1, 1);
+    record_win(pilot.missions, mission("home_field"), 1, 1);
     Game game = on_map(pilot);
-    REQUIRE(&game.highlighted_mission() == &mission("the_tab"));  // next, but not what is flown
+    REQUIRE(&game.highlighted_mission() == &mission("special_delivery"));  // next, but not what is flown
     press(game, &PlayerInput::left_pressed);
-    REQUIRE(&game.highlighted_mission() == &mission("opening_hours"));
+    REQUIRE(&game.highlighted_mission() == &mission("home_field"));
     fire(game);
     skip_scene(game);
     REQUIRE(game.screen() == Screen::Playing);
@@ -499,13 +617,15 @@ TEST_CASE("losing a mission records nothing and leads back to it") {
     CHECK_FALSE(game.last_result().win.first);
     CHECK(game.last_result().win.opened.empty());
     CHECK(game.last_result().seconds == 0);
+    CHECK(game.last_result().rank_before == 471);
+    CHECK(game.last_result().rank_after == 471);
     to_map(game);
-    CHECK(&game.highlighted_mission() == &mission("opening_hours"));
+    CHECK(&game.highlighted_mission() == &mission("home_field"));
 }
 
 TEST_CASE("the endless run records no mission, even when it is cleared") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("reading_of_the_will"), 1, 1);
+    record_win(pilot.missions, mission("tryouts"), 1, 1);
     Game game = on_map(pilot);
     press(game, &PlayerInput::back_pressed);
     REQUIRE(game.screen() == Screen::Hangar);
@@ -523,7 +643,7 @@ TEST_CASE("a mission flown without a pilot ignores the map and records nothing")
     Game::Options options;
     options.roster.pilots[0] = new_pilot(Hull::Lance, "NOVA");
     options.start_hull = Hull::Lance;
-    options.start_mission = &mission("two_drink_minimum");
+    options.start_mission = &mission("fill_her_up");
     Game game(options);
     win_hold(game);
     CHECK(game.last_result().mission_cleared);
