@@ -112,7 +112,7 @@ TEST_CASE("the chart is laid out so that every marker can be read") {
         CHECK(m.chart.x >= 36.0f);
         CHECK(m.chart.x <= kChartWidth - 36.0f);
         CHECK(m.chart.y >= 36.0f);
-        CHECK(m.chart.y <= kChartHeight - 48.0f);  // room for its name below
+        CHECK(m.chart.y <= kChartHeight - (m.kind == MissionKind::Boss ? 56.0f : 48.0f));  // room for its name below
         for (const MissionSpec& other : missions()) {
             if (&other != &m && other.region == m.region) {
                 CHECK((other.chart - m.chart).length() > 70.0f);
@@ -382,10 +382,20 @@ TEST_CASE("junk lines can't crowd out a mission that was beaten") {
         const std::string id = "mission.m" + std::to_string(i);
         text += id + ".colour=3\n" + id + (i % 2 == 0 ? ".score=9\n" : ".wins=0\n");
     }
-    const auto junk = parse_pilot(text + "mission.the_tab.wins=2\n");
+    const auto junk = parse_pilot(text + "mission.the_tab.wins=2\nmission.from_a_later_game.wins=1\n");
     REQUIRE(junk.has_value());
-    REQUIRE(junk->missions.size() == 1);
+    REQUIRE(junk->missions.size() == 2);
     CHECK(junk->missions[0].id == "the_tab");
+    CHECK(junk->missions[1].id == "from_a_later_game");
+
+    std::string full = "class=lance\nname=NOVA\n";
+    for (std::size_t i = 0; i < kMaxRecords; ++i) {
+        full += "mission.later_" + std::to_string(i) + ".wins=1\n";
+    }
+    const auto kept = parse_pilot(full + "mission.the_tab.wins=2\n");
+    REQUIRE(kept.has_value());
+    CHECK(kept->missions.size() == kMaxRecords);  // the last unknown one made room
+    CHECK(find_record(kept->missions, "the_tab") != nullptr);
 }
 
 // ---------------------------------------------------------------- the map screen
@@ -460,7 +470,10 @@ TEST_CASE("a beaten mission can be flown again from the map, for a better record
 TEST_CASE("losing a mission records nothing and leads back to it") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
     record_win(pilot.missions, mission("reading_of_the_will"), 1, 1);
+    record_win(pilot.missions, mission("opening_hours"), 1, 1);
     Game game = on_map(pilot);
+    REQUIRE(&game.highlighted_mission() == &mission("the_tab"));  // next, but not what is flown
+    press(game, &PlayerInput::left_pressed);
     REQUIRE(&game.highlighted_mission() == &mission("opening_hours"));
     fire(game);
     REQUIRE(game.screen() == Screen::Playing);

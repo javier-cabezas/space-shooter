@@ -277,8 +277,9 @@ missions are beaten. Each mission is a marker with a glyph for its kind: amber w
 green with a tick when it is beaten, grey with a padlock when it is locked. The stick or arrows
 step to the nearest marker that way. A panel below shows the highlighted mission's briefing,
 objective and reward, and then the pilot's best score, fastest win and number of wins, `NOT BEATEN
-YET`, or what has to be beaten first. A route is grey until the mission it comes from is beaten, and
-turns bright with moving dashes once the one it leads to is open.
+YET`, or what has to be beaten first. A route is grey until the mission it comes from is beaten, dim
+amber while the one it leads to is still locked, and bright once that is open. Its dashes move until
+that one is beaten too.
 
 - **Unlocking.** A new pilot has only The Reading of the Will. It opens Opening Hours and Two Drink
   Minimum; Opening Hours opens The Tab, and Two Drink Minimum opens Last Orders. A region's boss

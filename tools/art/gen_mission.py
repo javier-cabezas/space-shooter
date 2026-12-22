@@ -205,10 +205,9 @@ def kind(paths, col="#ffe6c0"):
     joins = 'stroke-linecap="round" stroke-linejoin="round"'
     b = []
     for d, w, fill in paths:
-        inside, shade = ('fill="%s"' % col, 'fill="#000" fill-opacity="0.5"') if fill else ('fill="none"', 'fill="none"')
-        b.append('<path d="%s" %s %s stroke="#000" stroke-opacity="0.5" stroke-width="%s" '
-                 'transform="translate(0.7 0.9)"/>' % (d, shade, joins, w))
-        b.append('<path d="%s" %s %s stroke="%s" stroke-width="%s"/>' % (d, inside, joins, col, w))
+        b.append('<path d="%s" fill="%s" %s stroke="#000" opacity="0.5" stroke-width="%s" '
+                 'transform="translate(0.7 0.9)"/>' % (d, "#000" if fill else "none", joins, w))
+        b.append('<path d="%s" fill="%s" %s stroke="%s" stroke-width="%s"/>' % (d, col if fill else "none", joins, col, w))
     return svg(28, 28, [], b)
 
 

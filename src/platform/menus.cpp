@@ -457,9 +457,10 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
         std::string detail = std::format("REACHED WAVE {}", w.wave().number);
         if (mission) {
             const std::string_view why = mission_loss_text(mission->loss);
-            detail = why.empty() ? std::string(mission->spec->name) : std::format("{} - {}", mission->spec->name, why);
+            detail = why.empty() ? std::format("{}   {}", mission->spec->name, clock_text(game.last_result().seconds))
+                                 : std::format("{} - {}", mission->spec->name, why);
         }
-        draw_text_centered(detail, banner + 104.0f, 2.0f,
+        draw_text_centered(detail, banner + 104.0f, fit_pixel(detail, 2.0f, kUiWidth - 40.0f),
                            {kDimText.r, kDimText.g, kDimText.b, alpha});
         if (game.screen_time() >= Game::kGameOverMenuDelay) {
             draw_menu_list(game, banner + 170.0f, 40.0f);

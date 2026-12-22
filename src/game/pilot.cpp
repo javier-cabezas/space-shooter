@@ -38,32 +38,49 @@ std::optional<std::pair<std::size_t, std::string_view>> spare_field(std::string_
     return std::pair{static_cast<std::size_t>(*n - 1), key.substr(dot + 1)};
 }
 
-/// Reads a "mission.<id>.<field>" line into the log. Lines for one mission may come in any order.
-void read_mission_field(MissionLog& log, std::string_view field, std::string_view value) {
-    const auto dot = field.find('.');
-    const auto number = read_number(value);
-    if (dot == std::string_view::npos || !number || !valid_mission_id(field.substr(0, dot))) {
-        return;
-    }
-    const std::string_view id = field.substr(0, dot);
-    const std::string_view what = field.substr(dot + 1);
-    if (what != "wins" && what != "score" && what != "seconds") {
-        return;
-    }
-    auto it = std::ranges::find(log, id, &MissionRecord::id);
-    if (it == log.end()) {
-        if (log.size() >= kMaxRecords && find_mission(id) == nullptr) {
-            return;  // a known mission always gets in; trim_log() makes room for it
+/// Reads the "mission.<id>.<field>" lines, in any order. Only a win makes a record, so the wins are
+/// read first and lines for missions without one never take up room.
+MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>& fields) {
+    MissionLog log;
+    const auto each = [&](auto&& use) {
+        for (const auto& [field, value] : fields) {
+            constexpr std::string_view kPrefix = "mission.";
+            if (!field.starts_with(kPrefix)) {
+                continue;
+            }
+            const std::string_view key = std::string_view(field).substr(kPrefix.size());
+            const auto dot = key.find('.');
+            const auto number = read_number(value);
+            if (dot != std::string_view::npos && number && valid_mission_id(key.substr(0, dot))) {
+                const std::string_view id = key.substr(0, dot);
+                use(id, key.substr(dot + 1), *number, std::ranges::find(log, id, &MissionRecord::id));
+            }
         }
-        it = log.insert(log.end(), {std::string(id)});
-    }
-    if (what == "wins") {
-        it->wins = static_cast<int>(std::clamp(*number, std::int64_t{0}, std::int64_t{kMaxWins}));
-    } else if (what == "score") {
-        it->best_score = std::min(static_cast<std::uint64_t>(std::max(*number, std::int64_t{0})), kMaxBestScore);
-    } else if (what == "seconds") {
-        it->best_seconds = static_cast<int>(std::clamp(*number, std::int64_t{1}, std::int64_t{kMaxBestSeconds}));
-    }
+    };
+    each([&](std::string_view id, std::string_view what, std::int64_t number, MissionLog::iterator it) {
+        if (what != "wins" || number <= 0) {
+            return;
+        }
+        const int wins = static_cast<int>(std::min(number, std::int64_t{kMaxWins}));
+        if (it != log.end()) {
+            it->wins = wins;
+        } else if (log.size() < kMaxRecords || find_mission(id) != nullptr) {
+            // A known mission always gets in, and one with no time gets the slowest.
+            log.push_back({std::string(id), wins, 0, kMaxBestSeconds});
+        }
+    });
+    each([&](std::string_view, std::string_view what, std::int64_t number, MissionLog::iterator it) {
+        if (it == log.end()) {
+            return;
+        }
+        if (what == "score") {
+            it->best_score = std::min(static_cast<std::uint64_t>(std::max(number, std::int64_t{0})), kMaxBestScore);
+        } else if (what == "seconds") {
+            it->best_seconds = static_cast<int>(std::clamp(number, std::int64_t{1}, std::int64_t{kMaxBestSeconds}));
+        }
+    });
+    trim_log(log);
+    return log;
 }
 
 /// A frame's name (lance) or a class's (striker), any case.
@@ -175,8 +192,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             continue;
         }
         if (field.starts_with("mission.")) {
-            read_mission_field(p.missions, std::string_view(field).substr(8), value);
-            continue;
+            continue;  // read_missions() has them
         }
         if (const auto spare = spare_field(field)) {
             auto& part = spares[spare->first];
@@ -212,12 +228,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             p.spares.push_back(std::move(*part));
         }
     }
-    // Only a win makes a record: a line with none is dropped, and one with no time gets the slowest.
-    std::erase_if(p.missions, [](const MissionRecord& r) { return r.wins <= 0; });
-    for (MissionRecord& r : p.missions) {
-        r.best_seconds = r.best_seconds > 0 ? r.best_seconds : kMaxBestSeconds;
-    }
-    trim_log(p.missions);
+    p.missions = read_missions(fields);
     sanitize_skills(p.level(), p.skills);
     add_salvage(p.salvage, invested(levels));
     return p;
