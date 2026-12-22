@@ -25,7 +25,7 @@ constexpr std::array<SkillSpec, kClassSkillCount> kStrikerSkills{{
     // Branch 0: Rail Mastery
     {"capacitor", "CAPACITOR", 0, 0, 5, "RAISES SPECIAL CHARGE RATE FROM HITS AND KILLS."},
     {"quick_charge", "QUICK CHARGE", 0, 1, 5, "SHORTENS RAIL LANCE HOLD TIME BEFORE FIRING."},
-    {"wide_beam", "WIDE BEAM", 0, 2, 5, "WIDENS THE RAIL LANCE COLUMN TO CATCH MORE FOES."},
+    {"wide_beam", "WIDE BEAM", 0, 2, 5, "WIDENS THE RAIL LANCE BEAM TO CATCH MORE FOES."},
     {"shield_breaker", "SHIELD BREAKER", 0, 3, 5, "RAIL LANCE PIERCES WARDEN SHIELDS AND HITS HARDER."},
     {"overcharge", "OVERCHARGE", 0, 4, 5, "RETAINS PART OF THE SPECIAL METER AFTER FIRING RAIL LANCE."},
     {"twin_lance", "TWIN LANCE", 0, 5, 5, "FULL RAIL LANCE FIRES TWO FLANKING TWIN BEAMS BESIDE IT."},

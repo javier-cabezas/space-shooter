@@ -38,6 +38,10 @@ struct Bullet {
     float damage = 1.0f;
     float age = 0.0f;
     bool homing = false;  // Wisp bolts and missiles steer toward the nearest enemy
+    // What a homing shot may seek: only what lies ahead of it, where "ahead" is the way the ship
+    // pointed as it was fired, within an angle of that (by its cosine: 0 is anywhere ahead).
+    Vec2 ahead{0.0f, -1.0f};
+    float seek_cos = 0.0f;
     bool grazed = false;  // enemy shot that already charged the Wisp's meter by a near miss
     bool charges_special = true;  // false for shots made by a special, so specials can't refill themselves
     bool crit = false;    // primary shot rolled a critical hit
@@ -59,6 +63,10 @@ struct Bullet {
         return false;
     }
 };
+
+/// Seeking shots fired while aiming only go for what is within 60 degrees of the aim, so they
+/// follow the player's choice of target; fired straight up the screen they take anything ahead.
+inline constexpr float kAimedSeekCos = 0.5f;
 
 /// One hull's primary weapon, fired while the fire button is held.
 struct PrimaryWeapon {
@@ -165,7 +173,7 @@ struct Enemy {
     [[nodiscard]] const EnemySpec& spec() const { return enemy_spec(kind); }
     /// On screen enough to be shot at or targeted.
     [[nodiscard]] bool targetable() const {
-        return pos.y > 0.0f && pos.x > -spec().radius && pos.x < kFieldWidth + spec().radius;
+        return pos.y > 0.0f && pos.y < kFieldHeight + spec().radius && pos.x > -spec().radius && pos.x < kFieldWidth + spec().radius;
     }
 };
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace shooter {
 
@@ -45,6 +46,37 @@ struct Rect {
 
 [[nodiscard]] constexpr Vec2 clamp_to(Vec2 p, const Rect& r) {
     return {std::clamp(p.x, r.x, r.x + r.w), std::clamp(p.y, r.y, r.y + r.h)};
+}
+
+/// `v` turned clockwise on screen by `radians`. A ship's own frame has its nose along -y, so this
+/// takes a point given for a ship pointing up to where it is once the ship has turned.
+[[nodiscard]] inline Vec2 rotated(Vec2 v, float radians) {
+    const float c = std::cos(radians);
+    const float s = std::sin(radians);
+    return {v.x * c - v.y * s, v.x * s + v.y * c};
+}
+
+/// The heading of `v`: 0 is up, and it grows clockwise, in (-pi, pi].
+[[nodiscard]] inline float heading_of(Vec2 v) { return std::atan2(v.x, -v.y); }
+
+/// Turns heading `from` the short way towards `to`, by at most `max_step` (all in radians).
+[[nodiscard]] inline float turn_towards(float from, float to, float max_step) {
+    constexpr float kPi = std::numbers::pi_v<float>;
+    float diff = to - from;
+    while (diff > kPi) { diff -= 2.0f * kPi; }
+    while (diff < -kPi) { diff += 2.0f * kPi; }
+    return from + std::clamp(diff, -max_step, max_step);
+}
+
+/// How far it is from `from`, a point in `r`, to the edge of `r` going along the unit vector `dir`.
+[[nodiscard]] inline float distance_to_edge(Vec2 from, Vec2 dir, const Rect& r) {
+    auto axis = [&](float at, float step, float low, float size) {
+        if (std::abs(step) < 1e-4f) {
+            return r.w + r.h;  // never leaves this way
+        }
+        return std::max((step > 0.0f ? low + size - at : low - at) / step, 0.0f);
+    };
+    return std::min(axis(from.x, dir.x, r.x, r.w), axis(from.y, dir.y, r.y, r.h));
 }
 
 /// Wraps `v` into [0, period).

@@ -178,6 +178,18 @@ std::pair<int, int> initial_window_size(bool headless) {
     return {static_cast<int>(std::lround(World::kWidth * scale)), static_cast<int>(std::lround(World::kHeight * scale))};
 }
 
+/// The part of the window the field is drawn in, between the bars, in window coordinates.
+SDL_Rect field_in_window(SDL_Renderer* renderer) {
+    float x0 = 0.0f;
+    float y0 = 0.0f;
+    float x1 = 0.0f;
+    float y1 = 0.0f;
+    SDL_RenderCoordinatesToWindow(renderer, 0.0f, 0.0f, &x0, &y0);
+    SDL_RenderCoordinatesToWindow(renderer, World::kWidth, World::kHeight, &x1, &y1);
+    const auto px = [](float v) { return static_cast<int>(std::lround(v)); };
+    return {px(x0), px(y0), std::max(px(x1) - px(x0), 1), std::max(px(y1) - px(y0), 1)};
+}
+
 }  // namespace
 
 int run_app(const AppOptions& options) {
@@ -308,6 +320,9 @@ int run_app(const AppOptions& options) {
     };
     bool applied_fullscreen = settings.fullscreen;
     bool cursor_hidden = false;
+    auto flights_seen = game.flights();
+    bool mouse_held = false;
+    SDL_Rect mouse_field{};
     bool was_playing = false;
     bool autopilot_flying = false;
     FixedStep clock(World::kTickSeconds);
@@ -323,6 +338,7 @@ int run_app(const AppOptions& options) {
         SDL_Event event;
         bool auto_paused = false;
         while (SDL_PollEvent(&event)) {
+            SDL_ConvertEventToRenderCoordinates(sdl_renderer.get(), &event);  // the mouse, in game units
             input.handle_event(event);
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
@@ -350,7 +366,7 @@ int run_app(const AppOptions& options) {
         clock.advance(frame_dt, [&](double) {
             // The autopilot flies; the player's keys still pause it and drive every menu.
             if (options.demo && game.screen() == Game::Screen::Playing) {
-                PlayerInput in = demo_input(game.world());
+                PlayerInput in = demo_input(game.world(), DemoAim::Free);
                 if (!autopilot_flying) {
                     // Back from a menu: the autopilot's buttons are fresh presses, so the run
                     // doesn't hold them as left over from the player's confirm.
@@ -395,8 +411,13 @@ int run_app(const AppOptions& options) {
         }
         save_pilots(false);
         log_attempts(false);
-        // Pausing or leaving a run cuts a long rumble short.
         const bool playing = game.screen() == Game::Screen::Playing;
+        input.set_flying(playing);
+        if (game.flights() != flights_seen) {
+            flights_seen = game.flights();
+            input.release_mouse();  // each flight starts pointing up the screen
+        }
+        // Pausing or leaving a run cuts a long rumble short.
         if (was_playing && !playing) {
             input.stop_rumble();
         }
@@ -404,10 +425,25 @@ int run_app(const AppOptions& options) {
         if (game.quit_requested()) {
             running = false;
         }
-        // The mouse does nothing in the game: hide the pointer while flying.
-        if (playing != cursor_hidden && !headless) {
-            cursor_hidden = playing;
-            if (playing) {
+        // In flight the aim marker stands in for the pointer, and while the mouse aims it stays on
+        // the field: a shot at the edge mustn't click whatever is beside the window, nor the
+        // pointer wander off into the bars of a wide screen.
+        const bool in_flight = playing && !game.world().ending();
+        const bool hold_mouse = in_flight && input.mouse_aims() && !options.demo;
+        if (!headless && (hold_mouse || mouse_held)) {
+            const SDL_Rect field = field_in_window(sdl_renderer.get());
+            if (hold_mouse != mouse_held) {
+                mouse_held = hold_mouse;
+                SDL_SetWindowMouseGrab(window.get(), hold_mouse);
+                SDL_SetWindowMouseRect(window.get(), hold_mouse ? &field : nullptr);
+            } else if (!SDL_RectsEqual(&field, &mouse_field)) {
+                SDL_SetWindowMouseRect(window.get(), &field);  // the window changed size
+            }
+            mouse_field = field;
+        }
+        if (in_flight != cursor_hidden && !headless) {
+            cursor_hidden = in_flight;
+            if (in_flight) {
                 SDL_HideCursor();
             } else {
                 SDL_ShowCursor();

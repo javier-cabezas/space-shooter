@@ -9,6 +9,8 @@ namespace shooter {
 
 namespace {
 constexpr float kDeadZone = 0.2f;
+// Wider for the aim: a barely tilted stick points anywhere, and one let go swings past the middle.
+constexpr float kAimDeadZone = 0.35f;
 constexpr float kTriggerDown = 0.5f;
 
 bool is_fire_key(SDL_Scancode k) {
@@ -25,6 +27,9 @@ bool is_left_key(SDL_Scancode k) { return k == SDL_SCANCODE_LEFT || k == SDL_SCA
 bool is_right_key(SDL_Scancode k) { return k == SDL_SCANCODE_RIGHT || k == SDL_SCANCODE_D; }
 bool is_up_key(SDL_Scancode k) { return k == SDL_SCANCODE_UP || k == SDL_SCANCODE_W; }
 bool is_down_key(SDL_Scancode k) { return k == SDL_SCANCODE_DOWN || k == SDL_SCANCODE_S; }
+bool is_arrow_key(SDL_Scancode k) {
+    return k == SDL_SCANCODE_LEFT || k == SDL_SCANCODE_RIGHT || k == SDL_SCANCODE_UP || k == SDL_SCANCODE_DOWN;
+}
 bool is_pause_key(SDL_Scancode k) { return k == SDL_SCANCODE_ESCAPE || k == SDL_SCANCODE_P; }
 bool is_back_key(SDL_Scancode k) { return k == SDL_SCANCODE_ESCAPE || k == SDL_SCANCODE_BACKSPACE; }
 bool is_cargo_key(SDL_Scancode k) { return k == SDL_SCANCODE_I || k == SDL_SCANCODE_TAB; }
@@ -38,12 +43,19 @@ Vec2 stick(SDL_Gamepad* pad) {
                                  kDeadZone);
 }
 
+Vec2 aim_stick(SDL_Gamepad* pad) {
+    return apply_round_dead_zone({raw_axis(pad, SDL_GAMEPAD_AXIS_RIGHTX), raw_axis(pad, SDL_GAMEPAD_AXIS_RIGHTY)},
+                                 kAimDeadZone);
+}
+
+double seconds(Uint64 timestamp_ns) { return static_cast<double>(timestamp_ns) * 1e-9; }
+
 bool is_bound_key(SDL_Scancode k) {
     return is_fire_key(k) || is_special_key(k) || is_bomb_key(k) || is_left_key(k) || is_right_key(k) ||
            is_up_key(k) || is_down_key(k) || is_pause_key(k) || is_back_key(k) || is_cargo_key(k);
 }
 
-/// Axes the game reads: the left stick and the triggers (a drifting right stick doesn't count).
+/// Axes that count on their own: the left stick and the triggers. The right stick has its own rule.
 bool is_used_axis(Uint8 axis) {
     return axis == SDL_GAMEPAD_AXIS_LEFTX || axis == SDL_GAMEPAD_AXIS_LEFTY ||
            axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
@@ -183,6 +195,9 @@ void Input::handle_event(const SDL_Event& event) {
         if (is_bound_key(k)) {
             prompts_.device = Prompts::Device::Keyboard;  // not F11, Alt-Tab or media keys
         }
+        if (is_arrow_key(k)) {
+            mouse_.arrow_key(seconds(event.key.timestamp));
+        }
         edges_.fire_pressed = edges_.fire_pressed || is_fire_key(k);
         edges_.special_pressed = edges_.special_pressed || is_special_key(k);
         edges_.bomb_pressed = edges_.bomb_pressed || is_bomb_key(k);
@@ -195,6 +210,27 @@ void Input::handle_event(const SDL_Event& event) {
         edges_.cargo_pressed = edges_.cargo_pressed || is_cargo_key(k);
     } else if (event.type == SDL_EVENT_KEY_UP) {
         edges_.special_released = edges_.special_released || is_special_key(event.key.scancode);
+    } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+        // With a pad in use a move alone may be a knock of the desk: only a click takes over.
+        mouse_.moved({event.motion.x, event.motion.y}, seconds(event.motion.timestamp),
+                     flying_ && prompts_.device == Prompts::Device::Keyboard);
+    } else if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) {
+        mouse_.left();
+    } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && flying_ &&
+               (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
+        prompts_.device = Prompts::Device::Keyboard;
+        mouse_.clicked({event.button.x, event.button.y}, seconds(event.button.timestamp));
+        if (event.button.button == SDL_BUTTON_LEFT) {
+            left_button_ = edges_.fire_pressed = true;
+        } else {
+            right_button_ = edges_.special_pressed = true;
+        }
+    } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        if (event.button.button == SDL_BUTTON_LEFT) {
+            left_button_ = false;
+        } else if (event.button.button == SDL_BUTTON_RIGHT && std::exchange(right_button_, false)) {
+            edges_.special_released = true;
+        }
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && from_active_pad(event.gbutton.which)) {
         prompts_.device = Prompts::Device::Gamepad;
         switch (static_cast<SDL_GamepadButton>(event.gbutton.button)) {
@@ -223,7 +259,11 @@ void Input::handle_event(const SDL_Event& event) {
     } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && from_active_pad(event.gaxis.which)) {
         const float value = static_cast<float>(event.gaxis.value) / 32767.0f;
         const bool down = value > kTriggerDown;
-        if (std::abs(value) > kTriggerDown && is_used_axis(event.gaxis.axis)) {
+        const bool aim_axis =
+            event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHTX || event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHTY;
+        // The right stick counts as in use as soon as it aims, whichever way it is pushed.
+        if ((std::abs(value) > kTriggerDown && is_used_axis(event.gaxis.axis)) ||
+            (aim_axis && aim_stick(gamepad_).length() > 0.0f)) {
             prompts_.device = Prompts::Device::Gamepad;
         }
         if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
@@ -244,6 +284,16 @@ void Input::handle_event(const SDL_Event& event) {
             edges_.flick = flick;
         }
     }
+    if (prompts_.device == Prompts::Device::Gamepad) {
+        mouse_.release();  // the pad aims from here on
+    }
+}
+
+void Input::set_flying(bool flying) {
+    if (flying_ && !flying) {
+        left_button_ = right_button_ = false;  // held into a menu, a button is no press there
+    }
+    flying_ = flying;
 }
 
 bool Input::from_active_pad(SDL_JoystickID which) const {
@@ -278,6 +328,14 @@ PlayerInput Input::sample() const {
                   SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
         in.special = in.special || SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_EAST) ||
                      raw_axis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerDown;
+    }
+    if (flying_) {
+        in.fire = in.fire || left_button_;
+        in.special = in.special || right_button_;
+        in.aim_at = mouse_.point();
+        if (gamepad_ != nullptr && !in.aim_at) {
+            in.aim = aim_stick(gamepad_);
+        }
     }
     in.move = in.move.clamped(1.0f);
     in.fire_pressed = edges_.fire_pressed;

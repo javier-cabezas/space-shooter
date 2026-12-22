@@ -338,8 +338,10 @@ TEST_CASE("restart from the pause menu begins a fresh run with the same hull") {
     game.tick({});
     game.tick(escape());
     game.tick({});
+    const auto flights = game.flights();
     choose(game, Action::Restart);  // the confirm tick starts the run, the release tick runs it once
     REQUIRE(game.screen() == Screen::Playing);
+    CHECK(game.flights() == flights + 1);
     CHECK(game.world().hull() == Hull::Wisp);
     CHECK(game.world().ticks() == 1);
     CHECK(game.world().score() == 0);

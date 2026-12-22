@@ -167,16 +167,23 @@ ctest --preset windows-msvc-release
 
 ### Controls
 
-| Action | Keyboard | Gamepad |
+| Action | Keyboard and mouse | Gamepad |
 | --- | --- | --- |
 | Move / menu | WASD or arrow keys | Left stick or D-pad |
-| Fire / confirm | Space, J, Z or Enter | A or right trigger |
-| Special | Left Shift, K or X | B or left trigger |
+| Aim | Mouse | Right stick |
+| Fire / confirm | Space, J, Z or Enter; left click in flight | A or right trigger |
+| Special | Left Shift, K or X; right click in flight | B or left trigger |
 | Smart bomb | Left Ctrl, L or C | Y or right shoulder |
 | Cargo hold | I or Tab | Left shoulder (LB / L1 / L) |
 | Pause | Esc or P | Start (Menu, Options, +) |
 | Back (menus) | Esc or Backspace | B or Back |
 | Fullscreen | F11 | |
+
+The ship turns to face where you aim, and every shot goes that way. With no aim it points up the
+screen: when you let go of the right stick, or play on the keyboard alone. The mouse starts to aim
+when you clearly move it or click in a flight, so a nudge changes nothing, and the arrow keys take
+over again once it has been still for three seconds. While it aims, the pointer stays on the field;
+pausing frees it.
 
 Buttons are named by position: on a Nintendo pad "A" above means the bottom face button, and on
 a PlayStation pad the cross. The menus and prompts show the buttons of the pad in use, and any

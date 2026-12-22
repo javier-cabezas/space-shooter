@@ -624,6 +624,31 @@ void Renderer::draw_banners(const World& world) {
     }
 }
 
+namespace {
+
+float degrees(float radians) { return radians * 180.0f / std::numbers::pi_v<float>; }
+
+}  // namespace
+
+void Renderer::draw_aim_mark(const World& world, float time_seconds) {
+    if (!world.aim_mark() || world.ending()) {
+        return;
+    }
+    // Four ticks around a dot, on a dark edge so it reads over explosions and bright planets.
+    const Vec2 at = *world.aim_mark();
+    const Tint3 accent = hull_accent(world.hull());
+    const auto soft = [](float c) { return 0.45f + 0.55f * c; };
+    const SDL_FColor bright{soft(accent.r), soft(accent.g), soft(accent.b), 0.95f};
+    const SDL_FColor edge{0.0f, 0.0f, 0.0f, 0.55f};
+    const float reach = 10.0f + 0.8f * std::sin(time_seconds * 5.0f);
+    for (const Vec2 way : {Vec2{0.0f, -1.0f}, Vec2{1.0f, 0.0f}, Vec2{0.0f, 1.0f}, Vec2{-1.0f, 0.0f}}) {
+        thick_line(at + way * (reach - 1.2f), at + way * (reach + 11.2f), 5.4f, edge);
+        thick_line(at + way * reach, at + way * (reach + 10.0f), 2.8f, bright);
+    }
+    fill_circle(at, 3.6f, edge);
+    fill_circle(at, 2.2f, bright);
+}
+
 void Renderer::draw_world(const World& world, float time_seconds) {
     SDL_SetRenderDrawColor(sdl_, 2, 3, 8, 255);
     SDL_RenderClear(sdl_);
@@ -690,11 +715,12 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                          (!p.invulnerable() || world.ending() || std::fmod(p.invulnerable_time() * 8.0f, 1.0f) < 0.6f);
     if (visible) {
         // Engine flame flickers and grows when thrusting forward.
-        const float thrust = std::clamp(-p.velocity().y / p.max_speed(), 0.0f, 1.0f);
+        const float thrust = std::clamp(-rotated(p.velocity(), -p.facing()).y / p.max_speed(), 0.0f, 1.0f);
         const float flicker = 0.9f + 0.1f * std::sin(time_seconds * 40.0f);
-        draw_sprite(trail_sprite(world.outfit().trail), p.position() + Vec2{0.0f, 26.0f},
-                    (0.7f + 0.5f * thrust) * flicker, 0.0f, 0.9f, SDL_BLENDMODE_ADD);
-        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), p.position(), 1.0f, p.bank() * 8.0f);
+        draw_sprite(trail_sprite(world.outfit().trail), p.mount({0.0f, 26.0f}),
+                    (0.7f + 0.5f * thrust) * flicker, degrees(p.facing()), 0.9f, SDL_BLENDMODE_ADD);
+        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), p.position(), 1.0f,
+                    degrees(p.facing()) + p.bank() * 8.0f);
     }
     if (p.alive() && !world.game_over()) {
         const Tint3 accent = hull_accent(p.hull());
@@ -713,7 +739,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
             const float need = std::max(world.lance_charge_seconds(), 0.1f);
             const float k = std::min(sp.lance_hold / need, 1.0f);
             const float pulse = k >= 1.0f ? 0.8f + 0.2f * std::sin(time_seconds * 30.0f) : 1.0f;
-            draw_tinted("fx_glow", p.position() + Vec2{0.0f, -30.0f}, (0.4f + 1.6f * k) * pulse, accent,
+            draw_tinted("fx_glow", p.mount({0.0f, -30.0f}), (0.4f + 1.6f * k) * pulse, accent,
                         0.5f + 0.5f * k);
         }
     }
@@ -729,21 +755,22 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         const float flicker = 0.65f + 0.35f * std::sin(time_seconds * 22.0f);
         draw_tinted("fx_glow", sp.decoy->pos, 2.8f, {0.72f, 0.48f, 1.0f}, 0.35f * fade * flicker);
         SDL_SetTextureColorModFloat(atlas_.get(), 0.75f, 0.55f, 1.0f);
-        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), sp.decoy->pos, 1.0f, 0.0f,
+        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), sp.decoy->pos, 1.0f, degrees(sp.decoy->facing),
                     0.75f * fade * flicker, SDL_BLENDMODE_ADD);
         SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
     }
     for (const auto& a : sp.afterimages) {
         const float fade = 1.0f - a.age / World::Afterimage::kLifetime;
         SDL_SetTextureColorModFloat(atlas_.get(), 0.75f, 0.55f, 1.0f);
-        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), a.pos, 1.0f, 0.0f, 0.6f * fade, SDL_BLENDMODE_ADD);
+        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), a.pos, 1.0f, degrees(a.facing),
+                    0.6f * fade, SDL_BLENDMODE_ADD);
         SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
     }
 
     for (const auto& b : world.bullets()) {
         switch (b.kind) {
             case BulletKind::Laser: {
-                const float angle = std::atan2(b.vel.x, -b.vel.y) * 180.0f / std::numbers::pi_v<float>;
+                const float angle = degrees(heading_of(b.vel));
                 draw_sprite("fx_laser", b.pos, 0.8f, angle, 1.0f, SDL_BLENDMODE_ADD);
                 break;
             }
@@ -754,7 +781,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                 draw_tinted("fx_glow", b.pos, 0.5f, {0.75f, 0.55f, 1.0f});
                 break;
             case BulletKind::Missile: {
-                const float angle = std::atan2(b.vel.x, -b.vel.y) * 180.0f / std::numbers::pi_v<float>;
+                const float angle = degrees(heading_of(b.vel));
                 SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 0.62f, 0.3f);
                 draw_sprite("fx_laser", b.pos, 0.6f, angle, 1.0f, SDL_BLENDMODE_ADD);
                 SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
@@ -812,25 +839,31 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         }
     }
 
-    // Rail Lance: full-height beam above the ship (plus Twin Lance flanking beams if unlocked).
+    // Rail Lance: a beam from the ship to the edge of the field (plus Twin Lance flanking beams if unlocked).
     if (sp.beam_timer > 0.0f) {
         const float fade = sp.beam_timer / World::kBeamSeconds;
         const Tint3 accent = hull_accent(Hull::Lance);
         const float width_scale = sp.beam_half_width / World::kBeamHalfWidth;
-        auto draw_beam = [&](float cx, float scale, float alpha) {
+        const Vec2 along = rotated({0.0f, -1.0f}, sp.beam_facing);
+        auto draw_beam = [&](float side, float scale, float alpha) {
+            const Vec2 from = sp.beam_from + rotated({side, -World::kBeamStart}, sp.beam_facing);
+            const float length = distance_to_edge(from, along, World::field()) + 90.0f;  // its thin end is out of sight
+            const Vec2 mid = from + along * (length * 0.5f);
             const float outer = 22.0f * scale * fade;
             const float inner = 7.0f * scale * fade;
-            draw_region_stretched("fx_laser", {cx - outer, 0.0f, outer * 2.0f, sp.beam_bottom}, accent,
-                                  0.8f * fade * alpha);
-            draw_region_stretched("fx_laser", {cx - inner, 0.0f, inner * 2.0f, sp.beam_bottom}, {1.0f, 1.0f, 1.0f},
-                                  fade * alpha);
+            const float turn = degrees(sp.beam_facing);
+            draw_region_stretched("fx_laser", {mid.x - outer, mid.y - length * 0.5f, outer * 2.0f, length}, accent,
+                                  0.8f * fade * alpha, turn);
+            draw_region_stretched("fx_laser", {mid.x - inner, mid.y - length * 0.5f, inner * 2.0f, length},
+                                  {1.0f, 1.0f, 1.0f}, fade * alpha, turn);
         };
-        draw_beam(sp.beam_x, width_scale, 1.0f);
+        draw_beam(0.0f, width_scale, 1.0f);
         if (sp.twin_beam) {
-            draw_beam(sp.beam_x - 42.0f, width_scale * 0.65f, 0.85f);
-            draw_beam(sp.beam_x + 42.0f, width_scale * 0.65f, 0.85f);
+            draw_beam(-World::kTwinBeamOffset, width_scale * 0.65f, 0.85f);
+            draw_beam(World::kTwinBeamOffset, width_scale * 0.65f, 0.85f);
         }
     }
+    draw_aim_mark(world, time_seconds);
     if (world.bomb_flash() > 0.0f) {
         const float a = std::clamp(world.bomb_flash() / World::kBombFlashSeconds, 0.0f, 1.0f);
         SDL_SetRenderDrawColor(sdl_, 255, 240, 220, to_byte(0.7f * a * a));
@@ -1050,7 +1083,8 @@ void Renderer::draw_pickup_flashes(const World& world) {
     }
 }
 
-void Renderer::draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha) {
+void Renderer::draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha,
+                                     float angle_deg) {
     const AtlasRegion* region = manifest_.find(name);
     if (region == nullptr || dst.w <= 0.0f || dst.h <= 0.0f) {
         return;
@@ -1060,7 +1094,7 @@ void Renderer::draw_region_stretched(std::string_view name, const SDL_FRect& dst
     SDL_SetTextureColorModFloat(atlas_.get(), tint.r, tint.g, tint.b);
     SDL_SetTextureAlphaModFloat(atlas_.get(), alpha);
     SDL_SetTextureBlendMode(atlas_.get(), SDL_BLENDMODE_ADD);
-    SDL_RenderTexture(sdl_, atlas_.get(), &src, &dst);
+    SDL_RenderTextureRotated(sdl_, atlas_.get(), &src, &dst, angle_deg, nullptr, SDL_FLIP_NONE);
     SDL_SetTextureBlendMode(atlas_.get(), SDL_BLENDMODE_BLEND);
     SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
 }

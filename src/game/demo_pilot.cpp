@@ -56,6 +56,21 @@ std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
     return std::nullopt;
 }
 
+/// Where a pilot who aims freely would point: at the closest enemy that can be hurt, whichever way
+/// it lies, or else the boss.
+std::optional<Vec2> demo_aim(const World& world, Vec2 pos) {
+    std::optional<Vec2> best;
+    for (const auto& e : world.enemies()) {
+        if (e.targetable() && (!best || (e.pos - pos).length() < (*best - pos).length())) {
+            best = e.pos;
+        }
+    }
+    if (const auto& boss = world.boss(); !best && boss && boss->targetable()) {
+        best = boss->pos + Boss::kEyeOffset;
+    }
+    return best;
+}
+
 }  // namespace
 
 std::optional<float> beam_escape(std::span<const float> columns, float x, float clearance) {
@@ -77,9 +92,12 @@ std::optional<float> beam_escape(std::span<const float> columns, float x, float 
     return best;
 }
 
-PlayerInput demo_input(const World& world) {
+PlayerInput demo_input(const World& world, DemoAim aim) {
     PlayerInput in;
     in.fire = true;
+    if (aim == DemoAim::Free) {
+        in.aim_at = demo_aim(world, world.player().position());
+    }
     const Player& p = world.player();
     if (!p.alive()) {
         return in;

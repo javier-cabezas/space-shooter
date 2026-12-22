@@ -416,6 +416,14 @@ that one is beaten too.
   current and next rank's effects, and a `RESPEC ALL` bar. Resetting all spent points costs
   `100 + 75 * (level - 1)` salvage (100 at level 1, rising with level), and is asked about
   first: Confirm respecs, Back keeps the build.
+- **Aim and movement are separate:** the right stick or the mouse aims, and the ship turns to face
+  that way (`Player::facing`, right round in about 0.2 s). Every shot leaves the way the ship points: the
+  main guns, Triple Laser, Side Cannons, Shrapnel Kill, missiles, the Rail Lance and Twin Lance beams,
+  the flak the dome sends back, and the bolts of Phase Drift, Firing Echoes, Echo Swarm and Tempest
+  Graze. Aegis Nova still bursts to all sides. While the player aims, seeking shots only go for
+  targets within 60 degrees of the aim (`kAimedSeekCos`); without an aim the ship points up the
+  screen and they take anything ahead of them. Phase Drift blinks the way the ship moves, or the
+  way it points when it isn't moving.
 - **How some active skills behave:** Impulse Tap answers a double tap on the keys or D-pad and
   a double flick of the analog stick. A Holo Decoy draws all aimed fire while it is up:
   fighters, wardens, tanks, diving darts, lancers and the boss. Echo Swarm launches on every
@@ -429,8 +437,6 @@ that one is beaten too.
 
 **Planned**
 
-- **Aim and move separately (urgent):** the right stick or the mouse aims, independently of
-  movement. The skills that shape a shot or beam, and the flak the dome sends back, follow the aim.
 - **Balance pass over all skills and weapons,** once the story and the enemies' capabilities are
   settled (see [`docs/PLAN.md`](../PLAN.md)). Until then the numbers above are provisional; Rail
   Lance with Twin Lance, Shield Breaker and Wide Beam against bosses is a known case to look at.

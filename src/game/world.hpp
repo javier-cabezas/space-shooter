@@ -39,6 +39,10 @@ public:
     static constexpr float kGrazeCharge = 0.05f;             // Wisp: meter per grazed enemy shot
     static constexpr float kGrazeDistance = 16.0f;           // beyond the hitbox
     static constexpr float kLanceChargeSeconds = 1.0f;
+    static constexpr float kBeamStart = 24.0f;  // the Rail Lance beam starts this far ahead of the ship
+    static constexpr float kTwinBeamOffset = 42.0f;
+    static constexpr float kStickAimDistance = 170.0f;  // the aim marker is this far ahead of the ship,
+    static constexpr float kStickAimMargin = 14.0f;     // or this far from the edge if that is nearer
     static constexpr float kBeamHalfWidth = 16.0f;
     static constexpr float kBeamDamage = 25.0f;
     static constexpr float kBeamSeconds = 0.35f;
@@ -148,6 +152,7 @@ public:
         Vec2 pos;
         float age = 0.0f;
         bool fired_second = false;
+        float facing = 0.0f;  // the way the ship pointed there
         static constexpr float kLifetime = 0.5f;
     };
 
@@ -162,14 +167,15 @@ public:
         Vec2 pos;
         float timer = 0.0f;
         float duration = 2.0f;
+        float facing = 0.0f;
     };
 
     /// State of the hull specials and active class skill effects, for simulation and drawing.
     struct Specials {
         float lance_hold = 0.0f;   // seconds the special has been held with a full meter
         float beam_timer = 0.0f;   // Rail Lance beam still visible
-        float beam_x = 0.0f;
-        float beam_bottom = 0.0f;
+        Vec2 beam_from;            // where the ship was as it fired
+        float beam_facing = 0.0f;  // and the way it pointed
         float beam_half_width = kBeamHalfWidth;
         bool twin_beam = false;    // Striker Twin Lance flanking beams
         float dome_timer = 0.0f;   // Bulwark active
@@ -286,6 +292,9 @@ public:
     [[nodiscard]] Loadout& loadout() { return loadout_; }
     [[nodiscard]] const Specials& specials() const { return specials_; }
     [[nodiscard]] Hull hull() const { return hull_; }
+    /// Where to draw the aim marker: the mouse's point, or a point ahead of the ship while the
+    /// right stick aims. Nothing while the player isn't aiming.
+    [[nodiscard]] const std::optional<Vec2>& aim_mark() const { return aim_mark_; }
     /// Seconds left on the smart-bomb screen flash.
     [[nodiscard]] float bomb_flash() const { return bomb_flash_; }
     [[nodiscard]] const WaveState& wave() const { return wave_; }
@@ -321,6 +330,8 @@ public:
     /// Seconds since this run started (resets after game over).
     [[nodiscard]] float run_time() const { return static_cast<float>(run_ticks_) * static_cast<float>(kTickSeconds); }
 
+    /// The whole field.
+    [[nodiscard]] static constexpr Rect field() { return {0.0f, 0.0f, kWidth, kHeight}; }
     /// Area the player's centre may occupy.
     [[nodiscard]] static constexpr Rect play_bounds() { return {16.0f, 48.0f, kWidth - 32.0f, kHeight - 72.0f}; }
     [[nodiscard]] static constexpr Vec2 player_start() { return {kWidth * 0.5f, kHeight - 110.0f}; }
@@ -424,7 +435,9 @@ private:
     void player_destroyed();
     void start_run();
     /// Where a homing shot at `from` should steer: the nearest visible enemy or the boss ahead.
-    [[nodiscard]] std::optional<Vec2> nearest_target(Vec2 from) const;
+    [[nodiscard]] std::optional<Vec2> nearest_target(const Bullet& shot) const;
+    /// Makes `b` seek, ahead of where the ship points now.
+    void make_homing(Bullet& b) const;
     float random_weave_phase();
 
     Hull hull_;
@@ -433,6 +446,7 @@ private:
     ShipStats stats_;
     Rng rng_;
     Player player_;
+    std::optional<Vec2> aim_mark_;
     BackgroundSim background_;
     std::vector<Bullet> bullets_;
     std::vector<Bullet> bullet_births_;
