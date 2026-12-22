@@ -398,8 +398,9 @@ that one is beaten too.
 **Planned**
 
 - **Slower levels at the start (urgent):** a steeper curve, aiming for level 3 after the first mission,
-  about 6 after today's six and about 9 at the end of region 1. The demo pilot reaches level 7 in the first mission today.
-  Existing pilots keep their level and skills, through a new save version (see "Urgent" in [`docs/PLAN.md`](../PLAN.md)).
+  about 6 after today's six and about 9 at the end of region 1. The demo pilot reaches level 7 in the
+  first mission today. Existing pilots keep their level and skills, through a new save version (see
+  "Urgent" in [`docs/PLAN.md`](../PLAN.md)).
 - **Aim and move separately (urgent):** the right stick or the mouse aims, independently of
   movement. The skills that shape a shot or beam, and the flak the dome sends back, follow the aim.
 - **Balance pass over all skills and weapons,** once the story and the enemies' capabilities are

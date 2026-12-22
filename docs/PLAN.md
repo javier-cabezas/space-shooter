@@ -68,9 +68,9 @@ Each phase ends with a downloadable Windows and Linux build and a review.
 ## Urgent
 
 Asked for by Javier on 2026-12-22, after playing the first missions. These four come before everything
-else on this page except the six rewritten missions already under way in campaign step 5. The order below is a proposal: the two pacing fixes
-are small, and aiming decides which angles the 3D ships have to be drawn from. The numbers marked as
-targets are first guesses to play and adjust.
+else on this page except the six rewritten missions already under way in campaign step 5. The order
+below is a proposal: the two pacing fixes are small, and aiming decides which angles the 3D ships have
+to be drawn from. The numbers marked as targets are first guesses to play and adjust.
 
 The measurements come from the demo pilot, kept alive in stock ships on the build of PR 23: ten waves
 of the endless run on four seeds per class, and each of the six missions once per class.
@@ -110,8 +110,8 @@ of the endless run on four seeds per class, and each of the six missions once pe
     attack from the sides and from behind.
   - Turning the whole flight, with a map of the area, stays a later item in the roadmap notes.
 - [ ] **4. 3D-rendered ships, in flight and in the hangar.** The ships get the same 3D treatment as
-  the squadron's new portraits (in progress, campaign step 5), in place of today's flat drawings. This takes in the earlier roadmap note
-  about more 3D hull movement.
+  the squadron's new portraits (in progress, campaign step 5), in place of today's flat drawings. This
+  takes in the earlier roadmap note about more 3D hull movement.
   - [ ] Try one ship first, the Lance, in flight and in the hangar, for Javier to approve the look.
   - [ ] Proposed method: model each ship in 3D and render it ahead of time from many angles, so it
     banks, pitches and turns with real depth. This keeps the current renderer and works on any PC.
