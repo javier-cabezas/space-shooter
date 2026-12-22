@@ -4,14 +4,15 @@
 #include <vector>
 
 #include "core/rng.hpp"
+#include "game/combat.hpp"
 
 namespace shooter {
 
 /// A group of enemies that enters together. Each one is laid out by World::spawn_formation.
 enum class Formation {
-    DroneColumn,  // five drones weaving in step
-    DroneVee,     // a V of seven drones
-    DroneWall,    // a row of drones across the screen
+    DroneColumn,  // six drones weaving in step
+    DroneVee,     // a V of nine drones
+    DroneWall,    // two staggered rows of drones across the screen
     DartPair,     // two darts diving
     DartSweep,    // darts entering one after another across the screen
     FighterPair,
@@ -22,6 +23,11 @@ enum class Formation {
     SowerRun,      // a sower from each side, laying mines
     WardenScreen,  // a warden shielding two fighters
     LancerPair,    // two lancers taking turns to fire
+    DroneSwarm,    // fifteen drones in three columns
+    DroneCross,    // a line of drones from each side, crossing the field
+    DartAmbush,    // darts from the lower corners, behind the ship
+    FighterFlank,  // a fighter from each side, holding level with the ship
+    StrikeGroup,   // a tank led in by drones, with a fighter on each wing
 };
 
 /// The wave table: when a formation is unlocked, what it costs from a wave's budget,
@@ -33,7 +39,7 @@ struct FormationSpec {
     int weight;
 };
 
-inline constexpr std::array<FormationSpec, 13> kFormations{{
+inline constexpr std::array<FormationSpec, 18> kFormations{{
     {Formation::DroneColumn, 1, 4, 10},
     {Formation::DartPair, 1, 3, 8},
     {Formation::FighterPair, 2, 6, 6},
@@ -47,11 +53,16 @@ inline constexpr std::array<FormationSpec, 13> kFormations{{
     {Formation::SowerRun, 6, 8, 4},
     {Formation::WardenScreen, 8, 12, 4},
     {Formation::LancerPair, 11, 10, 3},
+    {Formation::DroneSwarm, 3, 10, 5},
+    {Formation::DroneCross, 2, 6, 5},
+    {Formation::DartAmbush, 3, 5, 4},
+    {Formation::FighterFlank, 4, 8, 4},
+    {Formation::StrikeGroup, 7, 18, 4},
 }};
 
 inline constexpr int kBossEvery = 5;
-inline constexpr int kPairFromWave = 4;      // from here two formations can enter side by side
-inline constexpr float kPairChance = 0.3f;  // chance a formation enters alongside the previous one
+inline constexpr int kPairFromWave = 3;      // from here two formations can enter side by side
+inline constexpr float kPairChance = 0.45f;  // chance a formation enters alongside the previous one
 
 [[nodiscard]] constexpr bool is_boss_wave(int wave) { return wave > 0 && wave % kBossEvery == 0; }
 
@@ -75,6 +86,8 @@ struct WaveGroup {
     float delay = 0.0f;
     float x = 0.0f;         // horizontal centre of the formation
     bool breather = false;  // opens the wave's second half, after a breather (its delay is 0)
+    EnemyVariant variant = EnemyVariant::Standard;  // how its machines of that variant's kind are fitted
+    bool elite = false;                             // an elite leads it
 };
 
 struct WavePlan {
@@ -91,6 +104,16 @@ struct WavePlan {
 /// once, never beside the signature formation, and never two heavy formations together. The
 /// same generator state always gives the same wave.
 [[nodiscard]] WavePlan make_wave(int number, Rng& rng);
+
+/// Whether a formation has machines of this kind in it.
+[[nodiscard]] bool formation_has(Formation f, EnemyKind kind);
+
+/// How many elites come with a wave of this threat.
+[[nodiscard]] constexpr int elite_count(int threat) { return threat < 2 ? 0 : threat < 5 ? 1 : threat < 10 ? 2 : 3; }
+
+/// Gives some of a wave's formations a variant and has elites lead others, by its threat (the wave of
+/// the endless run it is as hard as). Scripted and generated waves both go through this.
+void fit_out_wave(WavePlan& plan, int threat, Rng& rng);
 
 /// The formation that opens the second half of wave `number` with `budget` left, if any fits.
 [[nodiscard]] const FormationSpec* signature_formation(int number, int budget);

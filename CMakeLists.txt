@@ -58,6 +58,7 @@ add_executable(space_shooter
     src/platform/input.cpp
     src/platform/texture.cpp
     src/platform/renderer.cpp
+    src/platform/enemies.cpp
     src/platform/menus.cpp
 )
 target_link_libraries(space_shooter PRIVATE shooter_core SDL3::SDL3 stb::stb)

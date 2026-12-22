@@ -55,6 +55,13 @@ private:
                      float alpha = 1.0f, SDL_BlendMode blend = SDL_BLENDMODE_BLEND);
     void draw_region(const AtlasRegion& region, Vec2 centre, float scale, float angle_deg, float alpha,
                      SDL_BlendMode blend);
+    /// One enemy machine turned to `heading`: `sprite`, or `base` while the atlas has no such sprite.
+    void draw_machine(std::string_view sprite, std::string_view base, Vec2 pos, float scale, float heading, float alpha,
+                      SDL_BlendMode blend);
+    void draw_enemies(const World& world, float time_seconds);
+    void draw_life_bars(const World& world);
+    /// Where an enemy is about to come in from a side or from below.
+    void draw_inbound_warnings(const World& world, float time_seconds);
     void draw_power_ups(const World& world);
     void draw_crates(const World& world);
     void draw_dock_beacon(const World& world);

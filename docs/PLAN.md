@@ -67,7 +67,7 @@ Each phase ends with a downloadable Windows and Linux build and a review.
 
 ## Urgent
 
-Asked for by Javier on 2026-12-22, after playing the first missions. These four come before everything
+Asked for by Javier on 2026-12-22, after playing the first missions. The first four come before everything
 else on this page except the six rewritten missions already under way in campaign step 5. The order
 below is a proposal: the two pacing fixes are small, and aiming decides which angles the 3D ships have
 to be drawn from. The numbers marked as targets are first guesses to play and adjust.
@@ -107,7 +107,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [x] Enemies and bosses are checked against a player who can shoot in any direction. Flights take as
     long as before with a few less hits taken, and a ship that sits at the top or in a corner is
     soon lost, so no enemy needed a change yet.
-  - [ ] Proposed: some enemies attack from the sides and from behind, now that the player can answer.
+  - [x] Some enemies attack from the sides and from behind, now that the player can answer (step 5 below).
   - Turning the whole flight, with a map of the area, stays a later item in the roadmap notes.
 - [ ] **4. 3D-rendered ships, in flight and in the hangar.** The ships get the same 3D treatment as
   the squadron's new portraits (in progress, campaign step 5), in place of today's flat drawings. This
@@ -135,9 +135,9 @@ Ideas from play-testing Phase 4. Each one gets a short design pass before it is 
 design pass for all five, with the order they are built in, is the "Space Shooter roadmap:
 design pass" doc.
 
-- [x] **Longer waves.** The budget rose to 22 + 8 per wave (capped at 130), each wave comes in
-  two halves with a breather, a guaranteed pickup and a signature formation between them, and
-  from wave 4 two formations can enter side by side. A test flies the demo pilot through waves
+- [x] **Longer waves.** The budget rose to 22 + 8 per wave (capped at 130; more since, see the
+  [urgent items](#urgent)), each wave comes in two halves with a breather, a guaranteed pickup and a signature formation between them, and
+  from wave 4 (now 3) two formations can enter side by side. A test flies the demo pilot through waves
   1 to 9 and keeps each wave inside its length band.
 - [x] **More enemy types.** Four new enemies in the locked painted style
   (`tools/art/gen_enemies.py`), each with its own formation in the wave table: the splitter
@@ -259,6 +259,22 @@ A target to test against real play, not a promise. It counts one pilot's map of 
 
 If region 1 takes much less than seven hours to clear, the other seven change before they are
 built. Levelling up is never required to continue the story.
+
+- [x] **5. Tougher and more varied enemies.** Asked for later the same day. Javier found the game easy, the waves monotone and small,
+  and the ships repetitive.
+  - [x] About twice as many enemies: larger formations, five new ones, shorter gaps, and more formations in
+    almost every mission wave. Two formations can enter side by side from wave 3. The wave budget is
+    28 + 11 per wave, capped at 180.
+  - [x] Ten variants with their own behaviour, and gold elites that lead some formations
+    ([STORY.md](design/STORY.md#enemies)).
+  - [x] A life bar over every enemy.
+  - [x] Each kill pays half the experience, salvage and drops it did, so a mission pays about the same.
+  - [x] Checked with demo pilots on Normal, 20 flights a mission. The one that aims freely still wins them all, except the
+    Vanguard's Home Field at 11 of 20, but the Striker and the Vanguard take 3 to 6 times the hull damage.
+    The Phantom is still nearly untouched, because its shots seek: that is for the balance pass.
+    A Striker that only fires straight up wins 8 of 20 in Fill Her Up and in Late for Dinner.
+  - [ ] Art of their own for the variants, with the 3D models of step 4. Until then they are the standard
+    machines with guns and fins bolted on.
 
 Timing the demo pilot (kept alive, stock ships, 40 waves, two seeds per class) on the build of
 PR 19 showed what the campaign has to fix:

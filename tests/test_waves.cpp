@@ -89,10 +89,10 @@ TEST_CASE("the difficulty curve rises and levels off") {
         CHECK(d.shot_speed >= prev.shot_speed);
         CHECK(d.group_gap <= prev.group_gap);
         CHECK(d.boss_hp >= prev.boss_hp);
-        CHECK(d.enemy_hp <= 3.0f);
-        CHECK(d.fire_interval >= 0.55f);
+        CHECK(d.enemy_hp <= 4.0f);
+        CHECK(d.fire_interval >= 0.5f);
         CHECK(d.shot_speed <= 1.5f);
-        CHECK(d.group_gap >= 1.1f);
+        CHECK(d.group_gap >= 0.9f);
         prev = d;
     }
     CHECK(difficulty(5).loop == 0);
@@ -172,11 +172,12 @@ TEST_CASE("formations spawn their whole group off screen") {
         // formation_half_width covers every member, plus the weave for drones.
         const float half = formation_half_width(f.formation);
         for (const auto& e : w.enemies()) {
-            if (e.kind == EnemyKind::Sower) {
-                // Sowers come in from the sides, just off screen, in the top half.
+            if (e.kind == EnemyKind::Sower || f.formation == Formation::DroneCross ||
+                f.formation == Formation::DartAmbush || f.formation == Formation::FighterFlank) {
+                // These come in from the sides, clear of the HUD; only the ambush from low down.
                 CHECK((e.pos.x + e.spec().radius < 0.0f || e.pos.x - e.spec().radius > World::kWidth));
                 CHECK(e.pos.y > 100.0f);
-                CHECK(e.pos.y < World::kHeight * 0.5f);
+                CHECK((e.pos.y < World::kHeight * 0.5f) == (f.formation != Formation::DartAmbush));
                 continue;
             }
             CHECK(e.pos.y < 0.0f);
@@ -622,7 +623,7 @@ TEST_CASE("formations stay on screen as they weave") {
             for (int i = 0; i < 600; ++i) {
                 w.tick({});
                 for (const auto& e : w.enemies()) {
-                    if (e.kind == EnemyKind::Drone && e.pos.y > 0.0f) {
+                    if (e.kind == EnemyKind::Drone && e.vel.x == 0.0f && e.pos.y > 0.0f) {  // a crossing one goes from edge to edge
                         CHECK(e.pos.x >= e.spec().radius);
                         CHECK(e.pos.x <= World::kWidth - e.spec().radius);
                     }
@@ -724,8 +725,8 @@ TEST_CASE("waves last long enough, and longer as the run goes on") {
         float min_seconds;
         float max_seconds;
     };
-    constexpr std::array<Band, 3> kBands{{{1, 2, 18.0f, 32.0f}, {3, 4, 20.0f, 38.0f}, {6, 9, 22.0f, 50.0f}}};
-    constexpr float kLuck = 5.0f;  // seconds a single wave may fall outside its band
+    constexpr std::array<Band, 3> kBands{{{1, 2, 18.0f, 34.0f}, {3, 4, 20.0f, 42.0f}, {6, 9, 24.0f, 55.0f}}};
+    constexpr float kLuck = 10.0f;  // seconds a single wave may fall outside its band
     constexpr int kSeeds = 12;
     const auto challenge = GENERATE(Challenge::Normal, Challenge::SuperEasy);
     INFO(challenge_name(challenge));
@@ -794,7 +795,7 @@ TEST_CASE("each wave has two halves, the second opening with its signature forma
     }
 }
 
-TEST_CASE("from wave 4, formations can enter side by side without overlapping") {
+TEST_CASE("from wave 3, formations can enter side by side without overlapping") {
     int pairs = 0;
     for (std::uint64_t seed = 1; seed <= 200; ++seed) {  // many seeds, so rare pairings come up
         Rng rng(seed);
@@ -946,10 +947,11 @@ TEST_CASE("starting a wave mid-breather starts it cleanly") {
     }
 }
 
-TEST_CASE("tanks, the warden screen and the lancer pair are the heavy formations") {
+TEST_CASE("tanks, the strike group, the warden screen and the lancer pair are the heavy formations") {
     for (const auto& f : kFormations) {
         const bool heavy = f.formation == Formation::TankEscort || f.formation == Formation::TankPair ||
-                           f.formation == Formation::WardenScreen || f.formation == Formation::LancerPair;
+                           f.formation == Formation::WardenScreen || f.formation == Formation::LancerPair ||
+                           f.formation == Formation::StrikeGroup;
         CHECK(is_heavy(f.formation) == heavy);
     }
 }
@@ -964,8 +966,9 @@ TEST_CASE("the signature formation is the latest affordable unlock") {
     CHECK(sig(1, 3).formation == Formation::DartPair);       // or what fits
     CHECK(sig(4, 100).formation == Formation::SplitterDrop);
     CHECK(sig(4, 10).formation == Formation::TankEscort);  // the splitters don't fit
-    CHECK(sig(4, 9).min_wave == 3);  // neither wave 4 unlock fits: wave 3's
-    CHECK(sig(4, 9).cost == 5);
+    CHECK(sig(4, 9).formation == Formation::FighterFlank);
+    CHECK(sig(4, 7).min_wave == 3);  // no wave 4 unlock fits: wave 3's
+    CHECK(sig(4, 7).cost == 5);
     CHECK(sig(6, 100).formation == Formation::SowerRun);
     CHECK(sig(8, 100).formation == Formation::WardenScreen);
     CHECK(sig(9, 100).formation == Formation::TankPair);

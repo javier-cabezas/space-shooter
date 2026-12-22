@@ -11,10 +11,10 @@ Difficulty difficulty(int wave) {
     const auto n = static_cast<float>(wave - 1);
     Difficulty d;
     d.loop = (wave - 1) / kBossEvery;
-    d.budget = std::min(22 + 8 * (wave - 1), 130);
-    d.group_gap = std::max(1.1f, 2.4f - 0.08f * n);
-    d.enemy_hp = std::min(1.0f + 0.08f * n, 3.0f);
-    d.fire_interval = std::max(0.55f, 1.0f - 0.035f * n);
+    d.budget = std::min(28 + 11 * (wave - 1), 180);
+    d.group_gap = std::max(0.9f, 2.0f - 0.08f * n);
+    d.enemy_hp = std::min(1.0f + 0.12f * n, 4.0f);
+    d.fire_interval = std::max(0.5f, 1.0f - 0.04f * n);
     d.shot_speed = std::min(1.0f + 0.025f * n, 1.5f);
     d.boss_hp = 700.0f * (1.0f + 0.6f * static_cast<float>(d.loop));
     return d;
@@ -24,10 +24,10 @@ float formation_half_width(Formation f) {
     switch (f) {
         // Drone formations: outermost lane, plus the weave (46) and a drone's radius (17).
         case Formation::DroneColumn: return 63.0f;
-        case Formation::DroneVee: return 96.0f + 63.0f;
+        case Formation::DroneVee: return 128.0f + 63.0f;
         case Formation::DroneWall: return 144.0f + 63.0f;
         case Formation::DartPair: return 40.0f;
-        case Formation::DartSweep: return 160.0f + 14.0f;  // outer darts at 2.5 lanes of 64, plus a radius
+        case Formation::DartSweep: return 196.0f + 14.0f;  // outer darts at 3.5 lanes of 56, plus a radius
         case Formation::FighterPair: return 70.0f;
         case Formation::FighterTrio: return 120.0f;
         case Formation::TankEscort: return 70.0f + 63.0f;
@@ -38,6 +38,12 @@ float formation_half_width(Formation f) {
         // The strafe (120), the escort's offset (28) and a fighter's radius (20).
         case Formation::WardenScreen: return 120.0f + 28.0f + 20.0f;
         case Formation::LancerPair: return 110.0f + 17.0f;
+        case Formation::DroneSwarm: return 90.0f + 63.0f;
+        // These come from the sides, so like the sowers they sit in the middle and never pair.
+        case Formation::DroneCross:
+        case Formation::DartAmbush:
+        case Formation::FighterFlank: return kFieldWidth * 0.5f - 20.0f;
+        case Formation::StrikeGroup: return 130.0f + 20.0f;
     }
     return 60.0f;
 }
@@ -48,10 +54,36 @@ bool is_heavy(Formation f) {
         case Formation::TankPair:
         case Formation::WardenScreen:
         case Formation::LancerPair:
+        case Formation::StrikeGroup:
             return true;
         default:
             return false;
     }
+}
+
+bool formation_has(Formation f, EnemyKind kind) {
+    switch (f) {
+        case Formation::DroneColumn:
+        case Formation::DroneVee:
+        case Formation::DroneWall:
+        case Formation::DroneSwarm:
+        case Formation::DroneCross: return kind == EnemyKind::Drone;
+        case Formation::DartPair:
+        case Formation::DartSweep:
+        case Formation::DartAmbush: return kind == EnemyKind::Dart;
+        case Formation::FighterPair:
+        case Formation::FighterTrio:
+        case Formation::FighterFlank: return kind == EnemyKind::Fighter;
+        case Formation::TankEscort: return kind == EnemyKind::Tank || kind == EnemyKind::Drone;
+        case Formation::TankPair: return kind == EnemyKind::Tank;
+        case Formation::SplitterDrop: return kind == EnemyKind::Splitter;
+        case Formation::SowerRun: return kind == EnemyKind::Sower;
+        case Formation::WardenScreen: return kind == EnemyKind::Warden || kind == EnemyKind::Fighter;
+        case Formation::LancerPair: return kind == EnemyKind::Lancer;
+        case Formation::StrikeGroup:
+            return kind == EnemyKind::Tank || kind == EnemyKind::Fighter || kind == EnemyKind::Drone;
+    }
+    return false;
 }
 
 const FormationSpec* signature_formation(int number, int budget) {
@@ -151,6 +183,61 @@ void draw_formations(WavePlan& plan, const Difficulty& d, int& budget, Rng& rng)
 }
 
 }  // namespace
+
+namespace {
+
+/// The share of formations that come as a variant.
+float variant_chance(int threat) { return std::min(0.25f + 0.07f * static_cast<float>(threat - 1), 0.7f); }
+
+/// A variant this formation can carry at this threat, or Standard if there is none.
+EnemyVariant pick_variant(Formation f, int threat, Rng& rng) {
+    const auto fits = [&](const VariantSpec& v) {
+        // Flankers have a formation of their own, and what attacks from the sides already does
+        // something a plain formation doesn't.
+        return v.variant != EnemyVariant::Flanker && v.min_threat <= threat && formation_has(f, v.kind) &&
+               !(f == Formation::DroneCross && v.variant == EnemyVariant::Weaver);
+    };
+    const auto count = static_cast<int>(std::ranges::count_if(kVariants, fits));
+    if (count == 0 || f == Formation::DartAmbush || f == Formation::FighterFlank) {
+        return EnemyVariant::Standard;
+    }
+    int pick = std::min(static_cast<int>(rng.unit() * static_cast<float>(count)), count - 1);
+    for (const VariantSpec& v : kVariants) {
+        if (fits(v) && pick-- == 0) {
+            return v.variant;
+        }
+    }
+    return EnemyVariant::Standard;
+}
+
+}  // namespace
+
+void fit_out_wave(WavePlan& plan, int threat, Rng& rng) {
+    if (plan.boss || plan.groups.empty()) {
+        return;
+    }
+    for (WaveGroup& g : plan.groups) {
+        if (rng.unit() < variant_chance(threat)) {
+            g.variant = pick_variant(g.formation, threat, rng);
+        }
+    }
+    // Elites are spread over the wave: one in each equal stretch of it, never in an ambush, where
+    // there would be no time to see what it is.
+    const int elites = std::min(elite_count(threat), static_cast<int>(plan.groups.size()));
+    for (int i = 0; i < elites; ++i) {
+        const std::size_t first = plan.groups.size() * static_cast<std::size_t>(i) / static_cast<std::size_t>(elites);
+        const std::size_t last = plan.groups.size() * static_cast<std::size_t>(i + 1) / static_cast<std::size_t>(elites);
+        const std::size_t span = last - first;
+        const std::size_t start = std::min(static_cast<std::size_t>(rng.unit() * static_cast<float>(span)), span - 1);
+        for (std::size_t k = 0; k < span; ++k) {
+            WaveGroup& g = plan.groups[first + (start + k) % span];
+            if (g.formation != Formation::DartAmbush) {
+                g.elite = true;
+                break;
+            }
+        }
+    }
+}
 
 WavePlan make_wave(int number, Rng& rng) {
     WavePlan plan;
