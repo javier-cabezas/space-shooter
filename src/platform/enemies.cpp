@@ -193,7 +193,7 @@ void Renderer::draw_life_bars(const World& world) {
             bar(e.pos.x, y, w, h, left, fill);
         }
         if (e.kind == EnemyKind::Warden && e.shield > 0.0f && e.max_shield > 0.0f) {
-            bar(e.pos.x, y + h + 2.0f, w, 2.0f, e.shield / e.max_shield, {110, 220, 255, 235});
+            bar(e.pos.x, y + h + (e.elite ? 4.0f : 2.0f), w, 2.0f, e.shield / e.max_shield, {110, 220, 255, 235});
         }
     }
 }
@@ -209,8 +209,8 @@ void Renderer::draw_inbound_warnings(const World& world, float time_seconds) {
         // A double arrow on the edge it is about to cross, pointing in.
         const Rect inner{22.0f, 22.0f, World::kWidth - 44.0f, World::kHeight - 44.0f};
         const Vec2 at = clamp_to(e.pos, inner);
-        const Vec2 in = e.pos.y > World::kHeight ? Vec2{0.0f, -1.0f}
-                                                 : Vec2{e.pos.x < World::kWidth * 0.5f ? 1.0f : -1.0f, 0.0f};
+        const Vec2 in = e.pos.y >= World::kHeight ? Vec2{0.0f, -1.0f}
+                                                  : Vec2{e.pos.x < World::kWidth * 0.5f ? 1.0f : -1.0f, 0.0f};
         const Vec2 across{-in.y, in.x};
         draw_tinted("fx_glow", at, 2.2f, {1.0f, 0.3f, 0.2f}, 0.6f);
         for (const float back : {0.0f, 9.0f}) {

@@ -432,24 +432,35 @@ TEST_CASE("an elite's own extras: a stronger shield, more passes, a larger hull 
 
 TEST_CASE("elites drop the same share at both difficulties, more than the rest") {
     for (const Challenge c : {Challenge::Normal, Challenge::SuperEasy}) {
-        World w = quiet_world();
-        w.set_challenge(c);
-        w.set_loot(true);
         int power_ups = 0;
         int crates = 0;
-        constexpr int kKills = 2000;
-        for (int i = 0; i < kKills; ++i) {
-            const auto had = w.power_ups().size();
-            const auto held = w.crates().size();
-            w.spawn_enemy(EnemyKind::Drone, {300.0f, 200.0f});
-            w.make_elite(w.enemies().back());
-            shoot(w, {300.0f, 200.0f}, 1000.0f);
-            power_ups += w.power_ups().size() > had ? 1 : 0;
-            crates += w.crates().size() > held ? 1 : 0;
+        constexpr std::uint64_t kWorlds = 8;
+        constexpr int kKills = 400;  // few enough in each world that no drop has reached the ship yet
+        for (std::uint64_t seed = 1; seed <= kWorlds; ++seed) {
+            World w(Hull::Lance, seed);
+            w.set_spawning(false);
+            w.background().asteroids().clear();
+            w.set_challenge(c);
+            w.set_loot(true);
+            for (int i = 0; i < kKills; ++i) {
+                w.spawn_enemy(EnemyKind::Drone, {300.0f, 200.0f});
+                w.make_elite(w.enemies().back());
+                shoot(w, {300.0f, 200.0f}, 1000.0f);
+            }
+            power_ups += static_cast<int>(w.power_ups().size());
+            crates += static_cast<int>(w.crates().size());
         }
-        CHECK(static_cast<double>(power_ups) / kKills == Catch::Approx(kElitePowerUpChance).margin(0.04));
-        CHECK(static_cast<double>(crates) / kKills == Catch::Approx(kEliteCrateChance).margin(0.025));
+        constexpr auto kAll = static_cast<double>(kWorlds) * kKills;
+        CHECK(power_ups / kAll == Catch::Approx(kElitePowerUpChance).margin(0.035));
+        CHECK(crates / kAll == Catch::Approx(kEliteCrateChance).margin(0.025));
     }
+}
+
+TEST_CASE("asking a flank formation for another fighter changes nothing") {
+    const World w = with(Formation::FighterFlank, EnemyVariant::Burst);
+    CHECK(std::ranges::all_of(w.enemies(), [](const Enemy& e) {
+        return e.variant == EnemyVariant::Flanker && (e.pos.x < 0.0f || e.pos.x > World::kWidth);
+    }));
 }
 
 TEST_CASE("every other drone of a formation gets a gun") {
