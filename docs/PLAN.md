@@ -163,10 +163,12 @@ its own, and the next starts only after Javier has played it.
   - [ ] The new story, *The Ninth*, in the six missions so far: Tryouts (written), Home Field, Special
     Delivery, Fill Her Up, Late for Dinner and Victory Lap, with the pilot's rank on the Board and
     the old faces gone.
-  - [ ] Four missions on the kinds already built: Fan Club, The Empty Table, Keeping Count and Both
-    Wings.
-  - [ ] Five missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort),
-    The Ninth Seat (Chase) and Hale's Hour (Quiet).
+  - [ ] Five missions on the kinds already built: Fan Club, The Empty Table, Keeping Count, Both
+    Wings and The Ninth Seat.
+  - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)
+    and Hale's Hour (Quiet).
+  - [ ] The story missions of a region open in order, and its boss after all five and any three
+    others, in place of 10 in 14.
 - [ ] **6. Regions 2 and 3.** New bosses, the scavenger, the jammer and the first tunings, with
   relics and fleet sets.
 - [ ] **7. Regions 4 and 5.** The shepherd, the mender and the night at Lantern.

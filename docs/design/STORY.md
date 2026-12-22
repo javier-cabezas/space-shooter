@@ -11,10 +11,10 @@ loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file chang
 ## In short
 
 You are the new pilot of the Ninth Squadron, the last one left of nine. Eight famous aces hold the
-eight lanes of the Reach, and every one of them hates your commander, Marcus Hale. They have a
-reason. Twelve years ago, on the last night of the war, Hale turned his squadron around and the
-other eight did not come home. You take the lanes back one ace at a time, and find out what he tried
-to tell them in the four seconds before his radio was cut.
+lanes of the Reach, and every one of them hates your commander, Marcus Hale. They have a reason.
+Twelve years ago, on the last night of the war, Hale turned his squadron around and the other eight
+did not come home. You take the lanes back one ace at a time, and find out what he tried to tell
+them in the four seconds before his radio was cut.
 
 **The question:** what is a win worth if you come home alone?
 
@@ -22,24 +22,27 @@ to tell them in the four seconds before his radio was cut.
 go back for them.
 
 **The tone:** a squadron comedy with something serious under it. The jokes come from people who know
-each other too well, and from villains who mean every word. Regions 5 and 6 go quiet on purpose.
+each other too well, and from villains who mean every word. It stays funny to the end. Only the
+finale of region 5 and one mission of region 6 go silent, on purpose.
 
 ## The world
 
-**The Reach** is eight lanes at the edge of settled space. Everything the towns there eat, breathe
-and burn comes down a lane, so whoever holds one holds the towns on it.
+**The Reach** is nine lanes at the edge of settled space. Everything the towns there eat, breathe
+and burn comes down a lane, so whoever holds one holds the towns on it. The Ninth had the smallest.
+Last month Viktor Kane took that too, and had signs made. That is why Hale is hiring.
 
 **The Board** ranks every pilot alive. The top eight are the aces, and each has a lane, a flagship
 and as many war machines as they care to run. They charge the towns for protection, mostly from each
-other. Beat an ace in a fair fight and the lane is yours. Nobody has managed it in twelve years.
+other.
 
 These facts explain things the player already does:
 
 | In the game | In the story |
 | --- | --- |
-| You are shot down and try again | Ships break up and cockpits do not. Bear tows you home, and has opinions about it |
+| You are shot down and try again | Ships break up and cockpits do not. Bear tows you home and keeps a bill, which grows |
 | Any beaten mission can be replayed | The machines come off a production line. The lane needs flying again tomorrow |
 | Ordinary enemies are machines, villains are people | The war was won by machines that fly themselves. The aces only tell them where |
+| The machines do not shoot the aces | They leave each other alone, by a signal. Every flagship carries one of those transponders |
 | Beaten aces come back | They eject too, and some of them have nowhere else to eat |
 | Traders take salvage, not money | Dov will take anything he can weigh |
 | Parts come from combat and from traders | Wren can rebuild anything you bring her. She cannot make it from nothing |
@@ -51,93 +54,110 @@ The result screen prints a notice after every mission: what you are wanted for, 
 your bounty.
 
 - `SHOWING OFF WITHOUT A LICENCE. 310.`
-- `LITTERING. ONE WHOLE SHIP. 240.`
-- `RESISTING A COMPLIMENT. 400.`
+- `EXCESSIVE SURVIVAL IN A CLOSED LANE. 310.`
+- `FAILURE TO BE SHOT DOWN ON SCHEDULE. 400.`
 
-It never blocks anything and never has to be paid. The bounty is a score the rest of the crew are
-jealous of. Tanaka compares it with hers, which is nothing, because the Board thinks she is dead.
+It never blocks anything and never has to be paid. An ace files the claim and one person writes
+every notice by hand: the Board's announcer, Odette Finch. Notices answer how you flew as well as
+what you did, such as winning on your last hull point, taking no hits, or flying the same mission a
+fifth time. That keeps the joke fresh over sixty hours. Later she starts fining herself.
 
-One person writes every notice by hand, the Board's announcer, Odette Finch. From region 5 they stop
-being about crimes.
+- Region 6: `WITHHOLDING EVIDENCE. FINCH, ODETTE. 800.`
+- Region 8: `LEAVING A CHANNEL OPEN. FINCH, O. 99,999.`
 
-- Region 5: `NO CHARGE TODAY.`
-- Region 6: `WITHHOLDING EVIDENCE. NOT YOU. ME.`
-- Region 8: `LEAVING THE CHANNEL OPEN. MINE. GLADLY.`
+The Board will not give Tanaka a bounty at all. It says she is a pilot using a dead woman's name,
+and has written to her about it.
 
 ### Your rank
 
 You start 912th. Every first win in Victory Lane moves you up, and beating Kane makes you ninth.
-There it stops, for the rest of the game. The Board does not say why. The seats above you were never
-won by counting kills: each ace flew with the squadron of the same number, and is the last of it.
-From region 2 a beaten ace's row on the Board reads `VACANT`.
+There it stops, for the rest of the game, and the Board does not say why. The seats above you were
+never won by counting kills: each ace flew with the squadron of the same number. When you beat one,
+that row on the Board reads `VACANT`, starting with Kane's.
 
 ## The secret history
 
 What really happened, so that every mission can be written against it.
 
-1. The war over the lanes lasted nine years. Nine squadrons of twelve fought it, under **General
-   Edmund Thorne**. By the end he had a fleet of machines that could finish it in a night. They had
-   one fault: they fired on anything with a person in it.
+1. The war over the lanes lasted nine years. Nine squadrons fought it, about a hundred pilots, under
+   **General Edmund Thorne**. By the end he had a fleet of machines that could finish it in a night.
+   They fire on every ship that does not carry one of their own transponders.
 2. Twelve years ago he sent all nine squadrons to **Lantern**, a station in the ice, to hold the
-   enemy fleet in place. He led the First himself, because he would not send them without him. He
-   did not tell anyone what was coming. At 21:12 he turned for home alone. At 21:13 the machines
-   launched, on both sides at once. The war was over by morning, and it has not come back.
-3. At 21:14 **Marcus Hale** saw that the machines had no friendly lights. He asked, and was ordered
-   forward. He turned the Ninth around and called the others: `NINTH IS TURNING BACK. THE MACHINES
-   CAN'T TELL US APART. ALL SQUADRONS, TURN NOW.`
-4. The controller that night, **Odette Finch**, was ordered to close the channel. She did, after
-   four seconds. What eight squadrons heard was `NINTH IS TURNING BACK.`
+   enemy fleet in place, and led the First himself. He had transponders for all of them. He did not
+   hand them out, because that would have told everyone what was coming, and somebody would have
+   refused to go. At 21:12 he turned for home alone. At 21:13 the machines launched, into the middle
+   of the battle, firing on both fleets. The war was over by morning.
+3. The machines came out of the ice haze from behind, unlit, with every scope full of noise. To the
+   other squadrons it looked as if the enemy had come through a gap in the line. **Marcus Hale** was
+   on point for the Ninth and the only one close enough to see that they were ours. He thought they
+   had gone wrong. He warned his own twelve first, on their own channel. At 21:14 he called
+   everybody else.
+4. The controller that night, **Odette Finch**, was ordered to cut the relay to the fleet. She did,
+   after four seconds. What eight squadrons heard was `HALE TO ALL SQUADRONS. NINTH IS TURNING
+   BACK.` Her console went on recording: `THOSE ARE OUR MACHINES. GET OUT. EVERYBODY GET OUT.` It
+   also has Thorne on it, two minutes earlier, on his private channel, going home.
 5. **Viktor Kane**, eleven years on Hale's wing, had already broken formation to chase an enemy ace.
-   The Eighth was a pilot short that night, so he made up their twelve, and came back without them.
-6. Eight squadrons went on, 96 pilots. Eight came back, one from each. Thorne told the others that
-   Hale had run, that the hole he left broke the line, and that this killed their friends. It was
-   the truth about somebody, only not about Hale. Then he gave each of them a lane and a seat on the
-   Board. Six of them believed him, and still do.
+   He missed. He found the Eighth a pilot short, and stayed with them so as not to face Hale. Then
+   his engine stalled, and the machines ignored a cold ship. That is how the great Viktor Kane
+   survived Lantern: parked. He is loud so that nobody asks.
+6. Eight squadrons stayed, 96 pilots. One left early. Seven came back, one from each of the others.
+   Thorne told them that Hale had run and that the enemy came through the hole he left. It was the
+   truth about somebody, only not about Hale. Then he gave each of them a lane and a seat on the
+   Board. The official history says that the First was the last squadron to leave.
 7. So there are 88 names on the memorial. One is **Kira Tanaka**, of the Fifth. Her leader saw her
    burn, reported her dead and flew home. **Tomas Okoro**, in a rescue tug nobody had sent, found
    her in the ice nine hours later.
-8. **Rosalind Ellis**, who led the Second, knew what she had seen. Thorne did not threaten her. He
-   asked after her daughter, by name. She took the seat and has not spoken in public since. The
-   Ellises had been a flying family, and Wren was told that hers had died at Lantern.
-9. The rest of the Ninth came home, and left Hale one by one, because nobody would drink with a pilot from
-   the Ninth. Bear and Tanaka joined because they had nowhere they would rather be. Neither has told
-   him what they know, and Hale never told them what people say about him, because he is not sure it
-   is wrong. He had four seconds and spent them on the wrong half of the sentence. Ever since, he
-   says the important word first.
-10. Thorne has carried it too, and drew the other conclusion. If nobody flies, nobody is ever left
-    out there. The machines are almost ready to hold the lanes alone, and the aces have only been
+8. Bear also saw that the holes in the wrecks were the wrong size. He reported it to Thorne, who
+   told him it was an enemy prototype. He chose to believe that, because he wanted the war to stay
+   over.
+9. **Rosalind Ellis**, who led the Second, was right behind the First. She saw Thorne go and she saw
+   the launch. Thorne did not threaten her. He asked after her daughter, by name. She took the seat,
+   stopped speaking and never came home. Wren was fourteen. She knows exactly who the Second is, and
+   does not discuss it.
+10. The rest of the Ninth came home and left Hale one by one, because he could not prove what he saw
+    and would not make excuses. Tanaka came to him six years ago, and Bear after her. They have heard what people
+    say, and have never asked him, which he knows. He has never told Wren, or you. What he cannot
+    forgive is the order he did it in: his own twelve first, and four seconds for everybody else.
+    Under fire, he has said the important word first ever since.
+11. Thorne has carried it too, and drew the other conclusion. If nobody flies, nobody is ever left
+    out there. The machines are almost ready to run the lanes alone, and the aces have only been
     keeping the seats warm.
+
+**Who knows what, at the start:** Thorne and Rosalind know everything. Finch knows what is on the
+tape. Bear suspects and will not think about it. Hale knows the machines did it, believes they went
+wrong, and takes Thorne for another survivor. He learns in region 5 that they were built that way,
+and in region 6 that Thorne left. Tanaka knows only that somebody left her. The other six aces
+believe Hale ran.
 
 **Clues to plant early,** so the twists are fair but not obvious:
 
 | Region | Clue | How it passes at the time |
 | --- | --- | --- |
-| 1 | Hale always puts the important word first | A commander's habit |
-| 1 | Wren finds two perfectly matching wings in a scrapyard, and it is not the first time | She is good at finding things |
+| 1 | In a fight, Hale puts the important word first | A commander's habit |
+| 1 | Two perfectly matching wings turn up in a yard Wren had already searched | She is good at finding things |
 | 1 | You reach ninth and stop | The Board is petty |
-| 1 | The Board will not give Tanaka a bounty | It drives her mad, which is funny |
-| 1 | Wren keeps making the numbers on Hale's instruments bigger | Old man, old ship |
-| 2 | Grice's collection has a name on every part, and all the oldest come from one squadron | A collector's order |
-| 2 | Some of those parts have holes in them that Bear says are the wrong size, and he changes the subject | Bear is hungry |
-| 3 | Pym's log has the first ship lost at 21:13 and Hale turning at 21:14 | Pym calls it an error, and it bothers him |
-| 3 | The channel closes four seconds after Hale speaks | Old radios |
-| 3 | One ship in the log turned at 21:12, and its name is cut out of the page | Pym is furious about the page |
-| 4 | The statue of Lieutenant Tanaka has the wrong nose | Tanaka says so before anyone has read the plaque |
-| 4 | Thorne asks Wren if the wings fitted | He seems to remember everybody |
-| 5 | Kovar logs a ship that visits the wrecks once a year and leaves flowers for the living | A mistake in the log |
-| 5 | The wanted notice has no crime on it | You have other things on your mind |
+| 1 | The Board lists an L. Hale in third. He says: `NO RELATION. ANY MORE.` | A joke, and it is also a joke |
+| 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
+| 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
+| 2 | The oldest machine in the ring has its transponder bay welded shut from the factory | Shoddy work |
+| 3 | Pym's log has the First gone at 21:13 and Hale turning at 21:14 | Pym calls it an error, and it bothers him |
+| 3 | One ship turned at 21:12. Its name is cut out of the page | Pym is furious about the page |
+| 4 | The machines in Amari's show carry Lantern serial numbers | War surplus |
+| 4 | Thorne asks Wren whether the wings fitted | He seems to remember everybody |
+| 4 | Pilots thank Thorne for letting them stop | He is kind to tired people |
+| 5 | The light at Lantern has to be wound by hand, and it is wound | Kovar's job, surely. She says not |
 
 ## Cast
 
 | Character | Who | Wants | Flaw | Secret | Where they end up |
 | --- | --- | --- | --- | --- | --- |
-| You | A pilot you name, the Ninth's rookie | To be good enough to stay | Says yes before asking what | None. You are the only one | Gives the speech to the next rookie |
-| Commander Marcus Hale, 58 | Leads the Ninth | Everyone home | Carries it alone, and calls that duty | What he said in the four seconds. His eyes are going | On your wing |
-| Kira Tanaka, 37 | Best shot in the Reach | To be counted | Turns everything into a score so she need not feel it | She is one of the 88 | Leads the Fifth |
-| Tomas "Bear" Okoro, 45 | Flies the heavy gunship and the tow line | Everybody fed and accounted for | Laughs things off for other people's sake | He pulled in the wrecks at Lantern and has known the holes were wrong for twelve years | Says it out loud, in front of everyone |
-| Wren Ellis, 26 | Flight engineer | Every ship back in one piece | Worries about ships because it is easier than people | None she knows of. Somebody has been leaving her parts for years | Flies one of the ships she fixes |
-| Dov Marchetti, 55 | Trader, owner of the landing pads | To be owed favours by both sides | Will not choose | He sells Thorne the parts for the machines | Chooses |
-| Odette Finch, 60 | The voice of the Board | To read out one true thing | Does as she is told, beautifully | She closed the channel, and kept the tape | Opens it |
+| You | A pilot you name, the Ninth's rookie | To be good enough to stay | Says yes before asking what | None. You are the only one with no grudge from that night, which is why the others end up following you | Leads the Ninth. What that means depends on the ending |
+| Commander Marcus Hale, 58 | Leads the Ninth | Everyone home | Carries it alone, and calls that duty | What he saw, and who he warned first. His eyes are going | On your wing, once. Then it depends on the ending |
+| Kira Tanaka, 37 | Best shot in the Reach | To be counted | Turns everything into a score so she need not feel it | She is one of the 88 | Depends on the ending |
+| Tomas "Bear" Okoro, 45 | Flies the heavy gunship and the tow line | Nobody written off, ever | Cheerful out of stubbornness, and laughs off what he should say | He reported the holes and took a comfortable answer | Says it out loud, in front of everyone |
+| Wren Ellis, 26 | Flight engineer | Every ship back in one piece | Left fighter school because she could not walk past an empty chair | Who her mother is. Everyone knows, and nobody mentions it | Depends on the ending |
+| Dov Marchetti, 55 | Trader, owner of the landing pads | Never to be owed anything by a hero again | Puts a price on everything, apologies included | He lost his own crews on lanes nobody guarded. He sells to Thorne, whose machines at least turn up | Gives something away, and has to sit down |
+| Odette Finch, 60 | The voice of the Board | To read out one true thing | Does as she is told, beautifully | She cut the relay, and kept the tape | Opens it |
 
 ### The aces
 
@@ -147,48 +167,50 @@ next is half the story.
 
 | Ace | Region and flagship | Wants | Underneath | What becomes of them |
 | --- | --- | --- | --- | --- |
-| Viktor "Victory" Kane, 48, the Eighth | 1, the Victory | To be admired, chiefly by Hale | He broke formation, and has blamed Hale ever since so as not to blame himself | Turns up at the Perch for dinner and never quite leaves. Your worst wingman and, by region 8, not your worst friend |
-| Philippa "Magpie" Grice, 62, the Seventh | 2, the Broker | One piece of every ship she beats | It began with the wrecks of her own squadron. If she has a part of somebody they are not all gone | Gives the pieces back, labelled |
-| Otto "Metronome" Pym, 57, the Sixth | 3, the Gate | Everything on time | He counted his squadron out and then counted for nine hours. He has not stopped | His log is the first proof. He corrects the record, which hurts him more than losing |
-| Celeste Amari, 44, the Fifth | 4, the Encore | To be loved by strangers | Every night on stage she tells how brave Lieutenant Tanaka died. She left her there | Meets Tanaka. Finishes the show with the true version |
-| Ilse Kovar, 53, the Fourth | 5, the Dredge | To have guarded something worth guarding | Twelve years alone with 88 graves, keeping people out as ordered. She was never told what the order hid | Opens the field. In region 8 she cuts you a lane through the ice |
-| Lucasta Hale, 55, the Third | 6, the House Edge | To win once more against Marcus | She was married to him. He turned back and she flew on, and she has never asked him why, because he might answer | Hears the whole tape. Does not forgive him. Saves him a seat |
-| Rosalind Ellis, 54, the Second | 7, the Quiet | Her daughter left alone | She bought Wren's safety with silence and has watched her grow up through a telescope | Comes home, and is given a list of jobs |
+| Viktor "Victory" Kane, 48, the Eighth | 1, the Victory | To be admired, chiefly by Hale | He broke formation for a kill, missed it, and survived because his engine stalled | Turns up at the Perch for dinner and never quite leaves. Your worst wingman and, by region 8, not your worst friend |
+| Philippa "Magpie" Grice, 62, the Seventh | 2, the Broker | One piece of every ship she beats | It began with the wingtips of her own squadron. While she has a piece of somebody, they are not all gone | Gives the pieces back, labelled. Labels everything in the mess, including Kane |
+| Otto "Metronome" Pym, 57, the Sixth | 3, the Gate | Everything on time, and he will shout until it is | He counted his squadron out, and then counted for nine hours | His log is the first proof. He corrects the record, which hurts him more than losing. Times the soup |
+| Celeste Amari, 44, the Fifth | 4, the Encore | To control the story, so that nobody checks it | On air she is warm and off air she is ice. Every night she tells how brave Lieutenant Tanaka died. She left her there | Meets Tanaka. Tells the true version live, and gives her the Fifth |
+| Ilse Kovar, 53, the Fourth | 5, the Dredge | To have guarded something worth guarding | Twelve years keeping people off 88 graves, as ordered. Nobody told her what the order hid | Opens the field to the families. Breaks the ice for you in region 8 |
+| Lucasta Hale, 55, the Third | 6, the House Edge | To prove that loyalty is a bet for fools | She was married to him. He turned back and she flew on, and she has never asked him why, because he might answer | Hears the tape. Does not forgive him. Has left a beacon lit for him for twelve years and will deny it |
+| Rosalind Ellis, 54, the Second | 7, the Quiet | Her daughter left alone | She bought Wren's safety with silence, and has been leaving her parts ever since | Comes home, and is handed a wrench |
 | **General Edmund Thorne, 67, the First** | 8, the Lantern | That nobody is ever left out there again | He is the one who turned back and left them. He gave Hale the blame because he could not carry it | Depends on the ending |
 
 **Thorne agrees with this story, and that is what makes him dangerous.** He counts the ones who did
-not come home, like Hale does. He knows all 88 names and their children's birthdays. He did the sum,
-ninety-six against another nine years, and then could not stay to be part of it. Now he has a better
-sum, where nobody flies at all. He is kind, he is grateful, and he retires people for their own
-good.
+not come home, like Hale does. He goes to Lantern alone every year, winds the light and reads out
+all 88 names. He knows their children's birthdays. He did the sum, a hundred pilots against another
+nine years, and then could not stay to be part of it. Now he has a better sum, where nobody flies at
+all. He is kind, he is grateful, and he retires people for their own good. Many of them are glad.
 
 **He is in the story from the start:** a telegram of congratulations in region 1, a promotion you
 did not ask for in region 2, a friendly voice on Pym's gate in region 3, the medal in region 4, the
-order not to look in region 5, the man who has Hale in region 6, and the ceremony in region 7.
+order not to look in region 5, the man who has Hale in region 6, and the man on every screen in
+region 7.
 
-**Finch is not the villain.** She is the voice against you for five regions because she reads what
-she is given. The one thing she ever kept back is the tape.
+**Finch is not the villain.** She is the voice against you because she reads what she is given. From
+the start she also slips you warnings, phrased as regulations.
 
 ### How each one talks
 
-Every voice has one rule, so a line is recognisable without a portrait.
+Each voice has a way of standing in the world and one habit that makes a line recognisable. The
+habit is seasoning. A character whose every line is the habit is a catchphrase, not a person.
 
-| Voice | Rule | Samples |
+| Voice | Stance and habit | Samples |
 | --- | --- | --- |
-| Hale | The important word first. Never raises his voice | `LEFT. I'LL EXPLAIN WHEN YOU'RE ALIVE.` / `DINNER'S AT SIX. THAT'S AN ORDER. SO IS COMING BACK FOR IT.` |
-| Tanaka | Keeps score of everything | `THAT'S FOURTEEN. YOU HAVE NINE AND A HALF. BEAR HELPED.` / `SECOND HELPING. I'M WINNING.` |
-| Bear | Finds the good side of being shot at | `THEY'VE STOPPED MISSING. IT'S NICE TO SEE PEOPLE IMPROVE.` / `ONLY ONE WING ON FIRE. PLENTY.` |
-| Wren | Reports the fault, then says it is fine | `THE LEFT GUN IS OFF BY A DEGREE. IT'S FINE. AIM WRONG BY A DEGREE.` / `THAT LIGHT MEANS NOTHING. PLEASE TELL ME IF IT BLINKS.` |
-| Kane | Everything has his name on it | `YOU'RE FLYING IN KANE'S LANE, UNDER KANE'S MOON. WIPE YOUR FEET.` / `I LET YOU WIN. IT TOOK EVERYTHING I HAD.` |
-| Dov | Answers with a price | `FOUR HUNDRED. FIVE IF YOU ASK WHERE IT CAME FROM. THREE IF YOU DON'T.` |
-| Finch | Official notices, until they slip | `THE BOARD REGRETS TO ANNOUNCE THAT YOU ARE DOING WELL.` / `THIS IS A RECORDED MESSAGE. IT ISN'T. HELLO.` |
-| Grice | Picks out what she will keep | `I'LL HAVE THE LEFT WING. IT NEVER SUITED YOU.` / `STAY STILL, DEAR. I DON'T WANT IT SCRATCHED.` |
-| Pym | Counts | `EIGHT. NINE. YOU ARE EARLY. PLEASE GO BACK AND BE SHOT ON TIME.` |
-| Amari | Speaks to the audience, never to you | `THANK YOU, THANK YOU. AND A BIG HAND FOR THE WRECKAGE.` / `THEY LOVE YOU. DON'T LET IT GO ON TOO LONG.` |
-| Kovar | Log entries, for nobody | `DAY 4,390. VISITOR. SHOT AT VISITOR. FEEL BETTER.` |
-| Lucasta | Quotes the odds and flatters you | `FOUR TO ONE YOU DON'T SEE THE TURN. LOVELY SHIP. SHAME.` / `TELL MARCUS HE STILL FLIES LIKE HE'S PARKING.` |
-| Rosalind | Hardly speaks, and only about your engine | `YOUR LEFT INTAKE IS RATTLING. HAVE IT SEEN TO.` |
-| Thorne | Congratulates you. Every threat is a promotion | `WELL FLOWN. I'M MOVING YOU TO A DESK.` / `MARCUS, YOU'VE DONE ENOUGH. I MEAN THAT AS AN ORDER.` / in region 8, when the rule breaks: `SIT DOWN. ALL OF YOU. I AM TRYING TO SAVE YOUR LIVES.` |
+| Hale | Dry and calm. States the bad fact, then turns it. Under fire only: the important word first | `THE RADAR'S OUT. GOOD. NOW YOU'LL LOOK OUT OF THE WINDOW.` / `LEFT. I'LL EXPLAIN WHEN YOU'RE ALIVE.` / `DINNER'S AT SIX. COME HOME. IF YOU DON'T, I HAVE TO DO THE SPEECH AGAIN TOMORROW.` |
+| Tanaka | Competes at everything. When you beat her, she invents a smaller category | `THAT'S FOURTEEN. YOU HAVE NINE AND A HALF. BEAR HELPED.` / `SECOND HELPING. CHEWING IS FOR THIRD PLACE.` |
+| Bear | Will not let anyone be written off, and is usually cooking | `PORT ENGINE'S ON FIRE. GOOD. MY SANDWICH WAS ON THAT SIDE, GOING COLD.` / `STOP ARGUING. NOBODY DIES BEFORE SUPPER.` |
+| Wren | Calls disasters by their part number. Frank about machines and hopeless about people | `THAT LIGHT MEANS NOTHING. PLEASE TELL ME IF IT BLINKS.` / `YOU CAN HAVE FOUR GUNS OR A TOILET. I ASKED TANAKA. YOU HAVE FOUR GUNS.` |
+| Kane | Always on stage. His own publicity keeps backfiring | `YOU'RE FLYING UNDER KANE'S MOON. WIPE YOUR FEET.` / `I LET YOU WIN. IT TOOK EVERYTHING I HAD.` |
+| Dov | Prices everything, to avoid being thanked | `FOUR HUNDRED. SIX IF YOU WANT A RECEIPT. SEVEN IF YOU WANT THE RIGHT NAME ON IT.` / `LAST HERO I TRUSTED OWES ME A TUG.` |
+| Finch | Official notices, with help hidden in them | `THIS IS AN AUTOMATED WARNING. PLEASE DO NOT DUCK LEFT IN THREE SECONDS. THANK YOU.` / when she slips: `THIS IS A RECORDED MESSAGE. IT ISN'T. HELLO.` |
+| Grice | Fond, and already choosing what to keep | `I'LL HAVE THE LEFT WING. IT NEVER SUITED YOU.` / `EJECT CLEANLY, DEAR. SCORCH MARKS ARE TERRIBLE FOR THE VALUE.` |
+| Pym | An air traffic controller at the end of his rope | `GATE FOUR SHUTS IN SIX SECONDS. YOU ARE RUINING MY QUARTER-HOUR AVERAGE.` / `YOU ARE EARLY. GO BACK AND BE SHOT ON TIME.` |
+| Amari | A live broadcast. Adores you on air. Off air, talks only to Dave, her sound man | `FOLKS, THIS BRAVE ROOKIE WILL NOW SHOW US THE EMERGENCY EJECT. APPLAUD!` / `CUT THEIR MIC, DAVE. THEY'RE IN MY LIGHT.` |
+| Kovar | Reads you her log about you, as she writes it | `DAY 4,340. VISITOR. SHOT AT VISITOR. FEEL BETTER.` / `TRESPASSER, SECTOR FOUR. LOGGED AS DEBRIS. SAVES PAPERWORK.` |
+| Lucasta | Quotes the odds and is charming about it | `FOUR TO ONE YOU SURVIVE THIS PASS. DON'T GET COCKY, I NEEDED TO MOVE THE LINE.` / `TELL MARCUS HE STILL FLIES LIKE HE'S PARKING.` |
+| Rosalind | Hardly speaks, and only about your engine | `YOUR LEFT INTAKE IS RATTLING. HAVE IT SEEN TO.` / `WHO SHIMMED THAT THRUSTER? IT'S GOOD WORK. TELL THEM.` |
+| Thorne | Congratulates you. Every threat is a promotion | `WELL FLOWN. I'M MOVING YOU TO A DESK.` / `MARCUS, YOU'VE DONE ENOUGH. I MEAN THAT AS AN ORDER.` / in region 8, when it breaks: `SIT DOWN. ALL OF YOU. I AM TRYING TO SAVE YOUR LIVES.` |
 
 ### Rules for the comedy
 
@@ -196,46 +218,76 @@ Sixty hours is a long time to stay funny, so the jokes have limits.
 
 - One joke per exchange, and then somebody wants something.
 - The jokes come from two people rubbing against each other, not one person doing their bit alone.
+  The pairs: Tanaka and Kane, who both need to be best. Wren and Dov, over what things are worth.
+  Bear and Hale, over what counts as resting. Wren and Bear, over what he keeps in the engine bay.
 - A joke is never repeated. A running gag has to change each time it comes back.
-- Nobody jokes about Lantern except the people who were there.
-- Nobody jokes in the last mission of regions 4 to 7.
+- **The mess at the Perch is where the comedy lives.** From region 2 every briefing there has at
+  least one beaten ace in it: Grice has labelled Kane's mug, Pym times the soup, Amari has views on
+  the lighting. Hale allows no weapons at the table.
+- People joke when things are bad, because these people do. Only the last three missions of region 5
+  and Empty Chair in region 6 have no jokes at all.
 - The villains are funny because they are sincere. Thorne is never the butt of a joke until region
   8.
-- When a character stops using their rule, something is wrong. That is the signal to the player.
-- Your pilot answers with one of two short replies. Neither is ever the wrong one.
+- When a character drops their habit, something is wrong. That is the signal to the player.
+- Your pilot answers with one of two short replies, one deadpan and one that makes trouble. Neither
+  is ever the wrong one.
 
-**Gags that change as they go:** Tanaka's score against yours. The statue's nose. Kane's name on
-things, until it is on something he gives away. What Bear is eating. Hale's speech, which you hear
-for the first time in Tryouts and give yourself in the last scene.
+**Gags that change as they go:** Tanaka's categories. Bear's tow bill. Kane's name on things: on the
+signs, then on bills, then on a target, then on something he gives away. The memorial statue of
+Tanaka, who disagrees with its nose, and which keeps turning up in places it should not be. Hale's
+speech, which you hear in Tryouts and give yourself in the last scene.
+
+## The climax
+
+It is the same for everyone. At 21:13 on the anniversary, at Lantern, Thorne will hand every lane to
+the machines. All pilots are ordered to stay docked, for their own safety, and the freight will fly
+itself. The Ninth goes to stop him, the aces you beat come too, and behind them come hundreds of
+pilots nobody invited.
+
+Thorne launches. He believes the sky is empty. When he is told it is not he does not believe it,
+because he gave an order and he has forgotten what pilots are like. It is Lantern again, and he has
+done it again.
+
+Finch gets the relay open, and can hold it for four seconds. It is yours. The player picks what to
+say:
+
+- `MACHINES BEHIND YOU. ALL TURN NOW.`
+- `NINTH IS GOING BACK FOR THEM. COME WITH US.`
+
+Either way the whole field turns, and the choice changes who arrives first in the last battle and
+what they say. This time the sentence gets finished.
 
 ## Endings
 
-The climax is the same for everyone. Thorne has invited every pilot in the Reach to Lantern for the
-anniversary, and releases the machines, to ground them for good. This time Finch holds the channel
-open. It is yours, and nine squadrons are listening. The player picks the first words, and the whole
-field turns.
+Thorne is beaten and alive. What is left is the machines, the truth and the Board. The three endings
+are truth, safety and freedom, and each one costs the other two. All three are always available. The
+seven missions marked **Wing** below, one for each beaten ace, make every ending better: each ace
+you finished one for is there in the last scene, and does something about it.
 
-Thorne is beaten and alive. What is left is the question of what to do with the machines, the truth
-and the Board. Each ending gives something real and costs something real.
+- **Read it out.** Finch broadcasts the tape. Hale's name is cleared, 88 families know, Thorne
+  answers for it and so do the aces who took a seat. The machines are scrapped that night. *The
+  price:* safety. There are not enough pilots. Two outer lanes go dark for years, and their towns
+  ration air. The Ninth stays together and flies relief until it is thin with tiredness, and not
+  everybody comes home every time.
+- **Take the seat.** You become First, and the machines answer to you. The lanes are full and safe
+  by evening, and no one will ever be left out there. *The price:* freedom, and your friends. Only
+  machines may fly, and you are the one who enforces it. You keep what happened at 21:12 in a
+  drawer, because the seat does not survive it. The last flight is the Ninth's last legal patrol.
+  Hale shakes your hand and does not come back. Tanaka and Wren leave for the rim. The map screen
+  moves to Thorne's office, which has a chair for visitors. He is your adviser, under house arrest,
+  and the worst part is how often he is right.
+- **Nine squadrons.** No Board, no seats and no machines. Everyone who can fly is needed at once,
+  aces included, so there is an amnesty: no trials and no broadcast. The aces rebuild their
+  squadrons and teach recruits what they should have been told. *The price:* the truth, and the
+  crew. The families are told quietly, at their own doors, and **Hale's name is never cleared**. He
+  says that is all right, and means it, and it is not all right. Tanaka takes the Fifth, Bear the
+  rescue wing, and Wren goes to the Second. Thorne is left at Lantern, alone, to wind the light. The
+  mess has one table laid. Then a rookie walks in, and the speech is yours: `THIS IS THE NINTH.
+  THERE ARE EIGHT OTHERS.`
 
-- **Read it out.** Finch broadcasts the tape and the machines are switched off. Hale's name is
-  cleared and 88 families know. *The price:* the war's peace was signed on that night's victory. The
-  other side reads the tape too, the treaty falls, and the lanes have to be flown by hand, by tired
-  people, for years. *Thorne* stands trial, and answers every question truthfully. Always available.
-- **Take the seat.** You become First, and the machines answer to you. The lanes are safe by the
-  evening and nobody has to be left out there. *The price:* you never fly again, and the truth stays
-  in your desk drawer. The map screen moves from the Perch to Thorne's office. The crew visits when
-  it can. *Thorne* retires to a garden and writes to say you are doing well. Always available.
-- **Nine squadrons.** No Board, no seats. The aces each rebuild the squadron they lost, and teach
-  recruits what they should have been told. The tape goes to the families first, by hand. *The
-  price:* the crew. Tanaka takes the Fifth, Bear the rescue wing, and Wren goes with her mother to
-  the Second. The mess at the Perch has one table laid. Then a rookie walks in, and the speech is
-  yours: `THIS IS THE NINTH. THERE ARE EIGHT OTHERS.` *Thorne* teaches navigation, and every class
-  begins with 88 names. It opens if you finished six of the eight missions marked **Wing** below,
-  which is how the aces learn to trust you.
-
-Each ending closes with one short flight of its own, on top of the 120. After any ending every
-mission stays open, with the crew's lines changed to match.
+Each ending closes with one short flight of its own, on top of the 120. After any ending the map
+stays open: beaten missions are flown again as memories, with the crew's lines changed to match, and
+the missions marked *After the end* open.
 
 ## The eight regions
 
@@ -246,8 +298,9 @@ One of the five character missions in regions 2 to 6 belongs to the companion of
 marked **Class** below and listed under "Class missions". So a pilot's map has 120 missions, and the
 game holds 135.
 
-A region's boss opens after 10 of its other 14 missions. In two regions the ten must include what
-the boss follows from: The Turn and Hers to Tell in region 6, and Four Seconds in region 8. Region 5
+**What opens what.** The five story missions of a region open in order, so the plot cannot be
+skipped or shuffled. The boss opens after all five and any three others. Missions marked *After*
+open when the region's boss is beaten. This replaces the 10 in 14 rule the game has now. Region 5
 has its own order, explained there.
 
 ### 1. Victory Lane
@@ -263,7 +316,7 @@ first lane.
 | **Story:** Bring It Back | Tow | Tow Bear home, for once. He gives directions |
 | **Story:** Name in Lights | Crack | Take down the forty-metre sign that powers Kane's defences, letter by letter |
 | **Boss:** Victory Lap | Boss | Kane in the Victory. He has invited people |
-| **Character:** The Empty Table | Catch | **Wing.** The mess is laid for nine squadrons. Bring back the plates Kane took when he left |
+| **Character:** The Empty Table | Catch | The mess is laid for nine squadrons. Kane took the plates when he left. Catch them as he dumps them, and dodge the exploding souvenirs |
 | **Character:** Keeping Count | Race | Tanaka wants to know exactly how much better she is |
 | **Character:** Sunday Lunch | Escort | Get Bear's shopping home. He is flying it himself and will not go round |
 | **Character:** Both Wings | Defend | Wren is outside with a welder, and will not come in for a raid. She has nearly finished |
@@ -271,9 +324,10 @@ first lane.
 | **Contract:** Fill Her Up | Hold | Two fuel rings and a crowd |
 | **Contract:** Fan Club | Waves | Everything fires twice as fast, you included |
 | **Contract:** Late for Dinner | Race | Be through the lane before Kane shuts it, and before Bear starts |
-| **Hidden:** The Ninth Seat | Chase | Someone has been leaving parts at the scrapyard. They are much faster than you |
+| **Hidden:** The Ninth Seat | Race | Somebody leaves parts in scrapyards at night. Keep her on your scope until she drops the crate. You will not catch her |
 
-*Turn:* the Board makes you ninth. Kane, being towed: `ASK HIM ABOUT LANTERN.`
+*Turn:* a telegram from General Thorne: `WELL FLOWN.` The Board makes you ninth. Kane, being towed:
+`ASK HIM ABOUT LANTERN.`
 
 ### 2. The Boneyard
 
@@ -282,24 +336,23 @@ whose it all was.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** Finders | Quiet | Photograph three wrecks without waking what sleeps in them |
-| **Story:** Stripped | Bare | Grice has your parts. Start on stock and win them back in flight |
-| **Story:** The Label | Tow | Bring in a wing with a name on it. Hale knows the name |
-| **Story:** Fair Swap | Catch | Kane tries to buy back his own tail fin while you steal it |
-| **Story:** Read the Wall | Hold | Copy Grice's list. In it is what everyone but you already knew: Hale ran |
+| **Story:** Finders | Quiet | Photograph three wrecks without waking what sleeps in them. On the way home you ask Hale. `YES. I TURNED BACK.` He does not say why, and you can hear that he is not saying it |
+| **Story:** Stripped | Bare | Thorne promotes you to a desk. The transfer ship takes your parts with it. Win them back in flight |
+| **Story:** Bigger Numbers | Tow | Bring home the bridge of a dead battleship, because its dials are huge. Then Wren tells you who they are for, and makes you promise |
+| **Story:** Fair Swap | Catch | Kane stalls Grice with charm while you shoot open her scrap chute. Catch his tail fin and the Ninth's old recorder. Leave the mines |
+| **Story:** Read the Wall | Hold | Copy the names on Grice's wall. She gives you her side of it, and she is not lying |
 | **Boss:** The Broker | Boss | Her crane takes a part off your ship and she writes the label. Hit the arm to get it back |
 | **Character:** House Guest | Defend | Kane has moved into the spare room. So have his enemies |
-| **Character:** The Wrong Holes | Haul | Bear asks you to move a hull and not to look at it |
-| **Character:** Her Whole Squadron | Escort | **Wing.** Bring twelve pieces of the Seventh to one place |
-| **Character:** Bigger Numbers | Tow | Wren fits Hale's new instruments. She tells you why, and makes you promise |
+| **Character:** The Wrong Holes | Haul | Bear asks you to move some hull plates and not to look at them |
+| **Character:** Her Whole Squadron | Escort | **Wing.** *After.* Guard Grice's tug while she brings twelve wingtips to one place |
+| **Character:** The Label | Chase | A scavenger has made off with a wing. The name on it is from the Ninth, and he is alive and owes Bear money |
 | **Character:** Class | Class | The first job with your companion |
-| **Contract:** As Seen | Bare | Fly the lane in stock parts |
+| **Contract:** As Seen | Bare | Guns and engine only, and double salvage |
 | **Contract:** Bulk Lot | Haul | Bring home a hold that is far too full |
 | **Contract:** No Reserve | Waves | Wardens in every group |
-| **Hidden:** Lot Zero | Crack | The oldest crate in the ring is a machine from the first batch. It has no friendly lights, and nowhere to fit them |
+| **Hidden:** Lot Zero | Crack | The oldest crate in the ring is a machine from the first batch. Its transponder bay is welded shut from the factory |
 
-*Turn:* you ask him. Hale: `YES. I TURNED BACK.` He does not say anything else, and he has never
-left a sentence there before.
+*Turn:* the question is no longer whether Hale turned back. It is why he will not defend himself.
 
 ### 3. The Count
 
@@ -308,24 +361,24 @@ has the only complete record of that night.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** On the Beat | Race | Run nine gates that open only between volleys |
+| **Story:** On the Beat | Race | Run nine gates that open only between volleys, and be shouted at in all of them |
 | **Story:** Follow the Post | Tail | Stay behind the courier who carries Pym's log |
 | **Story:** Dead Reckoning | Dark | Hale leads you through in the dark, by ear, and it is the best flying you have seen |
-| **Story:** 21:14 | Crack | Open the clock tower. The log says the first ship was lost a minute before Hale turned |
+| **Story:** 21:14 | Crack | Open the clock tower. The log has the First gone a minute before Hale turned, and a page with a name cut out |
 | **Story:** Rush Hour | Escort | Get a town's convoy through at once. Someone on the gate waves you past and says well flown |
 | **Boss:** The Gate | Boss | Pym's fortress: two halves that open on ten |
-| **Character:** Kane Is Early | Chase | He has stolen your ship to show you how it is done |
-| **Character:** Roll Call | Hold | **Wing.** Sit with Pym while he counts his squadron in. It takes all night and he lets you |
-| **Character:** Half a Point | Decoy | Tanaka gives you a kill, and will not discuss it |
-| **Character:** Both Sides | Haul | Dov's delivery is for the General. He asks you not to look |
+| **Character:** Kane Is Early | Chase | He steals your ship to beat Pym's clock, arrives four minutes early and blames the seat |
+| **Character:** Roll Call | Hold | **Wing.** *After.* Pym counts his squadron in, out loud, and the machines will not let him finish. Hold the ring until he does |
+| **Character:** Half a Point | Decoy | Tanaka's thrusters jam. Draw the fire while she shoots. She leaves you the last one, and will not discuss it |
+| **Character:** Both Sides | Decoy | Keep Pym's customs drones off Dov's barge, until you see whose frigate it is meeting |
 | **Character:** Class | Class | The second job with your companion |
-| **Contract:** Peak Hours | Waves | Fighters in every group |
+| **Contract:** Peak Hours | Waves | Jammers, on a ten-second beat |
 | **Contract:** Loose Change | Catch | A ruptured toll barge, and three minutes |
 | **Contract:** Weigh Station | Disarm | Shoot the guns off a toll house and leave the scales |
-| **Hidden:** The Second Hand | Quiet | Match Pym's old patrol exactly. He is in the next ship, doing the same |
+| **Hidden:** The Second Hand | Tail | A small machine is going round Pym's old buoys, erasing one minute from each |
 
-*Turn:* Pym's error is not an error. Hale did not break the line, because it was already broken. By
-what?
+*Turn:* Hale did not break the line. The First was gone before he moved. The machines Pym logged as
+`UNIDENTIFIED` came from behind.
 
 ### 4. Encore
 
@@ -334,54 +387,56 @@ person in the Reach, and she does eight shows a week.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** Plus One | Quiet | Arrive as guests. Tanaka sees the statue |
-| **Story:** Stunt Double | Tail | Shadow Amari's fleet through a rehearsal and learn the show |
+| **Story:** Plus One | Quiet | Arrive as guests. Tanaka sees the statue. It is of her, and it is about how she died |
+| **Story:** Stunt Double | Tail | Shadow Amari's fleet through a rehearsal. Her stage machines carry Lantern serial numbers |
 | **Story:** The Nose | Disarm | Tanaka wants the guns off the statue barge. Only the guns. Mostly |
-| **Story:** Well Flown | Escort | General Thorne pins a medal on you. He asks Wren if the wings fitted |
-| **Story:** Matinee | Defend | The show where Lieutenant Tanaka dies, with Lieutenant Tanaka in the audience |
+| **Story:** Well Flown | Escort | See General Thorne's shuttle through an attack. He pins a medal on you, and asks Wren if the wings fitted. The other pilots in the queue are there to thank him |
+| **Story:** Matinee | Defend | The show where Lieutenant Tanaka dies, with Lieutenant Tanaka in the audience. Then the stage machines lock on to the crowd |
 | **Boss:** The Encore | Boss | Three rings of stage lights, and one warm gold lane with flowers in it |
-| **Character:** Nine Hours | Hold | Tanaka tells you about the ice. She does not keep score |
-| **Character:** The Tow Line | Tow | **Wing.** Bear and Tanaka fly it again, the way he found her |
-| **Character:** Autographs | Decoy | Kane and Amari are in the same room. Get everyone else out |
-| **Character:** Understudy | Race | Wren flies. She is good, and hates that you saw |
+| **Character:** Nine Hours | Hold | *After.* Tanaka's engine dies. Hold a ring round her until Bear can hook on, as he did the first time. She tells you about the ice, and does not keep score |
+| **Character:** True Version | Decoy | **Wing.** *After.* Amari tells it live, and plays herself. Keep Thorne's machines off the transmitter |
+| **Character:** Autographs | Decoy | Kane buzzes Amari's signing. Draw two fan clubs' security out over the water |
+| **Character:** Understudy | Race | Wren flies a fighter. She is good, and hates that you saw |
 | **Character:** Class | Class | The third job with your companion |
 | **Contract:** No Props | Waves | No power-ups |
 | **Contract:** One Take | Crack | One mistake locks it |
-| **Contract:** Room Service | Haul | Deliver without a scratch on it |
-| **Hidden:** Standing Ovation | Waves | Amari's last show, with no audience. She asks you to be hard on her |
+| **Contract:** Thin Ice | Tow | A leaking reactor. Drop it to let it cool, and do not lose it |
+| **Hidden:** Backstage | Quiet | Photograph a hangar where machines are being repainted white, with doves |
 
 *Turn:* 88 names on the memorial, and one of them is on your left. If they got that wrong, what
-else?
+else? And why is a stage show flying machines from Lantern?
 
 ### 5. Lantern
 
 *Ice, wrecks and one light still burning.* Where it happened. You are not allowed to be here, and
 neither was anybody else.
 
-This region runs in three parts. First come eight missions of preparation. Beating five of them, Day
-4,390 included, opens the finale: Friendly Lights, The Log and the boss, flown in that order. The
-four marked *after* open once you are home.
+This region runs in three parts. First come seven missions of preparation: No Entry, Seven of You
+and Day 4,340 in that order, and the four without a mark. Beating the first three and any two others
+opens the finale: Friendly Lights, The Log and the boss, flown in that order. The five marked
+*after* open once you are home. Wrong Order and The Right Size have to be beaten before region 6
+opens.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** No Entry | Dark | Cross an unlit field past sleeping machines while Finch reads you the regulations, then stops reading |
-| **Story:** Seven of You | Decoy | Everyone who can fly pretends to be you. Kovar logs all seven |
-| **Story:** Day 4,390 | Crack | Get into Lantern station. The light has a timer, and somebody has been winding it |
+| **Story:** No Entry | Dark | Cross an unlit field past sleeping machines while Finch reads you the regulations. They turn out to be directions |
+| **Story:** Seven of You | Decoy | Everyone who can fly pretends to be you, Dov included, at his usual rate. Kovar logs all seven, with remarks |
+| **Story:** Day 4,340 | Crack | Get into Lantern station. The light is wound by hand, and Kovar has never been let inside |
 | **Story:** Friendly Lights | Quiet | Fly the night again, from the flight recorders. Every hole is from behind. The only mission in the region without a shot |
-| **Story:** The Log | Tow | Tow the recorders out with Kovar behind you. Drop the line to dodge, then hook it again |
+| **Story:** The Log | Tow | Tow the recorders out through the ice. Drop the line to dodge, then hook it again |
 | **Boss:** The Dredge | Boss | Kovar's ice cutter, digging after you. She thinks you have robbed the graves, until she plays one |
-| **Character:** Wrong Order | Escort | *After.* Fly Hale home. He tells you what he said, and which half he said first |
-| **Character:** The Right Size | Defend | *After.* Bear has known for twelve years. He says why he kept quiet, and it is not a good enough reason, and he knows |
-| **Character:** Flowers | Tail | *After.* Someone leaves flowers for the living. Follow the ship |
-| **Character:** Relief Watch | Hold | **Wing.** Take Kovar's shift so she can sleep |
+| **Character:** Wrong Order | Escort | *After.* Fly Hale home. He tells you what he saw, and who he warned first |
+| **Character:** The Right Size | Defend | *After.* Guard Bear's tug while he pulls the last plates from the ice. He tells you who he reported them to, and that he liked the answer |
+| **Character:** Flowers | Tail | *After.* Follow an unmarked shuttle to the light. A man winds it, and reads out 88 names without a list. It is Thorne |
+| **Character:** Relief Watch | Hold | **Wing.** *After.* Take Kovar's shift so she can sleep |
 | **Character:** Class | Class | The fourth job with your companion |
 | **Contract:** Cold Start | Race | Get out before the cold stops your engine |
 | **Contract:** Fragile | Haul | The hold must not be hit |
-| **Contract:** Searchlights | Waves | Lancers in every group |
-| **Hidden:** Eighty-Eight | Defend | *After.* Tanaka crosses a name off, properly |
+| **Contract:** Searchlights | Dark | Lancers in every group, and no light but their beams |
+| **Hidden:** Eighty-Eight | Defend | *After.* Tanaka crosses a name off, properly. Then she asks for a bounty |
 
-*Turn:* the machines killed them, Thorne launched them, and there is a tape. Finch: `THE BOARD HAS
-NO RECORD OF A TAPE. THE BOARD IS LOOKING AT IT.`
+*Turn:* the machines killed them, and they were built to. Thorne launched them, and there is a tape.
+Finch: `THE BOARD HAS NO RECORD OF A TAPE. THE BOARD IS LOOKING AT IT.`
 
 ### 6. The Long Odds
 
@@ -390,73 +445,76 @@ taking bets on how long it lasts.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** House Rules | Bare | Finch will hand over the tape at Lucasta's table. To sit down you stake your ship |
-| **Story:** The Turn | Defend | Hale goes alone to tell Lucasta. She has already called Thorne |
-| **Story:** Empty Chair | Dark | Tanaka blames you, Wren blames Bear and Bear has stopped eating. Search for Hale |
-| **Story:** Kane's Plan | Chase | Nobody likes it, it has his name on it, and it works |
-| **Story:** Hers to Tell | Disarm | Take the guns off the courier with the tape and leave Finch at the controls |
+| **Story:** House Rules | Bare | Finch sends the tape out through the casino, where nobody searches. Lucasta impounds it. To win it back you stake your ship |
+| **Story:** The Turn | Defend | Hale flies in to tell her himself, on a beacon she says is broken. Thorne has followed him. Hold the way out until the Ninth is clear. Hale cuts his engines and gives himself up to buy you the time |
+| **Story:** Empty Chair | Dark | Tanaka blames you, Wren blames Bear and Bear has stopped eating. Search for Hale, with nobody talking |
+| **Story:** Kane's Plan | Chase | A distress call and a forty-metre hologram, both of himself, to lure out Thorne's dispatch yacht. The patrols shoot the hologram first. Nobody tells him why. You give the orders, because you are the only one nobody is angry with |
+| **Story:** Hers to Tell | Disarm | Thorne is taking Finch and the tape home under escort. Shoot the guns off and leave her at the controls. She has a copy |
 | **Boss:** The House Edge | Boss | Lucasta will hear the tape if you win. She uses every class's special |
-| **Character:** The Name on the Ship | Race | Lucasta kept his name. It was already painted on |
-| **Character:** Table for Four | Hold | Make them sit in the same room until somebody talks |
+| **Character:** The Name on the Ship | Disarm | Under the gold paint her ship still says HALE. Cutters are here to strip it for a debt. Take their torches off |
+| **Character:** Table for Four | Hold | The crew are on four separate patrols, not speaking. Hold the one spot where the radio reaches everybody until somebody does |
 | **Character:** Hedge | Decoy | Dov picks a side. It costs him the pads |
-| **Character:** Thirty Years | Escort | **Wing.** Take Lucasta to where she last heard his voice, and play her the rest |
+| **Character:** Thirty Years | Escort | **Wing.** *After.* Take Lucasta to where she last saw him. She finds his old transponder, and with it where he is being held |
 | **Character:** Class | Class | The last job with your companion |
 | **Contract:** House Rake | Waves | Every wave raises the reward and what you lose |
 | **Contract:** Under the Felt | Dark | The lane is hidden until you pay for a look |
 | **Contract:** Marked Deck | Catch | One crate in five is a mine |
-| **Hidden:** A Friendly Game | Race | Lucasta, no stakes. She does not cheat |
+| **Hidden:** A Friendly Game | Race | *After.* Lucasta, no stakes. She does not cheat |
 
-*Turn:* she hears all of it. Four seconds, then the rest, which the channel never carried. The tape
-has one more voice on it, at 21:12, saying that the First is going home. Thorne has Hale, and Hale
-is not resisting. `HE THINKS HE DESERVES IT. HE ALWAYS WAS AN IDIOT.`
+*Turn:* she hears all of it. Four seconds, then the rest, then one more voice at 21:12, saying that
+the First is going home. `MARCUS IS AN IDIOT. HE'S BEEN SORRY FOR SOMEBODY ELSE'S CRIME.`
 
 ### 7. Peace Day
 
 *Everywhere you have been, all at once.* Thorne announces that no pilot will ever have to fly again.
-He is grounding everybody, gently, with machines.
+The machines have been painted white. Everyone is to stay docked, and most of them are grateful.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** Grounded | Waves | Every ship in the Reach is told to land. You are in charge now, and say so. Nobody laughs |
-| **Story:** Stand Down | Disarm | Pilots you know are flying for Thorne because they are tired. Stop them without hurting them |
-| **Story:** Both Towns | Tow | Two towns and one water barge, and no lane open to either |
-| **Story:** Somebody's Mother | Chase | The ship that leaves the parts. This time she lets you catch her |
+| **Story:** Grounded | Waves | Every ship in the Reach is told to land. Tanaka points at Hale's chair until you sit in it |
+| **Story:** Stand Down | Disarm | Pilots you know are flying for Thorne because they are tired and he has promised they can stop. Stop them without hurting them |
+| **Story:** Both Towns | Tow | The freight flies itself now, to where the sum says. Two towns are not in the sum. Tow one water barge to both |
+| **Story:** Somebody's Mother | Chase | The ship that leaves the parts, again. This time she lets you catch her, and Wren is on the radio |
 | **Story:** Everybody Out | Escort | Get the Perch evacuated. Kane carries boxes. They are not his |
 | **Boss:** The Quiet | Boss | Rosalind has orders to tow the Perch away, with a machine to see that she does |
-| **Character:** The List | Haul | Wren does not say much to her mother. She hands her a wrench |
+| **Character:** The List | Haul | *After.* Bring Wren's tools out of the empty Perch. She does not say much to her mother. She hands her a wrench |
 | **Character:** Visiting Hours | Quiet | Get a letter to Hale. It is mostly Tanaka's score |
-| **Character:** The Second | Defend | **Wing.** Rosalind says what she saw, on an open channel |
-| **Character:** Last Supper | Catch | Bear feeds everyone who has nowhere to land |
-| **Character:** Not For Sale | Haul | Dov gives something away, and has to sit down |
+| **Character:** The Second | Defend | **Wing.** *After.* Rosalind tells the other aces what she saw, on a closed channel. It takes her four tries to start |
+| **Character:** Last Supper | Escort | Fly beside Bear's galley tug, round everyone who has nowhere to land |
+| **Character:** Not For Sale | Haul | A crate of transponders through the blockade, so grounded pilots can fly. Dov invents a debt to explain it, and then signs for nothing and has to sit down |
 | **Contract:** Panic Buying | Catch | Everything falls at once |
 | **Contract:** Air Show | Chase | Run down the parade's flagship through its own fireworks |
 | **Contract:** Minimum Crew | Waves | Start with one hull point and earn the rest back |
-| **Hidden:** Night Desk | Tail | Someone at the Board is cancelling grounding orders one at a time |
+| **Hidden:** Night Desk | Tail | A small Board drone is going round the docks at night, undoing clamps |
 
-*Turn:* the ceremony is at Lantern, on the anniversary. Every pilot in the Reach is invited, and the
-machines still cannot tell who is who.
+*Turn:* the handover is at Lantern, on the anniversary, at 21:13. Hale is there. So is every machine
+there is.
 
 ### 8. The First
 
 *Lantern again, with all the lights on.* There used to be eight others.
 
+The boss follows Four Seconds straight away. Even, True Colours and the three contracts can be flown
+at any time, and three of them have to be, before Four Seconds. The missions marked *After the end*
+open when the story is over.
+
 | Mission | Kind | What happens |
 | --- | --- | --- |
 | **Story:** Eight Others | Waves | Fight your way in. The aces join you one at a time, each in their own way, and Kane last, to be noticed |
-| **Story:** Desk Job | Crack | Break Hale out. He has been offered a pension and has been considering it |
+| **Story:** Desk Job | Crack | Break Hale out. He will not leave until he has finished copying Thorne's patrol keys, on the back of the pension he was offered |
 | **Story:** Wingman | Escort | Hale flies on your wing. He cannot see them. You tell him where, important word first |
-| **Story:** Everyone Takes a Lane | Defend | Each friend you kept holds one lane |
-| **Story:** Four Seconds | Hold | The machines launch. Finch opens the channel. What do you say first? |
+| **Story:** Everyone Takes a Lane | Defend | Each ace you made a friend of holds one lane. Hold the rest |
+| **Story:** Four Seconds | Hold | 21:13. The machines launch into a full sky. Finch opens the relay. What do you say? |
 | **Boss:** The Lantern | Boss | Thorne, with every machine there is, still congratulating you |
-| **Character:** True Version | Decoy | Amari's last encore. She plays the villain, and is very good |
-| **Character:** Even | Race | Tanaka ties with you, on purpose |
-| **Character:** Kane's Lane | Tow | **Wing.** He gives it to the towns. His name comes off the sign, and he helps |
-| **Character:** Still Painted On | Hold | Marcus and Lucasta finally have the conversation. Stay in range or the line drops |
-| **Character:** Say It Again | Disarm | Finch reads the 88 names on air. Keep the channel up |
+| **Character:** Even | Race | Tanaka ties with you, on purpose, and has the form ready |
+| **Character:** True Colours | Haul | Wren repaints the Ninth before the battle. Everyone wants a say, and Kane has brought stencils |
+| **Character:** Kane's Lane | Tow | **Wing.** He tows his beacons out to the towns, free, for anyone to steer by. They still have his name on. It takes him all night |
+| **Character:** Still Painted On | Quiet | *After the end.* Marcus and Lucasta have the conversation. Fly between them. Nobody shoots |
+| **Character:** Say It Again | Disarm | *After the end.* Clear the jammers off the relay without hurting the dish. Finch reads 87 names, and stops. Tanaka is grinning |
 | **Contract:** Overtime | Waves | It does not stop until you do |
 | **Contract:** Black Ice | Dark | Every machine in the field, and no lights |
 | **Contract:** Last One Home | Race | The whole lane, one life |
-| **Hidden:** Ninth | Waves | Fly Tryouts again, as the examiner |
+| **Hidden:** Ninth | Waves | *After the end.* Fly Tryouts again, as the examiner |
 
 ### Class missions
 
@@ -464,13 +522,14 @@ machines still cannot tell who is who.
 | --- | --- | --- | --- | --- |
 | 2 | One Shot | Standing In Front | How to Be Noticed | Nothing to Declare |
 | 3 | Breathe Out | Door Policy | How to Leave | Two Sets of Books |
-| 4 | Not the Nose | Somebody's Shield | How to Bow | A Rash |
+| 4 | Spotlight | Somebody's Shield | How to Bow | A Tax Write-Off |
 | 5 | The One I Missed | Twelve Tows | How It Really Went | Somebody Else's Cargo |
 | 6 | Your Shot | Let Me Take This One | How to Wait | On the House |
 
 - **Tanaka** teaches a Striker to need only one shot, and learns to let someone else take it.
 - **Bear** teaches a Vanguard to stand in front of people, and lets someone stand in front of him.
-- **Kane** teaches a Phantom to be somewhere else, with style, and learns to hold formation.
+- **Kane** teaches a Phantom to be somewhere else, with style. In region 5 he tells you, and nobody
+  else, about the stalled engine.
 - **Dov** teaches a Smuggler to sell to anyone, and learns what it costs.
 
 ## Mission kinds
@@ -504,7 +563,8 @@ their own scripts, foes and dialogue.
 
 These are the war machines, built to win one night at Lantern and still being built. The eight in
 the game keep their names, their behaviour and their rust red and oxide green, which is what a fleet
-looks like when nobody is left to paint it. They were made without friendly lights.
+looks like when nobody is left to paint it. They fire on anything without one of their own
+transponders.
 
 **Four new ones,** each asking for a different answer:
 
@@ -543,7 +603,7 @@ Villains talk only when a weapon breaks or a phase ends, while the guns are quie
 | 5 | The Dredge | Ilse Kovar | Her scanner looks for the recorders, not for you. When it finds them she comes straight down that column | Drop the line whenever you need to move. She stops to pick it up |
 | 6 | The House Edge | Lucasta Hale | The rail beam, the dome, the blink and the cloak. A gold chip marks how close you dare to stay. Hold your nerve and she lowers her guard to salute | A large ship, a colour for each move, and never a beam straight out of the cloak |
 | 7 | The Quiet | Rosalind Ellis | Two tugs drag the Perch up the screen. Hers pulls on a steady beat and never quite hits you. The machine's lunges at anything that drifts past. Break its line and she lets go of her own | The station stays out of the lane you dodge in |
-| 8 | The Lantern | Edmund Thorne | Eight lamps on the hull, one for each squadron, and each fights like that ace. His patterns start as a parade and lose their order as the lamps go out. As each goes dark, the ace it belonged to calls in | Each lamp is dimmed by the answer you learned in that region |
+| 8 | The Lantern | Edmund Thorne | Eight lamps on the hull. Seven fight like the seven aces, and as each goes dark the ace it belonged to calls in. The last is Thorne's own, and Hale calls in on that one. His patterns start as a parade and lose their order as the lamps go out | Each lamp is dimmed by the answer you learned in that region |
 
 ## Classes, skills and loot
 
@@ -555,7 +615,7 @@ pass comes after the enemies above exist.
 | Striker | The shot. One pass, one hit | Rail Lance, from Tanaka's old ship | Rail Mastery is the shot, Gunnery is what you do until then, Afterburners is leaving |
 | Vanguard | The one in front | Bulwark, off a rescue tug | Bulwark is cover, Fortress is patience, Broadside is the other approach |
 | Phantom | The one they cannot find | Phase Drift, which Kane says he invented | Phase is in, Graze is nerve, Echoes is an alibi |
-| Smuggler | The one who was never here | Cloak: a genuine machine transponder | Contraband, Tricks and Gunrunner, as already planned |
+| Smuggler | The one who was never here | Cloak: a genuine machine transponder, which overheats in seconds | Contraband, Tricks and Gunrunner, as already planned |
 
 | Loot | In the story |
 | --- | --- |
@@ -578,7 +638,8 @@ Relics planned in `RPG.md` keep their powers and names.
 - **The Board notice:** one new line after each mission.
 - **Painted panels:** one for each region's turning point, eight in all.
 - **The mess at the Perch:** the background of the map screen. It is laid for nine squadrons and
-  used by one. The tables fill as beaten aces turn up for dinner, and in region 6 it is empty.
+  used by one. The tables fill as beaten aces turn up for dinner, and after The Turn in region 6 it
+  is empty.
 - **The Board is one voice.** Every notice, rank and warning is read by the same person.
 
 ## Agreed with Javier

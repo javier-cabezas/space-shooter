@@ -350,6 +350,8 @@ that one is beaten too.
 
 - The five missions that still tell the old story, rewritten: Home Field, Special Delivery, Fill Her Up,
   Late for Dinner and Victory Lap.
+- A region's boss opening after its five story missions, in order, and any three others.
+- Board notices that answer how a win was flown: on the last hull point, without a hit, or again.
 - The pilot's rank on the Board, from 912th to ninth in the first region.
 - The rest of the 120 missions, the other kinds and a chart for each of the eight regions (from
   step 5 of the campaign in [`docs/PLAN.md`](../PLAN.md)).
