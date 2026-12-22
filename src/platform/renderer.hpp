@@ -44,7 +44,7 @@ public:
     [[nodiscard]] static Tint3 hull_accent(Hull hull);
 
     /// The buttons a prompt can show; each is drawn as the keyboard key or the pad's own button.
-    enum class PromptButton { Confirm, Back, Fire, Special, Bomb, Cargo, Pause, Move };
+    enum class PromptButton { Confirm, Back, Fire, Special, Bomb, Cargo, Pause, Move, Aim };
     using Prompt = std::pair<PromptButton, std::string_view>;
 
 private:
@@ -72,6 +72,8 @@ private:
     void draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha = 1.0f);
     void draw_text(std::string_view text, Vec2 top_left, float pixel, SDL_Color color);
     void draw_hud(const World& world);
+    /// Where the player is aiming: a small sight in the class's colour.
+    void draw_aim_mark(const World& world, float time_seconds);
     void draw_boss_bar(const World& world);
     void draw_banners(const World& world);
     void draw_world(const World& world, float time_seconds);
@@ -132,7 +134,9 @@ private:
     void draw_pill(std::string_view text, float left, float y);
     void draw_text_centered(std::string_view text, float y, float pixel, SDL_Color color);
     /// Additive, tinted atlas region stretched into `dst` (the Rail Lance beam).
-    void draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha);
+    /// `angle_deg` turns it about its centre.
+    void draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha,
+                               float angle_deg = 0.0f);
     void build_font();
 
     SDL_Renderer* sdl_ = nullptr;

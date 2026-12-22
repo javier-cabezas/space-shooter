@@ -2,6 +2,7 @@ add_executable(shooter_tests
     test_math.cpp
     test_fixed_step.cpp
     test_atlas.cpp
+    test_aim.cpp
     test_player.cpp
     test_background.cpp
     test_combat.cpp

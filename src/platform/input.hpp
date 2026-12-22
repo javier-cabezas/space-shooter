@@ -4,6 +4,7 @@
 
 #include <vector>
 
+#include "core/mouse_aim.hpp"
 #include "game/player.hpp"
 #include "game/world.hpp"
 
@@ -22,7 +23,7 @@ struct Prompts {
     SDL_GamepadButtonLabel north = SDL_GAMEPAD_BUTTON_LABEL_Y;
 };
 
-/// Collects keyboard and gamepad state into a PlayerInput each frame.
+/// Collects keyboard, mouse and gamepad state into a PlayerInput each frame.
 class Input {
 public:
     Input();
@@ -30,8 +31,14 @@ public:
     Input(const Input&) = delete;
     Input& operator=(const Input&) = delete;
 
-    /// Feed every SDL event through here (hot-plugging gamepads).
+    /// Feed every SDL event through here (hot-plugging gamepads). Mouse events must already be in
+    /// game units (SDL_ConvertEventToRenderCoordinates).
     void handle_event(const SDL_Event& event);
+
+    /// The mouse aims and shoots only in flight; the menus don't use it.
+    void set_flying(bool flying);
+    /// Whether the mouse is what aims now.
+    [[nodiscard]] bool mouse_aims() const { return flying_ && mouse_.point().has_value(); }
 
     /// Held state plus every edge latched since the last consume_edges().
     [[nodiscard]] PlayerInput sample() const;
@@ -60,6 +67,10 @@ private:
     Vec2 stick_raw_;           // the left stick as its events arrive, so no quick flick is missed
     StickFlick stick_flick_;
     bool pad_lost_ = false;
+    MouseAim mouse_;
+    bool flying_ = false;
+    bool left_button_ = false;  // held since a press in flight
+    bool right_button_ = false;
 
     void add_pad(SDL_JoystickID id);
     void remove_pad(SDL_JoystickID id);

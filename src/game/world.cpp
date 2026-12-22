@@ -18,6 +18,8 @@ constexpr float kDroneWeave = 46.0f;  // drones swing this far either side of th
 constexpr float kWonGrace = 0.1f;     // seconds of safety at a time once a mission is won
 constexpr float kStrafe = 120.0f;     // fighters and wardens strafe this far either side of their spawn x
 
+constexpr float kMuzzle = 22.0f;  // the main guns fire from this far ahead of the ship's centre
+
 Vec2 from_angle(float radians, float speed) { return {std::sin(radians) * speed, -std::cos(radians) * speed}; }
 
 bool outside_arena(Vec2 p, float margin) {
@@ -131,10 +133,10 @@ void World::spawn_echo_swarm(Vec2 from, int count) {
         Bullet b;
         b.kind = BulletKind::Bolt;
         b.pos = from;
-        b.vel = from_angle(spread * kDegToRad, 520.0f);
+        b.vel = from_angle(player_.facing() + spread * kDegToRad, 520.0f);
         b.radius = 4.0f;
         b.damage = 1.8f * stats_.scale(PartStat::Damage);
-        b.homing = true;
+        make_homing(b);
         b.charges_special = false;
         bullets_.push_back(b);
     }
@@ -178,6 +180,7 @@ void World::start_run() {
     fit_out();
     specials_ = {};
     prev_input_ = {};
+    aim_mark_.reset();
     bomb_flash_ = 0.0f;
     score_ = 0;
     salvage_ = 0;
@@ -341,6 +344,13 @@ void World::tick(const PlayerInput& raw_input) {
         }
     }
     prev_input_ = input.without_edges();
+    if (input.aim_at) {
+        aim_mark_ = input.aim_at;  // the mouse's own cursor is hidden, so this shows even between ships
+    } else if (player_.alive() && player_.aiming()) {
+        aim_mark_ = player_.mount({0.0f, -kStickAimDistance});
+    } else {
+        aim_mark_.reset();
+    }
 
     // Special timers run down even while the ship is dead, so effects finish cleanly.
     specials_.beam_timer = std::max(specials_.beam_timer - dt, 0.0f);
@@ -369,11 +379,11 @@ void World::tick(const PlayerInput& raw_input) {
             a.fired_second = true;
             Bullet b;
             b.kind = BulletKind::Bolt;
-            b.pos = a.pos + Vec2{0.0f, -14.0f};
-            b.vel = {0.0f, -520.0f};
+            b.pos = a.pos + player_.forward() * 14.0f;
+            b.vel = player_.forward() * 520.0f;
             b.radius = 4.0f;
             b.damage = 1.5f * (1.0f + 0.15f * static_cast<float>(firing_echoes)) * stats_.scale(PartStat::Damage);
-            b.homing = true;
+            make_homing(b);
             b.charges_special = false;
             bullets_.push_back(b);
         }
@@ -407,7 +417,6 @@ void World::tick(const PlayerInput& raw_input) {
 
 void World::fire_primary() {
     const PrimaryWeapon& w = primary_weapon(hull_);
-    const Vec2 muzzle = player_.position() + Vec2{0.0f, -22.0f};
     int crit_chance = stats_.get(PartStat::CritChance);
     if (hull_ == Hull::Wisp && specials_.graze_buff_timer > 0.0f) {
         crit_chance = std::min(crit_chance + 6 * skill(PhantomSkill::RazorEdge), 100);
@@ -422,27 +431,30 @@ void World::fire_primary() {
             }
         }
     }
-    auto emit = [&](Vec2 pos, float angle_deg, float base_damage, BulletKind kind = BulletKind::Laser,
+    // Offsets and angles are the ship's own, for a ship pointing up; the aim turns them.
+    auto emit = [&](Vec2 offset, float angle_deg, float base_damage, BulletKind kind = BulletKind::Laser,
                     float speed = 0.0f, float radius = 0.0f, bool homing = false) {
         Bullet b;
         b.kind = kind;
-        b.pos = pos;
-        b.vel = from_angle(angle_deg * kDegToRad, speed > 0.0f ? speed : w.speed);
+        b.pos = player_.mount(offset);
+        b.vel = from_angle(player_.facing() + angle_deg * kDegToRad, speed > 0.0f ? speed : w.speed);
         b.radius = radius > 0.0f ? radius : w.radius;
         b.damage = base_damage * dmg_scale;
         if (crit_chance > 0 && rng_.unit() * 100.0f < static_cast<float>(crit_chance)) {
             b.crit = true;
             b.damage *= crit_mult;
         }
-        b.homing = homing;
+        if (homing) {
+            make_homing(b);
+        }
         bullets_.push_back(b);
     };
     for (const Muzzle& m : primary_volley(hull_, loadout_.weapon_level)) {
-        emit(muzzle + Vec2{m.offset_x, 0.0f}, m.angle_deg, w.damage, w.kind, w.speed, w.radius, w.homing);
+        emit({m.offset_x, -kMuzzle}, m.angle_deg, w.damage, w.kind, w.speed, w.radius, w.homing);
     }
     // Striker Triple Laser (rank 5): adds a third central laser barrel.
     if (hull_ == Hull::Lance && skill(StrikerSkill::TripleLaser) >= kMaxSkillRank) {
-        emit(muzzle + Vec2{0.0f, -4.0f}, 0.0f, w.damage, w.kind, w.speed, w.radius, w.homing);
+        emit({0.0f, -kMuzzle - 4.0f}, 0.0f, w.damage, w.kind, w.speed, w.radius, w.homing);
     }
     // Vanguard Side Cannons + Full Salvo: angled broadside flak every (6 - rank) volleys.
     if (hull_ == Hull::Aegis) {
@@ -453,10 +465,10 @@ void World::fire_primary() {
                 const int salvo = skill(VanguardSkill::FullSalvo);
                 const float side_dmg = w.damage * 0.75f * (1.0f + 0.25f * static_cast<float>(salvo));
                 for (const float s : {-1.0f, 1.0f}) {
-                    emit(player_.position() + Vec2{s * 22.0f, -6.0f}, s * 48.0f, side_dmg, BulletKind::Flak,
+                    emit({s * 22.0f, -6.0f}, s * 48.0f, side_dmg, BulletKind::Flak,
                          w.speed * 0.9f, 4.5f, false);
                     if (salvo > 0) {
-                        emit(player_.position() + Vec2{s * 22.0f, 2.0f}, s * 68.0f, side_dmg, BulletKind::Flak,
+                        emit({s * 22.0f, 2.0f}, s * 68.0f, side_dmg, BulletKind::Flak,
                              w.speed * 0.9f, 4.5f, false);
                     }
                 }
@@ -465,14 +477,20 @@ void World::fire_primary() {
     }
 }
 
-std::optional<Vec2> World::nearest_target(Vec2 from) const {
+void World::make_homing(Bullet& b) const {
+    b.homing = true;
+    b.ahead = player_.forward();
+    b.seek_cos = player_.aiming() ? kAimedSeekCos : 0.0f;
+}
+
+std::optional<Vec2> World::nearest_target(const Bullet& shot) const {
     std::optional<Vec2> best;
     float best_d2 = 0.0f;
     auto consider = [&](Vec2 p) {
-        if (p.y > from.y) {
+        const Vec2 d = p - shot.pos;
+        if (d.x * shot.ahead.x + d.y * shot.ahead.y < shot.seek_cos * d.length()) {
             return;  // only seek visible targets ahead of the bolt
         }
-        const Vec2 d = p - from;
         const float d2 = d.x * d.x + d.y * d.y;
         if (!best || d2 < best_d2) {
             best = p;
@@ -495,17 +513,11 @@ void World::update_bullets(float dt) {
         b.age += dt;
         if (b.homing) {
             const float kTurnRate = b.kind == BulletKind::Missile ? 4.5f : 7.0f;  // rad/s
-            if (const auto target = nearest_target(b.pos)) {
+            if (const auto target = nearest_target(b)) {
                 const float speed = b.vel.length();
-                const float current = std::atan2(b.vel.x, -b.vel.y);
                 const Vec2 to = *target - b.pos;
                 if (to.x * to.x + to.y * to.y > 1.0f) {  // on top of the target: keep course
-                    const float wanted = std::atan2(to.x, -to.y);
-                    float diff = wanted - current;
-                    while (diff > std::numbers::pi_v<float>) { diff -= 2.0f * std::numbers::pi_v<float>; }
-                    while (diff < -std::numbers::pi_v<float>) { diff += 2.0f * std::numbers::pi_v<float>; }
-                    const float step = std::clamp(diff, -kTurnRate * dt, kTurnRate * dt);
-                    b.vel = from_angle(current + step, speed);
+                    b.vel = from_angle(turn_towards(heading_of(b.vel), heading_of(to), kTurnRate * dt), speed);
                 }
             }
         }
@@ -1008,10 +1020,10 @@ void World::resolve_collisions() {
                                 Bullet sb;
                                 sb.kind = BulletKind::Bolt;
                                 sb.pos = hit_pos;
-                                sb.vel = from_angle(angle * kDegToRad, 520.0f);
+                                sb.vel = from_angle(player_.facing() + angle * kDegToRad, 520.0f);
                                 sb.radius = 4.0f;
                                 sb.damage = dmg;
-                                sb.homing = true;
+                                make_homing(sb);
                                 sb.charges_special = false;
                                 bullet_births_.push_back(sb);
                             }
@@ -1064,7 +1076,9 @@ void World::resolve_collisions() {
                 circles_overlap(b.pos, b.radius, p, specials_.dome_radius)) {
                 const int counter = hull_ == Hull::Aegis ? skill(VanguardSkill::CounterFlak) : 0;
                 b.kind = BulletKind::Flak;
-                b.vel = {b.vel.x * 0.5f, -(std::abs(b.vel.y) + 220.0f)};
+                // Sent the way the ship points, keeping half of its drift to either side.
+                const Vec2 own = rotated(b.vel, -player_.facing());
+                b.vel = rotated({own.x * 0.5f, -(std::abs(own.y) + 220.0f)}, player_.facing());
                 b.damage = 2.0f * (1.0f + 0.25f * static_cast<float>(counter));
                 b.radius = 5.0f;
                 b.homing = false;
@@ -1103,11 +1117,11 @@ void World::resolve_collisions() {
                             specials_.graze_bolt_counter = 0;
                             Bullet gb;
                             gb.kind = BulletKind::Bolt;
-                            gb.pos = p + Vec2{0.0f, -14.0f};
-                            gb.vel = {0.0f, -520.0f};
+                            gb.pos = p + player_.forward() * 14.0f;
+                            gb.vel = player_.forward() * 520.0f;
                             gb.radius = 4.0f;
                             gb.damage = (1.5f + 0.5f * static_cast<float>(tg)) * stats_.scale(PartStat::Damage);
-                            gb.homing = true;
+                            make_homing(gb);
                             gb.charges_special = false;
                             bullet_births_.push_back(gb);
                         }
@@ -1174,11 +1188,11 @@ void World::fire_missiles(float dt) {
     for (const float side : {-1.0f, 1.0f}) {
         Bullet m;
         m.kind = BulletKind::Missile;
-        m.pos = player_.position() + Vec2{side * 18.0f, -4.0f};
-        m.vel = {side * 70.0f, -300.0f};
+        m.pos = player_.mount({side * 18.0f, -4.0f});
+        m.vel = rotated({side * 70.0f, -300.0f}, player_.facing());
         m.radius = 4.0f;
         m.damage = 3.0f;
-        m.homing = true;
+        make_homing(m);
         bullets_.push_back(m);
     }
 }
@@ -1233,15 +1247,19 @@ void World::fire_rail_lance() {
     const float half_w = kBeamHalfWidth + 4.0f * static_cast<float>(wide);
     const float main_dmg = kBeamDamage * (1.0f + 0.20f * static_cast<float>(breaker));
     specials_.beam_timer = kBeamSeconds;
-    specials_.beam_x = p.x;
-    specials_.beam_bottom = p.y - 24.0f;
+    specials_.beam_from = p;
+    specials_.beam_facing = player_.facing();
     specials_.beam_half_width = half_w;
     specials_.twin_beam = twin > 0;
 
-    auto strike_column = [&](float col_x, float col_hw, float dmg) {
+    // Strikes a lane straight ahead of the ship, `side` to the right of its nose.
+    auto strike_lane = [&](float side, float lane_hw, float dmg) {
+        auto in_lane = [&](Vec2 at, float radius) {
+            const Vec2 own = rotated(at - p, -player_.facing());
+            return own.y < 0.0f && std::abs(own.x - side) < lane_hw + radius * 0.6f;
+        };
         for (auto& e : enemies_) {
-            if (!e.dead && e.targetable() && e.pos.y < p.y &&
-                std::abs(e.pos.x - col_x) < col_hw + e.spec().radius * 0.6f) {
+            if (!e.dead && e.targetable() && in_lane(e.pos, e.spec().radius)) {
                 if (breaker > 0 && e.kind == EnemyKind::Warden && e.shield > 0.0f) {
                     e.shield = 0.0f;
                     explode(e.pos + Vec2{0.0f, 30.0f}, 50.0f, 10);
@@ -1250,24 +1268,22 @@ void World::fire_rail_lance() {
             }
         }
         if (boss_ && boss_->targetable() && std::ranges::any_of(Boss::kHitboxes, [&](const Boss::Circle& c) {
-                const Vec2 at = boss_->pos + c.offset;
-                return at.y < p.y && std::abs(at.x - col_x) < col_hw + c.radius * 0.6f;
+                return in_lane(boss_->pos + c.offset, c.radius);
             })) {
             damage_boss(dmg);
         }
         for (auto& a : background_.asteroids()) {
-            if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < p.y &&
-                std::abs(a.pos.x - col_x) < col_hw + a.radius() * 0.6f) {
+            if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < kHeight && in_lane(a.pos, a.radius())) {
                 destroy_asteroid(a);
             }
         }
     };
 
-    strike_column(p.x, half_w, main_dmg);
+    strike_lane(0.0f, half_w, main_dmg);
     if (twin > 0) {
         const float flank_dmg = main_dmg * (0.25f + 0.15f * static_cast<float>(twin));
-        strike_column(p.x - 42.0f, half_w * 0.65f, flank_dmg);
-        strike_column(p.x + 42.0f, half_w * 0.65f, flank_dmg);
+        strike_lane(-kTwinBeamOffset, half_w * 0.65f, flank_dmg);
+        strike_lane(kTwinBeamOffset, half_w * 0.65f, flank_dmg);
     }
 }
 
@@ -1280,7 +1296,7 @@ void World::phase_drift(Vec2 move) {
     const int swarm_rank = hull_ == Hull::Wisp ? skill(PhantomSkill::EchoSwarm) : 0;
     const int refund = hull_ == Hull::Wisp ? skill(PhantomSkill::BlinkRefund) : 0;
 
-    const Vec2 dir = move.length() > 0.2f ? move.normalized() : Vec2{0.0f, -1.0f};
+    const Vec2 dir = move.length() > 0.2f ? move.normalized() : player_.forward();
     const Vec2 from = player_.position();
     const float dist = kDashDistance + 16.0f * static_cast<float>(long_blink);
     const Vec2 to = clamp_to(from + dir * dist, play_bounds());
@@ -1289,15 +1305,15 @@ void World::phase_drift(Vec2 move) {
     for (int i = 1; i <= echoes; ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(echoes + 1);
         const Vec2 at{lerp(from.x, to.x, t), lerp(from.y, to.y, t)};
-        specials_.afterimages.push_back({at, 0.0f, false});
+        specials_.afterimages.push_back({at, 0.0f, false, player_.facing()});
         for (const float angle : {-20.0f, 0.0f, 20.0f}) {
             Bullet b;
             b.kind = BulletKind::Bolt;
-            b.pos = at + Vec2{0.0f, -16.0f};
-            b.vel = from_angle(angle * kDegToRad, 520.0f);
+            b.pos = at + player_.forward() * 16.0f;
+            b.vel = from_angle(player_.facing() + angle * kDegToRad, 520.0f);
             b.radius = 4.0f;
             b.damage = bolt_dmg;
-            b.homing = true;
+            make_homing(b);
             b.charges_special = false;
             bullets_.push_back(b);
         }
@@ -1313,7 +1329,7 @@ void World::phase_drift(Vec2 move) {
         }
     }
     if (decoy_rank > 0) {
-        specials_.decoy = HoloDecoy{from, 0.0f, 1.5f + 0.5f * static_cast<float>(decoy_rank)};
+        specials_.decoy = HoloDecoy{from, 0.0f, 1.5f + 0.5f * static_cast<float>(decoy_rank), player_.facing()};
     }
     if (refund > 0) {
         loadout_.special_charge = 0.10f * static_cast<float>(refund);

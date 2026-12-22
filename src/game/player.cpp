@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <numbers>
 #include <string>
 
 namespace shooter {
@@ -36,6 +37,7 @@ void Player::respawn(Vec2 pos) {
     pos_ = pos;
     vel_ = {};
     bank_ = 0.0f;
+    facing_ = 0.0f;
     hp_ = max_hp();
     invulnerable_ = kSpawnInvulnerability;
     weapon_cooldown_ = 0.0f;
@@ -95,8 +97,28 @@ void Player::update(const PlayerInput& input, float dt, const Rect& bounds, floa
     pos_ = clamped;
 
     invulnerable_ = std::max(invulnerable_ - dt, 0.0f);
+    turn(input, dt);
+    // The ship leans to whichever of its sides it is moving towards.
+    const float sideways = stick.x * std::cos(facing_) + stick.y * std::sin(facing_);
     const float bank_k = 1.0f - std::exp(-10.0f * dt);
-    bank_ += (stick.x - bank_) * bank_k;
+    bank_ += (sideways - bank_) * bank_k;
+}
+
+void Player::turn(const PlayerInput& input, float dt) {
+    const Vec2 to = input.aim_at ? *input.aim_at - pos_ : input.aim;
+    aiming_ = input.aim_at.has_value() || to.length() > 0.0f;
+    float wanted = 0.0f;
+    if (aiming_) {
+        wanted = input.aim_at && to.length() < kAimRestRadius ? facing_ : heading_of(to);
+    }
+    facing_ = turn_towards(facing_, wanted, kTurnRate * dt);
+    if (std::abs(facing_ - wanted) < 1e-4f) {
+        facing_ = wanted;  // exactly there: no rounding left over to bend the shots
+    }
+    // Keep it in one turn, so the angles made from it stay precise.
+    if (std::abs(facing_) > std::numbers::pi_v<float>) {
+        facing_ -= std::copysign(2.0f * std::numbers::pi_v<float>, facing_);
+    }
 }
 
 }  // namespace shooter

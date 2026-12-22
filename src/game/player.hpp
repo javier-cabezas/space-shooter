@@ -54,6 +54,10 @@ inline constexpr int kStatCount = 4;
 /// Movement intent for one tick, already normalised to [-1, 1] per axis.
 struct PlayerInput {
     Vec2 move;
+    // Where to aim, apart from the movement: at a point on the field (the mouse), or else in a
+    // direction (the right stick). With neither, the ship points straight up the screen.
+    std::optional<Vec2> aim_at;
+    Vec2 aim;
     bool fire = false;
     bool special = false;
     bool bomb = false;
@@ -99,8 +103,20 @@ public:
     [[nodiscard]] Hull hull() const { return hull_; }
     [[nodiscard]] Vec2 position() const { return pos_; }
     [[nodiscard]] Vec2 velocity() const { return vel_; }
-    /// -1 (banking left) .. 1 (banking right), eased toward the stick.
+    /// -1 (banking to its left) .. 1 (banking to its right), eased toward the stick.
     [[nodiscard]] float bank() const { return bank_; }
+    /// The way the nose points, and every shot goes: 0 is up the screen, clockwise, in radians.
+    [[nodiscard]] float facing() const { return facing_; }
+    /// The unit vector of that heading.
+    [[nodiscard]] Vec2 forward() const { return rotated({0.0f, -1.0f}, facing_); }
+    /// Whether the player is aiming, rather than leaving the ship to point up the screen.
+    [[nodiscard]] bool aiming() const { return aiming_; }
+    /// A point of the ship (as drawn pointing up, from its centre) out on the field.
+    [[nodiscard]] Vec2 mount(Vec2 offset) const { return pos_ + rotated(offset, facing_); }
+
+    static constexpr float kTurnRate = 15.0f;  // radians per second: about 0.2 s to turn right round
+    /// A pointer this close to the ship's centre says nothing about a direction.
+    static constexpr float kAimRestRadius = 14.0f;
     /// Top speed in game units per second; grows with thrust power-ups.
     [[nodiscard]] float max_speed() const;
 
@@ -140,11 +156,15 @@ public:
     bool tick_weapon(bool fire_held, float cooldown, float dt);
 
 private:
+    void turn(const PlayerInput& input, float dt);
+
     Hull hull_;
     ShipStats stats_;
     Vec2 pos_;
     Vec2 vel_;
     float bank_ = 0.0f;
+    float facing_ = 0.0f;
+    bool aiming_ = false;
     int thrust_level_ = 0;
     int hp_ = 0;
     float invulnerable_ = 0.0f;

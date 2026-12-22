@@ -67,6 +67,7 @@ std::string_view key_name(PB b) {
         case PB::Cargo: return "I";
         case PB::Pause: return "ESC";
         case PB::Move: return "WASD";
+        case PB::Aim: return "MOUSE";
     }
     return "";
 }
@@ -255,7 +256,10 @@ float Renderer::button_width(PromptButton button, const Prompts& prompts, bool t
         return pill(pause_name(prompts.family));
     }
     if (button == PB::Move) {
-        return pill("STICK");
+        return pill("L STICK");
+    }
+    if (button == PB::Aim) {
+        return pill("R STICK");
     }
     if (button == PB::Cargo) {
         return pill(trigger_name(PB::Cargo, prompts.family));
@@ -277,7 +281,11 @@ float Renderer::draw_button(PromptButton button, float left, float y, const Prom
         return w;
     }
     if (button == PB::Move) {
-        draw_pill("STICK", left, y);
+        draw_pill("L STICK", left, y);
+        return w;
+    }
+    if (button == PB::Aim) {
+        draw_pill("R STICK", left, y);
         return w;
     }
     if (button == PB::Cargo) {
@@ -647,8 +655,9 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
         PB button;
         bool has_trigger;
     };
-    constexpr std::array<Row, 6> rows{{
+    constexpr std::array<Row, 7> rows{{
         {"MOVE", PB::Move, false},
+        {"AIM", PB::Aim, false},
         {"FIRE", PB::Fire, true},
         {"SPECIAL", PB::Special, true},
         {"BOMB", PB::Bomb, true},
@@ -656,7 +665,7 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
         {"PAUSE", PB::Pause, false},
     }};
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        const float y = 248.0f + static_cast<float>(i) * 36.0f;
+        const float y = 248.0f + static_cast<float>(i) * 31.0f;
         draw_text(rows[i].action, {kActionX, y - 7.0f}, 2.0f, kText);
         draw_button(rows[i].button, kKeyX, y, keys);
         float x = kPadX + draw_button(rows[i].button, kPadX, y, pads) + 6.0f;
@@ -666,8 +675,8 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
             draw_button(rows[i].button, x, y, pads, true);
         }
     }
-    const float note_y = 248.0f + 6.0f * 36.0f + 2.0f;
-    draw_text_centered("ALSO TAB CARGO - J K L - ARROWS - F11", note_y, 1.5f, kDimText);
+    draw_text_centered("LEFT CLICK FIRES - RIGHT CLICK SPECIAL", 458.0f, 1.5f, kDimText);
+    draw_text_centered("ALSO TAB CARGO - J K L - ARROWS - F11", 476.0f, 1.5f, kDimText);
     draw_menu_list(game, 500.0f, 40.0f);
     draw_prompt_row({{PB::Back, "BACK"}}, 568.0f, prompts);
 }

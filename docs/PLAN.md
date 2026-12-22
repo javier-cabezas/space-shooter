@@ -84,7 +84,9 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [x] Every mission can still be won on Normal in every class. The closest is Home Field in a stock
     Vanguard: the demo pilot, which doesn't protect the station, wins 11 of 20 flights, against 19 of
     20 on Super easy.
-  - [ ] Check that again once aiming changes.
+  - [x] Check that again once aiming changes: flown by a demo pilot that aims freely, every mission is
+    still won in every class on Normal. 20 of 20 flights, except the Vanguard's Home Field at 11 of 20,
+    the same as without aiming.
   - Part crates, salvage and experience are the same in both modes. These modes are separate from
     the difficulty tiers planned after level 30.
 - [x] **2. Slower levels at the start** (PR 25). A new pilot used to reach level 7 in the first mission and
@@ -93,16 +95,19 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     level 9 at the end of region 1, then three levels in each later region.
   - [x] Existing pilots keep their level and skills: version 7 of the pilot file converts their XP.
   - Step 5 makes missions longer, so it checks the curve again, and the balance pass settles it.
-- [ ] **3. Aim and move separately.** Today the ship moves in every direction but its main guns only
-  fire up the screen. The player should steer the ship and point its guns independently.
-  - [ ] Gamepad: left stick moves, right stick aims. Keyboard and mouse: WASD moves, the mouse aims,
-    left click fires and right click uses the special. Keyboard alone still works and fires straight ahead.
-  - [ ] An aim marker on screen, and the ship turns to face where it aims.
-  - [ ] Every shot follows the aim: each class's main guns, the Rail Lance beam, homing shots and
+- [ ] **3. Aim and move separately.** The ship moved in every direction but its main guns only
+  fired up the screen. Now the player steers the ship and points its guns independently.
+  - [x] Gamepad: left stick moves, right stick aims; let go of it and the ship points up again.
+    Keyboard and mouse: WASD moves, the mouse aims, left click fires and right click uses the special.
+    Keyboard alone still works and fires straight ahead.
+  - [x] An aim marker on screen, and the ship turns to face where it aims.
+  - [x] Every shot follows the aim: each class's main guns, the Rail Lance beam, homing shots and
     missiles, and the flak the Bulwark dome sends back. The dome itself covers all sides already, and
     Phase Drift keeps following the movement.
-  - [ ] Enemies and bosses are checked against a player who can shoot in any direction. Proposed: some
-    attack from the sides and from behind.
+  - [x] Enemies and bosses are checked against a player who can shoot in any direction. Flights take as
+    long as before with a few less hits taken, and a ship that sits at the top or in a corner is
+    soon lost, so no enemy needed a change yet.
+  - [ ] Proposed: some enemies attack from the sides and from behind, now that the player can answer.
   - Turning the whole flight, with a map of the area, stays a later item in the roadmap notes.
 - [ ] **4. 3D-rendered ships, in flight and in the hangar.** The ships get the same 3D treatment as
   the squadron's new portraits (in progress, campaign step 5), in place of today's flat drawings. This

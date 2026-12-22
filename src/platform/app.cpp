@@ -308,6 +308,7 @@ int run_app(const AppOptions& options) {
     };
     bool applied_fullscreen = settings.fullscreen;
     bool cursor_hidden = false;
+    bool mouse_held = false;
     bool was_playing = false;
     bool autopilot_flying = false;
     FixedStep clock(World::kTickSeconds);
@@ -322,7 +323,9 @@ int run_app(const AppOptions& options) {
     for (std::uint64_t frame = 0; running && (!headless || frame < frame_limit); ++frame) {
         SDL_Event event;
         bool auto_paused = false;
+        input.set_flying(game.screen() == Game::Screen::Playing);
         while (SDL_PollEvent(&event)) {
+            SDL_ConvertEventToRenderCoordinates(sdl_renderer.get(), &event);  // the mouse, in game units
             input.handle_event(event);
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
@@ -350,7 +353,7 @@ int run_app(const AppOptions& options) {
         clock.advance(frame_dt, [&](double) {
             // The autopilot flies; the player's keys still pause it and drive every menu.
             if (options.demo && game.screen() == Game::Screen::Playing) {
-                PlayerInput in = demo_input(game.world());
+                PlayerInput in = demo_input(game.world(), DemoAim::Free);
                 if (!autopilot_flying) {
                     // Back from a menu: the autopilot's buttons are fresh presses, so the run
                     // doesn't hold them as left over from the player's confirm.
@@ -404,7 +407,13 @@ int run_app(const AppOptions& options) {
         if (game.quit_requested()) {
             running = false;
         }
-        // The mouse does nothing in the game: hide the pointer while flying.
+        // In flight the aim marker stands in for the pointer, and while the mouse aims it stays on
+        // the window: a shot at the edge mustn't click whatever is beside it.
+        if (const bool hold_mouse = playing && input.mouse_aims() && !options.demo;
+            hold_mouse != mouse_held && !headless) {
+            mouse_held = hold_mouse;
+            SDL_SetWindowMouseGrab(window.get(), hold_mouse);
+        }
         if (playing != cursor_hidden && !headless) {
             cursor_hidden = playing;
             if (playing) {
