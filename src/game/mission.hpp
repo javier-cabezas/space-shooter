@@ -86,8 +86,8 @@ struct Station {
 
 /// A ring to stay inside in a Hold mission.
 struct HoldRing {
-    static constexpr float kRadius = 72.0f;
-    static constexpr float kSway = 80.0f;       // it drifts further than its radius, so parking loses it
+    static constexpr float kRadius = 60.0f;
+    static constexpr float kSway = 92.0f;       // it drifts further than its radius, so parking loses it
     static constexpr float kDrainRate = 0.2f;  // an unfinished ring empties this fast when left
     Vec2 anchor;
     Vec2 pos;

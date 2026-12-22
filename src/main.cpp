@@ -44,6 +44,7 @@ void usage() {
 
 int main(int argc, char* argv[]) {
     shooter::AppOptions options;
+    bool wave_given = false;
     options.asset_dir = find_assets();
     const std::span<char*> args(argv, static_cast<std::size_t>(argc));
     for (std::size_t i = 1; i < args.size(); ++i) {
@@ -74,6 +75,7 @@ int main(int argc, char* argv[]) {
                 return 2;
             }
             options.start_wave = *wave;
+            wave_given = true;
         } else if (arg == "--mission" && has_value) {
             options.mission = shooter::find_mission(args[++i]);
             if (options.mission == nullptr) {
@@ -98,7 +100,7 @@ int main(int argc, char* argv[]) {
             return 2;
         }
     }
-    if (options.mission != nullptr && options.start_wave != 1) {
+    if (options.mission != nullptr && wave_given) {
         usage();  // a mission flies its own script
         return 2;
     }

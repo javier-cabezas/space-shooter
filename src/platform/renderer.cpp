@@ -664,7 +664,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     // Blink while invulnerable (8 Hz), but not on the way out of a mission that was won. A mission
     // can also be lost with the ship still flying.
     const bool visible = p.alive() && (!world.game_over() || world.mission()) &&
-                         (!p.invulnerable() || world.mission_won() || std::fmod(p.invulnerable_time() * 8.0f, 1.0f) < 0.6f);
+                         (!p.invulnerable() || world.ending() || std::fmod(p.invulnerable_time() * 8.0f, 1.0f) < 0.6f);
     if (visible) {
         // Engine flame flickers and grows when thrusting forward.
         const float thrust = std::clamp(-p.velocity().y / p.max_speed(), 0.0f, 1.0f);
@@ -884,11 +884,11 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
             thick_line(point(i), point(i + 1), filled ? 5.0f : 3.0f, filled ? lit : base);
         }
         if (ring.full) {
-            draw_tinted("fx_glow", ring.pos, 5.0f, {0.4f, 0.95f, 0.55f}, 0.22f);
+            draw_tinted("fx_glow", ring.pos, 4.2f, {0.4f, 0.95f, 0.55f}, 0.22f);
             continue;
         }
         const float pulse = 0.5f + 0.5f * std::sin(time_seconds * 3.0f);
-        draw_tinted("fx_glow", ring.pos, 5.6f, {1.0f, 0.72f, 0.36f}, ring.occupied ? 0.3f : 0.1f + 0.08f * pulse);
+        draw_tinted("fx_glow", ring.pos, 4.7f, {1.0f, 0.72f, 0.36f}, ring.occupied ? 0.3f : 0.1f + 0.08f * pulse);
         for (int k = 0; k < 4; ++k) {  // four beacons riding the ring
             draw_tinted("fx_glow", point(kSegments / 4 * k), 0.7f, {1.0f, 0.8f, 0.45f}, 0.9f);
         }

@@ -58,7 +58,7 @@ void enemy_shot(World& w, Vec2 pos) {
 }
 
 /// Puts a shot that destroys it on everything that can be hit, and keeps the ship safe.
-void strike_everything(World& w) {
+void strike_everything(World& w, bool shield = true) {
     const auto strike = [&](Vec2 pos) {
         Bullet b;
         b.pos = pos;
@@ -74,7 +74,9 @@ void strike_everything(World& w) {
     if (w.boss() && w.boss()->targetable()) {
         strike(w.boss()->pos);
     }
-    w.player().make_invulnerable(1.0f);
+    if (shield) {
+        w.player().make_invulnerable(1.0f);
+    }
 }
 
 /// Flies the last scripted wave until its last formation is all there is left to destroy.
@@ -437,6 +439,79 @@ TEST_CASE("losing the last ship loses the mission") {
     CHECK(w.mission()->loss == Loss::ShipLost);
 }
 
+/// Shoots the ship until its last hit point on its last life, without letting it go.
+void to_last_hit(World& w) {
+    for (int guard = 0; guard < 120 * 200 && !(w.lives() == 1 && w.player().alive() && w.player().hp() == 1); ++guard) {
+        if (w.player().alive() && !w.player().invulnerable()) {
+            enemy_shot(w, w.player().position());
+        }
+        w.tick({});
+    }
+    REQUIRE(w.lives() == 1);
+    REQUIRE(w.player().hp() == 1);
+}
+
+TEST_CASE("the last ship lost as the last wave clears is still a loss") {
+    World w = quiet(MissionKind::Race);
+    to_last_hit(w);
+    to_last_formation(w);
+    while (w.player().invulnerable()) {
+        w.tick({});
+    }
+    // Everything left is shot down on the tick the ship is.
+    const auto safe = w.player().position();
+    strike_everything(w, false);
+    enemy_shot(w, safe);
+    w.tick({});
+    CHECK(w.enemies().empty());
+    CHECK_FALSE(w.player().alive());
+    CHECK(w.mission()->outcome == Outcome::Lost);
+    CHECK(w.mission()->loss == Loss::ShipLost);
+    run(w, World::kGameOverDelay + 0.1f);
+    CHECK_FALSE(w.mission_won());
+}
+
+TEST_CASE("a stray shot that finishes the boss doesn't save a lost mission") {
+    World w = quiet(MissionKind::Boss);
+    to_last_hit(w);
+    w.set_spawning(true);
+    w.start_wave(static_cast<int>(w.mission()->spec->waves.size()));
+    for (int guard = 0; guard < 120 * 30 && !(w.boss() && w.boss()->targetable()); ++guard) {
+        w.player().make_invulnerable(0.1f);
+        w.tick({});
+    }
+    REQUIRE(w.boss().has_value());
+    run(w, 0.2f);
+    enemy_shot(w, w.player().position());
+    w.tick({});
+    REQUIRE(w.mission()->outcome == Outcome::Lost);
+    w.boss()->state = Boss::State::Dying;
+    w.boss()->state_time = Boss::kDyingSeconds;
+    w.tick({});
+    CHECK_FALSE(w.boss().has_value());
+    CHECK(w.bosses_defeated() == 0);
+    CHECK(w.mission()->outcome == Outcome::Lost);
+}
+
+TEST_CASE("a ship lost just before the win flies out on the next one") {
+    World w = quiet(MissionKind::Hold);
+    for (int guard = 0; guard < 120 * 60 && w.player().alive(); ++guard) {
+        if (!w.player().invulnerable()) {
+            enemy_shot(w, w.player().position());
+        }
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.player().alive());
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission_won());
+    run(w, World::kRespawnDelay + 0.1f);
+    CHECK(w.player().alive());
+    run(w, MissionState::kWonSeconds);
+    CHECK(w.run_finished());
+    CHECK(w.mission_won());
+}
+
 TEST_CASE("an unattended world flies the same mission again") {
     World w(Hull::Lance, 5);  // restarts by itself, as the demo does
     w.begin_mission(mission_of(MissionKind::Hold));
@@ -527,6 +602,26 @@ TEST_CASE("a tab counts, a bill takes one back and neither goes below nothing") 
     drop(false);
     CHECK(w.salvage() == 3);
     CHECK(w.player().hp() == w.player().max_hp());  // it costs a tab, not the hull
+}
+
+TEST_CASE("a tractor module draws in tabs but not bills") {
+    Outfit outfit = stock_outfit(Hull::Lance);
+    outfit.parts.at(6) = standard_part(PartKind::Module, 0, 3);
+    World w(Hull::Lance, 11, 1, outfit);
+    w.set_auto_restart(false);
+    w.begin_mission(mission_of(MissionKind::Catch));
+    w.set_spawning(false);
+    for (const bool bill : {false, true}) {
+        Tab t;
+        t.anchor_x = w.player().position().x + (bill ? -80.0f : 80.0f);
+        t.pos = {t.anchor_x, w.player().position().y - 60.0f};
+        t.bill = bill;
+        w.mission()->tabs.push_back(t);
+    }
+    run(w, 0.2f);
+    REQUIRE(w.mission()->tabs.size() == 2);
+    CHECK(w.mission()->tabs[0].anchor_x < w.player().position().x + 80.0f);
+    CHECK(w.mission()->tabs[1].anchor_x == w.player().position().x - 80.0f);
 }
 
 TEST_CASE("each regular throws its tabs and one bill, all on the field") {

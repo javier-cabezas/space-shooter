@@ -299,8 +299,7 @@ void World::tick(const PlayerInput& raw_input) {
                 run_finished_ = true;
                 return;  // nothing more happens in a finished run
             }
-        }
-        if (player_.alive()) {
+        } else if (player_.alive()) {
             player_.update({}, dt, play_bounds());  // a mission can be lost with the ship intact: it coasts
         }
     } else {
@@ -2023,7 +2022,6 @@ void World::lose_mission(MissionState::Loss loss) {
     mission_->outcome = MissionState::Outcome::Lost;
     mission_->loss = loss;
     game_over_timer_ = kGameOverDelay;
-    player_.make_invulnerable(kGameOverDelay);  // a ship still flying isn't lost as well
 }
 
 // ---------------------------------------------------------------- boss
@@ -2275,7 +2273,9 @@ void World::defeat_boss() {
     const Boss b = *boss_;
     boss_.reset();
     boss_beaten_ = true;
-    ++bosses_defeated_;
+    if (!mission_ || game_over_timer_ <= 0.0f) {
+        ++bosses_defeated_;  // in a mission already lost, a stray shot's kill doesn't count
+    }
     for (auto& e : enemies_) {
         if (e.minion && !e.dead) {
             e.dead = true;  // its escorts go down with it
