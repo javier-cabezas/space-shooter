@@ -160,15 +160,15 @@ its own, and the next starts only after Javier has played it.
 - [ ] **5. Region 1, complete.** All 15 missions and the boss. How long each attempt takes, lost ones
   included, is recorded on the player's own PC only, to check the length. **Checkpoint:** is it fun, and is 60 hours realistic?
   - [ ] Attempt times, kept in `attempts.csv` next to the settings.
-  - [ ] The new story, *The Ninth*, in the six missions so far: Tryouts (written), Home Field, Special
-    Delivery, Fill Her Up, Late for Dinner and Victory Lap, with the pilot's rank on the Board and
-    the old faces gone.
+  - [ ] The new story, *The Ninth*, in the six missions so far: Tryouts, Home Field, Special
+    Delivery, Fill Her Up, Late for Dinner and Victory Lap, with the pilot's rank on the Board,
+    notices that answer how a win was flown, and the old names and faces gone.
   - [ ] Five missions on the kinds already built: Fan Club, The Empty Table, Keeping Count, Both
     Wings and The Ninth Seat.
   - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)
     and Hale's Hour (Quiet).
   - [ ] The story missions of a region open in order, and its boss after all five and any three
-    others, in place of 10 in 14.
+    others, in place of 10 in 14. Until the region is complete, the same share of what there is.
 - [ ] **6. Regions 2 and 3.** New bosses, the scavenger, the jammer and the first tunings, with
   relics and fleet sets.
 - [ ] **7. Regions 4 and 5.** The shepherd, the mender and the night at Lantern.

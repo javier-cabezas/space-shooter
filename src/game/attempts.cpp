@@ -16,7 +16,7 @@ std::string_view result_name(const Attempt& attempt) {
         case MissionState::Loss::None: return "left";
         case MissionState::Loss::ShipLost: return "ship_lost";
         case MissionState::Loss::StationLost: return "station_lost";
-        case MissionState::Loss::OutOfTabs: return "out_of_tabs";
+        case MissionState::Loss::OutOfParcels: return "out_of_parcels";
         case MissionState::Loss::OutOfTime: return "out_of_time";
     }
     return "";

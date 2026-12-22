@@ -116,7 +116,7 @@ if(SPACE_SHOOTER_BUILD_TESTS)
     set_tests_properties(smoke_run PROPERTIES
         ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
     # The missions that draw things of their own: a station, tabs and bills, and rings.
-    foreach(mission opening_hours the_tab two_drink_minimum)
+    foreach(mission home_field special_delivery fill_her_up)
         add_test(NAME smoke_${mission}
                  COMMAND space_shooter --demo --mission ${mission} --frames 420 --seed 7)
         set_tests_properties(smoke_${mission} PROPERTIES

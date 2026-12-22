@@ -199,8 +199,8 @@ void World::begin_mission(const MissionSpec& spec) {
     m.spec = &spec;
     m.station.hp = m.station.max_hp = spec.station_hp;
     m.clock = spec.clock;
-    m.regulars_left = spec.regulars;
-    m.regular_timer = MissionState::kFirstRegular;
+    m.couriers_left = spec.couriers;
+    m.courier_timer = MissionState::kFirstCourier;
     if (spec.kind == MissionKind::Hold) {
         // One either side and at different heights, so changing rings is a flight of its own.
         for (const Vec2 at : {Vec2{170.0f, 660.0f}, Vec2{430.0f, 540.0f}}) {
@@ -924,7 +924,11 @@ bool World::damage_player(int damage) {
         }
     }
     rumble({0.45f, 0.6f, 0.18f});
+    const int hull = player_.hp();
     const bool died = player_.take_hit(damage);
+    if (mission_ && player_.hp() < hull) {
+        ++mission_->hull_hits;
+    }
     if (!died && hull_ == Hull::Aegis) {
         if (const int unb = skill(VanguardSkill::Unbreakable); unb > 0) {
             player_.make_invulnerable(Player::kHitInvulnerability + 0.25f * static_cast<float>(unb));
@@ -1834,7 +1838,7 @@ void World::update_mission(float dt) {
         case MissionKind::Boss: break;  // the end of the script wins these
         case MissionKind::Defend: update_station(m.station); break;
         case MissionKind::Hold: update_rings(m, dt); break;
-        case MissionKind::Catch: update_tabs(m, dt); break;
+        case MissionKind::Catch: update_parcels(m, dt); break;
         case MissionKind::Race:
             // Checked before it counts down: clearing the last wave on the final tick still wins.
             if (m.clock <= 0.0f) {
@@ -1900,59 +1904,59 @@ void World::update_rings(MissionState& m, float dt) {
 }
 
 void World::drift_traffic(MissionState& m, float dt) {
-    for (Regular& r : m.regulars) {
-        r.pos.x += r.direction * Regular::kSpeed * dt;
+    for (Courier& r : m.couriers) {
+        r.pos.x += r.direction * Courier::kSpeed * dt;
     }
-    std::erase_if(m.regulars, [](const Regular& r) { return r.pos.x < -60.0f || r.pos.x > kWidth + 60.0f; });
-    for (Tab& t : m.tabs) {
+    std::erase_if(m.couriers, [](const Courier& r) { return r.pos.x < -60.0f || r.pos.x > kWidth + 60.0f; });
+    for (Parcel& t : m.parcels) {
         t.age += dt;
-        t.pos.y += Tab::kFallSpeed * dt;
-        t.pos.x = t.anchor_x + std::sin(t.age * 2.1f) * Tab::kSway;
+        t.pos.y += Parcel::kFallSpeed * dt;
+        t.pos.x = t.anchor_x + std::sin(t.age * 2.1f) * Parcel::kSway;
     }
-    std::erase_if(m.tabs, [](const Tab& t) { return t.pos.y > kHeight + 20.0f; });
+    std::erase_if(m.parcels, [](const Parcel& t) { return t.pos.y > kHeight + 20.0f; });
 }
 
-void World::update_tabs(MissionState& m, float dt) {
-    m.regular_timer -= dt;
-    if (m.regulars_left > 0 && m.regular_timer <= 0.0f) {
-        m.regular_timer += MissionState::kRegularInterval;
-        --m.regulars_left;
+void World::update_parcels(MissionState& m, float dt) {
+    m.courier_timer -= dt;
+    if (m.couriers_left > 0 && m.courier_timer <= 0.0f) {
+        m.courier_timer += MissionState::kCourierInterval;
+        --m.couriers_left;
         // Each draw is its own statement, so every compiler makes them in this order.
-        Regular r;
+        Courier r;
         r.direction = rng_.unit() < 0.5f ? 1.0f : -1.0f;
         r.pos.x = r.direction > 0.0f ? -40.0f : kWidth + 40.0f;
         r.pos.y = rng_.range(150.0f, 230.0f);  // below the HUD
         r.hull = static_cast<Hull>(std::min(static_cast<int>(rng_.unit() * 3.0f), 2));
         r.paint = std::min(static_cast<int>(rng_.unit() * static_cast<float>(kPaints.size())),
                            static_cast<int>(kPaints.size()) - 1);
-        r.bill_at = std::min(static_cast<int>(rng_.unit() * static_cast<float>(Regular::kThrows)), Regular::kThrows - 1);
-        m.regulars.push_back(r);
+        r.gift_at = std::min(static_cast<int>(rng_.unit() * static_cast<float>(Courier::kThrows)), Courier::kThrows - 1);
+        m.couriers.push_back(r);
     }
-    for (Regular& r : m.regulars) {
+    for (Courier& r : m.couriers) {
         // Its throws are spread evenly across the field, clear of the edges.
         const float flown = r.direction > 0.0f ? r.pos.x : kWidth - r.pos.x;
-        const float next = 60.0f + (kWidth - 120.0f) * static_cast<float>(r.thrown) / static_cast<float>(Regular::kThrows - 1);
-        if (r.thrown < Regular::kThrows && flown >= next) {
-            Tab tab;
-            tab.pos = r.pos + Vec2{0.0f, 18.0f};
-            tab.anchor_x = tab.pos.x;
-            tab.bill = r.thrown == r.bill_at;
-            m.tabs.push_back(tab);
+        const float next = 60.0f + (kWidth - 120.0f) * static_cast<float>(r.thrown) / static_cast<float>(Courier::kThrows - 1);
+        if (r.thrown < Courier::kThrows && flown >= next) {
+            Parcel parcel;
+            parcel.pos = r.pos + Vec2{0.0f, 18.0f};
+            parcel.anchor_x = parcel.pos.x;
+            parcel.gift = r.thrown == r.gift_at;
+            m.parcels.push_back(parcel);
             ++r.thrown;
         }
     }
-    for (Tab& t : m.tabs) {
+    for (Parcel& t : m.parcels) {
         if (!player_.alive()) {
             continue;
         }
-        if (!t.bill) {
-            tractor(t.pos, t.anchor_x, Tab::kRadius, dt);
+        if (!t.gift) {
+            tractor(t.pos, t.anchor_x, Parcel::kRadius, dt);
         }
-        if (!circles_overlap(t.pos, Tab::kRadius, player_.position(), player_.spec().hitbox_radius + 8.0f)) {
+        if (!circles_overlap(t.pos, Parcel::kRadius, player_.position(), player_.spec().hitbox_radius + 8.0f)) {
             continue;
         }
         t.taken = true;
-        if (t.bill) {
+        if (t.gift) {
             m.caught = std::max(m.caught - 1, 0);  // there is a fee
             explode(t.pos, 40.0f, 10);
             rumble({0.4f, 0.4f, 0.15f});
@@ -1966,11 +1970,11 @@ void World::update_tabs(MissionState& m, float dt) {
             sparks_.push_back({t.pos, {40.0f, -70.0f}, 0.0f, 0.35f});
         }
     }
-    std::erase_if(m.tabs, [](const Tab& t) { return t.taken; });
-    if (m.caught >= m.spec->tabs_needed) {
+    std::erase_if(m.parcels, [](const Parcel& t) { return t.taken; });
+    if (m.caught >= m.spec->parcels_needed) {
         win_mission();
-    } else if (m.caught + m.tabs_left() < m.spec->tabs_needed) {
-        lose_mission(MissionState::Loss::OutOfTabs);
+    } else if (m.caught + m.parcels_left() < m.spec->parcels_needed) {
+        lose_mission(MissionState::Loss::OutOfParcels);
     }
 }
 
@@ -1983,6 +1987,7 @@ void World::win_mission() {
     m.radio = nullptr;
     m.won_timer = MissionState::kWonSeconds;
     m.seconds = static_cast<int>(run_time());
+    m.hull_left = player_.hp();
     player_.make_invulnerable(kWonGrace);  // renewed each tick: nothing can go wrong now
     // Whatever is left of the script goes with it, for no score.
     clear_enemy_shots();
@@ -1997,7 +2002,7 @@ void World::win_mission() {
     std::erase_if(bullets_, [](const Bullet& b) { return b.dead; });
     std::erase_if(enemies_, [](const Enemy& e) { return e.dead; });
     births_.clear();
-    m.tabs.clear();
+    m.parcels.clear();
     earn_xp(m.spec->xp);
     earn_salvage(m.spec->salvage);
     if (!loot_) {

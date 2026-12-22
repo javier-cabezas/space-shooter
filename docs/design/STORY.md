@@ -2,9 +2,9 @@
 
 This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
 after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
-**Built so far:** Tryouts, the first mission, with its briefing, debrief and radio, and the
-portraits of Hale, Tanaka, Bear, Wren and Kane. The other five missions in the game still carry the
-old story until campaign step 5 rewrites them. The dialogue is in `src/game/story.cpp`. The order
+**Built so far:** six missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
+Dinner and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
 things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
 loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
 
@@ -299,9 +299,9 @@ marked **Class** below and listed under "Class missions". So a pilot's map has 1
 game holds 135.
 
 **What opens what.** The five story missions of a region open in order, so the plot cannot be
-skipped or shuffled. The boss opens after all five and any three others. Missions marked *After*
-open when the region's boss is beaten. This replaces the 10 in 14 rule the game has now. Region 5
-has its own order, explained there.
+skipped or shuffled. The boss opens after all five and any three others. Until a region is complete,
+its boss asks for the same share of the other missions there are. Missions marked *After* open when
+the region's boss is beaten. Region 5 has its own order, explained there.
 
 ### 1. Victory Lane
 

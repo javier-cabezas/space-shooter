@@ -30,18 +30,18 @@ std::vector<float> beam_columns(const World& world, Vec2 pos) {
 }
 
 /// Where a mission's objective wants the ship to be, if it asks for a place: under a falling
-/// tab, or in a ring that isn't full yet.
+/// parcel, or in a ring that isn't full yet.
 std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
     const auto& m = world.mission();
     if (!m || m->outcome != MissionState::Outcome::Flying) {
         return std::nullopt;
     }
-    const Tab* best = nullptr;
-    for (const Tab& t : m->tabs) {
+    const Parcel* best = nullptr;
+    for (const Parcel& t : m->parcels) {
         // Only what can be reached in time, the lowest first.
-        const float seconds = (World::kHeight - 60.0f - t.pos.y) / Tab::kFallSpeed;
+        const float seconds = (World::kHeight - 60.0f - t.pos.y) / Parcel::kFallSpeed;
         const bool reachable = std::abs(t.pos.x - pos.x) < seconds * world.player().max_speed() * 0.7f;
-        if (!t.bill && reachable && (best == nullptr || t.pos.y > best->pos.y)) {
+        if (!t.gift && reachable && (best == nullptr || t.pos.y > best->pos.y)) {
             best = &t;
         }
     }

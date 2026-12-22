@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 namespace shooter {
 
@@ -37,175 +38,179 @@ constexpr std::array kTryoutsRadio{
     RadioCall{9, {Hale, "THAT WAS KANE. HE TALKS WHEN HE'S WORRIED. KEEP HIM WORRIED."}},
 };
 
-// ---------------------------------------------------------------- Opening Hours
+// ---------------------------------------------------------------- Home Field
 
-constexpr std::array kHoursBrief{
-    Speech{Mags, "THE TALLY WANTS THE STATION BY CLOSING TIME. SO WE'RE NOT CLOSING."},
-    Speech{Anselm, "PARDON ME. ANSELM. I'M ON THE DOOR. I WOULD LIKE THERE TO BE A DOOR AFTERWARDS."},
-    Speech{Mags, "WHATEVER GETS PAST YOU LANDS ON MY FLOOR. STAY BETWEEN THEM AND THE BAR. WE'LL BE IN HERE, VOTING."},
+constexpr std::array kHomeFieldBrief{
+    Speech{Wren, "BEFORE ANYONE SHOUTS, THE PERCH'S GUNS ARE ON THE FLOOR. ALL OF THEM. IN ORDER OF SIZE."},
+    Speech{Hale, "KANE HAS NOTICED. HE'S SENDING EIGHT WAVES. WREN NEEDS EIGHT WAVES TO PUT THEM BACK. I'M CALLING THAT GOOD NEWS."},
+    Speech{Bear, "THERE'S BREAD IN THE OVEN. IF THIS STATION SHAKES, IT SINKS. THE BREAD, I MEAN. MOSTLY."},
+    Speech{Hale, "STAY BETWEEN THEM AND THE PERCH. WHATEVER GETS PAST YOU HITS US."},
 };
-constexpr std::array kHoursReplies{
-    Reply{"VOTING ON WHAT?", {Pell, "WHETHER TO HAVE A PLAN. IT IS THIRTEEN TO TWELVE AGAINST. IT HAS BEEN SINCE LUNCH."}},
-    Reply{"I'LL HOLD THE DOOR.", {Anselm, "THAT IS MY JOB. BUT I'D BE GLAD OF THE COMPANY."}},
+constexpr std::array kHomeFieldReplies{
+    Reply{"WHY TAKE THEM APART?", {Wren, "THEY WERE WORKING. I WANTED TO KNOW WHY."}},
+    Reply{"SHOULDN'T WE MOVE HOUSE?", {Hale, "WE DID. THIS IS WHERE WE MOVED TO."}},
 };
-constexpr std::array kHoursDebrief{
-    Speech{Anselm, "THEY LEFT WITHOUT THEIR FORMS. I PUT THEM IN A FOLDER. IT SEEMED RUDE NOT TO."},
-    Speech{Pell, "C.I. AGAIN, ON ALL OF THEM. THAT CLERK HAS NEVER HAD A DAY OFF."},
-    Speech{Mags, "HANDS UP FOR HAVING A PLAN. THERE WE ARE. IT ONLY TOOK A SIEGE."},
-    Speech{Mags, "WE CAN'T PAY THE TALLY. SO WE ROB IT, ONE VAULT AT A TIME, UNTIL WE FIND OUR PAPERS. I'LL DO THE LETTERS."},
+constexpr std::array kHomeFieldDebrief{
+    Speech{Wren, "EVERY GUN'S BACK ON. THERE'S ONE PIECE LEFT OVER. IT'S PROBABLY DECORATIVE."},
+    Speech{Bear, "THE BREAD SANK. I'M NOT BLAMING ANYONE. IT WAS WAVE SIX."},
+    Speech{Hale, "KANE ATE AT THAT TABLE FOR ELEVEN YEARS. HE KNOWS WHERE THE KITCHEN IS. NOT ONE OF THEM WENT FOR IT."},
+    Speech{Tanaka, "MAYBE HE'S JUST A BAD SHOT."},
 };
-constexpr std::array kHoursRadio{
-    RadioCall{1, {Anselm, "GOOD EVENING. WE ARE FULL. PLEASE FORM A QUEUE."}},
-    RadioCall{3, {Pell, "FOURTEEN TO ELEVEN AGAINST. SOMEBODY CAME BACK FROM THE WASHROOM."}},
-    RadioCall{5, {Constance, "THIS IS EVICTIONS. IS NOW A GOOD TIME?"}},
-    RadioCall{7, {Mags, "THAT WAS THE GOOD SHELF. THE VOTE'S GONE QUIET."}},
-};
-
-// ---------------------------------------------------------------- The Tab
-
-constexpr std::array kTabBrief{
-    Speech{Mags, "ROBBERY COSTS MONEY. GUS LET HALF THE DOCK DRINK ON THE TAB. I'VE CALLED IT IN."},
-    Speech{Pell, "I KEEP THE BOOK. TECHNICALLY NOBODY HAS EVER ASKED TO SEE IT. THEY WENT RATHER PALE."},
-    Speech{Mags, "THEY'RE TOO EMBARRASSED TO STOP. THEY'LL THROW IT OUT OF THE HATCH GOING PAST. CATCH IT."},
-    Speech{Anselm, "THE RED ONES ARE TALLY BILLS. PLEASE DON'T TOUCH THOSE. TOUCHING COUNTS AS A SIGNATURE."},
-};
-constexpr std::array kTabReplies{
-    Reply{"DID GUS PAY HIS OWN?", {Pell, "HE SAID HE WOULD, RIGHT UP TO THE END. HE SAID IT VERY WELL."}},
-    Reply{"COULD WE ASK NICELY?", {Mags, "THIS IS NICELY. YOU HAVEN'T SEEN PLAN C."}},
-};
-constexpr std::array kTabDebrief{
-    Speech{Pell, "THAT CLOSES THE BOOK. I NEVER EXPECTED TO RULE THAT LINE. LET ME DO IT PROPERLY."},
-    Speech{Mags, "SOMEBODY PUT IN DOUBLE AND LEFT NO NAME. THEY LOVED HIM, THE IDIOT."},
-    Speech{Anselm, "ONE OF THE ENVELOPES IS FOR ME. IT SAYS NO HARD FEELINGS. I'D LIKE A MOMENT, IF I MAY."},
-    Speech{Mags, "TAKE TWO. THEN WE'RE GOING SHOPPING FOR A DRILL."},
-};
-constexpr std::array kTabRadio{
-    RadioCall{1, {Mags, "HERE COMES THE FIRST. BE NICE, HE'S SHY."}},
-    RadioCall{2, {Anselm, "MIND THE RED ONES. I USED TO DELIVER THOSE. I'M SORRY."}},
-    RadioCall{3, {Pell, "THAT ONE HAS OWED FOR A SANDWICH FOR SIX YEARS. WITH PICKLE."}},
+constexpr std::array kHomeFieldRadio{
+    RadioCall{1, {Bear, "THE BREAD'S RISING. NOBODY SLAM ANYTHING."}},
+    RadioCall{3, {Kane, "KNOCK KNOCK, MARCUS. DON'T GET UP. YOU WON'T BE NEEDING THE DOOR."}},
+    RadioCall{5, {Finch, "THIS IS THE BOARD. COMPLAINTS ABOUT THE TWO HEAVY SHIPS NEXT MUST BE IN WRITING."}},
+    RadioCall{7, {Wren, "ONE GUN'S BACK ON! IT'S ON BACKWARDS! NOBODY FLY BEHIND US!"}},
 };
 
-// ---------------------------------------------------------------- Two Drink Minimum
+// ---------------------------------------------------------------- Special Delivery
 
-constexpr std::array kDrinksBrief{
-    Speech{Mags, "WE'RE DOWN TO ONE BARREL AND THE GIN NOBODY TALKS ABOUT. DOV'S MAKING A DELIVERY."},
-    Speech{Dov, "TWO SUPPLY RINGS. YOU STAND IN THEM, I SEND THE BARRELS DOWN. FOUR HUNDRED. FOR HALFWAY, A FAVOUR."},
-    Speech{Mags, "THAT MEANS WE'LL OWE HIM ONE. FROM DOV THAT'S THE CHEAP PRICE."},
-    Speech{Dov, "STEP OUT AND THE RING DRAINS. I DON'T SET THE PRICE OF PHYSICS."},
+constexpr std::array kDeliveryBrief{
+    Speech{Wren, "WE'RE OUT OF EVERYTHING. I MENDED THE HEATER WITH A FORK. IT WAS THE LAST FORK."},
+    Speech{Dov, "KANE SHOOTS ANYONE WHO STOPS AT YOUR PAD. SO MY DRIVERS WON'T STOP. THEY'LL OPEN THE HATCH AND THROW."},
+    Speech{Bear, "THERE ARE EGGS IN THAT ORDER, DOV."},
+    Speech{Hale, "KANE HAS SLIPPED ONE OF HIS OWN INTO EVERY LOAD, IN RED, WITH HIS COMPLIMENTS. DON'T CATCH THOSE."},
 };
-constexpr std::array kDrinksReplies{
-    Reply{"WHAT KIND OF FAVOUR?", {Dov, "SMALL IF YOU DON'T ASK. MEDIUM NOW."}},
-    Reply{"CAN'T WE JUST PAY YOU?", {Dov, "IN WHAT, NOTES? NO NOTES. THEY GIVE ME A RASH."}},
+constexpr std::array kDeliveryReplies{
+    Reply{"WHAT'S IN THE RED ONES?", {Tanaka, "A SIGNED PHOTOGRAPH OF HIM. THEN A BANG. THE BANG'S THE NICE PART."}},
+    Reply{"SO YOU'RE HELPING US, DOV?", {Dov, "HELPING. WHO TOLD YOU THAT? THERE'LL BE A CHARGE FOR SAYING IT."}},
 };
-constexpr std::array kDrinksDebrief{
-    Speech{Dov, "TWO RINGS, BOTH FULL. ONE FAVOUR. I'VE SCRATCHED IT ON SOMETHING SOLID."},
-    Speech{Pell, "TWENTY YEARS I'VE KNOWN THAT MAN. I HAVE NEVER ONCE SEEN HIM TAKE A NOTE."},
-    Speech{Mags, "HE SAYS IT'S AN ALLERGY."},
-    Speech{Pell, "YES. THAT IS WHAT HE SAYS."},
+constexpr std::array kDeliveryDebrief{
+    Speech{Wren, "HOSE! SPARK PLUGS! FORTY FORKS! I ONLY ASKED FOR ONE FORK!"},
+    Speech{Dov, "FOUR HUNDRED FOR THE LOT. THE FORKS FELL IN BY THEMSELVES. DON'T THANK ME, THAT'S ANOTHER FIFTY."},
+    Speech{Bear, "ELEVEN EGGS OUT OF TWELVE. FROM A MOVING SHIP. ROOKIE, YOU'RE CARRYING MY SHOPPING FROM NOW ON."},
+    Speech{Tanaka, "I KEPT ONE OF HIS PHOTOGRAPHS. IT'S ON THE FIRING RANGE. MY AIM HAS NEVER BEEN BETTER."},
+    Speech{Wren, "THERE'S A FUEL PUMP IN HERE TOO. IT'S EXACTLY THE ONE I NEED, AND I NEVER TOLD ANYONE. DOV SAYS IT ISN'T HIS."},
 };
-constexpr std::array kDrinksRadio{
-    RadioCall{1, {Dov, "FIRST BARREL'S ON THE BEAM. STAND STILL. STILLER THAN THAT."}},
-    RadioCall{2, {Mags, "DON'T STAND THAT STILL. THEY'VE SENT DARTS."}},
-    RadioCall{4, {Constance, "THIS IS LICENSING. DO YOU HAVE A PERMIT FOR THAT RING? I CAN HOLD."}},
-};
-
-// ---------------------------------------------------------------- Last Orders
-
-constexpr std::array kOrdersBrief{
-    Speech{Mags, "THE LANE SHUTS TONIGHT AND STAYS SHUT TILL MONDAY. EVERYTHING WE ORDERED IS ON THE WRONG SIDE OF IT."},
-    Speech{Constance, "HELLO. THIS IS LANE CONTROL. THE LANE WILL CLOSE IN TWO MINUTES AND FORTY-FIVE SECONDS."},
-    Speech{Pell, "NINE O'CLOCK. WITH THEM IT IS ALWAYS NINE O'CLOCK."},
-    Speech{Mags, "PLAN A IS BE QUICK. I DIDN'T HAVE TIME FOR A PLAN B."},
-};
-constexpr std::array kOrdersReplies{
-    Reply{"CAN WE HAVE MORE TIME?", {Constance, "CERTAINLY. THERE IS A FORM. IT TAKES FOUR MINUTES."}},
-    Reply{"HOW LONG HAVE I GOT?", {Mags, "LESS THAN WHEN YOU ASKED."}},
-};
-constexpr std::array kOrdersDebrief{
-    Speech{Constance, "THE LANE IS NOW CLOSED. THANK YOU FOR BEING PROMPT. IT IS NOTICED."},
-    Speech{Mags, "WAS THAT A COMPLIMENT? FROM LANE CONTROL?"},
-    Speech{Pell, "THE SAME VOICE AS CONDOLENCES. THEY MUST BE SHORT OF STAFF. I'LL HAVE THE USUAL, PLEASE."},
-    Speech{Mags, "YOU HAVEN'T OPENED THE LAST ONE, PELL. THE WAX IS STILL ON IT."},
-};
-constexpr std::array kOrdersRadio{
-    RadioCall{1, {Mags, "THE BARGES ARE RIGHT BEHIND YOU. GO, GO."}},
-    RadioCall{4, {Constance, "THIS IS LANE CONTROL. YOU ARE DOING VERY WELL. PLEASE STOP."}},
-    RadioCall{7, {Pell, "I MAKE IT ALMOST NINE. DO HURRY. SOMEBODY SHOULD."}},
+constexpr std::array kDeliveryRadio{
+    RadioCall{1, {Dov, "FIRST DRIVER'S COMING IN. HE THROWS LIKE HE DRIVES. I'M SORRY."}},
+    RadioCall{2, {Kane, "DID MY PRESENTS ARRIVE? I WRAPPED THEM MYSELF. I HAD SOMEBODY WRAP THEM MYSELF."}},
+    RadioCall{3, {Finch, "THIS IS THE BOARD. THE RED PARCELS ARE LAWFUL POST. PLEASE BE OUT WHEN THEY CALL."}},
 };
 
-// ---------------------------------------------------------------- First Reminder
+// ---------------------------------------------------------------- Fill Her Up
 
-constexpr std::array kReminderBrief{
-    Speech{Crabbe, "RECEIVER SECOND CLASS CRABBE HERE. YOUR STATION IS IN ARREARS AND I AM IN CHARGE. OF BOTH."},
-    Speech{Crabbe, "MR STROUD OF SAFE HARBOUR ALWAYS CALLS IN PERSON. SO I AM CALLING. IN PERSON."},
-    Speech{Anselm, "I KNEW THE LAST RECEIVER. HE KNOCKED, AT LEAST."},
-    Speech{Mags, "THAT'S A LOT OF SHIP FOR ONE WORRIED MAN. PLAN A. TAKE IT APART."},
+constexpr std::array kFillUpBrief{
+    Speech{Dov, "TWO FUEL RINGS, AND A CROWD OF RAIDERS WHO THINK THEY'RE FREE. NOTHING'S FREE. STAND IN EACH ONE UNTIL IT FILLS."},
+    Speech{Hale, "STEP OUT AND IT DRAINS. THEY KNOW THAT. THEY'LL DO ALL THEY CAN TO MAKE YOU STEP OUT."},
+    Speech{Tanaka, "SO THE JOB IS TO SIT THERE AND GET SHOT AT. BEAR, YOU'VE TRAINED YOUR WHOLE LIFE FOR THIS."},
+    Speech{Bear, "IT'S NOT SITTING THERE. IT'S BEING RELIABLE."},
 };
-constexpr std::array kReminderReplies{
-    Reply{"WHO'S STROUD?", {Crabbe, "FIRST CLASS! HE KNOWS EVERYBODY'S NAME! HE REPLIED TO MY LETTER! THAT IS NOT YOUR CONCERN."}},
-    Reply{"IS THAT SHIP YOURS?", {Crabbe, "IT IS LEASED. PLEASE AVOID THE PAINT."}},
+constexpr std::array kFillUpReplies{
+    Reply{"WHAT DOES IT PAY?", {Dov, "A FAIR PRICE. I WORKED IT OUT MYSELF, TO SAVE YOU THE TROUBLE."}},
+    Reply{"WHY NOT DO IT YOURSELF?", {Dov, "BECAUSE I KNOW WHAT A SHIP COSTS."}},
 };
-constexpr std::array kReminderDebrief{
-    Speech{Crabbe, "THEY'LL BILL ME FOR THIS. DO YOU KNOW WHAT THEY CHARGE FOR A TOW? YES. I SUPPOSE YOU DO."},
-    Speech{Mags, "SOMEBODY GET THAT MAN A GLASS OF WATER."},
-    Speech{Pell, "HE BORROWED TO LEASE THE LICENCE. OUR DEBT WAS HOLDING UP HIS. IT IS DEBT ALL THE WAY UP."},
-    Speech{Mags, "THEN WE GO UP. NEXT STOP, PAWN ROW. EVERYTHING THEY EVER TOOK FROM US IS FOR SALE THERE."},
+constexpr std::array kFillUpDebrief{
+    Speech{Dov, "BOTH FULL. YOU'VE EARNED ONE TANK, LESS THE AIR YOU BREATHED ON MY PAD."},
+    Speech{Wren, "COMMANDER, ALL FOUR OF OUR SHIPS ARE FULL. AND THE SPARE CANS."},
+    Speech{Dov, "THE PUMP STUCK. PUMPS STICK."},
+    Speech{Wren, "IT STUCK FOUR TIMES? AND THEN IT FOUND THE CANS?"},
+    Speech{Hale, "LET THE MAN HAVE HIS BROKEN PUMP, WREN."},
 };
-constexpr std::array kReminderRadio{
-    RadioCall{1, {Crabbe, "THESE ARE MY ASSOCIATES. THEY'RE ON LOAN. DO BE CAREFUL WITH THEM."}},
-    RadioCall{3, {Crabbe, "THAT ONE HAD A DEPOSIT ON IT!"}},
-    RadioCall{5, {Mags, "THESE ARE THE LAST OF HIS BORROWED FRIENDS. THEN IT'S HIM."}},
+constexpr std::array kFillUpRadio{
+    RadioCall{1, {Wren, "DON'T FIRE NEAR THE FUEL. NO, YOU'LL HAVE TO. FIRE POLITELY."}},
+    RadioCall{2, {Dov, "EVERY SECOND YOU'RE OUT OF THAT RING, I CAN HEAR MONEY."}},
+    RadioCall{4, {Finch, "THIS IS THE BOARD. LOITERING IN A FUEL RING IS FORBIDDEN. PLEASE LOITER FASTER."}},
+};
+
+// ---------------------------------------------------------------- Late for Dinner
+
+constexpr std::array kDinnerBrief{
+    Speech{Bear, "THE STEW'S AT SIX. IT'S MY MOTHER'S RECIPE. SHE WOULD HAVE WAITED FOR YOU. I WON'T."},
+    Speech{Hale, "WE'RE ON THE WRONG SIDE OF THE LANE, AND THE GATE SHUTS IN TWO MINUTES FORTY-FIVE. CLEAR THE WAY TO IT."},
+    Speech{Tanaka, "LAST ONE IN WASHES UP. I COULDN'T TELL YOU WHERE THE SINK IS."},
+};
+constexpr std::array kDinnerReplies{
+    Reply{"CAN'T BEAR KEEP IT WARM?", {Bear, "HE CAN HEAR YOU. AND NO."}},
+    Reply{"WHAT'S IN THE STEW?", {Wren, "THE LAST ROOKIE ASKED THAT. HE'S A VEGETARIAN NOW. ON ANOTHER MOON."}},
+};
+constexpr std::array kDinnerDebrief{
+    Speech{Bear, "FIVE FIFTY-NINE. WIPE YOUR FEET. SIT DOWN."},
+    Speech{Tanaka, "I WAS HERE FIRST. I'D LIKE THAT WRITTEN DOWN. I'VE BEEN LOOKING AT THIS SPOON FOR TEN MINUTES."},
+    Speech{Hale, "NOBODY STARTS UNTIL EVERYBODY'S IN. IT'S THE ONE RULE HERE I NEVER HAD TO EXPLAIN."},
+    Speech{Wren, "BEAR, THERE'S A BOLT IN MINE."},
+    Speech{Bear, "THEN IT'S YOUR TURN TO WASH UP."},
+};
+constexpr std::array kDinnerRadio{
+    RadioCall{1, {Bear, "THE ONIONS ARE IN. THE CLOCK'S RUNNING. SO ARE MY EYES."}},
+    RadioCall{4, {Tanaka, "I'M THROUGH. WHAT'S KEEPING YOU? OH. THEY ALL TURNED ROUND, DIDN'T THEY?"}},
+    RadioCall{7, {Finch, "THIS IS THE BOARD. THE GATE WILL NOW CLOSE. IT ALWAYS STICKS A LITTLE. THANK YOU."}},
+};
+
+// ---------------------------------------------------------------- Victory Lap
+
+constexpr std::array kLapBrief{
+    Speech{Kane, "PEOPLE OF KANE'S MOON! WELCOME TO MY THOUSANDTH VICTORY LAP! THERE ARE SEATS! THERE ARE SNACKS!"},
+    Speech{Tanaka, "HE'S SOLD TICKETS. ROW A COSTS TWENTY. I'M NOT SAYING HOW I KNOW."},
+    Speech{Hale, "THE VICTORY IS THE BIGGEST SHIP IN THIS LANE, AND HE WANTS TO BE SEEN IN IT. SO HE'LL COME RIGHT AT YOU."},
+    Speech{Kane, "MARCUS! YOU BROUGHT THE ROOKIE! PUT THEM WHERE EVERYONE CAN SEE. THIS PART IS EDUCATIONAL."},
+};
+constexpr std::array kLapReplies{
+    Reply{"DID ANYONE ELSE BUY A TICKET?", {Bear, "TWO. ONE'S FOR THE SANDWICHES."}},
+    Reply{"DOES HE HAVE A WEAK SPOT?", {Hale, "APPLAUSE."}},
+};
+constexpr std::array kLapDebrief{
+    Speech{Kane, "I LET YOU WIN. IT TOOK EVERYTHING I HAD."},
+    Speech{Finch, "THE BOARD NOW RANKS YOU NINTH. THERE IS ALSO A TELEGRAM FROM GENERAL THORNE. WELL FLOWN. THAT'S ALL IT SAYS."},
+    Speech{Bear, "HE'S ON THE HOOK. KANE, STOP WAVING. THEY'VE ALL GONE HOME."},
+    Speech{Kane, "NINTH! AND DID MARCUS SAY WHERE THE OTHER EIGHT WENT? ASK HIM, ROOKIE. ASK HIM ABOUT LANTERN."},
+    Speech{Hale, "TOW HIM IN, BEAR. HE'LL WANT HIS SUPPER."},
+};
+constexpr std::array kLapRadio{
+    RadioCall{1, {Kane, "MY OPENING ACT, EVERYBODY! THEY CAN'T HEAR YOU, BUT CLAP ANYWAY!"}},
+    RadioCall{3, {Finch, "THIS IS THE BOARD. BEATING THE EIGHTH PILOT TAKES TWO FORMS. BOTH ARE SIGNED."}},
+    RadioCall{5, {Hale, "KANE'S NEXT. DON'T CHASE HIM. HE'LL COME TO WHERE THE CROWD CAN SEE."}},
 };
 
 constexpr std::array kStories{
-    MissionStory{"reading_of_the_will", {kTryoutsBrief, kTryoutsReplies}, {kTryoutsDebrief}, kTryoutsRadio,
+    MissionStory{"tryouts", {kTryoutsBrief, kTryoutsReplies}, {kTryoutsDebrief}, kTryoutsRadio,
                  "SHOWING OFF WITHOUT A LICENCE.", 310},
-    MissionStory{"opening_hours", {kHoursBrief, kHoursReplies}, {kHoursDebrief}, kHoursRadio,
-                 "DAMAGE TO OUR SHIPS BY YOUR DOOR.", 640},
-    MissionStory{"the_tab", {kTabBrief, kTabReplies}, {kTabDebrief}, kTabRadio,
-                 "UNDECLARED TIPS. WE COUNTED.", 375},
-    MissionStory{"two_drink_minimum", {kDrinksBrief, kDrinksReplies}, {kDrinksDebrief}, kDrinksRadio,
-                 "THIRST. NOT A RECOGNISED EMERGENCY.", 420},
-    MissionStory{"last_orders", {kOrdersBrief, kOrdersReplies}, {kOrdersDebrief}, kOrdersRadio,
-                 "SPEEDING. WE UNDERSTAND YOU WERE LATE.", 265},
-    MissionStory{"first_reminder", {kReminderBrief, kReminderReplies}, {kReminderDebrief}, kReminderRadio,
-                 "REPAIRS, 1 LEASED SHIP. PLEASE STOP.", 2'200},
+    MissionStory{"home_field", {kHomeFieldBrief, kHomeFieldReplies}, {kHomeFieldDebrief}, kHomeFieldRadio,
+                 "BEING AT HOME WHEN WE CALLED.", 640},
+    MissionStory{"special_delivery", {kDeliveryBrief, kDeliveryReplies}, {kDeliveryDebrief}, kDeliveryRadio,
+                 "HANDLING EGGS AT SPEED.", 375},
+    MissionStory{"fill_her_up", {kFillUpBrief, kFillUpReplies}, {kFillUpDebrief}, kFillUpRadio,
+                 "LOITERING WITH INTENT TO REFUEL.", 420},
+    MissionStory{"late_for_dinner", {kDinnerBrief, kDinnerReplies}, {kDinnerDebrief}, kDinnerRadio,
+                 "SPEEDING. WE KNOW ABOUT THE STEW.", 265},
+    MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
+                 "DENTING A SHIP AND ITS OWNER.", 2'200},
 };
+
+// What winning a mission again is wanted for, in turn.
+constexpr std::array<std::pair<std::string_view, std::int64_t>, 4> kAgain{{
+    {"AGGRAVATED SHOWING OFF.", 90},
+    {"WINNING IT AGAIN. WE HAD FILED IT.", 70},
+    {"REPEATED EXCELLENCE. STOP THAT.", 110},
+    {"THE SAME CRIME, BUT TIDIER.", 85},
+}};
 
 }  // namespace
 
 std::string_view speaker_name(Speaker who) {
     switch (who) {
-        case Mags: return "MAGS";
-        case Pell: return "PELL";
-        case Anselm: return "ANSELM";
-        case Dov: return "DOV";
-        case Crabbe: return "CRABBE";
         case Hale: return "COMMANDER HALE";
+        case Tanaka: return "TANAKA";
         case Bear: return "BEAR";
         case Wren: return "WREN";
-        case Tanaka: return "TANAKA";
+        case Dov: return "DOV";
+        case Finch: return "ODETTE FINCH";
         case Kane: return "VIKTOR KANE";
-        case Constance: return "THE TALLY";  // nobody has met her: she is whichever office calls
     }
     return "";
 }
 
 std::string_view speaker_face(Speaker who) {
     switch (who) {
-        case Mags: return "face_mags";
-        case Pell: return "face_pell";
-        case Anselm: return "face_anselm";
-        case Dov: return "face_dov";
-        case Crabbe: return "face_crabbe";
         case Hale: return "face_hale";
+        case Tanaka: return "face_tanaka";
         case Bear: return "face_bear";
         case Wren: return "face_wren";
-        case Tanaka: return "face_tanaka";
+        case Dov: return "face_dov";
+        case Finch: return "face_finch";
         case Kane: return "face_kane";
-        case Constance: return "face_tally";
     }
-    return "face_tally";
+    return "";
 }
 
 std::span<const MissionStory> stories() { return kStories; }
@@ -224,17 +229,30 @@ const Speech* radio_call(std::string_view mission_id, int wave) {
     return it == story->radio.end() ? nullptr : &it->line;
 }
 
-Charge mission_charge(const MissionSpec& spec, bool won, bool first, MissionState::Loss loss) {
-    if (won) {
-        const MissionStory* story = find_story(spec.id);
-        return first && story != nullptr ? Charge{std::string(story->charge), story->amount}
-                                         : Charge{"AGGRAVATED SHOWING OFF.", 90};
+Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
+    if (flight.wins == 1) {
+        if (const MissionStory* story = find_story(spec.id)) {
+            return {std::string(story->charge), story->amount};
+        }
     }
-    switch (loss) {
+    if (flight.wins > 0) {
+        if (flight.wins == 5) {
+            return {"FIFTH VISIT. YOU MAY KEEP THE PEN.", 5};
+        }
+        if (flight.hull_hits == 0) {
+            return {"NOT ONE SCRATCH. MOST SUSPICIOUS.", 150};
+        }
+        if (flight.hull_left == 1) {
+            return {"FLYING WHAT WAS LEFT OF A SHIP.", 130};
+        }
+        const auto& [text, amount] = kAgain[static_cast<std::size_t>(std::max(flight.wins - 2, 0)) % kAgain.size()];
+        return {std::string(text), amount};
+    }
+    switch (flight.loss) {
         case MissionState::Loss::None: break;  // left early
         case MissionState::Loss::ShipLost: return {"LITTERING. ONE WHOLE SHIP.", 240};
         case MissionState::Loss::StationLost: return {"MISPLACING A STATION.", 180};
-        case MissionState::Loss::OutOfTabs: return {"CRIMINAL NEGLECT OF SHINY THINGS.", 60};
+        case MissionState::Loss::OutOfParcels: return {"LETTING THE POST FALL INTO SPACE.", 60};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
     }
     return {};

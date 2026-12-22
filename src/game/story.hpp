@@ -11,16 +11,16 @@
 namespace shooter {
 
 // What people say: the briefings and debriefs around a mission, the radio during it, and the
-// Tally's Statement after it. docs/design/STORY.md has the cast and the rule each voice keeps.
+// Board's notice after it. docs/design/STORY.md has the cast and how each of them talks.
 
-enum class Speaker { Hale, Tanaka, Bear, Wren, Kane, Mags, Pell, Anselm, Dov, Crabbe, Constance };
+enum class Speaker { Hale, Tanaka, Bear, Wren, Dov, Finch, Kane };
 
 [[nodiscard]] std::string_view speaker_name(Speaker who);
-/// The sprite of their portrait: "face_mags".
+/// The sprite of their portrait: "face_hale".
 [[nodiscard]] std::string_view speaker_face(Speaker who);
 
 struct Speech {
-    Speaker who = Speaker::Mags;
+    Speaker who = Speaker::Hale;
     std::string_view text;
 };
 
@@ -41,7 +41,7 @@ struct RadioCall {
     Speech line;
 };
 
-/// A line on the Statement: what the Tally charges for, and how much.
+/// A notice from the Board: what the pilot is wanted for, and what it adds to their bounty.
 struct Charge {
     std::string text;  // empty if nothing was charged
     std::int64_t amount = 0;
@@ -52,7 +52,7 @@ struct MissionStory {
     Scene briefing;
     Scene debrief;
     std::span<const RadioCall> radio;
-    std::string_view charge;  // what the first win puts on the Statement
+    std::string_view charge;  // what the first win is wanted for
     std::int64_t amount = 0;
 };
 
@@ -64,7 +64,7 @@ inline constexpr std::size_t kRadioRow = 44;
 inline constexpr std::size_t kRadioRows = 2;
 inline constexpr std::size_t kChargeRow = 38;
 
-inline constexpr std::int64_t kMaxOwed = 999'999'999;
+inline constexpr std::int64_t kMaxBounty = 999'999'999;
 
 [[nodiscard]] std::span<const MissionStory> stories();
 /// The story around a mission, or nullptr.
@@ -72,9 +72,17 @@ inline constexpr std::int64_t kMaxOwed = 999'999'999;
 /// What is said on the radio as wave `wave` of a mission is announced, or nullptr.
 [[nodiscard]] const Speech* radio_call(std::string_view mission_id, int wave);
 
-/// What the Tally charges for a mission: `first` is its first win. Nothing if it was left early.
-[[nodiscard]] Charge mission_charge(const MissionSpec& spec, bool won, bool first, MissionState::Loss loss);
-/// An amount as the Statement prints it: "49,200".
+/// How a mission was flown, as far as the Board cares.
+struct FlightReport {
+    int wins = 0;  // how often it has been won, this time included; 0 if it was not won this time
+    int hull_hits = 0;  // hits that got through to the hull
+    int hull_left = 0;  // as it was won
+    MissionState::Loss loss = MissionState::Loss::None;
+};
+/// The Board's notice for it. A first win has the mission's own; after that it depends on how it
+/// was flown, and on how often. Nothing if the mission was left early.
+[[nodiscard]] Charge mission_charge(const MissionSpec& spec, const FlightReport& flight);
+/// An amount as the notice prints it: "49,200".
 [[nodiscard]] std::string amount_text(std::int64_t amount);
 
 }  // namespace shooter

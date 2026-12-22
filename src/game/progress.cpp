@@ -1,10 +1,12 @@
 #include "game/progress.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <iterator>
 #include <limits>
+#include <utility>
 
 #include "game/mission.hpp"
 
@@ -12,11 +14,12 @@ namespace shooter {
 
 namespace {
 
+/// Whether it is one of those a boss asks for some of, whichever they are.
 bool counts_towards_boss(const MissionSpec& spec, int region) {
-    return spec.region == region && spec.kind != MissionKind::Boss;
+    return spec.region == region && spec.kind != MissionKind::Boss && spec.role != MissionRole::Story;
 }
 
-/// How many missions still have to be beaten before `boss` opens.
+/// How many of those still have to be beaten before `boss` opens.
 int boss_shortfall(const MissionSpec& boss, const MissionLog& log) {
     const auto beaten = std::ranges::count_if(missions(), [&](const MissionSpec& m) {
         return counts_towards_boss(m, boss.region) && mission_beaten(m, log);
@@ -32,14 +35,41 @@ const MissionSpec* missing_step(const MissionSpec& spec, const MissionLog& log) 
             return before;
         }
     }
+    if (spec.kind == MissionKind::Boss) {
+        for (const MissionSpec& m : missions()) {
+            if (m.region == spec.region && m.role == MissionRole::Story && m.kind != MissionKind::Boss &&
+                !mission_beaten(m, log)) {
+                return &m;
+            }
+        }
+    }
     return nullptr;
 }
+
+// The six missions of the story before this one, and what became of each.
+constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kRenamed{{
+    {"reading_of_the_will", "tryouts"},
+    {"opening_hours", "home_field"},
+    {"the_tab", "special_delivery"},
+    {"two_drink_minimum", "fill_her_up"},
+    {"last_orders", "late_for_dinner"},
+    {"first_reminder", "victory_lap"},
+}};
+
+// The pilot's place on the Board by how many of the first region's missions they have beaten,
+// its boss aside. A region has 14 of those once it is complete.
+constexpr std::array<int, 15> kRanks{kFirstRank, 655, 471, 338, 243, 174, 125, 90, 64, 46, 33, 24, 17, 12, kTopRank + 1};
 
 }  // namespace
 
 bool valid_mission_id(std::string_view id) {
     constexpr std::string_view kChars = "abcdefghijklmnopqrstuvwxyz0123456789_";
     return !id.empty() && id.size() <= 40 && id.find_first_not_of(kChars) == std::string_view::npos;
+}
+
+std::string_view current_mission_id(std::string_view id) {
+    const auto it = std::ranges::find(kRenamed, id, &std::pair<std::string_view, std::string_view>::first);
+    return it == kRenamed.end() ? id : it->second;
 }
 
 const MissionRecord* find_record(const MissionLog& log, std::string_view id) {
@@ -52,7 +82,7 @@ bool mission_beaten(const MissionSpec& spec, const MissionLog& log) { return fin
 int boss_needs(int region) {
     const auto others =
         std::ranges::count_if(missions(), [&](const MissionSpec& m) { return counts_towards_boss(m, region); });
-    return (static_cast<int>(others) * 10 + 13) / 14;  // rounded up
+    return (static_cast<int>(others) * 3 + 8) / 9;  // rounded up
 }
 
 bool mission_open(const MissionSpec& spec, const MissionLog& log) {
@@ -109,6 +139,26 @@ WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t sco
         }
     }
     return result;
+}
+
+int board_rank(const MissionLog& log) {
+    std::size_t beaten = 0;
+    for (const MissionSpec& m : missions()) {
+        if (m.region != 1 || !mission_beaten(m, log)) {
+            continue;
+        }
+        if (m.kind == MissionKind::Boss) {
+            return kTopRank;
+        }
+        ++beaten;
+    }
+    return kRanks[std::min(beaten, kRanks.size() - 1)];
+}
+
+std::string ordinal(int n) {
+    const bool teen = n / 10 % 10 == 1;
+    const int last = n % 10;
+    return std::format("{}{}", n, teen || last > 3 || last == 0 ? "TH" : (last == 1 ? "ST" : (last == 2 ? "ND" : "RD")));
 }
 
 int next_mission(const MissionLog& log) {

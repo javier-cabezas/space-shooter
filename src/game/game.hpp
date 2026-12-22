@@ -73,7 +73,9 @@ public:
         MissionState::Loss loss = MissionState::Loss::None;
         int seconds = 0;  // how long a mission that was won took
         WinResult win;    // what winning it changed on the map
-        Charge charge;    // what the Tally put on the pilot's Statement for it
+        Charge charge;    // the Board's notice for it
+        int rank_before = 0;  // the pilot's place on the Board
+        int rank_after = 0;
     };
 
     /// The name keyboard: the letters of kNameChars, then Delete and Done, in rows of kKeyColumns.

@@ -514,16 +514,16 @@ void Renderer::draw_objective_bar(const MissionState& m) {
         case MissionKind::Defend: {
             const float left = static_cast<float>(m.station.hp) / static_cast<float>(std::max(m.station.max_hp, 1));
             const SDL_Color color = left > 0.5f ? kGood : (left > 0.25f ? kWarn : kBad);
-            labels("HALFWAY", std::format("{}/{}", m.station.hp, m.station.max_hp), color);
+            labels("THE PERCH", std::format("{}/{}", m.station.hp, m.station.max_hp), color);
             bar(kBarX, kBarW, left, color);
             break;
         }
         case MissionKind::Catch: {
             // How many can still be missed, since running short ends the mission at once.
-            const int spare = std::max(m.caught + m.tabs_left() - m.spec->tabs_needed, 0);
+            const int spare = std::max(m.caught + m.parcels_left() - m.spec->parcels_needed, 0);
             const SDL_Color color = spare > 10 ? kWarn : kBad;
-            labels(std::format("TABS {}/{}", m.caught, m.spec->tabs_needed), std::format("{} TO SPARE", spare), color);
-            bar(kBarX, kBarW, static_cast<float>(m.caught) / static_cast<float>(std::max(m.spec->tabs_needed, 1)), color);
+            labels(std::format("PARCELS {}/{}", m.caught, m.spec->parcels_needed), std::format("{} TO SPARE", spare), color);
+            bar(kBarX, kBarW, static_cast<float>(m.caught) / static_cast<float>(std::max(m.spec->parcels_needed, 1)), color);
             break;
         }
         case MissionKind::Hold: {
@@ -661,7 +661,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     }
 
     if (world.mission()) {
-        draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a tab or a bill
+        draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a parcel or a gift
     }
 
     if (const auto& boss = world.boss()) {
@@ -881,14 +881,14 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
     if (m.spec->kind == MissionKind::Defend) {
         const Vec2 at{World::kWidth * 0.5f, World::kHeight - 36.0f};  // the sprite is 72 tall
         if (m.station.hp > 0) {
-            draw_sprite("station_halfway", at);
+            draw_sprite("station_perch", at);
             if (m.station.flash > 0.0f) {
-                draw_sprite("station_halfway", at, 1.0f, 0.0f, 0.55f * m.station.flash / Station::kFlashSeconds,
+                draw_sprite("station_perch", at, 1.0f, 0.0f, 0.55f * m.station.flash / Station::kFlashSeconds,
                             SDL_BLENDMODE_ADD);
             }
         } else {
             SDL_SetTextureColorModFloat(atlas_.get(), 0.32f, 0.3f, 0.32f);  // lights out
-            draw_sprite("station_halfway", at);
+            draw_sprite("station_perch", at);
             SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
         }
     }
@@ -919,19 +919,19 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
 }
 
 void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
-    for (const Regular& r : m.regulars) {
+    for (const Courier& r : m.couriers) {
         const float angle = r.direction > 0.0f ? 90.0f : -90.0f;
         const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + r.pos.y);
         draw_sprite(trail_sprite(stock_outfit(r.hull).trail), r.pos - Vec2{r.direction * 21.0f, 0.0f}, 0.75f * flicker, angle,
                     0.8f, SDL_BLENDMODE_ADD);
         draw_sprite(paint_sprite(r.hull, r.paint), r.pos, 0.75f, angle);
     }
-    for (const Tab& t : m.tabs) {
-        // Tabs spin like tossed coins; bills only rock, so their shape stays readable.
-        if (t.bill) {
-            draw_sprite("bill", t.pos, 1.15f, std::sin(t.age * 3.0f) * 14.0f);
+    for (const Parcel& t : m.parcels) {
+        // Parcels spin like tossed coins; gifts only rock, so their shape stays readable.
+        if (t.gift) {
+            draw_sprite("gift", t.pos, 1.15f, std::sin(t.age * 3.0f) * 14.0f);
         } else {
-            draw_sprite("tab", t.pos, 1.15f, t.age * 140.0f);
+            draw_sprite("parcel", t.pos, 1.15f, t.age * 140.0f);
         }
     }
 }

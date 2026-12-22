@@ -21,10 +21,16 @@ struct Speech;  // story.hpp
 enum class MissionKind {
     Waves,   // survive every scripted wave
     Defend,  // survive them with the station behind you still standing
-    Catch,   // collect enough of what the regulars throw, and leave the bills alone
+    Catch,   // collect enough of what the couriers throw, and leave the gifts alone
     Hold,    // stay inside each marked ring until it fills
     Race,    // clear every wave before the clock runs out
     Boss,    // beat the boss at the end of the script
+};
+
+/// What a mission is to its region, which decides what it opens. STORY.md lists those to come.
+enum class MissionRole {
+    Story,     // told in order, and all of them come before the boss
+    Contract,  // work on the side: the boss asks for some of it, whichever it is
 };
 
 /// One scripted wave. `threat` is the wave of the endless run it is as hard as: it sets enemy
@@ -42,6 +48,7 @@ struct MissionSpec {
     std::string_view id;    // never changes: the command line and the pilots' saves use it
     std::string_view name;  // as in STORY.md, in the characters the font has
     MissionKind kind = MissionKind::Waves;
+    MissionRole role = MissionRole::Story;
     int region = 1;
     std::string_view briefing;
     Vec2 chart;  // where it is on its region's chart, kChartWidth x kChartHeight
@@ -51,8 +58,8 @@ struct MissionSpec {
     int salvage = 0;  // likewise
     // Only what the kind needs is set.
     int station_hp = 0;          // Defend: damage the station can take
-    int tabs_needed = 0;         // Catch: tabs to collect
-    int regulars = 0;            // Catch: ships that fly past throwing them
+    int parcels_needed = 0;      // Catch: parcels to collect
+    int couriers = 0;            // Catch: ships that fly past throwing them
     float ring_seconds = 0.0f;   // Hold: time to fill each ring
     float clock = 0.0f;          // Race: seconds to clear the lane
     std::string_view boss_name{};  // Boss: what the warning and the health bar call it
@@ -66,7 +73,8 @@ struct MissionSpec {
 /// The name of a region, from 1, as the star chart titles it.
 [[nodiscard]] std::string_view region_name(int region);
 [[nodiscard]] std::string_view mission_kind_name(MissionKind kind);
-/// What the pilot has to do, in one line: "CATCH 75 TABS AND LEAVE THE RED BILLS".
+[[nodiscard]] std::string_view mission_role_name(MissionRole role);
+/// What the pilot has to do, in one line: "CATCH 75 PARCELS AND LEAVE THE RED ONES".
 [[nodiscard]] std::string mission_objective(const MissionSpec& spec);
 /// Whether the script starts over until the objective is met, rather than ending the mission.
 [[nodiscard]] constexpr bool mission_repeats(MissionKind kind) {
@@ -77,7 +85,7 @@ struct MissionSpec {
 /// raise the enemies and their loot for ever.
 inline constexpr int kMaxRepeatThreat = 3;
 
-/// Halfway, along the bottom of the field in a Defend mission.
+/// The Perch, along the bottom of the field in a Defend mission.
 struct Station {
     static constexpr float kHalfWidth = 170.0f;
     static constexpr float kHeight = 44.0f;  // of the part that can be hit, up from the bottom edge
@@ -105,28 +113,28 @@ struct HoldRing {
     bool full = false;
 };
 
-/// A regular flying past in a Catch mission, throwing what it owes out of the hatch.
-struct Regular {
+/// A courier flying past in a Catch mission, throwing our supplies out of the hatch.
+struct Courier {
     static constexpr float kSpeed = 105.0f;
-    static constexpr int kThrows = 6;  // tabs and bills each one throws
-    static constexpr int kBills = 1;   // how many of those are bills
+    static constexpr int kThrows = 6;  // parcels and gifts each one throws
+    static constexpr int kGifts = 1;   // how many of those are gifts
     Vec2 pos;
     float direction = 1.0f;
     Hull hull = Hull::Lance;
     int paint = 0;
     int thrown = 0;
-    int bill_at = 0;  // which throw is the bill
+    int gift_at = 0;  // which throw is the gift
 };
 
-/// Something a regular threw: a tab to catch, or one of the Tally's bills to leave alone.
-struct Tab {
+/// Something a courier threw: a parcel to catch, or one of Kane's gifts to leave alone.
+struct Parcel {
     static constexpr float kRadius = 13.0f;
     static constexpr float kFallSpeed = 95.0f;
     static constexpr float kSway = 14.0f;
     Vec2 pos;
     float anchor_x = 0.0f;
     float age = 0.0f;
-    bool bill = false;
+    bool gift = false;
     bool taken = false;
 };
 
@@ -134,31 +142,33 @@ struct Tab {
 struct MissionState {
     enum class Outcome { Flying, Won, Lost };
     /// Why it was lost.
-    enum class Loss { None, ShipLost, StationLost, OutOfTabs, OutOfTime };
+    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime };
     static constexpr float kWonSeconds = 3.5f;       // the ship flies on this long after winning
     static constexpr float kRadioSeconds = 6.0f;     // a line on the radio stays this long
-    static constexpr float kFirstRegular = 3.0f;     // seconds into a Catch mission
-    static constexpr float kRegularInterval = 9.5f;  // between one regular and the next
+    static constexpr float kFirstCourier = 3.0f;     // seconds into a Catch mission
+    static constexpr float kCourierInterval = 9.5f;  // between one courier and the next
 
     const MissionSpec* spec = nullptr;
     Outcome outcome = Outcome::Flying;
     Loss loss = Loss::None;
     float won_timer = 0.0f;
     int seconds = 0;  // how long it took to win or lose
+    int hull_hits = 0;  // hits that got through to the hull
+    int hull_left = 0;  // as it was won
     Station station;
     std::vector<HoldRing> rings;
-    std::vector<Regular> regulars;
-    std::vector<Tab> tabs;
-    int regulars_left = 0;       // still to come
-    float regular_timer = 0.0f;  // until the next one
+    std::vector<Courier> couriers;
+    std::vector<Parcel> parcels;
+    int couriers_left = 0;       // still to come
+    float courier_timer = 0.0f;  // until the next one
     int caught = 0;
-    int most_caught = 0;  // a tab pays once: winning back what a bill took pays nothing
+    int most_caught = 0;  // a parcel pays once: winning back what a gift took pays nothing
     float clock = 0.0f;  // seconds left in a Race
     const Speech* radio = nullptr;  // what is being said over the radio
     float radio_age = 0.0f;       // for how long so far
 
-    /// Tabs that could still be caught: falling, or not thrown yet.
-    [[nodiscard]] int tabs_left() const;
+    /// Parcels that could still be caught: falling, or not thrown yet.
+    [[nodiscard]] int parcels_left() const;
 };
 
 [[nodiscard]] std::string_view mission_loss_text(MissionState::Loss loss);

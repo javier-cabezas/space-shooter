@@ -43,10 +43,10 @@ void wait(Game& game, float seconds) {
     }
 }
 
-/// In flight on Opening Hours, with a pilot who has beaten what comes before it.
+/// In flight on Home Field, with a pilot who has beaten what comes before it.
 Game in_flight() {
     Pilot pilot = new_pilot(Hull::Aegis, "NOVA 2");
-    record_win(pilot.missions, *find_mission("reading_of_the_will"), 1, 1);
+    record_win(pilot.missions, *find_mission("tryouts"), 1, 1);
     Game::Options options;
     options.roster.pilots[0] = pilot;
     Game game(options);
@@ -56,7 +56,7 @@ Game in_flight() {
         press(game, &PlayerInput::up_pressed);
     }
     fire(game);
-    REQUIRE(game.highlighted_mission().id == "opening_hours");
+    REQUIRE(game.highlighted_mission().id == "home_field");
     fire(game);
     wait(game, 0.5f);
     press(game, &PlayerInput::start_pressed);  // past the briefing
@@ -71,7 +71,7 @@ void fly_out(Game& game) {
     REQUIRE(game.screen() != Screen::Playing);
 }
 
-/// Clears the last wave of Opening Hours, up to the tick it is won.
+/// Clears the last wave of Home Field, up to the tick it is won.
 void win(Game& game) {
     World& world = game.world();
     world.start_wave(static_cast<int>(world.mission()->spec->waves.size()));
@@ -101,8 +101,8 @@ void choose(Game& game, Game::Action action) {
 }  // namespace
 
 TEST_CASE("an attempt is one line, with as many columns as the header") {
-    const Attempt won{.pilot = "NOVA", .hull = Hull::Wisp, .level = 4, .mission = "the_tab", .won = true, .seconds = 312, .wave = 6};
-    CHECK(format_attempt(won, "2026-12-22T03:24:06Z") == "2026-12-22T03:24:06Z,NOVA,PHANTOM,4,the_tab,won,312,6\n");
+    const Attempt won{.pilot = "NOVA", .hull = Hull::Wisp, .level = 4, .mission = "special_delivery", .won = true, .seconds = 312, .wave = 6};
+    CHECK(format_attempt(won, "2026-12-22T03:24:06Z") == "2026-12-22T03:24:06Z,NOVA,PHANTOM,4,special_delivery,won,312,6\n");
     const auto commas = [](std::string_view line) { return std::ranges::count(line, ','); };
     CHECK(commas(format_attempt(won, "now")) == commas(kAttemptHeader));
 
@@ -110,10 +110,10 @@ TEST_CASE("an attempt is one line, with as many columns as the header") {
     lost.won = false;
     for (const auto& [loss, result] : {std::pair{Loss::None, "left"}, std::pair{Loss::ShipLost, "ship_lost"},
                                        std::pair{Loss::StationLost, "station_lost"},
-                                       std::pair{Loss::OutOfTabs, "out_of_tabs"},
+                                       std::pair{Loss::OutOfParcels, "out_of_parcels"},
                                        std::pair{Loss::OutOfTime, "out_of_time"}}) {
         lost.loss = loss;
-        CHECK(format_attempt(lost, "now") == std::format("now,NOVA,PHANTOM,4,the_tab,{},312,6\n", result));
+        CHECK(format_attempt(lost, "now") == std::format("now,NOVA,PHANTOM,4,special_delivery,{},312,6\n", result));
     }
     CHECK(kNameChars.find_first_of(",\"\n") == std::string_view::npos);  // so nothing needs quotes
 }
@@ -129,7 +129,7 @@ TEST_CASE("a lost mission is noted once, with the time until it was lost") {
     CHECK(ended[0].pilot == "NOVA 2");
     CHECK(ended[0].hull == Hull::Aegis);
     CHECK(ended[0].level == 1);
-    CHECK(ended[0].mission == "opening_hours");
+    CHECK(ended[0].mission == "home_field");
     CHECK_FALSE(ended[0].won);
     CHECK(ended[0].loss == Loss::StationLost);
     CHECK(ended[0].seconds >= 4);
@@ -152,7 +152,7 @@ TEST_CASE("a won mission is noted with the time of the win") {
     CHECK(ended[0].seconds == game.last_result().seconds);
     REQUIRE(game.last_result().level_after > 1);
     CHECK(ended[0].level == 1);  // the level it was flown at, not the one it earned
-    CHECK(ended[0].wave == static_cast<int>(find_mission("opening_hours")->waves.size()));
+    CHECK(ended[0].wave == static_cast<int>(find_mission("home_field")->waves.size()));
 }
 
 TEST_CASE("leaving a mission early is noted, without the time spent paused") {
@@ -233,7 +233,7 @@ TEST_CASE("only a pilot's missions are noted, not the endless run or a flight wi
 
     Game::Options alone;
     alone.start_hull = Hull::Lance;
-    alone.start_mission = find_mission("opening_hours");
+    alone.start_mission = find_mission("home_field");
     Game game(alone);
     REQUIRE(game.screen() == Screen::Playing);
     REQUIRE(game.world().mission());

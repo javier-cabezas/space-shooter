@@ -179,14 +179,14 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   a rarity tally and the top parts kept with icons and rarity colours, then leads to Retry,
   Hangar, Change Pilot or Title. After a mission it shows the mission's name, says
   `MISSION COMPLETE` only when the objective was met, gives the reason when it was not, shows the
-  score and time of a win, says what it opened on the map (or that it set a new best), shows what the pilot is
+  score and time of a win, says what it opened on the map and the pilot's new rank (or that it set a new best), shows what the pilot is
   `WANTED FOR` and what it adds to the bounty, and leads
   to Missions, Fly Again, Hangar or Title after a win and Retry, Missions, Hangar or Title after
   a loss.
 - **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
   pays one salvage per full 100 points of the enemy's score, and a boss pays 60 x (loop + 1):
   60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage, also to
-  what missions and their tabs pay.
+  what missions and their parcels pay.
   Dismantling parts in Loadout or Cargo also pays, scaling up with rarity.
 - **Traders (optional docking beacon),** in the endless run only. After every boss and after 10%
   of other waves (at least 2 waves apart), an optional **docking beacon** (`TRADER` / `DOCK`) drifts slowly down
@@ -262,20 +262,20 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 `src/game/progress.cpp`, `src/game/story.hpp`, `src/game/story.cpp`, `World::begin_mission`)
 
 A mission is flown from `MISSIONS` in the Hangar. It has a kind, scripted waves, an objective and
-an end. The story around them is in [`STORY.md`](STORY.md). Only Tryouts tells the current story so far.
-The other five keep the names and lines of the old one until step 5 of the campaign rewrites them.
+an end. The story around them is in [`STORY.md`](STORY.md). Each is part of the
+region's story or a contract on the side, which decides what it opens.
 
-| Mission | Kind | Objective | XP | Salvage |
-| --- | --- | --- | --- | --- |
-| Tryouts | Waves | Survive 10 waves | 250 | 40 |
-| Opening Hours | Defend | Survive 8 waves with Halfway station (60 hull) still standing | 300 | 50 |
-| The Tab | Catch | Catch 75 tabs out of the 120 that 24 regulars throw | 300 | 1 a tab |
-| Two Drink Minimum | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
-| Last Orders | Race | Clear 8 waves in 2:45 | 350 | 60 |
-| First Reminder | Boss | Clear 5 waves, then beat the boss | 500 | 80 |
+| Mission | Part | Kind | Objective | XP | Salvage |
+| --- | --- | --- | --- | --- | --- |
+| Tryouts | Story | Waves | Survive 10 waves | 250 | 40 |
+| Home Field | Story | Defend | Survive 8 waves with the Perch (60 hull) still standing | 300 | 50 |
+| Special Delivery | Story | Catch | Catch 75 parcels out of the 120 that 24 couriers throw | 300 | 1 a parcel |
+| Fill Her Up | Contract | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
+| Late for Dinner | Contract | Race | Clear 8 waves in 2:45 | 350 | 60 |
+| Victory Lap | Story | Boss | Clear 5 waves, then beat Kane in the Victory | 500 | 80 |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
-missions are beaten and the pilot's bounty. Each mission is a marker with a glyph for its kind: amber when it is open,
+missions are beaten, the pilot's rank and their bounty. Each mission is a marker with a glyph for its kind: amber when it is open,
 green with a tick when it is beaten, grey with a padlock when it is locked. The stick or arrows
 step to the nearest marker that way. A panel below shows the highlighted mission's briefing,
 objective and reward, and then the pilot's best score, fastest win and number of wins, `NOT BEATEN
@@ -283,10 +283,15 @@ YET`, or what has to be beaten first. A route is grey until the mission it comes
 amber while the one it leads to is still locked, and bright once that is open. Its dashes move until
 that one is beaten too.
 
-- **Unlocking.** A new pilot has only Tryouts. It opens Opening Hours and Two Drink
-  Minimum; Opening Hours opens The Tab, and Two Drink Minimum opens Last Orders. A region's boss
-  opens once 10 in 14 of its other missions are beaten, rounded up, whichever they are. With five
-  others built that is any four. A locked mission can be looked at but not flown.
+- **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
+  Up; Home Field opens Special Delivery, and Fill Her Up opens Late for Dinner. The story missions of
+  a region open in order. Its boss opens after all of them and any three of the other nine, or
+  the same share of those built so far, rounded up: with two contracts that is either one.
+  A locked mission can be looked at but not flown.
+- **Rank** (`board_rank`). A new pilot is 912th on the Board. Each mission beaten in the first region
+  moves them up, to 655th, 471st, 338th, 243rd, 174th and so on to 10th with all 14, whichever they are.
+  Beating Kane makes them ninth, and there it stays. It is worked out from the missions beaten, not
+  saved.
 - **Replay.** A beaten mission can be flown again at any time for the same pay, and it stays open
   even if the routes change in a later version.
 - **Where the marker starts.** On the first mission the last win opened, else the mission just
@@ -294,17 +299,18 @@ that one is beaten too.
 - **Saves.** Each beaten mission is stored in the pilot's file as `mission.<id>.wins`, `.score` and
   `.seconds`, from version 5 on. The score and the time are each the best of any win. Older saves
   load with nothing beaten, because wins were not recorded before. Records of missions this build
-  doesn't know are kept.
+  doesn't know are kept. Missions beaten under their names in the first story count under the ones
+  they have now.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight and
-  the last wave. The result is `won`, `ship_lost`, `station_lost`, `out_of_tabs`, `out_of_time` or
+  the last wave. The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
 - `--mission ID` flies any mission without a pilot, so it ignores the map and records nothing.
 
 **The story around a mission** (`Game::Screen::Scene`, text in `story.cpp`, portraits from
-`assets/src/portraits/` and `tools/art/gen_portraits.py`)
+`assets/src/portraits/`)
 
 - **Briefing.** Choosing a mission that isn't beaten yet opens three to five lines from the crew,
   each with a portrait and written out as it is said, then two replies to choose from.
@@ -319,9 +325,10 @@ that one is beaten too.
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss.
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
-  own line for the first win (265 to 2,200), 90 for a win after that, 240 for a lost ship, 180 for a
-  lost station, 60 for running out of tabs and 45 for running out of time. Leaving early costs
-  nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
+  own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
+  running out of parcels and 45 for running out of time. A win after the first is judged by how it was
+  flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
+  one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
 
 **In flight**
@@ -330,9 +337,9 @@ that one is beaten too.
   enemy strength, item level and the boss's salvage, in place of the wave number.
 - **Defend.** Shots that reach the station cost it 1 hull. Ships that reach it cost 1, 3 or 5 by
   size and are lost without paying. At zero the mission is lost, whatever ships are left.
-- **Catch.** Each regular throws five tabs and one red bill from the Tally. A tab pays 1 salvage. A
-  bill takes one tab back and does no damage, and the tab that replaces it pays nothing. The mission is lost once too few tabs are left to
-  come.
+- **Catch.** Each courier throws five parcels and one red gift from Kane. A parcel pays 1 salvage. A
+  gift takes one parcel back and does no damage, and the parcel that replaces it pays nothing. The
+  mission is lost once too few parcels are left to come.
 - **Hold.** A ring fills while the ship is inside it and drains at a fifth of that speed when it
   leaves. A full ring stays full. The rings drift further than their own radius, so the ship has
   to follow them.
