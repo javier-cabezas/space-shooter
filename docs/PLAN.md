@@ -201,7 +201,7 @@ design pass" doc.
   case to look at: a maxed Rail Lance build hits a boss with all three beams, for 150 damage a shot
   instead of 25. Bosses now have armour that counts it as about 44.
 - [ ] **Harder final bosses.** Javier found Kane very easy (2026-12-22). A stock Lance beat him in 14 seconds.
-  - [x] A boss fight built from scripted moves, so each later boss is a new script, and Kane and the
+  - [x] A boss fight built from scripted moves (PR 28), so each later boss is a new script, and Kane and the
     endless run's Dreadnought on it: guns to shoot off, spotlight volleys, a lap, a dive and armour.
     The rules are in [`docs/design/RPG.md`](design/RPG.md#bosses).
   - [ ] Javier plays it and says whether it is hard enough.
