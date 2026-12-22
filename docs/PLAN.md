@@ -75,7 +75,7 @@ to be drawn from. The numbers marked as targets are first guesses to play and ad
 The measurements come from the demo pilot, kept alive in stock ships: ten waves of the endless run and
 each of the six missions, per class. The old ones are from the build of PR 23.
 
-- [x] **1. Fewer power-ups, with the old rate as "Super easy".** A power-up used to drop every 5 to 8
+- [x] **1. Fewer power-ups, with the old rate as "Super easy"** (PR 25). A power-up used to drop every 5 to 8
   seconds. Each pilot now has a difficulty, changed in the hangar. **Super easy** keeps that rate.
   **Normal**, the default, gives one every 13 to 20 seconds in the endless run and 13 to 31 in missions.
   - [x] Normal cuts the random drops to a fifth, gives two power-ups for a boss instead of three, and
@@ -87,7 +87,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [ ] Check that again once aiming changes.
   - Part crates, salvage and experience are the same in both modes. These modes are separate from
     the difficulty tiers planned after level 30.
-- [x] **2. Slower levels at the start.** A new pilot used to reach level 7 in the first mission and
+- [x] **2. Slower levels at the start** (PR 25). A new pilot used to reach level 7 in the first mission and
   level 13 or 14 after the six built so far. Those are now level 3 and level 6.
   - [x] Steps of 1,800 + 1,350 x (level - 1) XP, with level 30 at 600,300 XP. That should be about
     level 9 at the end of region 1, then three levels in each later region.
