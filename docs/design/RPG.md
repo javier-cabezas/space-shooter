@@ -30,7 +30,8 @@ and relics.
 **Built** (`src/game/pilot.hpp`, `src/game/saves.hpp`, `src/game/skills.hpp`)
 
 - Up to 6 pilots, one save slot each. A pilot keeps its class, name, look (paint and engine
-  trail), experience and level, invested skills, fitted parts, spares and salvage.
+  trail), experience and level, invested skills, beaten missions, fitted parts, spares and
+  salvage.
 - **Creating a pilot:** pick the class, type a name and pick the paint and engine trail. A name
   is up to 12 characters from `A-Z`, `0-9`, `-` and space, picked on an on-screen keyboard with
   the pad or keys; a callsign is offered. A new pilot starts at level 1, flies stock parts and
@@ -108,8 +109,8 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   shield emitter and two empty module bays.
 - **Line key & saves:** pilot saves are version 5 (`Pilot::kVersion = 5`). Every non-stock part
   saves its canonical `line` key (`plasma_core`, etc.) alongside its `rarity`, item `level`,
-  `name` and stats; pilot `xp` and non-zero `skill.<key>=<rank>` entries are saved alongside
-  them. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels (1, 6, 13) and
+  `name` and stats; pilot `xp`, non-zero `skill.<key>=<rank>` entries and `mission.<id>.*`
+  records are saved alongside them. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels (1, 6, 13) and
   fills in the line key from the part name; v2 and v3 saves default to level 1 (0 XP, empty
   skills).
 - **Prices and dismantling by rarity:** a part's base price rises smoothly with item level
@@ -275,8 +276,9 @@ an end. The story around them is in [`STORY.md`](STORY.md).
 missions are beaten. Each mission is a marker with a glyph for its kind: amber when it is open,
 green with a tick when it is beaten, grey with a padlock when it is locked. The stick or arrows
 step to the nearest marker that way. A panel below shows the highlighted mission's briefing,
-objective and reward, and either the pilot's best score, fastest win and number of wins or what has
-to be beaten first.
+objective and reward, and then the pilot's best score, fastest win and number of wins, `NOT BEATEN
+YET`, or what has to be beaten first. A route is grey until the mission it comes from is beaten, and
+turns bright with moving dashes once the one it leads to is open.
 
 - **Unlocking.** A new pilot has only The Reading of the Will. It opens Opening Hours and Two Drink
   Minimum; Opening Hours opens The Tab, and Two Drink Minimum opens Last Orders. A region's boss

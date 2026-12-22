@@ -208,9 +208,9 @@ TEST_CASE("sanitize_skills clamps illegal ranks, missing tier prerequisites and 
     CHECK(spent_skill_points(dirty) == 5);
 }
 
-// ---------------------------------------------------------------- v4 pilot saves & passive stats
+// ---------------------------------------------------------------- pilot saves & passive stats
 
-TEST_CASE("version 4 pilot saves round-trip XP and skill ranks, and clamp hand-edited builds") {
+TEST_CASE("pilot saves round-trip XP and skill ranks, and clamp hand-edited builds") {
     Pilot p = new_pilot(Hull::Lance, "ACE");
     p.xp = xp_for_level(8) + 123;
     REQUIRE(invest_skill(p.level(), p.skills, static_cast<int>(StrikerSkill::Capacitor)));

@@ -202,14 +202,13 @@ PADLOCK = ('<path d="M37.4 39.6 V37.6 a2.6 2.6 0 0 1 5.2 0 V39.6" fill="none" st
 
 def kind(paths, col="#ffe6c0"):
     """One glyph in even strokes on a 28 unit square, with a soft shadow so it reads on the dial."""
-    common = 'fill="none" stroke-linecap="round" stroke-linejoin="round"'
+    joins = 'stroke-linecap="round" stroke-linejoin="round"'
     b = []
     for d, w, fill in paths:
-        f = 'fill="%s"' % col if fill else common
-        b.append('<path d="%s" %s stroke="#000" stroke-opacity="0.5" stroke-width="%s" transform="translate(0.7 0.9)"/>'
-                 % (d, common, w))
-        b.append('<path d="%s" %s stroke="%s" stroke-width="%s" stroke-linejoin="round"/>' % (d, f, col, w)
-                 if fill else '<path d="%s" %s stroke="%s" stroke-width="%s"/>' % (d, common, col, w))
+        inside, shade = ('fill="%s"' % col, 'fill="#000" fill-opacity="0.5"') if fill else ('fill="none"', 'fill="none"')
+        b.append('<path d="%s" %s %s stroke="#000" stroke-opacity="0.5" stroke-width="%s" '
+                 'transform="translate(0.7 0.9)"/>' % (d, shade, joins, w))
+        b.append('<path d="%s" %s %s stroke="%s" stroke-width="%s"/>' % (d, inside, joins, col, w))
     return svg(28, 28, [], b)
 
 
@@ -225,7 +224,7 @@ KINDS = {
                    ("M11 15.6 L14 18.4 L17 15.6", 1.8, False)]),
     # a ring to stay inside
     "hold": kind([("M14 5 A9 9 0 0 1 23 14 M23 14 A9 9 0 0 1 14 23", 2.4, False),
-                  ("M11 23 A9 9 0 0 1 5 17 M5 11 A9 9 0 0 1 11 5.4", 2, False),
+                  ("M11 22.5 A9 9 0 0 1 5.5 17 M5.5 11 A9 9 0 0 1 11 5.5", 2, False),
                   ("M14 10.4 L17 17 L14 15.4 L11 17 Z", 1.2, True)]),
     # a stopwatch
     "race": kind([("M14 7.4 a8 8 0 1 0 0.01 0 Z", 2, False), ("M12 4 H16 M14 4 V7", 1.8, False),

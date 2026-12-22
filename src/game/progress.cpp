@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <limits>
 
 #include "game/mission.hpp"
@@ -72,6 +73,14 @@ std::string mission_lock_text(const MissionSpec& spec, const MissionLog& log) {
     return std::format("BEAT {} MORE {} HERE FIRST", left, left == 1 ? "MISSION" : "MISSIONS");
 }
 
+void trim_log(MissionLog& log) {
+    while (log.size() > kMaxRecords) {
+        const auto last_unknown =
+            std::find_if(log.rbegin(), log.rend(), [](const MissionRecord& r) { return find_mission(r.id) == nullptr; });
+        log.erase(last_unknown == log.rend() ? std::prev(log.end()) : std::prev(last_unknown.base()));
+    }
+}
+
 WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t score, int seconds) {
     WinResult result;
     std::vector<const MissionSpec*> shut;
@@ -86,6 +95,7 @@ WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t sco
     if (it == log.end()) {
         result.first = true;
         log.push_back({std::string(spec.id), 1, score, seconds});
+        trim_log(log);
     } else {
         it->wins = std::min(it->wins + 1, kMaxWins);
         result.best_score = score > it->best_score;
@@ -94,7 +104,7 @@ WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t sco
         it->best_seconds = std::min(it->best_seconds, seconds);
     }
     for (const MissionSpec* m : shut) {
-        if (m != &spec && mission_open(*m, log)) {
+        if (m->id != spec.id && mission_open(*m, log)) {
             result.opened.push_back(m);
         }
     }

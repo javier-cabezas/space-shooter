@@ -51,6 +51,8 @@ struct WinResult {
     bool best_time = false;   // beats an earlier win's time
     std::vector<const MissionSpec*> opened;  // missions it opened, in the list's order
 };
+/// Drops records past kMaxRecords, those of missions this build doesn't know first.
+void trim_log(MissionLog& log);
 /// Adds a win to the log.
 WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t score, int seconds);
 

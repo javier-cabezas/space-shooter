@@ -48,6 +48,11 @@ float text_width(std::string_view text, float pixel) {
     return text.empty() ? 0.0f : (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel;
 }
 
+/// `pixel`, or as much smaller as `text` needs to fit in `width`.
+float fit_pixel(std::string_view text, float pixel, float width) {
+    return std::min(pixel, width / std::max(text_width(text, 1.0f), 1.0f));
+}
+
 using Family = Prompts::Family;
 using PB = Renderer::PromptButton;
 
@@ -479,7 +484,7 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
         summary = why.empty() ? std::format("{}   {:07}   {}", res.mission->name, res.score, clock_text(res.seconds))
                               : std::format("{} - {}", res.mission->name, why);
     }
-    draw_text_centered(summary, 90.0f, 1.7f, {kText.r, kText.g, kText.b, alpha});
+    draw_text_centered(summary, 90.0f, fit_pixel(summary, 1.7f, panel.w - 36.0f), {kText.r, kText.g, kText.b, alpha});
     draw_text_centered(std::format("SALVAGE +{}   XP +{}", res.salvage, res.xp), 112.0f, 2.0f,
                        {kHighlight.r, kHighlight.g, kHighlight.b, alpha});
     const int lv_gained = std::max(0, res.level_after - res.level_before);
@@ -547,25 +552,6 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
         return lhs->level > rhs->level;
     });
 
-    float ly = 220.0f;
-    if (sorted.empty()) {
-        draw_text("NO PARTS COLLECTED THIS RUN", {px, ly + 8.0f}, 1.6f, {kDimText.r, kDimText.g, kDimText.b, alpha});
-    } else {
-        constexpr std::size_t kMaxShown = 6;
-        for (std::size_t i = 0; i < sorted.size() && i < kMaxShown; ++i) {
-            const Part& part = *sorted[i];
-            draw_part_icon(part, {px + 11.0f, ly + 9.0f}, 20.0f, a);
-            draw_text(part.name, {px + 26.0f, ly + 4.0f}, 1.4f, rarity_color(part.rarity, alpha));
-            const std::string meta = std::format("LV {}", part.level);
-            draw_text(meta, {right - text_width(meta, 1.4f), ly + 4.0f}, 1.4f, {kDimText.r, kDimText.g, kDimText.b, alpha});
-            ly += 24.0f;
-        }
-        if (sorted.size() > kMaxShown) {
-            draw_text(std::format("AND {} MORE IN CARGO", sorted.size() - kMaxShown), {px + 26.0f, ly + 2.0f}, 1.4f,
-                      {kDimText.r, kDimText.g, kDimText.b, alpha});
-        }
-    }
-
     // What a win changed on the map.
     std::string news;
     if (!res.win.opened.empty()) {
@@ -577,8 +563,28 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
         news = res.win.best_score && res.win.best_time ? "NEW BEST SCORE AND TIME"
                                                        : (res.win.best_score ? "NEW BEST SCORE" : "NEW BEST TIME");
     }
+
+    float ly = 220.0f;
+    if (sorted.empty()) {
+        draw_text("NO PARTS COLLECTED THIS RUN", {px, ly + 8.0f}, 1.6f, {kDimText.r, kDimText.g, kDimText.b, alpha});
+    } else {
+        const std::size_t shown = news.empty() ? 6 : 5;  // the news takes the last row
+        for (std::size_t i = 0; i < sorted.size() && i < shown; ++i) {
+            const Part& part = *sorted[i];
+            draw_part_icon(part, {px + 11.0f, ly + 9.0f}, 20.0f, a);
+            draw_text(part.name, {px + 26.0f, ly + 4.0f}, 1.4f, rarity_color(part.rarity, alpha));
+            const std::string meta = std::format("LV {}", part.level);
+            draw_text(meta, {right - text_width(meta, 1.4f), ly + 4.0f}, 1.4f, {kDimText.r, kDimText.g, kDimText.b, alpha});
+            ly += 24.0f;
+        }
+        if (sorted.size() > shown) {
+            draw_text(std::format("AND {} MORE IN CARGO", sorted.size() - shown), {px + 26.0f, ly + 2.0f}, 1.4f,
+                      {kDimText.r, kDimText.g, kDimText.b, alpha});
+        }
+    }
+
     if (!news.empty()) {
-        draw_text_centered(news, 378.0f, 1.6f, {kBetter.r, kBetter.g, kBetter.b, alpha});
+        draw_text_centered(news, 374.0f, fit_pixel(news, 1.6f, panel.w - 36.0f), {kBetter.r, kBetter.g, kBetter.b, alpha});
     }
 
     SDL_SetRenderDrawColor(sdl_, 255, 196, 128, to_byte(0.3f * a));
@@ -1472,20 +1478,30 @@ void Renderer::draw_chart(const Game& game, const MissionLog& log, Vec2 origin) 
         SDL_RenderLine(sdl_, origin.x, origin.y + y, origin.x + kChartWidth, origin.y + y);
     }
 
-    // Routes, as dashes that run towards what they lead to once the way is open.
+    const auto marker_scale = [](const MissionSpec& m) { return m.kind == MissionKind::Boss ? 1.25f : 1.0f; };
+
+    // Routes: grey until the mission they come from is beaten, and bright, with dashes that run
+    // towards what they lead to, once that is open too.
     const auto route = [&](const MissionSpec& from, const MissionSpec& to) {
-        const bool lit = mission_beaten(from, log);
+        const bool beaten = mission_beaten(from, log);
+        const bool open = beaten && mission_open(to, log);
         const Vec2 a = at(from);
         const Vec2 d = at(to) - a;
         const float length = d.length();
         const Vec2 dir = d * (1.0f / std::max(length, 1.0f));
         constexpr float kDash = 7.0f;
         constexpr float kStep = 14.0f;
-        const float shift = lit && !mission_beaten(to, log) ? std::fmod(time * 18.0f, kStep) : 0.0f;
-        const SDL_FColor color = lit ? fcolor(255, 196, 120, 0.85f) : fcolor(130, 145, 175, 0.4f);
-        const float end = length - 27.0f;
-        for (float s = 27.0f + shift; s < end; s += kStep) {
-            thick_line(a + dir * s, a + dir * std::min(s + kDash, end), lit ? 2.6f : 1.8f, color);
+        const float shift = open && !mission_beaten(to, log) ? std::fmod(time * 18.0f, kStep) : 0.0f;
+        const SDL_FColor color = open ? fcolor(255, 196, 120, 0.85f)
+                                      : (beaten ? fcolor(215, 165, 105, 0.45f) : fcolor(130, 145, 175, 0.4f));
+        const float start = 27.0f * marker_scale(from);
+        const float end = length - 27.0f * marker_scale(to);
+        for (float s = start + shift - kStep; s < end; s += kStep) {
+            const float s0 = std::max(s, start);
+            const float s1 = std::min(s + kDash, end);
+            if (s0 < s1) {
+                thick_line(a + dir * s0, a + dir * s1, open ? 2.6f : 1.8f, color);
+            }
         }
     };
     for (const MissionSpec& to : list) {
@@ -1518,7 +1534,7 @@ void Renderer::draw_chart(const Game& game, const MissionLog& log, Vec2 origin) 
         const bool beaten = mission_beaten(m, log);
         const bool open = mission_open(m, log);
         const bool on = &m == &chosen;
-        const float size = m.kind == MissionKind::Boss ? 1.25f : 1.0f;
+        const float size = marker_scale(m);
         if (on) {
             const float pulse = 0.5f + 0.5f * std::sin(time * 5.0f);
             draw_tinted("fx_glow", c, 2.7f * size, {1.0f, 0.8f, 0.5f}, 0.3f + 0.15f * pulse);
@@ -1539,8 +1555,9 @@ void Renderer::draw_chart(const Game& game, const MissionLog& log, Vec2 origin) 
         const SDL_Color label = on ? kHighlight : (open ? kText : kDimText);
         const float px = 1.3f;
         const float w = text_width(m.name, px);
-        const float x = std::clamp(c.x - w * 0.5f, origin.x + 8.0f, origin.x + kChartWidth - 8.0f - w);
-        const float y = c.y + 26.0f * size + 3.0f;
+        const float left = origin.x + 8.0f;
+        const float x = std::clamp(c.x - w * 0.5f, left, std::max(left, origin.x + kChartWidth - 8.0f - w));
+        const float y = c.y + 29.0f * size + 3.0f;  // clear of the corners around a highlighted marker
         const SDL_FRect back{x - 4.0f, y - 3.0f, w + 8.0f, 15.0f};  // a route may run behind it
         SDL_SetRenderDrawColor(sdl_, 8, 11, 20, 190);
         SDL_RenderFillRect(sdl_, &back);
@@ -1577,7 +1594,8 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
               m.kind == MissionKind::Boss ? SDL_Color{240, 120, 105, 255} : SDL_Color{165, 220, 255, 235});
     draw_text_wrapped(m.briefing, {x, panel.y + 38.0f}, width, 1.6f, open ? kText : kDimText, 16.0f);
     draw_text("OBJECTIVE", {x, panel.y + 78.0f}, 1.4f, kDimText);
-    draw_text(mission_objective(m), {x, panel.y + 91.0f}, 1.7f, open ? kHighlight : kDimText);
+    const std::string objective = mission_objective(m);
+    draw_text(objective, {x, panel.y + 91.0f}, fit_pixel(objective, 1.7f, width), open ? kHighlight : kDimText);
     std::string reward = "A PART";
     if (m.salvage > 0) {
         reward += std::format("  {} SALVAGE", m.salvage);
@@ -1593,8 +1611,9 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     if (!open) {
         draw_text(mission_lock_text(m, log), {x, foot}, 1.7f, flashing(game.refused()) ? kRefused : kText);
     } else if (const MissionRecord* r = find_record(log, m.id)) {
-        draw_text(std::format("BEST {:07}   FASTEST {}   WON {}", r->best_score, clock_text(r->best_seconds), r->wins),
-                  {x, foot}, 1.6f, kBetter);
+        const std::string best =
+            std::format("BEST {:07}   FASTEST {}   WON {}", r->best_score, clock_text(r->best_seconds), r->wins);
+        draw_text(best, {x, foot}, fit_pixel(best, 1.6f, width), kBetter);
     } else {
         draw_text("NOT BEATEN YET", {x, foot}, 1.6f, kDimText);
     }

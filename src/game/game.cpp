@@ -159,6 +159,9 @@ void Game::bank_salvage(bool extracted) {
         last_result_.loss = mission->loss;
         last_result_.mission_cleared = world_->mission_won();
         bonus_xp = world_->mission_won() ? mission->spec->xp : 0;
+        if (world_->mission_won()) {
+            last_result_.seconds = std::clamp(mission->seconds, 1, kMaxBestSeconds);
+        }
     } else {
         last_result_.mission_cleared = extracted || world_->bosses_defeated() > 0;
         bonus_xp = mission_xp_bonus(world_->bosses_defeated(), extracted);
@@ -173,8 +176,7 @@ void Game::bank_salvage(bool extracted) {
         add_salvage(p->salvage, last_salvage_);
         const bool won = mission && world_->mission_won();
         if (won) {
-            last_result_.seconds = mission->seconds;
-            last_result_.win = record_win(p->missions, *mission->spec, world_->score(), mission->seconds);
+            last_result_.win = record_win(p->missions, *mission->spec, last_result_.score, last_result_.seconds);
         }
         const auto& found = world_->found();
         const int stowed = stow_parts(p->spares, found);
@@ -208,8 +210,12 @@ void Game::open_missions(const PlayerInput& input) {
         at = last_result_.win.opened.front();
     }
     const Pilot* p = pilot();
-    go(Screen::Missions, input,
-       at != nullptr ? static_cast<int>(at - missions().data()) : next_mission(p != nullptr ? p->missions : MissionLog{}));
+    int line = p != nullptr ? next_mission(p->missions) : 0;
+    if (at != nullptr) {
+        const auto it = std::ranges::find(missions(), at->id, &MissionSpec::id);
+        line = it != missions().end() ? static_cast<int>(it - missions().begin()) : line;
+    }
+    go(Screen::Missions, input, line);
 }
 
 void Game::start_run(const PlayerInput& held) {

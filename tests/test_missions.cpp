@@ -13,6 +13,7 @@
 #include "game/demo_pilot.hpp"
 #include "game/game.hpp"
 #include "game/mission.hpp"
+#include "game/progress.hpp"
 #include "game/world.hpp"
 
 using namespace shooter;
@@ -169,6 +170,14 @@ std::vector<bool PlayerInput::*> way(int from, int to) {
 
 int index_of(const MissionSpec& spec) { return static_cast<int>(&spec - missions().data()); }
 
+/// Steps the highlight on the mission screen to `spec`.
+void step_to(Game& game, const MissionSpec& spec) {
+    for (const auto button : way(index_of(game.highlighted_mission()), index_of(spec))) {
+        press(game, button);
+    }
+    REQUIRE(&game.highlighted_mission() == &spec);
+}
+
 /// On the mission screen, with `kind`'s mission highlighted. The pilot has beaten all but that.
 Game on_missions(MissionKind kind) {
     Pilot pilot = new_pilot(Hull::Lance, "TEST");
@@ -183,10 +192,7 @@ Game on_missions(MissionKind kind) {
     }
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Missions);
-    for (const auto button : way(index_of(game.highlighted_mission()), index_of(mission_of(kind)))) {
-        press(game, button);
-    }
-    REQUIRE(game.highlighted_mission().kind == kind);
+    step_to(game, mission_of(kind));
     return game;
 }
 
@@ -236,6 +242,12 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK_FALSE(m.briefing.empty());
         CHECK(drawable(m.name));
         CHECK(drawable(m.briefing));
+        // The mission screen has room for two lines of 41 under the name.
+        if (m.briefing.size() > 41) {
+            const auto first = m.briefing.rfind(' ', 41);
+            REQUIRE(first != std::string_view::npos);
+            CHECK(m.briefing.size() - first - 1 <= 41);
+        }
         CHECK(drawable(m.boss_name));
         CHECK(drawable(mission_objective(m)));
         CHECK(mission_objective(m).size() <= 41);  // one line of the banner, at its text size
@@ -918,6 +930,7 @@ TEST_CASE("nothing interrupts the flight out after a win") {
 
 TEST_CASE("quitting a mission keeps what it earned but not its reward") {
     Game game = on_missions(MissionKind::Race);
+    step_to(game, mission_of(MissionKind::Waves));  // beaten before, so not what is next
     tap(game, fire());
     game.world().spawn_enemy(EnemyKind::Tank, {300.0f, 300.0f});
     strike_everything(game.world());
@@ -943,7 +956,7 @@ TEST_CASE("quitting a mission keeps what it earned but not its reward") {
         press(game, &PlayerInput::up_pressed);
     }
     tap(game, fire());
-    CHECK(index_of(game.highlighted_mission()) == next_mission(game.pilot()->missions));
+    CHECK(&game.highlighted_mission() == &mission_of(MissionKind::Race));
 }
 
 TEST_CASE("restarting from the pause menu flies the same mission") {

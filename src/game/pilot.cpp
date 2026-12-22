@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "game/key_value.hpp"
+#include "game/mission.hpp"
 
 namespace shooter {
 
@@ -46,10 +47,13 @@ void read_mission_field(MissionLog& log, std::string_view field, std::string_vie
     }
     const std::string_view id = field.substr(0, dot);
     const std::string_view what = field.substr(dot + 1);
+    if (what != "wins" && what != "score" && what != "seconds") {
+        return;
+    }
     auto it = std::ranges::find(log, id, &MissionRecord::id);
     if (it == log.end()) {
-        if (log.size() >= kMaxRecords) {
-            return;
+        if (log.size() >= kMaxRecords && find_mission(id) == nullptr) {
+            return;  // a known mission always gets in; trim_log() makes room for it
         }
         it = log.insert(log.end(), {std::string(id)});
     }
@@ -213,6 +217,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     for (MissionRecord& r : p.missions) {
         r.best_seconds = r.best_seconds > 0 ? r.best_seconds : kMaxBestSeconds;
     }
+    trim_log(p.missions);
     sanitize_skills(p.level(), p.skills);
     add_salvage(p.salvage, invested(levels));
     return p;
