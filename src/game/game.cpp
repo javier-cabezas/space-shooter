@@ -109,6 +109,7 @@ std::span<const Game::Action> Game::menu() const {
         case Screen::Cargo:
         case Screen::Skills:
         case Screen::Missions:
+        case Screen::Scene:
         case Screen::Playing:
         case Screen::Trader: break;
     }
@@ -129,7 +130,8 @@ bool Game::over_run() const {
         case Screen::Hangar:
         case Screen::Loadout:
         case Screen::Skills:
-        case Screen::Missions: break;
+        case Screen::Missions:
+        case Screen::Scene: break;
         case Screen::Cargo:
             return has_world() &&
                    (cargo_return_ == Screen::Playing || cargo_return_ == Screen::Paused ||
@@ -186,7 +188,11 @@ void Game::bank_salvage(bool extracted) {
         }
         last_result_.lost = static_cast<int>(found.size()) - stowed + world_->parts_left_behind();
         last_parts_ = kept_ + stowed;  // parts bought or stowed while docked were saved then
-        if (last_salvage_ > 0 || stowed > 0 || gained_xp > 0 || won) {
+        if (mission) {
+            last_result_.charge = mission_charge(*mission->spec, won, last_result_.win.first, mission->loss);
+            p->owed = std::min(p->owed + last_result_.charge.amount, kMaxOwed);
+        }
+        if (last_salvage_ > 0 || stowed > 0 || gained_xp > 0 || won || last_result_.charge.amount > 0) {
             touch(*slot_);
         }
     }
@@ -210,12 +216,85 @@ void Game::open_missions(const PlayerInput& input) {
         at = last_result_.win.opened.front();
     }
     const Pilot* p = pilot();
-    int line = p != nullptr ? next_mission(p->missions) : 0;
     if (at != nullptr) {
-        const auto it = std::ranges::find(missions(), at->id, &MissionSpec::id);
-        line = it != missions().end() ? static_cast<int>(it - missions().begin()) : line;
+        show_on_map(*at, input);
+    } else {
+        go(Screen::Missions, input, p != nullptr ? next_mission(p->missions) : 0);
     }
-    go(Screen::Missions, input, line);
+}
+
+void Game::show_on_map(const MissionSpec& at, const PlayerInput& input) {
+    const auto it = std::ranges::find(missions(), at.id, &MissionSpec::id);
+    go(Screen::Missions, input, it != missions().end() ? static_cast<int>(it - missions().begin()) : 0);
+}
+
+const Speech* Game::scene_line() const {
+    if (screen_ != Screen::Scene) {
+        return nullptr;
+    }
+    return scene_answer_ != nullptr ? scene_answer_ : (scene_at_ < scene_.lines.size() ? &scene_.lines[scene_at_] : nullptr);
+}
+
+std::size_t Game::scene_said() const {
+    const Speech* line = scene_line();
+    return line != nullptr ? std::min(static_cast<std::size_t>(screen_time_ * kSceneCharacters), line->text.size()) : 0;
+}
+
+std::span<const Reply> Game::scene_replies() const {
+    return screen_ == Screen::Scene && scene_line() == nullptr ? scene_.replies : std::span<const Reply>{};
+}
+
+void Game::play_scene(const MissionSpec& mission, const Scene& scene, AfterScene after, const PlayerInput& input) {
+    scene_mission_ = &mission;
+    scene_ = scene;
+    after_scene_ = after;
+    scene_at_ = 0;
+    scene_answer_ = nullptr;
+    go(Screen::Scene, input);
+}
+
+void Game::end_scene(const PlayerInput& input) {
+    switch (after_scene_) {
+        case AfterScene::Fly: launch(scene_mission_, input); break;
+        case AfterScene::Debrief: play_scene(*scene_mission_, find_story(scene_mission_->id)->debrief, AfterScene::Map, input); break;
+        case AfterScene::Map: show_on_map(*scene_mission_, input); break;
+        case AfterScene::Result: go(Screen::GameOver, input); break;
+    }
+}
+
+void Game::tick_scene(const PlayerInput& input, float dt) {
+    if (scene_at_ == 0 && scene_answer_ == nullptr && screen_time_ < kSceneDelay) {
+        return;
+    }
+    if (input.back_pressed) {
+        back(input);
+        return;
+    }
+    if (input.start_pressed || input.bomb_pressed) {  // skip the rest
+        end_scene(input);
+        return;
+    }
+    const Speech* line = scene_line();
+    if (line == nullptr) {
+        const int count = static_cast<int>(scene_.replies.size());
+        if (const int dy = nav(input, dt).second; dy != 0) {
+            cursor_ = (cursor_ + dy + count) % count;
+        }
+    }
+    if (!confirm_pressed(input)) {
+        return;
+    }
+    if (line != nullptr && scene_said() < line->text.size()) {
+        screen_time_ = 1e6f;  // the first press finishes the line, the next goes on
+        return;
+    }
+    if (line == nullptr) {
+        scene_answer_ = &scene_.replies[static_cast<std::size_t>(cursor_)].answer;
+    } else if (scene_answer_ != nullptr || (++scene_at_ >= scene_.lines.size() && scene_.replies.empty())) {
+        end_scene(input);
+        return;
+    }
+    screen_time_ = 0.0f;
 }
 
 void Game::start_run(const PlayerInput& held) {
@@ -366,6 +445,13 @@ void Game::back(const PlayerInput& input) {
         case Screen::Cargo: close_cargo(input, false); break;
         case Screen::Skills: go(Screen::Hangar, input, static_cast<int>(HangarRow::Skills)); break;
         case Screen::Missions: go(Screen::Hangar, input, static_cast<int>(HangarRow::Missions)); break;
+        case Screen::Scene:
+            if (after_scene_ == AfterScene::Result) {
+                end_scene(input);
+            } else {
+                show_on_map(*scene_mission_, input);
+            }
+            break;
         case Screen::Paused: confirm(Resume, input); break;
         case Screen::GameOver: cursor_ = static_cast<int>(menu().size()) - 1; break;  // Quit to title
         case Screen::Options:
@@ -1112,8 +1198,20 @@ void Game::tick_missions(const PlayerInput& input, float dt) {
         cursor_ = to;
     }
     if (input.start_pressed || confirm_pressed(input)) {
-        if (mission_open(highlighted_mission(), p->missions)) {
-            launch(&highlighted_mission(), input);
+        const MissionSpec& m = highlighted_mission();
+        const MissionStory* story = find_story(m.id);
+        if (!mission_open(m, p->missions)) {
+            refused_ = 0.0f;
+        } else if (story != nullptr && !mission_beaten(m, p->missions) && mission_ != &m) {
+            play_scene(m, story->briefing, AfterScene::Fly, input);
+        } else {
+            launch(&m, input);  // heard before: straight off, unless it is asked for below
+        }
+    } else if (input.bomb_pressed) {
+        const MissionSpec& m = highlighted_mission();
+        const MissionStory* story = find_story(m.id);
+        if (story != nullptr && mission_open(m, p->missions)) {
+            play_scene(m, story->briefing, mission_beaten(m, p->missions) ? AfterScene::Debrief : AfterScene::Map, input);
         } else {
             refused_ = 0.0f;
         }
@@ -1184,6 +1282,7 @@ void Game::tick(const PlayerInput& input) {
         case Screen::Cargo: tick_cargo(input, dt); break;
         case Screen::Skills: tick_skills(input, dt); break;
         case Screen::Missions: tick_missions(input, dt); break;
+        case Screen::Scene: tick_scene(input, dt); break;
         case Screen::Playing:
             if (input.pause_pressed && !world_->ending()) {
                 go(Screen::Paused, input);
@@ -1192,7 +1291,12 @@ void Game::tick(const PlayerInput& input) {
             world_->tick(input);
             if (world_->run_finished()) {
                 bank_salvage();
-                go(Screen::GameOver, input);
+                const MissionStory* story = last_result_.win.first ? find_story(last_result_.mission->id) : nullptr;
+                if (story != nullptr) {
+                    play_scene(*last_result_.mission, story->debrief, AfterScene::Result, input);
+                } else {
+                    go(Screen::GameOver, input);
+                }
             } else if (world_->take_trader()) {
                 go(Screen::Trader, input);  // the run waits while the trader is open
             }

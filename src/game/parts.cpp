@@ -48,7 +48,7 @@ struct Line {
     std::string_view name;
     std::array<std::pair<PartStat, std::array<int, kMaxMark>>, 2> stats;
     std::string_view icon;         // its picture in the atlas
-    std::string_view description;  // in the font's characters: no commas or apostrophes
+    std::string_view description;  // in the font's characters
 };
 
 constexpr std::array<Line, 8> kLines{{

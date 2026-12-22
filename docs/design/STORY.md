@@ -1,9 +1,10 @@
 # Story: Collateral
 
 This file is the story of record, chosen by Javier on 2026-12-21. **Built so far:** six region 1
-missions as plain flights (The Reading of the Will, Opening Hours, The Tab, Two Drink Minimum,
-Last Orders and First Reminder), with a one-line briefing each, on the star chart of their region.
-The characters and everything else are still to come. The order it gets built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for
+missions (The Reading of the Will, Opening Hours, The Tab, Two Drink Minimum,
+Last Orders and First Reminder), on the star chart of their region, with their briefings, debriefs, radio
+lines and Statement. Mags, Pell, Anselm, Dov, Crabbe and the Tally's hold screen have their portraits.
+The dialogue is in `src/game/story.cpp`. Everything else is still to come. The order it gets built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for
 pilots, parts and loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file
 changes in the same PR.
 
@@ -552,8 +553,8 @@ becomes **Heart of the Final Notice**, and Supernova Seed becomes **Time at the 
 ## How it is told
 
 - **Radio in flight:** up to 44 characters a row and two rows at a time, which is what fits the
-  screen at the game's small text size. Lines play only in the gaps between groups, never during a
-  boss's attack.
+  screen at the game's small text size. A line plays for six seconds as a wave is announced, never
+  during a boss's attack.
 - **Briefings and debriefs at the bar:** portraits, three to five short exchanges and at most one
   reply choice. Always skippable, and readable again from the map.
 - **The Statement:** one new line after each mission.
@@ -562,7 +563,6 @@ becomes **Heart of the Final Notice**, and Supernova Seed becomes **Time at the 
   as you go, and in region 6 it is empty.
 - **Every department is one voice.** Whichever office calls in regions 1 to 4, the same person
   answers after three seconds of hold music.
-- The game font has no comma or apostrophe today. Both are added with the briefings.
 
 ## Agreed with Javier
 
@@ -572,12 +572,12 @@ Settled on 2026-12-21:
 - The pilot is named by the player and answers with one of two short replies.
 - All classes share one story. Each has a companion with five missions of its own.
 - Ordinary enemies are mostly machines. **The main villains are human.**
+- Portraits are painted, like the ships (chosen on 2026-12-21 over a comic poster and a neon sign).
 - The map is a star chart of linked missions. Free flight stays a separate roadmap item.
 - A region's boss opens after 10 of its other 14 missions, except in region 5. The missions
   that must be among the ten in regions 6 and 8 were added later, after the villain review.
 
 ## Left open
 
-- Portrait style for the crew and the villains, shown to Javier as options before any are drawn.
 - Whether voices get short synthesised sounds, decided together with sound and music.
 - The Smuggler's frame has to exist before its five missions can be played.

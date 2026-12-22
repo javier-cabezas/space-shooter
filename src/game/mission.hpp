@@ -12,6 +12,8 @@
 
 namespace shooter {
 
+struct Speech;  // story.hpp
+
 // Missions: flights with a script, an objective and an end, as opposed to the endless run. The
 // story they tell is in docs/design/STORY.md, and World flies them (see World::begin_mission).
 
@@ -134,6 +136,7 @@ struct MissionState {
     /// Why it was lost.
     enum class Loss { None, ShipLost, StationLost, OutOfTabs, OutOfTime };
     static constexpr float kWonSeconds = 3.5f;       // the ship flies on this long after winning
+    static constexpr float kRadioSeconds = 6.0f;     // a line on the radio stays this long
     static constexpr float kFirstRegular = 3.0f;     // seconds into a Catch mission
     static constexpr float kRegularInterval = 9.5f;  // between one regular and the next
 
@@ -151,6 +154,8 @@ struct MissionState {
     int caught = 0;
     int most_caught = 0;  // a tab pays once: winning back what a bill took pays nothing
     float clock = 0.0f;  // seconds left in a Race
+    const Speech* radio = nullptr;  // what is being said over the radio
+    float radio_age = 0.0f;       // for how long so far
 
     /// Tabs that could still be caught: falling, or not thrown yet.
     [[nodiscard]] int tabs_left() const;

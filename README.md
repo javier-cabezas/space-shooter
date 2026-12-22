@@ -38,7 +38,8 @@ opens their hangar, where you fit out the ship and choose between a mission and 
 
 Missions have a script, an objective and an end. They are picked on a star chart: beating one opens
 the next along its routes, and a beaten mission can be flown again at any time. Each pilot's wins,
-best scores and fastest times are saved. The six so far are from the first region of the story:
+best scores and fastest times are saved. The crew talks you through each one before, during and after
+it, and the lender you all owe adds a line to your bill. The six so far are from the first region of the story:
 
 - The Reading of the Will: survive ten waves
 - Opening Hours: keep Halfway station standing behind you

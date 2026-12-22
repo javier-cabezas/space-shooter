@@ -62,6 +62,8 @@ private:
     /// (the regulars and what they throw).
     void draw_mission_ground(const MissionState& m, float time_seconds);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
+    /// What is being said over the radio, `top` units down the screen.
+    void draw_radio(const MissionState& m, float top);
     /// The mission's objective as a labelled bar, where the boss's health bar goes.
     void draw_objective_bar(const MissionState& m);
     void draw_pickup_flashes(const World& world);
@@ -78,6 +80,7 @@ private:
     void draw_cargo(const Game& game, const Prompts& prompts);
     void draw_skills(const Game& game, const Prompts& prompts);
     void draw_missions(const Game& game, const Prompts& prompts);
+    void draw_scene(const Game& game, const Prompts& prompts);
     /// The star chart of the highlighted mission's region, its top left corner at `origin`.
     void draw_chart(const Game& game, const MissionLog& log, Vec2 origin);
     void draw_trader(const Game& game, const Prompts& prompts);

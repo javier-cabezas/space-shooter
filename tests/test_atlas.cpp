@@ -19,6 +19,7 @@
 #include "core/utf8_path.hpp"
 #include "game/combat.hpp"
 #include "game/field.hpp"
+#include "game/story.hpp"
 #include "test_paths.hpp"
 
 using namespace shooter;
@@ -120,6 +121,23 @@ TEST_CASE("the baked atlas has the star chart's markers and the glyph of every k
     for (const std::string_view name :
          {"kind_waves", "kind_defend", "kind_catch", "kind_hold", "kind_race", "kind_boss"}) {
         check(name, 28);
+    }
+}
+
+TEST_CASE("the baked atlas has a portrait of everybody who talks") {
+    std::ifstream in(path_from_utf8(test::kSourceDir) / "assets" / "baked" / "atlas.txt");
+    REQUIRE(in);
+    std::stringstream text;
+    text << in.rdbuf();
+    const auto atlas = parse_atlas_manifest(text.str());
+    REQUIRE(atlas);
+    using enum Speaker;
+    for (const Speaker who : {Mags, Pell, Anselm, Dov, Crabbe, Constance}) {
+        INFO(speaker_name(who));
+        const AtlasRegion* face = atlas->find(speaker_face(who));
+        REQUIRE(face != nullptr);
+        CHECK(face->w == 200 * atlas->scale);
+        CHECK(face->h == 240 * atlas->scale);
     }
 }
 

@@ -38,7 +38,7 @@ and relics.
   has no salvage.
 - **Deleting a pilot:** bomb button on the pilots screen, then confirm.
 - **Saves:** each pilot is `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder
-  (`Pilot::kVersion = 5`). Files are written safely (a temp file, then a rename). A file that
+  (`Pilot::kVersion = 6`). Files are written safely (a temp file, then a rename). A file that
   can't be read, isn't a pilot, or comes from a newer version locks its slot and is never
   overwritten. Demo and test runs never read or write saves.
 - **From before pilots:** the first start with no `pilots` folder turns an old `hangar.cfg`
@@ -107,9 +107,9 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 - **Stock parts:** a new ship has a stock part in each slot that adds nothing (level 0), no
   shield emitter and two empty module bays.
-- **Line key & saves:** pilot saves are version 5 (`Pilot::kVersion = 5`). Every non-stock part
+- **Line key & saves:** pilot saves are version 6 (`Pilot::kVersion = 6`). Every non-stock part
   saves its canonical `line` key (`plasma_core`, etc.) alongside its `rarity`, item `level`,
-  `name` and stats; pilot `xp`, non-zero `skill.<key>=<rank>` entries and `mission.<id>.*`
+  `name` and stats; pilot `xp`, what the pilot has added to the debt (`owed`), non-zero `skill.<key>=<rank>` entries and `mission.<id>.*`
   records are saved alongside them. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels (1, 6, 13) and
   fills in the line key from the part name; v2 and v3 saves default to level 1 (0 XP, empty
   skills).
@@ -179,7 +179,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   a rarity tally and the top parts kept with icons and rarity colours, then leads to Retry,
   Hangar, Change Pilot or Title. After a mission it shows the mission's name, says
   `MISSION COMPLETE` only when the objective was met, gives the reason when it was not, shows the
-  score and time of a win, says what it opened on the map (or that it set a new best), and leads
+  score and time of a win, says what it opened on the map (or that it set a new best), adds the Tally's charge, and leads
   to Missions, Fly Again, Hangar or Title after a win and Retry, Missions, Hangar or Title after
   a loss.
 - **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
@@ -258,7 +258,7 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 ## Missions
 
 **Built** (`src/game/mission.hpp`, `src/game/mission.cpp`, `src/game/progress.hpp`,
-`src/game/progress.cpp`, `World::begin_mission`)
+`src/game/progress.cpp`, `src/game/story.hpp`, `src/game/story.cpp`, `World::begin_mission`)
 
 A mission is flown from `MISSIONS` in the Hangar. It has a kind, scripted waves, an objective and
 an end. The story around them is in [`STORY.md`](STORY.md).
@@ -273,7 +273,7 @@ an end. The story around them is in [`STORY.md`](STORY.md).
 | First Reminder | Boss | Clear 5 waves, then beat the boss | 500 | 80 |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
-missions are beaten. Each mission is a marker with a glyph for its kind: amber when it is open,
+missions are beaten and what the pilot owes. Each mission is a marker with a glyph for its kind: amber when it is open,
 green with a tick when it is beaten, grey with a padlock when it is locked. The stick or arrows
 step to the nearest marker that way. A panel below shows the highlighted mission's briefing,
 objective and reward, and then the pilot's best score, fastest win and number of wins, `NOT BEATEN
@@ -294,6 +294,28 @@ that one is beaten too.
   load with nothing beaten, because wins were not recorded before. Records of missions this build
   doesn't know are kept.
 - `--mission ID` flies any mission without a pilot, so it ignores the map and records nothing.
+
+**The story around a mission** (`Game::Screen::Scene`, text in `story.cpp`, portraits from
+`tools/art/gen_portraits.py`)
+
+- **Briefing.** Choosing a mission that isn't beaten yet opens three to five lines from the crew,
+  each with a painted portrait and written out as it is said, then two replies to choose from.
+  Neither reply is wrong and the choice changes nothing but the answer. The first press finishes a
+  line and the next goes on. The bomb button or Start skips to the flight, and Back returns to the
+  map. Beaten missions, and the one just flown, start straight away.
+- **Debrief.** The first win is talked over before the result screen. The bomb button, Start or
+  Back skips it.
+- **Reading it again.** The bomb button on the map plays an open mission's briefing, and its debrief
+  too once it is beaten.
+- **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
+  under the counters for six seconds. It is only said the first time through a script that repeats,
+  and never over a boss.
+- **The Statement.** Every mission that ends adds a line and an amount to what the pilot owes: its
+  own line for the first win (265 to 2,200), 90 for a win after that, 240 for a lost ship, 180 for a
+  lost station, 60 for running out of tabs and 45 for running out of time. Leaving early costs
+  nothing. The result screen shows the line, and the map shows the total beside the first sum of
+  49,200. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
+  depends on it.
 
 **In flight**
 
@@ -319,9 +341,10 @@ that one is beaten too.
 
 **Planned**
 
-- Briefings with portraits, radio lines and the Statement (step 4 of the campaign in
-  [`docs/PLAN.md`](../PLAN.md)), then the rest of the 120 missions, the other kinds and a chart for
-  each of the eight regions.
+- The rest of the 120 missions, the other kinds and a chart for each of the eight regions (from
+  step 5 of the campaign in [`docs/PLAN.md`](../PLAN.md)).
+- The bar as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
+  panel for each region's turning point.
 - Longer missions. The six above take 2 to 5 minutes, and the plan counts on 10 to 15.
 
 ## Pilot experience and skills
@@ -396,7 +419,12 @@ flowchart LR
     Hangar <--> Cargo["Cargo<br/>8x3 grid, bulk dismantle"]
     Hangar <--> Skills["Skills<br/>3x6 tree, respec"]
     Hangar <--> Missions["Missions<br/>star chart, briefing, best results"]
-    Missions -- fly an open mission --> Flight
+    Missions -- a mission not beaten yet --> Briefing["Scene<br/>briefing and a reply"]
+    Briefing -- said or skipped --> Flight
+    Briefing -- back --> Missions
+    Missions -- a beaten mission, or the one just flown --> Flight
+    Missions -- bomb button: read the story again --> Reread["Scene<br/>briefing, then the debrief<br/>once it is beaten"]
+    Reread -- said, skipped or back --> Missions
     Hangar -- endless run --> Flight["In flight<br/>crates, salvage, XP"]
     Loadout -- Start --> Flight
     Cargo -- Start --> Flight
@@ -414,8 +442,10 @@ flowchart LR
     Trader -- END MISSION after boss --> GameOver
     Docked -- back --> Trader
     Docked -- Start --> Flight
-    Flight -- game over, mission won or lost --> GameOver["Result screen<br/>salvage, XP, level-up and loot"]
+    Flight -- game over, mission lost or won again --> GameOver["Result screen<br/>salvage, XP, level-up and loot"]
     GameOver -- retry or fly again --> Flight
+    Flight -- first win of a mission --> Debrief["Scene<br/>debrief"]
+    Debrief -- said or skipped --> GameOver
     GameOver -- missions, after a mission --> Missions
     GameOver -- hangar --> Hangar
     GameOver -- change pilot --> Pilots

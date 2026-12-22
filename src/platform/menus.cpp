@@ -590,6 +590,18 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
 
     SDL_SetRenderDrawColor(sdl_, 255, 196, 128, to_byte(0.3f * a));
     SDL_RenderLine(sdl_, panel.x + 12.0f, 392.0f, panel.x + panel.w - 12.0f, 392.0f);
+    // The line it added to the Statement, and what that comes to.
+    if (!res.charge.text.empty() && p != nullptr) {
+        const SDL_Color red{240, 120, 105, alpha};
+        SDL_RenderLine(sdl_, panel.x + 12.0f, 578.0f, panel.x + panel.w - 12.0f, 578.0f);
+        draw_text("STATEMENT", {px, 588.0f}, 1.4f, red);
+        const std::string owed = std::format("OWED {} + {}", amount_text(kFirstSum), amount_text(p->owed));
+        draw_text(owed, {right - text_width(owed, 1.4f), 588.0f}, 1.4f, {kDimText.r, kDimText.g, kDimText.b, alpha});
+        const std::string amount = amount_text(res.charge.amount);
+        const float room = right - px - text_width(amount, 1.5f) - 12.0f;
+        draw_text(res.charge.text, {px, 604.0f}, fit_pixel(res.charge.text, 1.5f, room), {kText.r, kText.g, kText.b, alpha});
+        draw_text(amount, {right - text_width(amount, 1.5f), 604.0f}, 1.5f, red);
+    }
     if (game.screen_time() >= Game::kGameOverMenuDelay) {
         draw_menu_list(game, 412.0f, 40.0f);
         draw_prompt_row({{PB::Confirm, "SELECT"}}, 646.0f, prompts);
@@ -1579,7 +1591,9 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     const auto beaten = std::ranges::count_if(
         missions(), [&](const MissionSpec& s) { return in_region(s) && mission_beaten(s, log); });
     draw_text_centered(region_name(m.region), 26.0f, 4.0f, kTitle);
-    draw_text_centered(std::format("REGION {}   {} OF {} BEATEN", m.region, beaten, total), 64.0f, 1.8f, kDimText);
+    const std::string progress =
+        std::format("{} OF {} BEATEN   OWED {} + {}", beaten, total, amount_text(kFirstSum), amount_text(pilot->owed));
+    draw_text_centered(progress, 64.0f, fit_pixel(progress, 1.8f, kChartWidth), kDimText);
     constexpr float kX = kUiLeft + 24.0f;
     draw_chart(game, log, {kX, 88.0f});
 
@@ -1619,10 +1633,81 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
         draw_text("NOT BEATEN YET", {x, foot}, 1.6f, kDimText);
     }
     if (open) {
-        draw_prompt_row({{PB::Confirm, mission_beaten(m, log) ? "FLY AGAIN" : "FLY"}, {PB::Move, "CHOOSE"}, {PB::Back, "HANGAR"}},
+        draw_prompt_row({{PB::Confirm, "FLY"}, {PB::Bomb, "STORY"}, {PB::Back, "HANGAR"}},
                         676.0f, prompts);
     } else {
         draw_prompt_row({{PB::Move, "CHOOSE"}, {PB::Back, "HANGAR"}}, 676.0f, prompts);
+    }
+}
+
+void Renderer::draw_scene(const Game& game, const Prompts& prompts) {
+    const MissionSpec* mission = game.scene_mission();
+    if (mission == nullptr) {
+        return;
+    }
+    const Speech* line = game.scene_line();
+    const auto replies = game.scene_replies();
+    draw_text_centered(mission->name, 26.0f, fit_pixel(mission->name, 3.2f, kUiWidth - 40.0f), kTitle);
+
+    // Who is talking, or whoever the pilot is about to answer.
+    const Speech* face = line != nullptr ? line : game.scene_last_line();
+    constexpr float kFaceScale = 1.38f;
+    const SDL_FRect frame{(kUiWidth - 200.0f * kFaceScale) * 0.5f, 66.0f, 200.0f * kFaceScale, 240.0f * kFaceScale};
+    if (face != nullptr) {
+        draw_sprite(speaker_face(face->who), {frame.x + frame.w * 0.5f, frame.y + frame.h * 0.5f}, kFaceScale);
+    }
+    SDL_SetRenderDrawColor(sdl_, 255, 196, 128, 110);
+    SDL_RenderRect(sdl_, &frame);
+
+    constexpr float kX = kUiLeft + 24.0f;
+    const SDL_FRect panel{kX, 412.0f, 432.0f, 176.0f};
+    draw_panel(panel);
+    const float x = panel.x + 16.0f;
+    if (line != nullptr) {
+        draw_text(speaker_name(line->who), {x, panel.y + 16.0f}, 2.4f, kHighlight);
+        // Written out as it is said. The rows are broken for the whole line, so no word jumps.
+        constexpr float kPixel = 1.8f;
+        constexpr float kLeading = 28.0f;
+        std::string_view rest = line->text;
+        std::size_t said = game.scene_said();
+        float y = panel.y + 50.0f;
+        while (!rest.empty() && said > 0) {
+            std::size_t take = rest.size() > kSceneRow ? rest.rfind(' ', kSceneRow) : rest.size();
+            take = take == std::string_view::npos || take == 0 ? kSceneRow : take;
+            draw_text(rest.substr(0, std::min(take, said)), {x, y}, kPixel, kText);
+            const std::size_t used = std::min(rest.find_first_not_of(' ', take), rest.size());
+            rest.remove_prefix(used);
+            said -= std::min(said, used);
+            y += kLeading;
+        }
+    } else {
+        const Pilot* p = game.pilot();
+        draw_text(p != nullptr ? std::string_view(p->name) : "YOU", {x, panel.y + 16.0f}, 2.4f, SDL_Color{165, 220, 255, 255});
+        for (std::size_t i = 0; i < replies.size(); ++i) {
+            const bool on = static_cast<int>(i) == game.cursor();
+            const float y = panel.y + 58.0f + static_cast<float>(i) * 44.0f;
+            if (on) {
+                SDL_SetRenderDrawColor(sdl_, 255, 170, 90, 45);
+                const SDL_FRect bar{panel.x + 6.0f, y - 11.0f, panel.w - 12.0f, 36.0f};
+                SDL_RenderFillRect(sdl_, &bar);
+                draw_text(">", {x, y}, 2.0f, kHighlight);
+            }
+            draw_text(replies[i].text, {x + 18.0f, y}, 2.0f, on ? kHighlight : kText);
+        }
+    }
+    // Where we are in it.
+    const auto [at, count] = game.scene_progress();
+    for (std::size_t i = 0; i < count; ++i) {
+        const float px = kUiWidth * 0.5f + (static_cast<float>(i) - static_cast<float>(count - 1) * 0.5f) * 14.0f;
+        const SDL_FRect dot{px - 2.5f, 602.0f, 5.0f, 5.0f};
+        SDL_SetRenderDrawColor(sdl_, 255, 196, 128, i == at ? 255 : 80);
+        SDL_RenderFillRect(sdl_, &dot);
+    }
+    const std::string_view on = line == nullptr ? "ANSWER" : "NEXT";
+    if (game.scene_leaves_for_map()) {
+        draw_prompt_row({{PB::Confirm, on}, {PB::Bomb, "SKIP"}, {PB::Back, "MAP"}}, 640.0f, prompts);
+    } else {
+        draw_prompt_row({{PB::Confirm, on}, {PB::Bomb, "SKIP"}}, 640.0f, prompts);
     }
 }
 
@@ -1894,7 +1979,7 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
         // No planet behind the pilot screens, the hangar, the loadout, cargo or skills.
         const bool pilot_screen = game.screen() == S::Pilots || game.screen() == S::Create || game.screen() == S::Hangar ||
                                   game.screen() == S::Loadout || game.screen() == S::Cargo || game.screen() == S::Skills ||
-                                  game.screen() == S::Missions;
+                                  game.screen() == S::Missions || game.screen() == S::Scene;
         draw_menu_backdrop(game, time_seconds, !pilot_screen);
     }
     if (game.screen() == S::Playing) {
@@ -1910,6 +1995,7 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
         case S::Cargo: draw_cargo(game, prompts); break;
         case S::Skills: draw_skills(game, prompts); break;
         case S::Missions: draw_missions(game, prompts); break;
+        case S::Scene: draw_scene(game, prompts); break;
         case S::Trader: draw_trader(game, prompts); break;
         case S::Playing: break;
         case S::Paused: draw_pause(game, prompts); break;
