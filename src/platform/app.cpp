@@ -428,7 +428,8 @@ int run_app(const AppOptions& options) {
         // In flight the aim marker stands in for the pointer, and while the mouse aims it stays on
         // the field: a shot at the edge mustn't click whatever is beside the window, nor the
         // pointer wander off into the bars of a wide screen.
-        const bool hold_mouse = playing && !game.world().ending() && input.mouse_aims() && !options.demo;
+        const bool in_flight = playing && !game.world().ending();
+        const bool hold_mouse = in_flight && input.mouse_aims() && !options.demo;
         if (!headless && (hold_mouse || mouse_held)) {
             const SDL_Rect field = field_in_window(sdl_renderer.get());
             if (hold_mouse != mouse_held) {
@@ -440,9 +441,9 @@ int run_app(const AppOptions& options) {
             }
             mouse_field = field;
         }
-        if (playing != cursor_hidden && !headless) {
-            cursor_hidden = playing;
-            if (playing) {
+        if (in_flight != cursor_hidden && !headless) {
+            cursor_hidden = in_flight;
+            if (in_flight) {
                 SDL_HideCursor();
             } else {
                 SDL_ShowCursor();
