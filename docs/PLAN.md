@@ -124,7 +124,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     paint and engine colour. The loadout shows it still, because its slot markers point at fixed places on
     the ship.
   - [x] All three player ships in every paint scheme, The Perch, and the rings of Fill Her Up as fuel hoops
-    with a gauge of lamps and arms that turn.
+    with a gauge of lamps and arms that turn (PR 30).
   - [ ] The enemies with their variants, the Dreadnought and Kane's Victory, so they match.
   - [ ] Decide how the planned visual tiers for parts can work: six slots with three looks each are too
     many to render in every combination.
