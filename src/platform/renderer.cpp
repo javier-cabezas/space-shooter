@@ -233,7 +233,7 @@ const Renderer::Model* Renderer::find_model(std::string_view name) {
 }
 
 void Renderer::manage_ships(const Game& game) {
-    // The big views of the ships are for the menus outside a world, which lasts until its debrief is over.
+    // The hangar's views of the ships are not needed in a world, which lasts until the player leaves its result.
     // Couriers come in every paint, so their ships are loaded as their mission starts, not one by one in flight.
     const bool in_world = game.has_world();
     if (in_world == ships_for_world_) {

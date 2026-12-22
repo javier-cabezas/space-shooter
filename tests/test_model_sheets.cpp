@@ -34,7 +34,7 @@ TEST_CASE("model sheets reject bad input") {
     CHECK_FALSE(parse_model_sheets("a 10 10 2 1 1 360\n"));                         // missing field
     CHECK_FALSE(parse_model_sheets("a 10 10 2 1 1 360 1 9\n"));                     // one too many
     CHECK_FALSE(parse_model_sheets("a 10 0 2 1 1 360 1\n"));                        // empty frame
-    CHECK_FALSE(parse_model_sheets("a 10 10 inf 1 1 360 1\n"));                     // no such scale
+    CHECK_FALSE(parse_model_sheets("a 10 10 inf 1 1 360 1\n"));                     // not a number a scale can be
     CHECK_FALSE(parse_model_sheets("a 10 10 2 0 1 360 1\n"));                       // no columns
     CHECK_FALSE(parse_model_sheets("a 9 9 2 1 1 360 1\na 9 9 2 1 1 360 1\n"));      // duplicate
 }
