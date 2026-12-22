@@ -34,6 +34,11 @@ struct TextFile {
 /// `error` says why) if it failed; the temporary file is then removed.
 bool write_text_file(const std::filesystem::path& path, std::string_view text, std::string& error);
 
+/// Adds `text` to the end of the file at `path`, after `header` if the file is new or empty, with
+/// the same short retries. For a log, which a crash part-way may leave with a cut-short last line.
+bool append_text_file(const std::filesystem::path& path, std::string_view header, std::string_view text,
+                      std::string& error);
+
 /// Removes a file, with the same short retries. A file already gone counts as removed.
 bool remove_file(const std::filesystem::path& path, std::string& error);
 

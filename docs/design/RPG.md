@@ -293,6 +293,11 @@ that one is beaten too.
   `.seconds`, from version 5 on. The score and the time are each the best of any win. Older saves
   load with nothing beaten, because wins were not recorded before. Records of missions this build
   doesn't know are kept.
+- **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
+  to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight and
+  the last wave. The result is `won`, `ship_lost`, `station_lost`, `out_of_tabs`, `out_of_time` or
+  `left`. Time spent paused doesn't count, and restarting or closing the window counts as `left`.
+  The file never leaves the player's computer and the game never reads it.
 - `--mission ID` flies any mission without a pilot, so it ignores the map and records nothing.
 
 **The story around a mission** (`Game::Screen::Scene`, text in `story.cpp`, portraits from

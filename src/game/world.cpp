@@ -2032,6 +2032,7 @@ void World::lose_mission(MissionState::Loss loss) {
     mission_->outcome = MissionState::Outcome::Lost;
     mission_->radio = nullptr;
     mission_->loss = loss;
+    mission_->seconds = static_cast<int>(run_time());
     game_over_timer_ = kGameOverDelay;
 }
 

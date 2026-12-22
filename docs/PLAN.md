@@ -157,6 +157,11 @@ its own, and the next starts only after Javier has played it.
   apostrophe.
 - [ ] **5. Region 1, complete.** All 15 missions and the boss. How long each attempt takes, lost ones
   included, is recorded on the player's own PC only, to check the length. **Checkpoint:** is it fun, and is 60 hours realistic?
+  - [ ] Attempt times, kept in `attempts.csv` next to the settings.
+  - [ ] Four missions on the kinds already built: Happy Hour, Gus Kept a List, Plan C and Anselm
+    Takes the Door.
+  - [ ] Five missions of new kinds: Nine Percent (Tow), A Small Job (Crack), The Usual (Escort), Wick
+    Was Here (Chase) and The Left-Hand Stool (Quiet).
 - [ ] **6. Regions 2 and 3.** New bosses, the repo tug, the meter and the first fine print, with
   relics and fleet sets.
 - [ ] **7. Regions 4 and 5.** The notary, compound interest and the empty vault.

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/attempts.hpp"
 #include "game/background.hpp"
 #include "game/hangar.hpp"
 #include "game/pilot.hpp"
@@ -234,6 +235,9 @@ public:
     /// The strongest rumble the run asked for since the last call, if rumble is on.
     [[nodiscard]] std::optional<World::Rumble> take_rumble();
 
+    /// The mission attempts that have ended since the last call, for the file kept of them.
+    [[nodiscard]] std::vector<Attempt> take_attempts() { return std::exchange(attempts_, {}); }
+
 private:
     /// `held` is the input on the confirming tick; buttons held then aren't fresh presses.
     void start_run(const PlayerInput& held);
@@ -313,6 +317,7 @@ private:
     std::vector<Part> run_loot_;  // parts kept during the current run (bought or stowed while docked)
     std::int64_t last_salvage_ = 0;
     RunResult last_result_;
+    std::vector<Attempt> attempts_;  // not taken yet
     bool banked_ = true;  // the current run's salvage is with its pilot (or there is no run)
     float refused_ = 1e9f;
     Screen screen_ = Screen::Title;

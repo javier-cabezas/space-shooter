@@ -189,6 +189,15 @@ void Game::bank_salvage(bool extracted) {
         last_result_.lost = static_cast<int>(found.size()) - stowed + world_->parts_left_behind();
         last_parts_ = kept_ + stowed;  // parts bought or stowed while docked were saved then
         if (mission) {
+            const bool decided = mission->outcome != MissionState::Outcome::Flying;
+            attempts_.push_back({.pilot = p->name,
+                                 .hull = p->hull,
+                                 .level = last_result_.level_before,
+                                 .mission = mission->spec->id,
+                                 .won = won,
+                                 .loss = mission->loss,
+                                 .seconds = decided ? mission->seconds : static_cast<int>(world_->run_time()),
+                                 .wave = last_result_.wave});
             last_result_.charge = mission_charge(*mission->spec, won, last_result_.win.first, mission->loss);
             p->owed = std::min(p->owed + last_result_.charge.amount, kMaxOwed);
         }

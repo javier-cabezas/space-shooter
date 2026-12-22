@@ -144,7 +144,7 @@ struct MissionState {
     Outcome outcome = Outcome::Flying;
     Loss loss = Loss::None;
     float won_timer = 0.0f;
-    int seconds = 0;  // how long the win took
+    int seconds = 0;  // how long it took to win or lose
     Station station;
     std::vector<HoldRing> rings;
     std::vector<Regular> regulars;

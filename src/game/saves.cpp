@@ -67,16 +67,19 @@ struct FileCloser {
 };
 using File = std::unique_ptr<std::FILE, FileCloser>;
 
-/// Opens `path` to read or to write, in binary. On failure `ec` holds the OS's reason.
-File open_file(const fs::path& path, bool write, std::error_code& ec) {
+enum class Mode { Read, Write, Append };
+
+/// Opens `path` in binary. On failure `ec` holds the OS's reason.
+File open_file(const fs::path& path, Mode mode, std::error_code& ec) {
     std::FILE* file = nullptr;
     errno = 0;
 #ifdef _WIN32
     // The wide-character path keeps non-ASCII folders working. Others may read a file while it
     // is read or written (as with fstream), but only this game writes it.
-    file = _wfsopen(path.c_str(), write ? L"wb" : L"rb", write ? _SH_DENYWR : _SH_DENYNO);
+    file = _wfsopen(path.c_str(), mode == Mode::Read ? L"rb" : (mode == Mode::Write ? L"wb" : L"ab"),
+                    mode == Mode::Read ? _SH_DENYNO : _SH_DENYWR);
 #else
-    file = std::fopen(path.c_str(), write ? "wb" : "rb");
+    file = std::fopen(path.c_str(), mode == Mode::Read ? "rb" : (mode == Mode::Write ? "wb" : "ab"));
 #endif
     if (file == nullptr) {
         ec = last_errno(std::errc::io_error);
@@ -107,7 +110,7 @@ TextFile read_text_file(const fs::path& path) {
         return {std::nullopt, true, std::format("{}: not a file", path_to_utf8(path))};
     }
     File file;
-    if (!with_retries([&](std::error_code& e) { file = open_file(path, false, e); }, ec)) {
+    if (!with_retries([&](std::error_code& e) { file = open_file(path, Mode::Read, e); }, ec)) {
         return {std::nullopt, true, describe(path, ec)};
     }
     // Read with stdio so a read error part-way (a cloud file that fails to download, a disk
@@ -129,7 +132,7 @@ bool write_text_file(const fs::path& path, std::string_view text, std::string& e
     temp += ".tmp";
     std::error_code ec;
     File file;
-    if (!with_retries([&](std::error_code& e) { file = open_file(temp, true, e); }, ec)) {
+    if (!with_retries([&](std::error_code& e) { file = open_file(temp, Mode::Write, e); }, ec)) {
         error = describe(temp, ec);  // not made, so nothing to remove
         return false;
     }
@@ -149,6 +152,32 @@ bool write_text_file(const fs::path& path, std::string_view text, std::string& e
     error = describe(path, ec);
     clean_up_file(temp);
     return false;
+}
+
+bool append_text_file(const fs::path& path, std::string_view header, std::string_view text, std::string& error) {
+    std::error_code ec;
+    File file;
+    if (!with_retries([&](std::error_code& e) { file = open_file(path, Mode::Append, e); }, ec)) {
+        error = describe(path, ec);
+        return false;
+    }
+    errno = 0;
+    // Where a file opened to append starts out differs between systems, so go to its end first.
+    bool written = std::fseek(file.get(), 0, SEEK_END) == 0;
+    std::string all;
+    if (written && std::ftell(file.get()) == 0) {
+        all = header;
+    }
+    all += text;
+    written = written && std::fwrite(all.data(), 1, all.size(), file.get()) == all.size() &&
+              std::fflush(file.get()) == 0;
+    const std::error_code write_error = last_errno(std::errc::io_error);  // before fclose changes it
+    const bool closed = std::fclose(file.release()) == 0;
+    if (!written || !closed) {
+        error = describe(path, written ? last_errno(std::errc::io_error) : write_error);
+        return false;
+    }
+    return true;
 }
 
 bool remove_file(const fs::path& path, std::string& error) {

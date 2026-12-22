@@ -74,7 +74,9 @@ the game is shown as unreadable and never overwritten. The first time the game s
 `pilots` folder, a `hangar.cfg` from before pilots is turned into a pilot for each hull it
 upgraded or repainted. The new files are written to `pilots.tmp` and only renamed to `pilots`
 once all of them are written, so an interrupted start changes nothing and is tried again
-(`hangar.cfg` is then renamed `hangar.cfg.old`). Demo and test runs never read or write any of
+(`hangar.cfg` is then renamed `hangar.cfg.old`). How long each mission attempt took, and how it
+ended, is added to `attempts.csv` in the same folder. It is there to check the campaign's length,
+stays on your computer and can be deleted at any time. Demo and test runs never read or write any of
 these. A pilot saved before parts existed keeps its look and gets back in salvage what its
 old Speed, Armour, Firepower and Special levels cost.
 
