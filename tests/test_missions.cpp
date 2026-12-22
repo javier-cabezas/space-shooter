@@ -247,7 +247,7 @@ void lose_defend(Game& game) {
 // ---------------------------------------------------------------- the scripts
 
 TEST_CASE("every mission is complete and can be found by its id") {
-    constexpr std::string_view kFont = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -:.+%/<>_?!";
+    constexpr std::string_view kFont = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -:.+%/<>_?!,'";
     const auto drawable = [&](std::string_view text) { return text.find_first_not_of(kFont) == std::string_view::npos; };
     std::set<std::string_view> ids;
     std::set<MissionKind> kinds;
@@ -965,6 +965,7 @@ TEST_CASE("quitting a mission keeps what it earned but not its reward") {
     CHECK(game.last_result().xp == xp);
     CHECK(game.last_result().xp_bonus == 0);
     CHECK_FALSE(game.last_result().mission_cleared);
+    CHECK(game.last_result().charge.text.empty());  // and the Tally charges nothing
 
     // Choosing a pilot opens the map on what is next for them, not on what flew last.
     tap(game, fire());

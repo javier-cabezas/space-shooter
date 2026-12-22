@@ -168,7 +168,9 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
                 xp = std::clamp(*v, std::int64_t{0}, kMaxPilotXp);
             }
         } else if (key == "owed") {
-            owed = std::clamp(read_number(value).value_or(0), std::int64_t{0}, kMaxOwed);
+            if (const auto v = read_number(value)) {
+                owed = std::clamp(*v, std::int64_t{0}, kMaxOwed);
+            }
         } else {
             fields.emplace_back(std::string(key), std::string(value));  // read once the class is known
         }

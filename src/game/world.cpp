@@ -1811,7 +1811,7 @@ void World::update_mission(float dt) {
     // What is in the air keeps moving after the mission is decided.
     m.station.flash = std::max(m.station.flash - dt, 0.0f);
     m.radio_age += dt;
-    if (m.radio_age >= MissionState::kRadioSeconds || m.outcome != MissionState::Outcome::Flying) {
+    if (m.radio_age >= MissionState::kRadioSeconds) {
         m.radio = nullptr;
     }
     drift_traffic(m, dt);
@@ -1980,6 +1980,7 @@ void World::win_mission() {
         return;
     }
     m.outcome = MissionState::Outcome::Won;
+    m.radio = nullptr;
     m.won_timer = MissionState::kWonSeconds;
     m.seconds = static_cast<int>(run_time());
     player_.make_invulnerable(kWonGrace);  // renewed each tick: nothing can go wrong now
@@ -2029,6 +2030,7 @@ void World::lose_mission(MissionState::Loss loss) {
         return;
     }
     mission_->outcome = MissionState::Outcome::Lost;
+    mission_->radio = nullptr;
     mission_->loss = loss;
     game_over_timer_ = kGameOverDelay;
 }

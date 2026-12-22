@@ -109,7 +109,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   shield emitter and two empty module bays.
 - **Line key & saves:** pilot saves are version 6 (`Pilot::kVersion = 6`). Every non-stock part
   saves its canonical `line` key (`plasma_core`, etc.) alongside its `rarity`, item `level`,
-  `name` and stats; pilot `xp`, non-zero `skill.<key>=<rank>` entries and `mission.<id>.*`
+  `name` and stats; pilot `xp`, what the pilot has added to the debt (`owed`), non-zero `skill.<key>=<rank>` entries and `mission.<id>.*`
   records are saved alongside them. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels (1, 6, 13) and
   fills in the line key from the part name; v2 and v3 saves default to level 1 (0 XP, empty
   skills).
@@ -423,7 +423,8 @@ flowchart LR
     Briefing -- said or skipped --> Flight
     Briefing -- back --> Missions
     Missions -- a beaten mission, or the one just flown --> Flight
-    Missions <-- bomb button: read the story again --> Briefing
+    Missions -- bomb button: read the story again --> Reread["Scene<br/>briefing, then the debrief<br/>once it is beaten"]
+    Reread -- said, skipped or back --> Missions
     Hangar -- endless run --> Flight["In flight<br/>crates, salvage, XP"]
     Loadout -- Start --> Flight
     Cargo -- Start --> Flight
@@ -441,7 +442,7 @@ flowchart LR
     Trader -- END MISSION after boss --> GameOver
     Docked -- back --> Trader
     Docked -- Start --> Flight
-    Flight -- game over, mission won or lost --> GameOver["Result screen<br/>salvage, XP, level-up and loot"]
+    Flight -- game over, mission lost or won again --> GameOver["Result screen<br/>salvage, XP, level-up and loot"]
     GameOver -- retry or fly again --> Flight
     Flight -- first win of a mission --> Debrief["Scene<br/>debrief"]
     Debrief -- said or skipped --> GameOver

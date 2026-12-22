@@ -598,7 +598,8 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
         const std::string owed = std::format("OWED {} + {}", amount_text(kFirstSum), amount_text(p->owed));
         draw_text(owed, {right - text_width(owed, 1.4f), 588.0f}, 1.4f, {kDimText.r, kDimText.g, kDimText.b, alpha});
         const std::string amount = amount_text(res.charge.amount);
-        draw_text(res.charge.text, {px, 604.0f}, 1.5f, {kText.r, kText.g, kText.b, alpha});
+        const float room = right - px - text_width(amount, 1.5f) - 12.0f;
+        draw_text(res.charge.text, {px, 604.0f}, fit_pixel(res.charge.text, 1.5f, room), {kText.r, kText.g, kText.b, alpha});
         draw_text(amount, {right - text_width(amount, 1.5f), 604.0f}, 1.5f, red);
     }
     if (game.screen_time() >= Game::kGameOverMenuDelay) {
@@ -1590,8 +1591,9 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     const auto beaten = std::ranges::count_if(
         missions(), [&](const MissionSpec& s) { return in_region(s) && mission_beaten(s, log); });
     draw_text_centered(region_name(m.region), 26.0f, 4.0f, kTitle);
-    draw_text_centered(std::format("{} OF {} BEATEN   OWED {} + {}", beaten, total, amount_text(kFirstSum), amount_text(pilot->owed)),
-                       64.0f, 1.8f, kDimText);
+    const std::string progress =
+        std::format("{} OF {} BEATEN   OWED {} + {}", beaten, total, amount_text(kFirstSum), amount_text(pilot->owed));
+    draw_text_centered(progress, 64.0f, fit_pixel(progress, 1.8f, kChartWidth), kDimText);
     constexpr float kX = kUiLeft + 24.0f;
     draw_chart(game, log, {kX, 88.0f});
 
@@ -1701,9 +1703,8 @@ void Renderer::draw_scene(const Game& game, const Prompts& prompts) {
         SDL_SetRenderDrawColor(sdl_, 255, 196, 128, i == at ? 255 : 80);
         SDL_RenderFillRect(sdl_, &dot);
     }
-    const bool before = game.scene_before_flight();
     const std::string_view on = line == nullptr ? "ANSWER" : "NEXT";
-    if (before) {
+    if (game.scene_leaves_for_map()) {
         draw_prompt_row({{PB::Confirm, on}, {PB::Bomb, "SKIP"}, {PB::Back, "MAP"}}, 640.0f, prompts);
     } else {
         draw_prompt_row({{PB::Confirm, on}, {PB::Bomb, "SKIP"}}, 640.0f, prompts);

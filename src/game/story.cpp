@@ -120,7 +120,7 @@ constexpr std::array kOrdersReplies{
 constexpr std::array kOrdersDebrief{
     Speech{Constance, "THE LANE IS NOW CLOSED. THANK YOU FOR BEING PROMPT. IT IS NOTICED."},
     Speech{Mags, "WAS THAT A COMPLIMENT? FROM LANE CONTROL?"},
-    Speech{Pell, "THE SAME VOICE AS EVICTIONS. THEY MUST BE SHORT OF STAFF. I'LL HAVE THE USUAL, PLEASE."},
+    Speech{Pell, "THE SAME VOICE AS CONDOLENCES. THEY MUST BE SHORT OF STAFF. I'LL HAVE THE USUAL, PLEASE."},
     Speech{Mags, "YOU HAVEN'T OPENED THE LAST ONE, PELL. THE WAX IS STILL ON IT."},
 };
 constexpr std::array kOrdersRadio{
@@ -150,7 +150,7 @@ constexpr std::array kReminderDebrief{
 constexpr std::array kReminderRadio{
     RadioCall{1, {Crabbe, "THESE ARE MY ASSOCIATES. THEY'RE ON LOAN. DO BE CAREFUL WITH THEM."}},
     RadioCall{3, {Crabbe, "THAT ONE HAD A DEPOSIT ON IT!"}},
-    RadioCall{5, {Mags, "HE'S RUN OUT OF BORROWED FRIENDS. HERE HE COMES."}},
+    RadioCall{5, {Mags, "THESE ARE THE LAST OF HIS BORROWED FRIENDS. THEN IT'S HIM."}},
 };
 
 constexpr std::array kStories{

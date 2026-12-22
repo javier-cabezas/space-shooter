@@ -1,7 +1,7 @@
 # Story: Collateral
 
 This file is the story of record, chosen by Javier on 2026-12-21. **Built so far:** six region 1
-missions as plain flights (The Reading of the Will, Opening Hours, The Tab, Two Drink Minimum,
+missions (The Reading of the Will, Opening Hours, The Tab, Two Drink Minimum,
 Last Orders and First Reminder), on the star chart of their region, with their briefings, debriefs, radio
 lines and Statement. Mags, Pell, Anselm, Dov, Crabbe and the Tally's hold screen have their portraits.
 The dialogue is in `src/game/story.cpp`. Everything else is still to come. The order it gets built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for

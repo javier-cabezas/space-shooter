@@ -177,8 +177,10 @@ public:
         return {scene_at_, scene_.lines.size() + (scene_.replies.empty() ? 0 : 1)};
     }
     [[nodiscard]] const MissionSpec* scene_mission() const { return scene_mission_; }
-    /// Whether the mission is flown once the scene is over.
-    [[nodiscard]] bool scene_before_flight() const { return after_scene_ == AfterScene::Fly; }
+    /// Whether Back leaves for the map, where skipping goes on: to the flight or the debrief.
+    [[nodiscard]] bool scene_leaves_for_map() const {
+        return after_scene_ == AfterScene::Fly || after_scene_ == AfterScene::Debrief;
+    }
     /// The highlighted hangar line (on the hangar screen).
     [[nodiscard]] HangarRow hangar_row() const { return static_cast<HangarRow>(cursor_); }
     /// On the loadout screen: the highlighted slot (the cursor); whether the list of spares

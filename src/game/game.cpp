@@ -1291,9 +1291,9 @@ void Game::tick(const PlayerInput& input) {
             world_->tick(input);
             if (world_->run_finished()) {
                 bank_salvage();
-                const MissionStory* story = last_result_.win.first ? find_story(mission_->id) : nullptr;
+                const MissionStory* story = last_result_.win.first ? find_story(last_result_.mission->id) : nullptr;
                 if (story != nullptr) {
-                    play_scene(*mission_, story->debrief, AfterScene::Result, input);
+                    play_scene(*last_result_.mission, story->debrief, AfterScene::Result, input);
                 } else {
                     go(Screen::GameOver, input);
                 }

@@ -60,10 +60,10 @@ private:
     void draw_dock_beacon(const World& world);
     /// What a mission puts on the field: under the ships (the station, the rings) or among them
     /// (the regulars and what they throw).
-    /// What is being said over the radio, `top` units down the screen.
-    void draw_radio(const MissionState& m, float top);
     void draw_mission_ground(const MissionState& m, float time_seconds);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
+    /// What is being said over the radio, `top` units down the screen.
+    void draw_radio(const MissionState& m, float top);
     /// The mission's objective as a labelled bar, where the boss's health bar goes.
     void draw_objective_bar(const MissionState& m);
     void draw_pickup_flashes(const World& world);

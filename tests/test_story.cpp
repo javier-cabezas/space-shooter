@@ -156,8 +156,13 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
         INFO(text);
         CHECK(said.insert(text).second);  // no joke is told twice
     };
+    for (const Speaker who : {Speaker::Mags, Speaker::Pell, Speaker::Anselm, Speaker::Dov, Speaker::Crabbe, Speaker::Constance}) {
+        check_text(speaker_name(who), kSceneRow, 1);
+    }
     for (const MissionStory& s : stories()) {
         INFO(s.id);
+        CHECK(s.briefing.replies.size() == 2);
+        CHECK(s.debrief.replies.empty());
         for (const Scene* scene : {&s.briefing, &s.debrief}) {
             CHECK(scene->lines.size() >= 3);
             CHECK(scene->lines.size() <= 5);
@@ -165,14 +170,18 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
                 check_text(line.text, kSceneRow, kSceneRows);
                 once(line.text);
             }
-            CHECK((scene->replies.empty() || scene->replies.size() == 2));
             for (const Reply& reply : scene->replies) {
                 check_text(reply.text, kReplyRow, 1);
+                once(reply.text);
                 check_text(reply.answer.text, kSceneRow, kSceneRows);
                 once(reply.answer.text);
             }
         }
+        for (const RadioCall& call : s.radio) {
+            once(call.line.text);
+        }
         check_text(s.charge, kChargeRow, 1);
+        once(s.charge);
         CHECK(s.amount > 0);
     }
 }
@@ -204,8 +213,11 @@ TEST_CASE("the Statement charges for every way a mission can end") {
     const Charge first = mission_charge(m, true, true, Loss::None);
     CHECK(first.text == find_story(m.id)->charge);
     CHECK(first.amount == find_story(m.id)->amount);
-    CHECK(mission_charge(m, true, false, Loss::None).text != first.text);
-    std::set<std::string> texts;
+    std::set<std::string> texts{first.text};
+    const Charge again = mission_charge(m, true, false, Loss::None);
+    check_text(again.text, kChargeRow, 1);
+    CHECK(again.amount > 0);
+    CHECK(texts.insert(again.text).second);
     for (const Loss loss : {Loss::ShipLost, Loss::StationLost, Loss::OutOfTabs, Loss::OutOfTime}) {
         const Charge c = mission_charge(m, false, false, loss);
         check_text(c.text, kChargeRow, 1);
@@ -233,7 +245,7 @@ TEST_CASE("a mission not beaten yet is briefed, with a reply, and then flown") {
     REQUIRE(story != nullptr);
     fire(game);
     REQUIRE(game.screen() == Screen::Scene);
-    CHECK(game.scene_before_flight());
+    CHECK(game.scene_leaves_for_map());
     CHECK(game.scene_mission() == &mission("reading_of_the_will"));
     CHECK(game.scene_line() == &story->briefing.lines[0]);
     CHECK(game.scene_said() < 5);  // it is written out
@@ -285,6 +297,12 @@ TEST_CASE("a briefing can be skipped, or left for the map") {
     CHECK(game.screen() == Screen::Missions);
     CHECK_FALSE(game.has_world());
     CHECK(&game.highlighted_mission() == &mission("reading_of_the_will"));
+    fire(game);  // it was never flown, so it is briefed again
+    REQUIRE(game.screen() == Screen::Scene);
+    for (const auto button : {&PlayerInput::back_pressed, &PlayerInput::bomb_pressed, &PlayerInput::start_pressed}) {
+        press(game, button);  // too soon after it opened: ignored
+        CHECK(game.screen() == Screen::Scene);
+    }
 }
 
 TEST_CASE("the first win is talked over before the result, and later ones are not") {
@@ -295,7 +313,7 @@ TEST_CASE("the first win is talked over before the result, and later ones are no
     win_drinks(game);
     const MissionStory* story = find_story("two_drink_minimum");
     REQUIRE(game.screen() == Screen::Scene);
-    CHECK_FALSE(game.scene_before_flight());
+    CHECK_FALSE(game.scene_leaves_for_map());
     CHECK(game.scene_line() == &story->debrief.lines[0]);
     CHECK(mission_beaten(mission("two_drink_minimum"), game.pilot()->missions));  // banked already
     CHECK(game.pilot()->owed == story->amount);
@@ -330,7 +348,7 @@ TEST_CASE("skipping a debrief, also with Back, goes to the result") {
     }
 }
 
-TEST_CASE("a mission just lost is flown again without its briefing, and the tow is charged") {
+TEST_CASE("a mission just lost is flown again without its briefing, and the loss is charged") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
     record_win(pilot.missions, mission("reading_of_the_will"), 1, 1);
     Game game = on_map(pilot);
@@ -354,7 +372,7 @@ TEST_CASE("the story can be read again from the map: all of it once the mission 
     Game fresh = on_map(pilot);
     press(fresh, &PlayerInput::bomb_pressed);
     REQUIRE(fresh.screen() == Screen::Scene);
-    CHECK_FALSE(fresh.scene_before_flight());
+    CHECK_FALSE(fresh.scene_leaves_for_map());
     wait(fresh, 0.5f);
     press(fresh, &PlayerInput::bomb_pressed);
     CHECK(fresh.screen() == Screen::Missions);  // only read, not flown
@@ -378,6 +396,26 @@ TEST_CASE("the story can be read again from the map: all of it once the mission 
     wait(done, 0.5f);
     press(done, &PlayerInput::bomb_pressed);
     CHECK(done.screen() == Screen::Missions);
+
+    // Back leaves for the map without the debrief, and reading to the end comes to it as well.
+    press(done, &PlayerInput::bomb_pressed);
+    wait(done, 0.5f);
+    CHECK(done.scene_leaves_for_map());
+    press(done, &PlayerInput::back_pressed);
+    CHECK(done.screen() == Screen::Missions);
+    press(done, &PlayerInput::bomb_pressed);
+    for (std::size_t i = 0; i < story->briefing.lines.size(); ++i) {
+        next_line(done);
+    }
+    REQUIRE(done.scene_replies().size() == 2);
+    fire(done);
+    next_line(done);
+    CHECK(done.scene_line() == &story->debrief.lines[0]);
+    CHECK_FALSE(done.scene_leaves_for_map());
+    for (std::size_t i = 0; i < story->debrief.lines.size(); ++i) {
+        next_line(done);
+    }
+    CHECK(done.screen() == Screen::Missions);
     fire(done);
     CHECK(done.screen() == Screen::Playing);  // beaten before: straight off
 }
@@ -387,9 +425,20 @@ TEST_CASE("the radio speaks as a wave starts, for a while, and stops when the mi
     world.begin_mission(mission("opening_hours"));
     REQUIRE(world.mission()->radio == radio_call("opening_hours", 1));
     REQUIRE(world.mission()->radio != nullptr);
-    for (int i = 0; i < static_cast<int>((MissionState::kRadioSeconds + 0.1f) / World::kTickSeconds); ++i) {
-        world.tick({});
-    }
+    const auto fly_for = [&](float seconds) {
+        for (int i = 0; i < static_cast<int>(seconds / World::kTickSeconds); ++i) {
+            world.tick({});
+        }
+    };
+    fly_for(MissionState::kRadioSeconds - 0.1f);
+    CHECK(world.mission()->radio != nullptr);
+    fly_for(0.2f);
+    CHECK(world.mission()->radio == nullptr);
+
+    world.start_wave(3);
+    CHECK(world.mission()->radio == radio_call("opening_hours", 3));
+    CHECK(world.mission()->radio != nullptr);
+    world.start_wave(4);  // nobody has anything to say about this one, and wave 3 is over
     CHECK(world.mission()->radio == nullptr);
 
     World lost(Hull::Lance, 1);
@@ -398,8 +447,35 @@ TEST_CASE("the radio speaks as a wave starts, for a while, and stops when the mi
     REQUIRE(lost.mission()->radio != nullptr);
     lost.mission()->station.hp = 0;
     lost.tick({});
-    lost.tick({});
+    REQUIRE(lost.mission()->outcome == MissionState::Outcome::Lost);
     CHECK(lost.mission()->radio == nullptr);
+
+    World won(Hull::Lance, 1);
+    won.begin_mission(mission("two_drink_minimum"));
+    won.tick({});
+    REQUIRE(won.mission()->radio != nullptr);
+    for (HoldRing& ring : won.mission()->rings) {
+        ring.held = 1000.0f;
+    }
+    for (int i = 0; i < 5 && won.mission()->outcome == MissionState::Outcome::Flying; ++i) {
+        REQUIRE(won.mission()->radio != nullptr);
+        won.tick({});
+    }
+    REQUIRE(won.mission()->outcome == MissionState::Outcome::Won);
+    CHECK(won.mission()->radio == nullptr);
+}
+
+TEST_CASE("a script that starts over does not repeat its radio lines") {
+    for (const std::string_view id : {"the_tab", "two_drink_minimum"}) {
+        INFO(id);
+        World world(Hull::Lance, 1);
+        world.begin_mission(mission(id));
+        const int count = static_cast<int>(mission(id).waves.size());
+        for (int wave = count + 1; wave <= 2 * count; ++wave) {
+            world.start_wave(wave);
+            CHECK(world.mission()->radio == nullptr);
+        }
+    }
 }
 
 TEST_CASE("what a pilot owes is saved, and a damaged amount is clamped") {
@@ -411,5 +487,24 @@ TEST_CASE("what a pilot owes is saved, and a damaged amount is clamped") {
     CHECK(parse_pilot(head)->owed == 0);
     CHECK(parse_pilot(head + "owed=-5\n")->owed == 0);
     CHECK(parse_pilot(head + "owed=lots\n")->owed == 0);
+    CHECK(parse_pilot(head + "owed=\n")->owed == 0);
     CHECK(parse_pilot(head + "owed=99999999999999\n")->owed == kMaxOwed);
+    CHECK(parse_pilot(head + "owed=1200\nowed=lots\n")->owed == 1'200);  // the damaged line is passed over
+    REQUIRE(parse_pilot(head + "owed=99999999999999999999\n").has_value());
+    CHECK(parse_pilot(head + "owed=99999999999999999999\n")->owed >= 0);
+
+    // A pilot from before the Statement owes nothing yet and keeps what they have beaten.
+    record_win(p.missions, mission("reading_of_the_will"), 100, 90);
+    std::string old = format_pilot(p);
+    const auto drop = [&](std::string_view from, std::string_view to) {
+        const auto at = old.find(from);
+        REQUIRE(at != std::string::npos);
+        old.replace(at, from.size(), to);
+    };
+    drop("version=6\n", "version=5\n");
+    drop("owed=1234\n", "");
+    const auto loaded = parse_pilot(old);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->owed == 0);
+    CHECK(loaded->missions == p.missions);
 }

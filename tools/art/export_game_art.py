@@ -145,6 +145,8 @@ def main():
     for name, text in gm.all_mission_sprites().items():
         write(SPRITES_DIR, name, text)
     # The people who talk before, during and after them.
+    for old in glob.glob(os.path.join(glob.escape(SPRITES_DIR), "face_*.svg")):
+        os.remove(old)
     for name, text in gf.all_portraits().items():
         write(SPRITES_DIR, name, text)
     for name in ge.NEW_ENEMIES + ["mine"]:
