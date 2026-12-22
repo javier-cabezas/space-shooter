@@ -353,7 +353,7 @@ TEST_CASE("many small hits end the first phase with nothing left of either gun")
     Boss& b = *w.boss();
     for (int guard = 0; guard < 120 * 600 && b.phase == 0 && b.state != Boss::State::Transition; ++guard) {
         b.strain = 0.0f;
-        shoot(w, *b.weak_point({}), 1.37f);
+        shoot(w, *b.weak_point({}), 1.275f);
         CHECK(b.hp == Catch::Approx(b.max_hp * 2.0f / 3.0f + b.gun_hp[0] + b.gun_hp[1]));
     }
     REQUIRE(b.state == Boss::State::Transition);
@@ -447,6 +447,7 @@ TEST_CASE("each phase that ends drops guns while they are low, then repairs") {
 TEST_CASE("Kane says his piece before he fires again") {
     World w = kane_world();
     shoot(w, w.boss()->gun_pos(0), 1e6f);
+    w.boss()->timer_a = w.boss()->timer_b = 0.0f;  // about to fire as the gun went
     REQUIRE(w.mission()->radio != nullptr);
     while (w.mission()->radio != nullptr) {
         safe_tick(w);

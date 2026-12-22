@@ -522,7 +522,7 @@ float World::damage_boss(float damage, int gun) {
             // Beating it wins the mission, so nothing may take that back while it burns.
             player_.make_invulnerable(Boss::kDyingSeconds + MissionState::kWonGrace);
         }
-    } else if (b.hp <= floor) {
+    } else if (gun >= 0 ? b.guns_working() == 0 : b.hp <= floor) {
         boss_says(b.phase == 0 ? BossCue::FirstPhase : BossCue::SecondPhase);
         change(Boss::State::Transition);
         clear_enemy_shots();  // a breather between phases
