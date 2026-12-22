@@ -113,6 +113,16 @@ colour. A 28-unit glyph for the kind of mission sits on top (`kind_waves`, `kind
 `kind_catch`, `kind_hold`, `kind_race`, `kind_boss`), drawn in lines about 2 units wide. The
 renderer draws the routes, the glow and the corners around the highlighted marker.
 
+## Portraits
+
+`tools/art/gen_portraits.py` paints the people of the story as `face_<name>`, 200 x 240 units, from
+the chest up and facing the player. Each is a list of flat shapes, lines and soft shadows that the
+script lights the same way: warm light from the upper left, a dark lower-right edge and a thin rim in
+the colour of the bar's lights, which glow out of focus behind. Everybody has an outline, a headgear
+or hair shape and a main colour of their own, so they can be told apart at the 32 x 38 units the radio
+shows them at. The Tally has no face yet: its voice is `face_tally`, a set on the bar with its seal
+and a sound wave.
+
 ## Pipeline
 
 ```

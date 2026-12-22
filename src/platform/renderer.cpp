@@ -437,7 +437,11 @@ void Renderer::draw_hud(const World& world) {
     }
     // Parts just collected: the newest under the wave/boss/level-up block, each fading out.
     const auto& notices = world.found_notices();
-    const float top = (world.boss() || has_objective_bar(world) ? 120.0f : 94.0f) + (world.level_up_timer() > 0.0f ? 34.0f : 0.0f);
+    float top = (world.boss() || has_objective_bar(world) ? 120.0f : 94.0f) + (world.level_up_timer() > 0.0f ? 34.0f : 0.0f);
+    if (mission && mission->radio != nullptr) {
+        draw_radio(*mission, top);
+        top += 56.0f;
+    }
     float ny = top;
     for (auto it = notices.rbegin(); it != notices.rend() && ny < top + 76.0f; ++it) {
         const float fade_in = std::clamp(it->age / 0.15f, 0.0f, 1.0f);
@@ -465,6 +469,23 @@ void Renderer::draw_hud(const World& world) {
         const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel;  // no gap after the last cell
         draw_text(text, {(kUiWidth - w) * 0.5f, kUiHeight * 0.42f}, pixel, {255, 214, 160, 255});
     }
+}
+
+void Renderer::draw_radio(const MissionState& m, float top) {
+    const Speech& call = *m.radio;
+    const float a = std::clamp(std::min(m.radio_age / 0.2f, (MissionState::kRadioSeconds - m.radio_age) / 0.4f), 0.0f, 1.0f);
+    constexpr float kPixel = 1.5f;
+    constexpr float kFace = 38.0f;
+    constexpr float kTextWidth = static_cast<float>(kRadioRow) * 6.0f * kPixel;
+    const SDL_FRect box{(kUiWidth - kTextWidth - kFace - 22.0f) * 0.5f, top, kTextWidth + kFace + 22.0f, 50.0f};
+    SDL_SetRenderDrawColor(sdl_, 8, 10, 20, to_byte(0.72f * a));
+    SDL_RenderFillRect(sdl_, &box);
+    SDL_SetRenderDrawColor(sdl_, 255, 196, 128, to_byte(0.5f * a));
+    SDL_RenderRect(sdl_, &box);
+    draw_sprite(speaker_face(call.who), {box.x + 4.0f + kFace * 0.5f, box.y + box.h * 0.5f}, 42.0f / 240.0f, 0.0f, a);
+    const float x = box.x + kFace + 12.0f;
+    draw_text(speaker_name(call.who), {x, box.y + 5.0f}, 1.3f, {255, 196, 128, to_byte(a)});
+    draw_text_wrapped(call.text, {x, box.y + 18.0f}, kTextWidth + 1.0f, kPixel, {240, 228, 205, to_byte(a)}, 14.0f);
 }
 
 void Renderer::draw_objective_bar(const MissionState& m) {

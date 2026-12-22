@@ -15,8 +15,10 @@ namespace shooter {
 enum class Speaker { Mags, Pell, Anselm, Dov, Crabbe, Constance };
 
 [[nodiscard]] std::string_view speaker_name(Speaker who);
+/// The sprite of their portrait: "face_mags".
+[[nodiscard]] std::string_view speaker_face(Speaker who);
 
-struct Line {
+struct Speech {
     Speaker who = Speaker::Mags;
     std::string_view text;
 };
@@ -24,18 +26,18 @@ struct Line {
 /// One of the two things the pilot can answer, and what that gets back. Neither is the wrong one.
 struct Reply {
     std::string_view text;
-    Line answer;
+    Speech answer;
 };
 
 struct Scene {
-    std::span<const Line> lines;
+    std::span<const Speech> lines;
     std::span<const Reply> replies{};  // two after the last line, or none
 };
 
 /// A line on the radio as a wave of the script is announced, the first time through only.
 struct RadioCall {
     int wave = 1;
-    Line line;
+    Speech line;
 };
 
 /// A line on the Statement: what the Tally charges for, and how much.
@@ -59,7 +61,7 @@ inline constexpr std::size_t kSceneRows = 4;
 inline constexpr std::size_t kReplyRow = 32;
 inline constexpr std::size_t kRadioRow = 44;
 inline constexpr std::size_t kRadioRows = 2;
-inline constexpr std::size_t kChargeRow = 44;
+inline constexpr std::size_t kChargeRow = 38;
 
 /// What Mags borrowed. It is on every Statement and never changes.
 inline constexpr std::int64_t kFirstSum = 49'200;
@@ -69,7 +71,7 @@ inline constexpr std::int64_t kMaxOwed = 999'999'999;
 /// The story around a mission, or nullptr.
 [[nodiscard]] const MissionStory* find_story(std::string_view mission_id);
 /// What is said on the radio as wave `wave` of a mission is announced, or nullptr.
-[[nodiscard]] const Line* radio_call(std::string_view mission_id, int wave);
+[[nodiscard]] const Speech* radio_call(std::string_view mission_id, int wave);
 
 /// What the Tally charges for a mission: `first` is its first win. Nothing if it was left early.
 [[nodiscard]] Charge mission_charge(const MissionSpec& spec, bool won, bool first, MissionState::Loss loss);

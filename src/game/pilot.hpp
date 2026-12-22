@@ -28,7 +28,7 @@ inline constexpr std::string_view kNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 [[nodiscard]] std::string_view class_name(Hull hull);
 
 struct Pilot {
-    static constexpr int kVersion = 5;  // 5: beaten missions
+    static constexpr int kVersion = 6;  // 5: beaten missions, 6: the Statement
     std::string name;
     Hull hull = Hull::Lance;
     Outfit outfit = stock_outfit(Hull::Lance);
@@ -37,6 +37,7 @@ struct Pilot {
     std::int64_t xp = 0;
     SkillRanks skills{};
     MissionLog missions;  // beaten so far
+    std::int64_t owed = 0;  // what the Tally has charged them, on top of the first sum
 
     [[nodiscard]] int level() const { return pilot_level(xp); }
     [[nodiscard]] int unspent_skill_points() const { return available_skill_points(level(), skills); }

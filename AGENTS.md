@@ -35,8 +35,7 @@ until nothing critical or major is left. Then open the PR.
   and is deterministic for a given seed and input sequence, so gameplay and menu logic are
   tested directly in Catch2 (`tests/`).
 - The built-in bitmap font draws uppercase ASCII (`A-Z`, `0-9`, spaces, `-`, `:`, `.`, `+`,
-  `%`, `/`, `<`, `>`, `_`, `?`, `!`); avoid commas and apostrophes in in-game UI strings and
-  part descriptions.
+  `%`, `/`, `<`, `>`, `_`, `?`, `!`, `,`, `'`); anything else is drawn as a gap, so keep to these in in-game text.
 - All artwork is generated vector SVG in `tools/art/` following `docs/art/STYLE.md`. Baked
   PNGs and `icon.ico` under `assets/baked/` are committed so normal builds need neither Python
   nor `resvg`.

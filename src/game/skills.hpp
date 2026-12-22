@@ -109,7 +109,7 @@ struct SkillSpec {
     int branch = 0;         // 0..2
     int tier = 0;           // 0..5
     int max_rank = kMaxSkillRank;
-    std::string_view description;  // uppercase bitmap-font description (no commas or apostrophes)
+    std::string_view description;  // uppercase bitmap-font description
 };
 
 [[nodiscard]] constexpr int skill_index(int branch, int tier) { return branch * kSkillsPerBranch + tier; }

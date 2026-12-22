@@ -1,11 +1,16 @@
 #include <algorithm>
 #include <cstddef>
 #include <set>
+#include <string>
 #include <string_view>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "game/game.hpp"
 #include "game/mission.hpp"
+#include "game/pilot.hpp"
+#include "game/progress.hpp"
 #include "game/story.hpp"
 
 using namespace shooter;
@@ -41,6 +46,99 @@ void check_text(std::string_view text, std::size_t per_row, std::size_t max_rows
     CHECK(rows(text, per_row) <= max_rows);
 }
 
+using Screen = Game::Screen;
+
+const MissionSpec& mission(std::string_view id) {
+    const MissionSpec* spec = find_mission(id);
+    REQUIRE(spec != nullptr);
+    return *spec;
+}
+
+void press(Game& game, bool PlayerInput::* button) {
+    PlayerInput in;
+    in.*button = true;
+    game.tick(in);
+    game.tick({});
+}
+
+void fire(Game& game) {
+    PlayerInput in;
+    in.fire = in.fire_pressed = true;
+    game.tick(in);
+    game.tick({});
+}
+
+void wait(Game& game, float seconds) {
+    for (int i = 0; i < static_cast<int>(seconds / World::kTickSeconds); ++i) {
+        game.tick({});
+    }
+}
+
+/// On the map, with what is next for `pilot` highlighted.
+Game on_map(const Pilot& pilot) {
+    Game::Options options;
+    options.roster.pilots[0] = pilot;
+    Game game(options);
+    fire(game);
+    fire(game);
+    while (game.hangar_row() != Game::HangarRow::Missions) {
+        press(game, &PlayerInput::up_pressed);
+    }
+    fire(game);
+    REQUIRE(game.screen() == Screen::Missions);
+    return game;
+}
+
+/// Reads on: the first press finishes the line, the second goes to the next.
+void next_line(Game& game) {
+    wait(game, 0.5f);
+    fire(game);
+    if (game.scene_line() != nullptr && game.screen() == Screen::Scene && game.scene_said() == game.scene_line()->text.size()) {
+        fire(game);
+    }
+}
+
+/// On the map of a pilot who has only beaten the first mission, at Two Drink Minimum.
+Game on_drinks() {
+    Pilot pilot = new_pilot(Hull::Lance, "NOVA");
+    record_win(pilot.missions, mission("reading_of_the_will"), 1, 1);
+    Game game = on_map(pilot);
+    for (int guard = 0; guard < 6 && game.highlighted_mission().id != "two_drink_minimum"; ++guard) {
+        press(game, &PlayerInput::right_pressed);
+        press(game, &PlayerInput::down_pressed);
+    }
+    REQUIRE(&game.highlighted_mission() == &mission("two_drink_minimum"));
+    return game;
+}
+
+/// Flies on until the run is over.
+void fly_out(Game& game) {
+    for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing; ++guard) {
+        game.tick({});
+    }
+    REQUIRE(game.screen() != Screen::Playing);
+}
+
+/// Wins the Hold mission in flight.
+void win_drinks(Game& game) {
+    REQUIRE(game.screen() == Screen::Playing);
+    REQUIRE(game.world().mission()->rings.size() == 2);
+    for (HoldRing& ring : game.world().mission()->rings) {
+        ring.held = 1000.0f;
+    }
+    fly_out(game);
+}
+
+/// To the line `action` of the result screen, and confirms it.
+void choose(Game& game, Game::Action action) {
+    REQUIRE(game.screen() == Screen::GameOver);
+    wait(game, 0.6f);
+    while (game.menu()[static_cast<std::size_t>(game.cursor())] != action) {
+        press(game, &PlayerInput::down_pressed);
+    }
+    fire(game);
+}
+
 }  // namespace
 
 TEST_CASE("every mission has its story, and every story its mission") {
@@ -63,7 +161,7 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
         for (const Scene* scene : {&s.briefing, &s.debrief}) {
             CHECK(scene->lines.size() >= 3);
             CHECK(scene->lines.size() <= 5);
-            for (const Line& line : scene->lines) {
+            for (const Speech& line : scene->lines) {
                 check_text(line.text, kSceneRow, kSceneRows);
                 once(line.text);
             }
@@ -125,4 +223,193 @@ TEST_CASE("amounts are printed in thousands") {
     CHECK(amount_text(kFirstSum) == "49,200");
     CHECK(amount_text(kMaxOwed) == "999,999,999");
     CHECK(amount_text(-1234) == "-1,234");
+}
+
+// ---------------------------------------------------------------- the scenes
+
+TEST_CASE("a mission not beaten yet is briefed, with a reply, and then flown") {
+    Game game = on_map(new_pilot(Hull::Lance, "NOVA"));
+    const MissionStory* story = find_story("reading_of_the_will");
+    REQUIRE(story != nullptr);
+    fire(game);
+    REQUIRE(game.screen() == Screen::Scene);
+    CHECK(game.scene_before_flight());
+    CHECK(game.scene_mission() == &mission("reading_of_the_will"));
+    CHECK(game.scene_line() == &story->briefing.lines[0]);
+    CHECK(game.scene_said() < 5);  // it is written out
+    CHECK(game.scene_replies().empty());
+    CHECK(game.scene_progress() == std::pair{std::size_t{0}, story->briefing.lines.size() + 1});
+
+    fire(game);  // too soon after it opened: ignored
+    CHECK(game.scene_said() < story->briefing.lines[0].text.size());
+    wait(game, Game::kSceneDelay);
+    fire(game);  // finishes the line
+    CHECK(game.scene_line() == &story->briefing.lines[0]);
+    CHECK(game.scene_said() == story->briefing.lines[0].text.size());
+    fire(game);  // and on
+    CHECK(game.scene_line() == &story->briefing.lines[1]);
+    CHECK(game.scene_said() < 5);
+    for (std::size_t i = 1; i < story->briefing.lines.size(); ++i) {
+        next_line(game);
+    }
+    REQUIRE(game.scene_line() == nullptr);
+    REQUIRE(game.scene_replies().size() == 2);
+    CHECK(game.scene_last_line() == &story->briefing.lines.back());
+    CHECK(game.cursor() == 0);
+    press(game, &PlayerInput::down_pressed);
+    CHECK(game.cursor() == 1);
+    press(game, &PlayerInput::down_pressed);
+    CHECK(game.cursor() == 0);
+    press(game, &PlayerInput::up_pressed);
+    CHECK(game.cursor() == 1);
+    fire(game);
+    CHECK(game.scene_line() == &story->briefing.replies[1].answer);
+    CHECK(game.scene_replies().empty());
+    next_line(game);
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(game.world().mission()->spec == &mission("reading_of_the_will"));
+}
+
+TEST_CASE("a briefing can be skipped, or left for the map") {
+    for (const auto button : {&PlayerInput::start_pressed, &PlayerInput::bomb_pressed}) {
+        Game game = on_map(new_pilot(Hull::Lance, "NOVA"));
+        fire(game);
+        wait(game, 0.5f);
+        press(game, button);
+        CHECK(game.screen() == Screen::Playing);
+    }
+    Game game = on_map(new_pilot(Hull::Lance, "NOVA"));
+    fire(game);
+    wait(game, 0.5f);
+    press(game, &PlayerInput::back_pressed);
+    CHECK(game.screen() == Screen::Missions);
+    CHECK_FALSE(game.has_world());
+    CHECK(&game.highlighted_mission() == &mission("reading_of_the_will"));
+}
+
+TEST_CASE("the first win is talked over before the result, and later ones are not") {
+    Game game = on_drinks();
+    fire(game);
+    wait(game, 0.5f);
+    press(game, &PlayerInput::bomb_pressed);
+    win_drinks(game);
+    const MissionStory* story = find_story("two_drink_minimum");
+    REQUIRE(game.screen() == Screen::Scene);
+    CHECK_FALSE(game.scene_before_flight());
+    CHECK(game.scene_line() == &story->debrief.lines[0]);
+    CHECK(mission_beaten(mission("two_drink_minimum"), game.pilot()->missions));  // banked already
+    CHECK(game.pilot()->owed == story->amount);
+    CHECK(game.last_result().charge.text == story->charge);
+    for (std::size_t i = 0; i < story->debrief.lines.size(); ++i) {
+        CHECK(game.scene_line() == &story->debrief.lines[i]);
+        next_line(game);
+    }
+    REQUIRE(game.screen() == Screen::GameOver);
+    CHECK(game.last_result().mission_cleared);
+
+    choose(game, Game::Action::FlyAgain);
+    win_drinks(game);
+    CHECK(game.screen() == Screen::GameOver);
+    CHECK(game.pilot()->owed == story->amount + game.last_result().charge.amount);
+    CHECK(game.last_result().charge.text != story->charge);
+}
+
+TEST_CASE("skipping a debrief, also with Back, goes to the result") {
+    for (const auto button : {&PlayerInput::back_pressed, &PlayerInput::bomb_pressed, &PlayerInput::start_pressed}) {
+        Game game = on_drinks();
+        fire(game);
+        wait(game, 0.5f);
+        press(game, &PlayerInput::start_pressed);
+        win_drinks(game);
+        REQUIRE(game.screen() == Screen::Scene);
+        press(game, button);  // too soon
+        REQUIRE(game.screen() == Screen::Scene);
+        wait(game, 0.5f);
+        press(game, button);
+        CHECK(game.screen() == Screen::GameOver);
+    }
+}
+
+TEST_CASE("a mission just lost is flown again without its briefing, and the tow is charged") {
+    Pilot pilot = new_pilot(Hull::Lance, "NOVA");
+    record_win(pilot.missions, mission("reading_of_the_will"), 1, 1);
+    Game game = on_map(pilot);
+    fire(game);
+    wait(game, 0.5f);
+    press(game, &PlayerInput::start_pressed);
+    const auto version = game.pilot_version(0);
+    game.world().mission()->station.hp = 0;
+    fly_out(game);
+    REQUIRE(game.screen() == Screen::GameOver);  // nobody talks over a loss
+    CHECK(game.pilot()->owed == mission_charge(mission("opening_hours"), false, false, MissionState::Loss::StationLost).amount);
+    CHECK(game.pilot_version(0) != version);  // and it is saved
+    choose(game, Game::Action::OpenMissions);
+    REQUIRE(&game.highlighted_mission() == &mission("opening_hours"));
+    fire(game);
+    CHECK(game.screen() == Screen::Playing);
+}
+
+TEST_CASE("the story can be read again from the map: all of it once the mission is beaten") {
+    Pilot pilot = new_pilot(Hull::Lance, "NOVA");
+    Game fresh = on_map(pilot);
+    press(fresh, &PlayerInput::bomb_pressed);
+    REQUIRE(fresh.screen() == Screen::Scene);
+    CHECK_FALSE(fresh.scene_before_flight());
+    wait(fresh, 0.5f);
+    press(fresh, &PlayerInput::bomb_pressed);
+    CHECK(fresh.screen() == Screen::Missions);  // only read, not flown
+
+    press(fresh, &PlayerInput::up_pressed);
+    REQUIRE_FALSE(mission_open(fresh.highlighted_mission(), pilot.missions));
+    press(fresh, &PlayerInput::bomb_pressed);  // a locked one gives nothing away
+    CHECK(fresh.screen() == Screen::Missions);
+    CHECK(fresh.refused() < 0.1f);
+
+    for (const MissionSpec& m : missions()) {
+        record_win(pilot.missions, m, 1, 1);
+    }
+    Game done = on_map(pilot);
+    const MissionStory* story = find_story(done.highlighted_mission().id);
+    press(done, &PlayerInput::bomb_pressed);
+    CHECK(done.scene_line() == &story->briefing.lines[0]);
+    wait(done, 0.5f);
+    press(done, &PlayerInput::bomb_pressed);
+    CHECK(done.scene_line() == &story->debrief.lines[0]);
+    wait(done, 0.5f);
+    press(done, &PlayerInput::bomb_pressed);
+    CHECK(done.screen() == Screen::Missions);
+    fire(done);
+    CHECK(done.screen() == Screen::Playing);  // beaten before: straight off
+}
+
+TEST_CASE("the radio speaks as a wave starts, for a while, and stops when the mission is decided") {
+    World world(Hull::Lance, 1);
+    world.begin_mission(mission("opening_hours"));
+    REQUIRE(world.mission()->radio == radio_call("opening_hours", 1));
+    REQUIRE(world.mission()->radio != nullptr);
+    for (int i = 0; i < static_cast<int>((MissionState::kRadioSeconds + 0.1f) / World::kTickSeconds); ++i) {
+        world.tick({});
+    }
+    CHECK(world.mission()->radio == nullptr);
+
+    World lost(Hull::Lance, 1);
+    lost.begin_mission(mission("opening_hours"));
+    lost.tick({});
+    REQUIRE(lost.mission()->radio != nullptr);
+    lost.mission()->station.hp = 0;
+    lost.tick({});
+    lost.tick({});
+    CHECK(lost.mission()->radio == nullptr);
+}
+
+TEST_CASE("what a pilot owes is saved, and a damaged amount is clamped") {
+    Pilot p = new_pilot(Hull::Wisp, "NOVA");
+    p.owed = 1'234;
+    CHECK(format_pilot(p).find("owed=1234\n") != std::string::npos);
+    CHECK(parse_pilot(format_pilot(p)) == p);
+    const std::string head = "class=wisp\nname=NOVA\n";
+    CHECK(parse_pilot(head)->owed == 0);
+    CHECK(parse_pilot(head + "owed=-5\n")->owed == 0);
+    CHECK(parse_pilot(head + "owed=lots\n")->owed == 0);
+    CHECK(parse_pilot(head + "owed=99999999999999\n")->owed == kMaxOwed);
 }

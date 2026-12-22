@@ -207,12 +207,30 @@ void choose(Game& game, Action action) {
     tap(game, fire());
 }
 
+/// Skips what is being said, if anybody is talking.
+void skip_scene(Game& game) {
+    if (game.screen() == Screen::Scene) {
+        for (int i = 0; i < static_cast<int>(Game::kSceneDelay / World::kTickSeconds) + 1; ++i) {
+            game.tick({});
+        }
+        press(game, &PlayerInput::bomb_pressed);
+    }
+}
+
+/// From the mission screen into flight.
+void fly(Game& game) {
+    tap(game, fire());
+    skip_scene(game);
+    REQUIRE(game.screen() == Screen::Playing);
+}
+
 /// Fills both rings of a Hold mission and waits for the result screen.
 void win_hold(Game& game) {
     fill_rings(game.world());
     for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing; ++guard) {
         game.tick({});
     }
+    skip_scene(game);  // the debrief of a first win
     REQUIRE(game.screen() == Screen::GameOver);
 }
 
@@ -870,7 +888,7 @@ TEST_CASE("the hangar opens the mission screen and Back returns to the same line
 TEST_CASE("a mission that is won is banked once and can be flown again or left for another") {
     Game game = on_missions(MissionKind::Hold);
     const MissionSpec& spec = game.highlighted_mission();
-    tap(game, fire());
+    fly(game);
     REQUIRE(game.screen() == Screen::Playing);
     REQUIRE(game.world().mission().has_value());
     CHECK(game.world().mission()->spec == &spec);
@@ -900,7 +918,7 @@ TEST_CASE("a mission that is won is banked once and can be flown again or left f
 
 TEST_CASE("a mission that is lost says why and offers it again first") {
     Game game = on_missions(MissionKind::Defend);
-    tap(game, fire());
+    fly(game);
     lose_defend(game);
     CHECK_FALSE(game.last_result().mission_cleared);
     CHECK(game.last_result().loss == Loss::StationLost);
@@ -917,7 +935,7 @@ TEST_CASE("a mission that is lost says why and offers it again first") {
 
 TEST_CASE("nothing interrupts the flight out after a win") {
     Game game = on_missions(MissionKind::Hold);
-    tap(game, fire());
+    fly(game);
     fill_rings(game.world());
     game.tick({});
     REQUIRE(game.world().mission_won());
@@ -931,7 +949,7 @@ TEST_CASE("nothing interrupts the flight out after a win") {
 TEST_CASE("quitting a mission keeps what it earned but not its reward") {
     Game game = on_missions(MissionKind::Race);
     step_to(game, mission_of(MissionKind::Waves));  // beaten before, so not what is next
-    tap(game, fire());
+    fly(game);
     game.world().spawn_enemy(EnemyKind::Tank, {300.0f, 300.0f});
     strike_everything(game.world());
     game.tick({});
@@ -961,7 +979,7 @@ TEST_CASE("quitting a mission keeps what it earned but not its reward") {
 
 TEST_CASE("restarting from the pause menu flies the same mission") {
     Game game = on_missions(MissionKind::Race);
-    tap(game, fire());
+    fly(game);
     for (int i = 0; i < 1200; ++i) {
         game.tick({});
     }
@@ -978,7 +996,7 @@ TEST_CASE("restarting from the pause menu flies the same mission") {
 
 TEST_CASE("the endless run stays its own mode, also straight after a mission") {
     Game game = on_missions(MissionKind::Defend);
-    tap(game, fire());
+    fly(game);
     lose_defend(game);
     choose(game, Action::OpenHangar);
     press(game, &PlayerInput::start_pressed);  // Start in the hangar is the endless run

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -12,6 +13,7 @@
 #include "game/hangar.hpp"
 #include "game/pilot.hpp"
 #include "game/settings.hpp"
+#include "game/story.hpp"
 #include "game/world.hpp"
 
 namespace shooter {
@@ -33,6 +35,7 @@ public:
         Cargo,
         Skills,
         Missions,
+        Scene,  // people talking, before or after a mission
         Playing,
         Trader,
         Paused,
@@ -69,6 +72,7 @@ public:
         MissionState::Loss loss = MissionState::Loss::None;
         int seconds = 0;  // how long a mission that was won took
         WinResult win;    // what winning it changed on the map
+        Charge charge;    // what the Tally put on the pilot's Statement for it
     };
 
     /// The name keyboard: the letters of kNameChars, then Delete and Done, in rows of kKeyColumns.
@@ -118,6 +122,10 @@ public:
 
     /// Seconds the game-over screen waits before its menu shows and takes input.
     static constexpr float kGameOverMenuDelay = 0.5f;
+    /// Seconds a scene takes no input after it opens, so a button from the flight skips nothing,
+    /// and how fast its lines are written out.
+    static constexpr float kSceneDelay = 0.4f;
+    static constexpr float kSceneCharacters = 70.0f;
 
     [[nodiscard]] Screen screen() const { return screen_; }
     /// The current run. Valid while playing, paused, on game over, and on options or controls
@@ -156,6 +164,21 @@ public:
 
     /// On the mission screen: the highlighted mission, open or not.
     [[nodiscard]] const MissionSpec& highlighted_mission() const;
+    /// On the scene screen: the line being said (nothing while the pilot is choosing a reply),
+    /// the two replies to choose from (the cursor is on one), and the mission it is about.
+    [[nodiscard]] const Speech* scene_line() const;
+    /// How many characters of it have been said so far.
+    [[nodiscard]] std::size_t scene_said() const;
+    [[nodiscard]] std::span<const Reply> scene_replies() const;
+    /// The last of the scene's lines, for the face the pilot answers to.
+    [[nodiscard]] const Speech* scene_last_line() const { return scene_.lines.empty() ? nullptr : &scene_.lines.back(); }
+    /// Which part of the scene this is, from 0, and how many it has: a reply and its answer are one.
+    [[nodiscard]] std::pair<std::size_t, std::size_t> scene_progress() const {
+        return {scene_at_, scene_.lines.size() + (scene_.replies.empty() ? 0 : 1)};
+    }
+    [[nodiscard]] const MissionSpec* scene_mission() const { return scene_mission_; }
+    /// Whether the mission is flown once the scene is over.
+    [[nodiscard]] bool scene_before_flight() const { return after_scene_ == AfterScene::Fly; }
     /// The highlighted hangar line (on the hangar screen).
     [[nodiscard]] HangarRow hangar_row() const { return static_cast<HangarRow>(cursor_); }
     /// On the loadout screen: the highlighted slot (the cursor); whether the list of spares
@@ -215,6 +238,16 @@ private:
     /// Starts a run of `mission`, or of the endless mode if it is nullptr.
     void launch(const MissionSpec* mission, const PlayerInput& held);
     void open_missions(const PlayerInput& input);
+    /// What follows a scene: the flight, the debrief (reading it all again), the map or the
+    /// result of the flight just won.
+    enum class AfterScene { Fly, Debrief, Map, Result };
+    /// Plays `scene` of `mission`'s story, then goes on to `after`.
+    void play_scene(const MissionSpec& mission, const Scene& scene, AfterScene after, const PlayerInput& input);
+    /// On to what follows the scene, all of it said or the rest skipped.
+    void end_scene(const PlayerInput& input);
+    void tick_scene(const PlayerInput& input, float dt);
+    /// To the mission screen, with `at` highlighted.
+    void show_on_map(const MissionSpec& at, const PlayerInput& input);
     void go(Screen screen, const PlayerInput& input, int cursor = 0);
     void confirm(Action action, const PlayerInput& input);
     void back(const PlayerInput& input);
@@ -286,6 +319,11 @@ private:
     int cargo_return_cursor_ = 0;
     int skill_branch_ = 0;                  // remembered branch column when stepping onto Respec
     const MissionSpec* mission_ = nullptr;  // what the current or last run flew; nothing for endless
+    const MissionSpec* scene_mission_ = nullptr;
+    Scene scene_;
+    AfterScene after_scene_ = AfterScene::Map;
+    std::size_t scene_at_ = 0;             // which line; past the last one it is the reply's turn
+    const Speech* scene_answer_ = nullptr;  // what the chosen reply got back
     std::optional<World> world_;
     BackgroundSim menu_background_;
     PlayerInput prev_;

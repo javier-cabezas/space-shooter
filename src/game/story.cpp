@@ -12,19 +12,19 @@ using enum Speaker;
 // ---------------------------------------------------------------- The Reading of the Will
 
 constexpr std::array kWillBrief{
-    Line{Mags, "YOU'RE THE HEIR. GOOD. GUS LEFT YOU A BAR, FORTY STOOLS AND ONE DEBT. THE DEBT HAS ITS OWN FLEET."},
-    Line{Pell, "TECHNICALLY A WILL IS READ ALOUD. THIS ONE IS BEING SERVED. THE DIFFERENCE IS THAT IT SHOOTS."},
-    Line{Mags, "PLAN A. FLY THE DEED HOME BEFORE THE BAILIFFS HAND YOU ANY PAPERS. DON'T STOP TO SIGN THINGS."},
+    Speech{Mags, "YOU'RE THE HEIR. GOOD. GUS LEFT YOU A BAR, FORTY STOOLS AND ONE DEBT. THE DEBT HAS ITS OWN FLEET."},
+    Speech{Pell, "TECHNICALLY A WILL IS READ ALOUD. THIS ONE IS BEING SERVED. THE DIFFERENCE IS THAT IT SHOOTS."},
+    Speech{Mags, "PLAN A. FLY THE DEED HOME BEFORE THE BAILIFFS HAND YOU ANY PAPERS. DON'T STOP TO SIGN THINGS."},
 };
 constexpr std::array kWillReplies{
     Reply{"WHAT'S PLAN B?", {Mags, "PLAN B IS PLAN A, FASTER. COME HOME."}},
     Reply{"HOW BIG A DEBT?", {Pell, "I WOULD SIT DOWN FIRST. AH. YOU ARE SITTING. THEN I WOULD FLY."}},
 };
 constexpr std::array kWillDebrief{
-    Line{Mags, "THAT'S THE DEED AND THIS IS THE DOOR. MIND THE STEP. GUS WAS ALWAYS ABOUT TO FIX IT."},
-    Line{Mags, "AND THAT'S HIS URN. THE TALLY SENT IT. IT STAYS SHUT. THERE'S A FEE FOR OPENING IT."},
-    Line{Pell, "EVERY PAGE OF THIS IS INITIALLED C.I. SOMEBODY WENT THROUGH IT ALL BY HAND."},
-    Line{Mags, "YOU'VE HAD A DAY. EAT SOMETHING. THAT IS PLAN B."},
+    Speech{Mags, "THAT'S THE DEED AND THIS IS THE DOOR. MIND THE STEP. GUS WAS ALWAYS ABOUT TO FIX IT."},
+    Speech{Mags, "AND THAT'S HIS URN. THE TALLY SENT IT. IT STAYS SHUT. THERE'S A FEE FOR OPENING IT."},
+    Speech{Pell, "EVERY PAGE OF THIS IS INITIALLED C.I. SOMEBODY WENT THROUGH IT ALL BY HAND."},
+    Speech{Mags, "YOU'VE HAD A DAY. EAT SOMETHING. THAT IS PLAN B."},
 };
 constexpr std::array kWillRadio{
     RadioCall{1, {Mags, "HEAD FOR THE LIGHT. IT'S THE ONLY ONE ON."}},
@@ -36,19 +36,19 @@ constexpr std::array kWillRadio{
 // ---------------------------------------------------------------- Opening Hours
 
 constexpr std::array kHoursBrief{
-    Line{Mags, "THE TALLY WANTS THE STATION BY CLOSING TIME. SO WE'RE NOT CLOSING."},
-    Line{Anselm, "PARDON ME. ANSELM. I'M ON THE DOOR. I WOULD LIKE THERE TO BE A DOOR AFTERWARDS."},
-    Line{Mags, "WHATEVER GETS PAST YOU LANDS ON MY FLOOR. STAY BETWEEN THEM AND THE BAR. WE'LL BE IN HERE, VOTING."},
+    Speech{Mags, "THE TALLY WANTS THE STATION BY CLOSING TIME. SO WE'RE NOT CLOSING."},
+    Speech{Anselm, "PARDON ME. ANSELM. I'M ON THE DOOR. I WOULD LIKE THERE TO BE A DOOR AFTERWARDS."},
+    Speech{Mags, "WHATEVER GETS PAST YOU LANDS ON MY FLOOR. STAY BETWEEN THEM AND THE BAR. WE'LL BE IN HERE, VOTING."},
 };
 constexpr std::array kHoursReplies{
     Reply{"VOTING ON WHAT?", {Pell, "WHETHER TO HAVE A PLAN. IT IS THIRTEEN TO TWELVE AGAINST. IT HAS BEEN SINCE LUNCH."}},
     Reply{"I'LL HOLD THE DOOR.", {Anselm, "THAT IS MY JOB. BUT I'D BE GLAD OF THE COMPANY."}},
 };
 constexpr std::array kHoursDebrief{
-    Line{Anselm, "THEY LEFT WITHOUT THEIR FORMS. I PUT THEM IN A FOLDER. IT SEEMED RUDE NOT TO."},
-    Line{Pell, "C.I. AGAIN, ON ALL OF THEM. THAT CLERK HAS NEVER HAD A DAY OFF."},
-    Line{Mags, "HANDS UP FOR HAVING A PLAN. THERE WE ARE. IT ONLY TOOK A SIEGE."},
-    Line{Mags, "WE CAN'T PAY THE TALLY. SO WE ROB IT, ONE VAULT AT A TIME, UNTIL WE FIND OUR PAPERS. I'LL DO THE LETTERS."},
+    Speech{Anselm, "THEY LEFT WITHOUT THEIR FORMS. I PUT THEM IN A FOLDER. IT SEEMED RUDE NOT TO."},
+    Speech{Pell, "C.I. AGAIN, ON ALL OF THEM. THAT CLERK HAS NEVER HAD A DAY OFF."},
+    Speech{Mags, "HANDS UP FOR HAVING A PLAN. THERE WE ARE. IT ONLY TOOK A SIEGE."},
+    Speech{Mags, "WE CAN'T PAY THE TALLY. SO WE ROB IT, ONE VAULT AT A TIME, UNTIL WE FIND OUR PAPERS. I'LL DO THE LETTERS."},
 };
 constexpr std::array kHoursRadio{
     RadioCall{1, {Anselm, "GOOD EVENING. WE ARE FULL. PLEASE FORM A QUEUE."}},
@@ -60,23 +60,23 @@ constexpr std::array kHoursRadio{
 // ---------------------------------------------------------------- The Tab
 
 constexpr std::array kTabBrief{
-    Line{Mags, "ROBBERY COSTS MONEY. GUS LET HALF THE DOCK DRINK ON THE TAB. I'VE CALLED IT IN."},
-    Line{Pell, "I KEEP THE BOOK. TECHNICALLY NOBODY HAS EVER ASKED TO SEE IT. THEY WENT RATHER PALE."},
-    Line{Mags, "THEY'RE TOO EMBARRASSED TO STOP. THEY'LL THROW IT OUT OF THE HATCH GOING PAST. CATCH IT."},
-    Line{Anselm, "THE RED ONES ARE TALLY BILLS. PLEASE DON'T TOUCH THOSE. TOUCHING COUNTS AS A SIGNATURE."},
+    Speech{Mags, "ROBBERY COSTS MONEY. GUS LET HALF THE DOCK DRINK ON THE TAB. I'VE CALLED IT IN."},
+    Speech{Pell, "I KEEP THE BOOK. TECHNICALLY NOBODY HAS EVER ASKED TO SEE IT. THEY WENT RATHER PALE."},
+    Speech{Mags, "THEY'RE TOO EMBARRASSED TO STOP. THEY'LL THROW IT OUT OF THE HATCH GOING PAST. CATCH IT."},
+    Speech{Anselm, "THE RED ONES ARE TALLY BILLS. PLEASE DON'T TOUCH THOSE. TOUCHING COUNTS AS A SIGNATURE."},
 };
 constexpr std::array kTabReplies{
     Reply{"DID GUS PAY HIS OWN?", {Pell, "HE SAID HE WOULD, RIGHT UP TO THE END. HE SAID IT VERY WELL."}},
     Reply{"COULD WE ASK NICELY?", {Mags, "THIS IS NICELY. YOU HAVEN'T SEEN PLAN C."}},
 };
 constexpr std::array kTabDebrief{
-    Line{Pell, "THAT CLOSES THE BOOK. I NEVER EXPECTED TO RULE THAT LINE. LET ME DO IT PROPERLY."},
-    Line{Mags, "SOMEBODY PUT IN DOUBLE AND LEFT NO NAME. THEY LOVED HIM, THE IDIOT."},
-    Line{Anselm, "ONE OF THE ENVELOPES IS FOR ME. IT SAYS NO HARD FEELINGS. I'D LIKE A MOMENT, IF I MAY."},
-    Line{Mags, "TAKE TWO. THEN WE'RE GOING SHOPPING FOR A DRILL."},
+    Speech{Pell, "THAT CLOSES THE BOOK. I NEVER EXPECTED TO RULE THAT LINE. LET ME DO IT PROPERLY."},
+    Speech{Mags, "SOMEBODY PUT IN DOUBLE AND LEFT NO NAME. THEY LOVED HIM, THE IDIOT."},
+    Speech{Anselm, "ONE OF THE ENVELOPES IS FOR ME. IT SAYS NO HARD FEELINGS. I'D LIKE A MOMENT, IF I MAY."},
+    Speech{Mags, "TAKE TWO. THEN WE'RE GOING SHOPPING FOR A DRILL."},
 };
 constexpr std::array kTabRadio{
-    RadioCall{1, {Mags, "HERE COMES THE FIRST. WAVE. THEY'RE SHY."}},
+    RadioCall{1, {Mags, "HERE COMES THE FIRST. BE NICE, HE'S SHY."}},
     RadioCall{2, {Anselm, "MIND THE RED ONES. I USED TO DELIVER THOSE. I'M SORRY."}},
     RadioCall{3, {Pell, "THAT ONE HAS OWED FOR A SANDWICH FOR SIX YEARS. WITH PICKLE."}},
 };
@@ -84,20 +84,20 @@ constexpr std::array kTabRadio{
 // ---------------------------------------------------------------- Two Drink Minimum
 
 constexpr std::array kDrinksBrief{
-    Line{Mags, "WE'RE DOWN TO ONE BARREL AND THE GIN NOBODY TALKS ABOUT. DOV'S MAKING A DELIVERY."},
-    Line{Dov, "TWO SUPPLY RINGS. YOU STAND IN THEM, I SEND THE BARRELS DOWN. FOUR HUNDRED. FOR HALFWAY, A FAVOUR."},
-    Line{Mags, "THAT MEANS WE'LL OWE HIM ONE. FROM DOV THAT'S THE CHEAP PRICE."},
-    Line{Dov, "STEP OUT AND THE RING DRAINS. I DON'T SET THE PRICE OF PHYSICS."},
+    Speech{Mags, "WE'RE DOWN TO ONE BARREL AND THE GIN NOBODY TALKS ABOUT. DOV'S MAKING A DELIVERY."},
+    Speech{Dov, "TWO SUPPLY RINGS. YOU STAND IN THEM, I SEND THE BARRELS DOWN. FOUR HUNDRED. FOR HALFWAY, A FAVOUR."},
+    Speech{Mags, "THAT MEANS WE'LL OWE HIM ONE. FROM DOV THAT'S THE CHEAP PRICE."},
+    Speech{Dov, "STEP OUT AND THE RING DRAINS. I DON'T SET THE PRICE OF PHYSICS."},
 };
 constexpr std::array kDrinksReplies{
     Reply{"WHAT KIND OF FAVOUR?", {Dov, "SMALL IF YOU DON'T ASK. MEDIUM NOW."}},
     Reply{"CAN'T WE JUST PAY YOU?", {Dov, "IN WHAT, NOTES? NO NOTES. THEY GIVE ME A RASH."}},
 };
 constexpr std::array kDrinksDebrief{
-    Line{Dov, "TWO RINGS, BOTH FULL. ONE FAVOUR. I'VE SCRATCHED IT ON SOMETHING SOLID."},
-    Line{Pell, "TWENTY YEARS I'VE KNOWN THAT MAN. I HAVE NEVER ONCE SEEN HIM TAKE A NOTE."},
-    Line{Mags, "HE SAYS IT'S AN ALLERGY."},
-    Line{Pell, "YES. THAT IS WHAT HE SAYS."},
+    Speech{Dov, "TWO RINGS, BOTH FULL. ONE FAVOUR. I'VE SCRATCHED IT ON SOMETHING SOLID."},
+    Speech{Pell, "TWENTY YEARS I'VE KNOWN THAT MAN. I HAVE NEVER ONCE SEEN HIM TAKE A NOTE."},
+    Speech{Mags, "HE SAYS IT'S AN ALLERGY."},
+    Speech{Pell, "YES. THAT IS WHAT HE SAYS."},
 };
 constexpr std::array kDrinksRadio{
     RadioCall{1, {Dov, "FIRST BARREL'S ON THE BEAM. STAND STILL. STILLER THAN THAT."}},
@@ -108,20 +108,20 @@ constexpr std::array kDrinksRadio{
 // ---------------------------------------------------------------- Last Orders
 
 constexpr std::array kOrdersBrief{
-    Line{Mags, "THE LANE SHUTS TONIGHT AND STAYS SHUT TILL MONDAY. EVERYTHING WE ORDERED IS ON THE WRONG SIDE OF IT."},
-    Line{Constance, "HELLO. THIS IS LANE CONTROL. THE LANE WILL CLOSE IN TWO MINUTES AND FORTY-FIVE SECONDS."},
-    Line{Pell, "NINE O'CLOCK. WITH THEM IT IS ALWAYS NINE O'CLOCK."},
-    Line{Mags, "PLAN A IS BE QUICK. I DIDN'T HAVE TIME FOR A PLAN B."},
+    Speech{Mags, "THE LANE SHUTS TONIGHT AND STAYS SHUT TILL MONDAY. EVERYTHING WE ORDERED IS ON THE WRONG SIDE OF IT."},
+    Speech{Constance, "HELLO. THIS IS LANE CONTROL. THE LANE WILL CLOSE IN TWO MINUTES AND FORTY-FIVE SECONDS."},
+    Speech{Pell, "NINE O'CLOCK. WITH THEM IT IS ALWAYS NINE O'CLOCK."},
+    Speech{Mags, "PLAN A IS BE QUICK. I DIDN'T HAVE TIME FOR A PLAN B."},
 };
 constexpr std::array kOrdersReplies{
     Reply{"CAN WE HAVE MORE TIME?", {Constance, "CERTAINLY. THERE IS A FORM. IT TAKES FOUR MINUTES."}},
     Reply{"HOW LONG HAVE I GOT?", {Mags, "LESS THAN WHEN YOU ASKED."}},
 };
 constexpr std::array kOrdersDebrief{
-    Line{Constance, "THE LANE IS NOW CLOSED. THANK YOU FOR BEING PROMPT. IT IS NOTICED."},
-    Line{Mags, "WAS THAT A COMPLIMENT? FROM LANE CONTROL?"},
-    Line{Pell, "THE SAME VOICE AS EVICTIONS. THEY MUST BE SHORT OF STAFF. I'LL HAVE THE USUAL, PLEASE."},
-    Line{Mags, "YOU HAVEN'T OPENED THE LAST ONE, PELL. THE WAX IS STILL ON IT."},
+    Speech{Constance, "THE LANE IS NOW CLOSED. THANK YOU FOR BEING PROMPT. IT IS NOTICED."},
+    Speech{Mags, "WAS THAT A COMPLIMENT? FROM LANE CONTROL?"},
+    Speech{Pell, "THE SAME VOICE AS EVICTIONS. THEY MUST BE SHORT OF STAFF. I'LL HAVE THE USUAL, PLEASE."},
+    Speech{Mags, "YOU HAVEN'T OPENED THE LAST ONE, PELL. THE WAX IS STILL ON IT."},
 };
 constexpr std::array kOrdersRadio{
     RadioCall{1, {Mags, "THE BARGES ARE RIGHT BEHIND YOU. GO, GO."}},
@@ -132,20 +132,20 @@ constexpr std::array kOrdersRadio{
 // ---------------------------------------------------------------- First Reminder
 
 constexpr std::array kReminderBrief{
-    Line{Crabbe, "RECEIVER SECOND CLASS CRABBE HERE. YOUR STATION IS IN ARREARS AND I AM IN CHARGE. OF BOTH."},
-    Line{Crabbe, "MR STROUD OF SAFE HARBOUR ALWAYS CALLS IN PERSON. SO I AM CALLING. IN PERSON."},
-    Line{Anselm, "I KNEW THE LAST RECEIVER. HE KNOCKED, AT LEAST."},
-    Line{Mags, "THAT'S A LOT OF SHIP FOR ONE WORRIED MAN. PLAN A. TAKE IT APART."},
+    Speech{Crabbe, "RECEIVER SECOND CLASS CRABBE HERE. YOUR STATION IS IN ARREARS AND I AM IN CHARGE. OF BOTH."},
+    Speech{Crabbe, "MR STROUD OF SAFE HARBOUR ALWAYS CALLS IN PERSON. SO I AM CALLING. IN PERSON."},
+    Speech{Anselm, "I KNEW THE LAST RECEIVER. HE KNOCKED, AT LEAST."},
+    Speech{Mags, "THAT'S A LOT OF SHIP FOR ONE WORRIED MAN. PLAN A. TAKE IT APART."},
 };
 constexpr std::array kReminderReplies{
     Reply{"WHO'S STROUD?", {Crabbe, "FIRST CLASS! HE KNOWS EVERYBODY'S NAME! HE REPLIED TO MY LETTER! THAT IS NOT YOUR CONCERN."}},
     Reply{"IS THAT SHIP YOURS?", {Crabbe, "IT IS LEASED. PLEASE AVOID THE PAINT."}},
 };
 constexpr std::array kReminderDebrief{
-    Line{Crabbe, "THEY'LL BILL ME FOR THIS. DO YOU KNOW WHAT THEY CHARGE FOR A TOW? YES. I SUPPOSE YOU DO."},
-    Line{Mags, "SOMEBODY GET THAT MAN A GLASS OF WATER."},
-    Line{Pell, "HE BORROWED TO LEASE THE LICENCE. OUR DEBT WAS HOLDING UP HIS. IT IS DEBT ALL THE WAY UP."},
-    Line{Mags, "THEN WE GO UP. NEXT STOP, PAWN ROW. EVERYTHING THEY EVER TOOK FROM US IS FOR SALE THERE."},
+    Speech{Crabbe, "THEY'LL BILL ME FOR THIS. DO YOU KNOW WHAT THEY CHARGE FOR A TOW? YES. I SUPPOSE YOU DO."},
+    Speech{Mags, "SOMEBODY GET THAT MAN A GLASS OF WATER."},
+    Speech{Pell, "HE BORROWED TO LEASE THE LICENCE. OUR DEBT WAS HOLDING UP HIS. IT IS DEBT ALL THE WAY UP."},
+    Speech{Mags, "THEN WE GO UP. NEXT STOP, PAWN ROW. EVERYTHING THEY EVER TOOK FROM US IS FOR SALE THERE."},
 };
 constexpr std::array kReminderRadio{
     RadioCall{1, {Crabbe, "THESE ARE MY ASSOCIATES. THEY'RE ON LOAN. DO BE CAREFUL WITH THEM."}},
@@ -155,7 +155,7 @@ constexpr std::array kReminderRadio{
 
 constexpr std::array kStories{
     MissionStory{"reading_of_the_will", {kWillBrief, kWillReplies}, {kWillDebrief}, kWillRadio,
-                 "TRANSFER OF 1 BAR. CONDOLENCES INCLUDED.", 310},
+                 "1 BAR, INHERITED. CONDOLENCES: FREE.", 310},
     MissionStory{"opening_hours", {kHoursBrief, kHoursReplies}, {kHoursDebrief}, kHoursRadio,
                  "DAMAGE TO OUR SHIPS BY YOUR DOOR.", 640},
     MissionStory{"the_tab", {kTabBrief, kTabReplies}, {kTabDebrief}, kTabRadio,
@@ -165,7 +165,7 @@ constexpr std::array kStories{
     MissionStory{"last_orders", {kOrdersBrief, kOrdersReplies}, {kOrdersDebrief}, kOrdersRadio,
                  "SPEEDING. WE UNDERSTAND YOU WERE LATE.", 265},
     MissionStory{"first_reminder", {kReminderBrief, kReminderReplies}, {kReminderDebrief}, kReminderRadio,
-                 "REPAIRS TO 1 LEASED SHIP. PLEASE STOP.", 2'200},
+                 "REPAIRS, 1 LEASED SHIP. PLEASE STOP.", 2'200},
 };
 
 }  // namespace
@@ -182,6 +182,18 @@ std::string_view speaker_name(Speaker who) {
     return "";
 }
 
+std::string_view speaker_face(Speaker who) {
+    switch (who) {
+        case Mags: return "face_mags";
+        case Pell: return "face_pell";
+        case Anselm: return "face_anselm";
+        case Dov: return "face_dov";
+        case Crabbe: return "face_crabbe";
+        case Constance: return "face_tally";
+    }
+    return "face_tally";
+}
+
 std::span<const MissionStory> stories() { return kStories; }
 
 const MissionStory* find_story(std::string_view mission_id) {
@@ -189,7 +201,7 @@ const MissionStory* find_story(std::string_view mission_id) {
     return it == kStories.end() ? nullptr : &*it;
 }
 
-const Line* radio_call(std::string_view mission_id, int wave) {
+const Speech* radio_call(std::string_view mission_id, int wave) {
     const MissionStory* story = find_story(mission_id);
     if (story == nullptr) {
         return nullptr;

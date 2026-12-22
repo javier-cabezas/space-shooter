@@ -11,6 +11,7 @@
 
 #include "game/key_value.hpp"
 #include "game/mission.hpp"
+#include "game/story.hpp"
 
 namespace shooter {
 
@@ -143,6 +144,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     std::string name;
     std::optional<std::int64_t> salvage;
     std::optional<std::int64_t> xp;
+    std::int64_t owed = 0;
     std::vector<std::pair<std::string, std::string>> fields;
     bool known_version = true;
     std::int64_t version = 1;  // a file with no version line is taken as the first
@@ -165,6 +167,8 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             if (const auto v = read_number(value)) {
                 xp = std::clamp(*v, std::int64_t{0}, kMaxPilotXp);
             }
+        } else if (key == "owed") {
+            owed = std::clamp(read_number(value).value_or(0), std::int64_t{0}, kMaxOwed);
         } else {
             fields.emplace_back(std::string(key), std::string(value));  // read once the class is known
         }
@@ -175,6 +179,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
     Pilot p = new_pilot(*hull, name);
     p.salvage = salvage.value_or(0);
     p.xp = xp.value_or(0);
+    p.owed = owed;
     Upgrades levels;  // a version 1 pilot's stat levels, refunded now that parts replace them
     std::array<std::optional<Part>, kMaxSpares> spares{};
     std::array<bool, kMaxSpares> spare_kind{};  // a spare whose kind can't be read is dropped, never guessed
@@ -235,9 +240,9 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
 }
 
 std::string format_pilot(const Pilot& pilot) {
-    std::string out = std::format("# Space Shooter pilot\nversion={}\nname={}\nclass={}\nsalvage={}\nxp={}\n{}",
+    std::string out = std::format("# Space Shooter pilot\nversion={}\nname={}\nclass={}\nsalvage={}\nxp={}\nowed={}\n{}",
                                   Pilot::kVersion, pilot.name, lower_ascii(hull_spec(pilot.hull).name), pilot.salvage,
-                                  pilot.xp, format_outfit(pilot.outfit));
+                                  pilot.xp, pilot.owed, format_outfit(pilot.outfit));
     const auto list = class_skills(pilot.hull);
     for (std::size_t i = 0; i < list.size(); ++i) {
         if (pilot.skills[i] > 0) {

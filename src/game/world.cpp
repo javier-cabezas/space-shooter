@@ -6,6 +6,8 @@
 #include <numbers>
 #include <utility>
 
+#include "game/story.hpp"
+
 namespace shooter {
 
 namespace {
@@ -1596,6 +1598,8 @@ void World::start_wave(int n) {
         // Each time a repeating script starts over it is a little harder, up to a point.
         wave_.threat = scripted.threat + std::min((wave_.number - 1) / count, kMaxRepeatThreat);
         wave_.plan = {wave_.number, scripted.boss, {scripted.groups.begin(), scripted.groups.end()}};
+        mission_->radio = radio_call(mission_->spec->id, wave_.number);
+        mission_->radio_age = 0.0f;
     } else {
         wave_.threat = wave_.number;
         wave_.plan = make_wave(wave_.number, rng_);
@@ -1806,6 +1810,10 @@ void World::update_mission(float dt) {
     MissionState& m = *mission_;
     // What is in the air keeps moving after the mission is decided.
     m.station.flash = std::max(m.station.flash - dt, 0.0f);
+    m.radio_age += dt;
+    if (m.radio_age >= MissionState::kRadioSeconds || m.outcome != MissionState::Outcome::Flying) {
+        m.radio = nullptr;
+    }
     drift_traffic(m, dt);
     if (game_over_timer_ > 0.0f) {
         return;

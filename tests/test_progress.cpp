@@ -74,6 +74,16 @@ void to_hold(Game& game) {
     REQUIRE(&game.highlighted_mission() == &mission("two_drink_minimum"));
 }
 
+/// Skips what is being said, if anybody is talking.
+void skip_scene(Game& game) {
+    if (game.screen() == Screen::Scene) {
+        for (int i = 0; i < static_cast<int>(Game::kSceneDelay / World::kTickSeconds) + 1; ++i) {
+            game.tick({});
+        }
+        press(game, &PlayerInput::bomb_pressed);
+    }
+}
+
 /// Wins the Hold mission in flight after three seconds, up to the result screen.
 void win_hold(Game& game) {
     REQUIRE(game.screen() == Screen::Playing);
@@ -87,6 +97,7 @@ void win_hold(Game& game) {
     for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing; ++guard) {
         game.tick({});
     }
+    skip_scene(game);  // the debrief of a first win
     REQUIRE(game.screen() == Screen::GameOver);
 }
 
@@ -433,6 +444,7 @@ TEST_CASE("winning a mission is saved with the pilot and points at what it opene
     to_hold(game);
     const auto version = game.pilot_version(0);
     fire(game);
+    skip_scene(game);
     win_hold(game);
     const MissionRecord* r = find_record(game.pilot()->missions, "two_drink_minimum");
     REQUIRE(r != nullptr);
@@ -476,6 +488,7 @@ TEST_CASE("losing a mission records nothing and leads back to it") {
     press(game, &PlayerInput::left_pressed);
     REQUIRE(&game.highlighted_mission() == &mission("opening_hours"));
     fire(game);
+    skip_scene(game);
     REQUIRE(game.screen() == Screen::Playing);
     game.world().mission()->station.hp = 0;
     for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing; ++guard) {
