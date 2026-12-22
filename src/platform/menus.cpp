@@ -426,12 +426,18 @@ void Renderer::draw_game_over(const Game& game, const Prompts& prompts) {
         // Quick --hull run: simple game-over overlay.
         dim(0.5f * a);
         const float banner = kUiHeight * 0.42f;
-        const bool won = w.mission_won();
-        draw_text_centered(won ? "MISSION COMPLETE" : "GAME OVER", banner, won ? 4.5f : 6.0f, kTitle);
+        const auto& mission = w.mission();
+        const std::string_view heading = !mission ? "GAME OVER" : (w.mission_won() ? "MISSION COMPLETE" : "MISSION FAILED");
+        draw_text_centered(heading, banner, mission ? 4.5f : 6.0f, kTitle);
         const auto alpha = to_byte(a);
         draw_text_centered(std::format("SCORE {:07}", w.score()), banner + 70.0f, 3.0f,
                            {kText.r, kText.g, kText.b, alpha});
-        draw_text_centered(std::format("REACHED WAVE {}", w.wave().number), banner + 104.0f, 2.0f,
+        std::string detail = std::format("REACHED WAVE {}", w.wave().number);
+        if (mission) {
+            const std::string_view why = mission_loss_text(mission->loss);
+            detail = why.empty() ? std::string(mission->spec->name) : std::format("{} - {}", mission->spec->name, why);
+        }
+        draw_text_centered(detail, banner + 104.0f, 2.0f,
                            {kDimText.r, kDimText.g, kDimText.b, alpha});
         if (game.screen_time() >= Game::kGameOverMenuDelay) {
             draw_menu_list(game, banner + 170.0f, 40.0f);
@@ -1447,6 +1453,8 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     std::string reward = "A PART";
     if (m.salvage > 0) {
         reward += std::format("  {} SALVAGE", m.salvage);
+    } else if (m.kind == MissionKind::Catch) {
+        reward += "  1 SALVAGE A TAB";
     }
     reward += std::format("  {} XP", m.xp);
     draw_text("REWARD", {x, panel.y + panel.h - 42.0f}, 1.5f, kDimText);

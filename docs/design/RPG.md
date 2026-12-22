@@ -182,10 +182,11 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   a loss.
 - **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
   pays one salvage per full 100 points of the enemy's score, and a boss pays 60 x (loop + 1):
-  60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage.
+  60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage, also to
+  what missions and their tabs pay.
   Dismantling parts in Loadout or Cargo also pays, scaling up with rarity.
-- **Traders (optional docking beacon),** in the endless run only. After every boss and after 10% of other waves (at
-  least 2 waves apart), an optional **docking beacon** (`TRADER` / `DOCK`) drifts slowly down
+- **Traders (optional docking beacon),** in the endless run only. After every boss and after 10%
+  of other waves (at least 2 waves apart), an optional **docking beacon** (`TRADER` / `DOCK`) drifts slowly down
   the opposite horizontal lane of the field (never pulled by a Tractor Module). Flying into the
   beacon opens the trader while the run waits; steering past lets it drift away without
   interrupting flight. A trader brings 3 parts rolled 3 waves deeper than the current one
@@ -266,7 +267,7 @@ The story around them is in [`STORY.md`](STORY.md).
 | Opening Hours | Defend | Survive 8 waves with Halfway station (60 hull) still standing | 300 | 50 |
 | The Tab | Catch | Catch 75 tabs out of the 120 that 24 regulars throw | 300 | 1 a tab |
 | Two Drink Minimum | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
-| Last Orders | Race | Clear 8 waves in 3:00 | 350 | 60 |
+| Last Orders | Race | Clear 8 waves in 2:45 | 350 | 60 |
 | First Reminder | Boss | Clear 5 waves, then beat the boss | 500 | 80 |
 
 - **Threat.** Each scripted wave names the endless-run wave it is as hard as. That number sets
@@ -274,14 +275,18 @@ The story around them is in [`STORY.md`](STORY.md).
 - **Defend.** Shots that reach the station cost it 1 hull. Ships that reach it cost 1, 3 or 5 by
   size and are lost without paying. At zero the mission is lost, whatever ships are left.
 - **Catch.** Each regular throws five tabs and one red bill from the Tally. A tab pays 1 salvage. A
-  bill takes one tab back and does no damage. The mission is lost once too few tabs are left to
+  bill takes one tab back and does no damage, and the tab that replaces it pays nothing. The mission is lost once too few tabs are left to
   come.
 - **Hold.** A ring fills while the ship is inside it and drains at a fifth of that speed when it
-  leaves. A full ring stays full.
-- **Race.** The clock starts with the first formation.
-- **Catch and Hold repeat their script** until the objective is met, one threat harder each time.
+  leaves. A full ring stays full. The rings drift further than their own radius, so the ship has
+  to follow them.
+- **Race.** The clock stops while a wave is announced. Clearing the last wave as it runs out wins.
+- **Boss.** The ship can't be hurt once the boss starts to break up.
+- **Catch and Hold repeat their script** until the objective is met, one threat harder each time
+  and at most three.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
-  hold and pulls in crates still falling. The ship cannot be hurt after that, and the result
+  hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as
+  `FULL` on the result screen. The ship cannot be hurt after that, and the result
   screen follows 3.5 seconds later. Losing keeps what the flight earned, without the bonus.
 - **No traders** stop by during a mission.
 

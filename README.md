@@ -46,7 +46,8 @@ far are from the first region of the story:
 - Last Orders: clear the lane before the clock runs out
 - First Reminder: a boss
 
-Winning pays experience, salvage and a part of Tuned rarity or better. The rest of this section
+Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
+The Tab pays for each tab caught instead. The rest of this section
 describes the endless run, which goes on until you are shot down or extract after a boss.
 
 Parts are never sold in the hangar. In flight, downed enemies sometimes drop a part crate
@@ -181,7 +182,8 @@ rumble and fullscreen can be changed in Options and are saved in the per-user se
 space-shooter [--hull lance|aegis|wisp (skips the menus, flies a stock ship with no pilot)] [--wave N | --mission ID] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
 ```
 
-`--mission ID` flies one mission, such as `--mission the_tab`; an unknown ID prints the list.
+`--mission ID` skips the menus and flies one mission, such as `--mission the_tab`, in a stock Lance
+unless `--hull` is given; an unknown ID prints the list.
 `--wave N` starts each run at wave N (`--wave 5` goes straight to the first boss). `--demo` lets an autopilot fly. `--frames` quits after N frames with a fixed frame time, and
 `--screenshot` saves the last frame. CI combines all three for a headless smoke run.
 

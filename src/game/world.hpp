@@ -310,6 +310,10 @@ public:
     [[nodiscard]] int max_bombs() const;
     [[nodiscard]] int lives() const { return lives_; }
     [[nodiscard]] bool game_over() const { return game_over_timer_ > 0.0f || run_finished_; }
+    /// The run is decided and playing itself out: lost, or a mission won. Nothing pauses it.
+    [[nodiscard]] bool ending() const { return game_over() || mission_won(); }
+    /// Parts that came aboard as a mission was won but found the hold full.
+    [[nodiscard]] int parts_left_behind() const { return parts_left_behind_; }
     /// Seconds since this run started (resets after game over).
     [[nodiscard]] float run_time() const { return static_cast<float>(run_ticks_) * static_cast<float>(kTickSeconds); }
 
@@ -391,7 +395,8 @@ private:
     /// After a wave: the next one, or the end of a mission's script.
     void next_wave();
     void update_mission(float dt);
-    void update_station(Station& s, float dt);
+    void update_station(Station& station);
+    void drift_traffic(MissionState& mission, float dt);
     void update_rings(MissionState& m, float dt);
     void update_tabs(MissionState& m, float dt);
     void win_mission();
@@ -434,6 +439,7 @@ private:
     std::vector<PowerUp> power_ups_;
     std::vector<Crate> crates_;
     std::vector<Part> found_;
+    int parts_left_behind_ = 0;
     std::vector<FoundNotice> found_notices_;
     std::vector<Part> trader_offers_;
     std::optional<DockBeacon> dock_beacon_;

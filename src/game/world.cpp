@@ -172,6 +172,7 @@ void World::start_run() {
     trader_after_boss_ = false;
     last_trader_wave_ = -10;
     bosses_defeated_ = 0;
+    parts_left_behind_ = 0;
     fit_out();
     specials_ = {};
     prev_input_ = {};
@@ -298,6 +299,9 @@ void World::tick(const PlayerInput& raw_input) {
                 run_finished_ = true;
                 return;  // nothing more happens in a finished run
             }
+        }
+        if (player_.alive()) {
+            player_.update({}, dt, play_bounds());  // a mission can be lost with the ship intact: it coasts
         }
     } else {
         ++run_ticks_;
@@ -1590,8 +1594,8 @@ void World::start_wave(int n) {
         const auto script = mission_->spec->waves;
         const auto count = static_cast<int>(script.size());
         const MissionWave& scripted = script[static_cast<std::size_t>((wave_.number - 1) % count)];
-        // Each time a repeating script starts over it is a little harder.
-        wave_.threat = scripted.threat + (wave_.number - 1) / count;
+        // Each time a repeating script starts over it is a little harder, up to a point.
+        wave_.threat = scripted.threat + std::min((wave_.number - 1) / count, kMaxRepeatThreat);
         wave_.plan = {wave_.number, scripted.boss, {scripted.groups.begin(), scripted.groups.end()}};
     } else {
         wave_.threat = wave_.number;
@@ -1622,7 +1626,8 @@ void World::update_waves(float dt) {
         case WavePhase::Intro:
             if (w.timer <= 0.0f) {
                 w.phase = WavePhase::Spawning;
-                w.timer = 0.0f;
+                // A script may hold its first formation back; the endless run never does.
+                w.timer = w.plan.groups.empty() ? 0.0f : w.plan.groups.front().delay;
             }
             break;
         case WavePhase::Spawning: {
@@ -1796,10 +1801,16 @@ void World::spawn_formation(Formation formation, float x) {
 // ---------------------------------------------------------------- missions
 
 void World::update_mission(float dt) {
-    if (!mission_ || run_finished_ || game_over_timer_ > 0.0f) {
+    if (!mission_ || run_finished_) {
         return;
     }
     MissionState& m = *mission_;
+    // What is in the air keeps moving after the mission is decided.
+    m.station.flash = std::max(m.station.flash - dt, 0.0f);
+    drift_traffic(m, dt);
+    if (game_over_timer_ > 0.0f) {
+        return;
+    }
     if (m.outcome == MissionState::Outcome::Won) {
         player_.make_invulnerable(kWonGrace);
         if ((m.won_timer -= dt) <= 0.0f) {
@@ -1814,23 +1825,21 @@ void World::update_mission(float dt) {
     switch (m.spec->kind) {
         case MissionKind::Waves:
         case MissionKind::Boss: break;  // the end of the script wins these
-        case MissionKind::Defend: update_station(m.station, dt); break;
+        case MissionKind::Defend: update_station(m.station); break;
         case MissionKind::Hold: update_rings(m, dt); break;
         case MissionKind::Catch: update_tabs(m, dt); break;
         case MissionKind::Race:
-            // The clock starts with the first formation, once the objective has been read.
-            if (wave_.number > 1 || wave_.phase != WavePhase::Intro) {
-                m.clock = std::max(m.clock - dt, 0.0f);
-            }
+            // Checked before it counts down: clearing the last wave on the final tick still wins.
             if (m.clock <= 0.0f) {
                 lose_mission(MissionState::Loss::OutOfTime);
+            } else if (wave_.phase != WavePhase::Intro) {  // it stops while a wave is announced
+                m.clock = std::max(m.clock - dt, 0.0f);
             }
             break;
     }
 }
 
-void World::update_station(Station& s, float dt) {
-    s.flash = std::max(s.flash - dt, 0.0f);
+void World::update_station(Station& s) {
     const auto hurt = [&](int damage) {
         s.hp = std::max(s.hp - damage, 0);
         s.flash = Station::kFlashSeconds;
@@ -1883,6 +1892,19 @@ void World::update_rings(MissionState& m, float dt) {
     }
 }
 
+void World::drift_traffic(MissionState& m, float dt) {
+    for (Regular& r : m.regulars) {
+        r.pos.x += r.direction * Regular::kSpeed * dt;
+    }
+    std::erase_if(m.regulars, [](const Regular& r) { return r.pos.x < -60.0f || r.pos.x > kWidth + 60.0f; });
+    for (Tab& t : m.tabs) {
+        t.age += dt;
+        t.pos.y += Tab::kFallSpeed * dt;
+        t.pos.x = t.anchor_x + std::sin(t.age * 2.1f) * Tab::kSway;
+    }
+    std::erase_if(m.tabs, [](const Tab& t) { return t.pos.y > kHeight + 20.0f; });
+}
+
 void World::update_tabs(MissionState& m, float dt) {
     m.regular_timer -= dt;
     if (m.regulars_left > 0 && m.regular_timer <= 0.0f) {
@@ -1900,7 +1922,6 @@ void World::update_tabs(MissionState& m, float dt) {
         m.regulars.push_back(r);
     }
     for (Regular& r : m.regulars) {
-        r.pos.x += r.direction * Regular::kSpeed * dt;
         // Its throws are spread evenly across the field, clear of the edges.
         const float flown = r.direction > 0.0f ? r.pos.x : kWidth - r.pos.x;
         const float next = 60.0f + (kWidth - 120.0f) * static_cast<float>(r.thrown) / static_cast<float>(Regular::kThrows - 1);
@@ -1913,11 +1934,7 @@ void World::update_tabs(MissionState& m, float dt) {
             ++r.thrown;
         }
     }
-    std::erase_if(m.regulars, [](const Regular& r) { return r.pos.x < -60.0f || r.pos.x > kWidth + 60.0f; });
     for (Tab& t : m.tabs) {
-        t.age += dt;
-        t.pos.y += Tab::kFallSpeed * dt;
-        t.pos.x = t.anchor_x + std::sin(t.age * 2.1f) * Tab::kSway;
         if (!player_.alive()) {
             continue;
         }
@@ -1933,14 +1950,16 @@ void World::update_tabs(MissionState& m, float dt) {
             explode(t.pos, 40.0f, 10);
             rumble({0.4f, 0.4f, 0.15f});
         } else {
-            ++m.caught;
-            score_ += 50;
-            earn_salvage(1);
+            if (++m.caught > m.most_caught) {
+                m.most_caught = m.caught;
+                score_ += 50;
+                earn_salvage(1);
+            }
             sparks_.push_back({t.pos, {-40.0f, -70.0f}, 0.0f, 0.35f});
             sparks_.push_back({t.pos, {40.0f, -70.0f}, 0.0f, 0.35f});
         }
     }
-    std::erase_if(m.tabs, [](const Tab& t) { return t.taken || t.pos.y > kHeight + 20.0f; });
+    std::erase_if(m.tabs, &Tab::taken);
     if (m.caught >= m.spec->tabs_needed) {
         win_mission();
     } else if (m.caught + m.tabs_left() < m.spec->tabs_needed) {
@@ -1950,6 +1969,9 @@ void World::update_tabs(MissionState& m, float dt) {
 
 void World::win_mission() {
     MissionState& m = *mission_;
+    if (m.outcome != MissionState::Outcome::Flying) {
+        return;
+    }
     m.outcome = MissionState::Outcome::Won;
     m.won_timer = MissionState::kWonSeconds;
     player_.make_invulnerable(kWonGrace);  // renewed each tick: nothing can go wrong now
@@ -1963,26 +1985,35 @@ void World::win_mission() {
             }
         }
     }
+    std::erase_if(bullets_, &Bullet::dead);
+    std::erase_if(enemies_, &Enemy::dead);
+    births_.clear();
     m.tabs.clear();
     earn_xp(m.spec->xp);
     earn_salvage(m.spec->salvage);
     if (!loot_) {
         return;
     }
-    // The mission's own reward, then the crates still falling, as far as there is room.
-    const auto take = [&](const Part& part) {
-        if (!cargo_full()) {
-            found_.push_back(part);
-            found_notices_.push_back({part});
-        }
-    };
-    take(roll_part(loot_rng_, wave_.threat + 2, 1, Rarity::Tuned, stats_.get(PartStat::ItemFind)));
+    // The mission's own reward and the crates still falling come aboard, the best first in case
+    // the hold fills up.
+    std::vector<Part> haul{roll_part(loot_rng_, wave_.threat + 2, 1, Rarity::Tuned, stats_.get(PartStat::ItemFind))};
     for (const Crate& c : crates_) {
         if (!c.taken) {
-            take(c.part);
+            haul.push_back(c.part);
         }
     }
     crates_.clear();
+    std::ranges::stable_sort(haul, [](const Part& a, const Part& b) {
+        return a.rarity != b.rarity ? a.rarity > b.rarity : a.level > b.level;
+    });
+    for (const Part& part : haul) {
+        if (cargo_full()) {
+            ++parts_left_behind_;
+        } else {
+            found_.push_back(part);
+            found_notices_.push_back({part});
+        }
+    }
 }
 
 void World::lose_mission(MissionState::Loss loss) {
@@ -1992,6 +2023,7 @@ void World::lose_mission(MissionState::Loss loss) {
     mission_->outcome = MissionState::Outcome::Lost;
     mission_->loss = loss;
     game_over_timer_ = kGameOverDelay;
+    player_.make_invulnerable(kGameOverDelay);  // a ship still flying isn't lost as well
 }
 
 // ---------------------------------------------------------------- boss
@@ -2226,6 +2258,10 @@ float World::damage_boss(float damage) {
         b.state_time = 0.0f;
         b.explosion_timer = 0.0f;
         clear_enemy_shots();
+        if (mission_ && player_.alive()) {
+            // Beating it wins the mission, so nothing may take that back while it burns.
+            player_.make_invulnerable(Boss::kDyingSeconds + kWonGrace);
+        }
     } else if (b.hp <= floor) {
         b.state = Boss::State::Transition;
         b.state_time = 0.0f;

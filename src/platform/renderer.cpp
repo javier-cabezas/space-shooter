@@ -34,6 +34,12 @@ std::expected<std::string, std::string> read_text(const std::filesystem::path& p
 constexpr std::array<std::string_view, BackgroundSim::kPlanetCount> kPlanets{"planet_gas", "planet_terran", "planet_ice", "planet_volcanic",
                                                    "planet_moon"};
 
+/// Whether the mission in flight shows how its objective is going, under the counters.
+bool has_objective_bar(const World& world) {
+    const auto& mission = world.mission();
+    return mission && mission->spec->kind != MissionKind::Waves && mission->spec->kind != MissionKind::Boss;
+}
+
 }  // namespace
 
 std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const std::filesystem::path& asset_dir) {
@@ -374,7 +380,7 @@ void Renderer::draw_hud(const World& world) {
         const std::string banner = std::format("LEVEL UP! LV {}", world.level_up_level());
         const float px = 2.2f;
         const float tw = (static_cast<float>(banner.size()) * 6.0f - 1.0f) * px;
-        const float top_y = world.boss() || world.mission() ? 120.0f : 96.0f;
+        const float top_y = world.boss() || has_objective_bar(world) ? 120.0f : 96.0f;
         const SDL_FRect box{(kUiWidth - tw) * 0.5f - 14.0f, top_y, tw + 28.0f, 28.0f};
         SDL_SetRenderDrawColor(sdl_, 12, 22, 18, to_byte(0.82f * fade));
         SDL_RenderFillRect(sdl_, &box);
@@ -429,7 +435,7 @@ void Renderer::draw_hud(const World& world) {
     }
     // Parts just collected: the newest under the wave/boss/level-up block, each fading out.
     const auto& notices = world.found_notices();
-    const float top = (world.boss() || mission ? 120.0f : 94.0f) + (world.level_up_timer() > 0.0f ? 34.0f : 0.0f);
+    const float top = (world.boss() || has_objective_bar(world) ? 120.0f : 94.0f) + (world.level_up_timer() > 0.0f ? 34.0f : 0.0f);
     float ny = top;
     for (auto it = notices.rbegin(); it != notices.rend() && ny < top + 76.0f; ++it) {
         const float fade_in = std::clamp(it->age / 0.15f, 0.0f, 1.0f);
@@ -489,11 +495,18 @@ void Renderer::draw_objective_bar(const MissionState& m) {
             bar(kBarX, kBarW, left, color);
             break;
         }
-        case MissionKind::Catch:
-            labels("TABS", std::format("{}/{}", m.caught, m.spec->tabs_needed), kWarn);
-            bar(kBarX, kBarW, static_cast<float>(m.caught) / static_cast<float>(std::max(m.spec->tabs_needed, 1)), kWarn);
+        case MissionKind::Catch: {
+            // How many can still be missed, since running short ends the mission at once.
+            const int spare = std::max(m.caught + m.tabs_left() - m.spec->tabs_needed, 0);
+            const SDL_Color color = spare > 10 ? kWarn : kBad;
+            labels(std::format("TABS {}/{}", m.caught, m.spec->tabs_needed), std::format("{} TO SPARE", spare), color);
+            bar(kBarX, kBarW, static_cast<float>(m.caught) / static_cast<float>(std::max(m.spec->tabs_needed, 1)), color);
             break;
+        }
         case MissionKind::Hold: {
+            if (m.rings.empty()) {
+                break;
+            }
             const auto full = std::ranges::count_if(m.rings, &HoldRing::full);
             labels("RINGS", std::format("{}/{}", full, m.rings.size()), kGood);
             const float w = (kBarW - 8.0f * static_cast<float>(m.rings.size() - 1)) / static_cast<float>(m.rings.size());

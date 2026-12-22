@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <span>
 #include <string>
 #include <string_view>
@@ -65,6 +64,10 @@ struct MissionSpec {
     return kind == MissionKind::Catch || kind == MissionKind::Hold;
 }
 
+/// How much harder a repeating script can get. Without a limit, putting off the objective would
+/// raise the enemies and their loot for ever.
+inline constexpr int kMaxRepeatThreat = 3;
+
 /// Halfway, along the bottom of the field in a Defend mission.
 struct Station {
     static constexpr float kHalfWidth = 170.0f;
@@ -84,7 +87,7 @@ struct Station {
 /// A ring to stay inside in a Hold mission.
 struct HoldRing {
     static constexpr float kRadius = 72.0f;
-    static constexpr float kSway = 46.0f;       // it drifts this far either side of its anchor
+    static constexpr float kSway = 80.0f;       // it drifts further than its radius, so parking loses it
     static constexpr float kDrainRate = 0.2f;  // an unfinished ring empties this fast when left
     Vec2 anchor;
     Vec2 pos;
@@ -138,6 +141,7 @@ struct MissionState {
     int regulars_left = 0;       // still to come
     float regular_timer = 0.0f;  // until the next one
     int caught = 0;
+    int most_caught = 0;  // a tab pays once: winning back what a bill took pays nothing
     float clock = 0.0f;  // seconds left in a Race
 
     /// Tabs that could still be caught: falling, or not thrown yet.

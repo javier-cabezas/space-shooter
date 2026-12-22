@@ -1,6 +1,7 @@
 #include "game/mission.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 
 namespace shooter {
@@ -291,7 +292,7 @@ constexpr std::array kMissions{
                 .waves = kOrders,
                 .xp = 350,
                 .salvage = 60,
-                .clock = 180.0f},
+                .clock = 165.0f},
     MissionSpec{.id = "first_reminder",
                 .name = "FIRST REMINDER",
                 .kind = MissionKind::Boss,

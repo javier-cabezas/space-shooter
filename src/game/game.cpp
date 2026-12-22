@@ -1,5 +1,6 @@
 #include "game/game.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <utility>
@@ -176,7 +177,7 @@ void Game::bank_salvage(bool extracted) {
         for (int i = 0; i < stowed; ++i) {
             last_result_.loot.push_back(found[static_cast<std::size_t>(i)]);
         }
-        last_result_.lost = static_cast<int>(found.size()) - stowed;
+        last_result_.lost = static_cast<int>(found.size()) - stowed + world_->parts_left_behind();
         last_parts_ = kept_ + stowed;  // parts bought or stowed while docked were saved then
         if (last_salvage_ > 0 || stowed > 0 || gained_xp > 0) {
             touch(*slot_);
@@ -210,7 +211,7 @@ void Game::start_run(const PlayerInput& held) {
     const Pilot* p = pilot();
     const Hull hull = p != nullptr ? p->hull : run_hull_;
     // Each run gets its own seed so consecutive runs differ, but the sequence is reproducible.
-    world_.emplace(hull, options_.seed + runs_ * 7919U, options_.start_wave,
+    world_.emplace(hull, options_.seed + runs_ * 7919U, mission_ != nullptr ? 1 : options_.start_wave,
                    p != nullptr ? p->outfit : stock_outfit(hull),
                    p != nullptr ? p->skills : SkillRanks{},
                    p != nullptr ? p->xp : std::int64_t{0});
@@ -252,7 +253,7 @@ void Game::fresh_panel() {
 }
 
 bool Game::pause() {
-    if (screen_ != Screen::Playing || !world_ || world_->game_over()) {
+    if (screen_ != Screen::Playing || !world_ || world_->ending()) {
         return false;
     }
     go(Screen::Paused, prev_);
@@ -419,6 +420,7 @@ void Game::tick_pilots(const PlayerInput& input, float dt) {
         refused_ = 0.0f;  // a save that couldn't be read is never flown or replaced
     } else if (has_pilot) {
         slot_ = cursor_;
+        mission_ = nullptr;  // the mission list opens at the top for each pilot
         go(Screen::Hangar, input, static_cast<int>(HangarRow::Launch));
     } else {
         begin_create(cursor_, input);
@@ -441,6 +443,7 @@ void Game::finish_create(const PlayerInput& input) {
     roster_.pilots[slot] = draft_;
     touch(create_slot_);
     slot_ = create_slot_;
+    mission_ = nullptr;
     go(Screen::Hangar, input, static_cast<int>(HangarRow::Launch));
 }
 
@@ -1148,7 +1151,7 @@ void Game::tick(const PlayerInput& input) {
                                 (screen_ == Screen::Hangar || screen_ == Screen::Loadout ||
                                  screen_ == Screen::Skills || screen_ == Screen::Trader ||
                                  screen_ == Screen::Paused ||
-                                 (screen_ == Screen::Playing && world_ && !world_->game_over()));
+                                 (screen_ == Screen::Playing && world_ && !world_->ending()));
     if (can_open_cargo) {
         open_cargo(input);
         prev_ = input.without_edges();
@@ -1163,7 +1166,7 @@ void Game::tick(const PlayerInput& input) {
         case Screen::Skills: tick_skills(input, dt); break;
         case Screen::Missions: tick_missions(input, dt); break;
         case Screen::Playing:
-            if (input.pause_pressed && !world_->game_over()) {
+            if (input.pause_pressed && !world_->ending()) {
                 go(Screen::Paused, input);
                 break;
             }

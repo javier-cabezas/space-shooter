@@ -37,7 +37,7 @@ std::filesystem::path find_assets() {
 }
 
 void usage() {
-    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--wave N] [--mission ID] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
+    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--wave N | --mission ID] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
 }
 
 }  // namespace
@@ -97,6 +97,10 @@ int main(int argc, char* argv[]) {
             usage();
             return 2;
         }
+    }
+    if (options.mission != nullptr && options.start_wave != 1) {
+        usage();  // a mission flies its own script
+        return 2;
     }
     if (!options.screenshot.empty() && options.max_frames.value_or(0) <= 0) {
         SDL_Log("--screenshot needs --frames N with N > 0");

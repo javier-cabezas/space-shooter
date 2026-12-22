@@ -4,6 +4,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -56,27 +57,54 @@ void enemy_shot(World& w, Vec2 pos) {
     w.add_bullet(b);
 }
 
+/// Puts a shot that destroys it on everything that can be hit, and keeps the ship safe.
+void strike_everything(World& w) {
+    const auto strike = [&](Vec2 pos) {
+        Bullet b;
+        b.pos = pos;
+        b.radius = 60.0f;
+        b.damage = 1000.0f;
+        w.add_bullet(b);
+    };
+    for (const Enemy& e : w.enemies()) {
+        if (e.targetable()) {
+            strike(e.pos);
+        }
+    }
+    if (w.boss() && w.boss()->targetable()) {
+        strike(w.boss()->pos);
+    }
+    w.player().make_invulnerable(1.0f);
+}
+
+/// Flies the last scripted wave until its last formation is all there is left to destroy.
+void to_last_formation(World& w) {
+    w.set_spawning(true);
+    w.start_wave(static_cast<int>(w.mission()->spec->waves.size()));
+    const auto ready = [&] {
+        return w.wave().phase == World::WavePhase::Clearing && !w.enemies().empty() &&
+               std::ranges::all_of(w.enemies(), &Enemy::targetable);
+    };
+    for (int guard = 0; guard < 120 * 120 && !ready(); ++guard) {
+        if (w.wave().phase != World::WavePhase::Clearing) {
+            strike_everything(w);
+        }
+        w.tick({});
+    }
+    REQUIRE(ready());
+}
+
 /// Destroys whatever is on the field each tick, so the script runs through at its own pace.
 void sweep_until_over(World& w) {
     for (int guard = 0; guard < 120 * 900 && w.mission()->outcome == Outcome::Flying; ++guard) {
-        for (const Enemy& e : w.enemies()) {
-            if (e.targetable()) {
-                Bullet b;
-                b.pos = e.pos;
-                b.radius = 60.0f;
-                b.damage = 1000.0f;
-                w.add_bullet(b);
-            }
-        }
-        if (w.boss() && w.boss()->targetable()) {
-            Bullet b;
-            b.pos = w.boss()->pos;
-            b.radius = 60.0f;
-            b.damage = 1000.0f;
-            w.add_bullet(b);
-        }
-        w.player().make_invulnerable(1.0f);
+        strike_everything(w);
         w.tick({});
+    }
+}
+
+void fill_rings(World& w) {
+    for (HoldRing& ring : w.mission()->rings) {
+        ring.held = 1000.0f;
     }
 }
 
@@ -136,9 +164,7 @@ void choose(Game& game, Action action) {
 
 /// Fills both rings of a Hold mission and waits for the result screen.
 void win_hold(Game& game) {
-    for (HoldRing& ring : game.world().mission()->rings) {
-        ring.held = 1000.0f;
-    }
+    fill_rings(game.world());
     for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing; ++guard) {
         game.tick({});
     }
@@ -246,6 +272,37 @@ TEST_CASE("a repeating script starts over a little harder") {
     w.start_wave(static_cast<int>(spec.waves.size()) + 1);
     CHECK(w.wave().plan.groups.size() == spec.waves[0].groups.size());
     CHECK(w.wave().threat == spec.waves[0].threat + 1);
+    // Putting the objective off doesn't raise the loot for ever.
+    w.start_wave(static_cast<int>(spec.waves.size()) * 50 + 1);
+    CHECK(w.wave().threat == spec.waves[0].threat + kMaxRepeatThreat);
+}
+
+TEST_CASE("clearing a repeating script flies on instead of winning") {
+    for (const MissionKind kind : {MissionKind::Hold, MissionKind::Catch}) {
+        World w(Hull::Lance, 3);
+        w.set_auto_restart(false);
+        w.begin_mission(mission_of(kind));
+        const int scripted = static_cast<int>(w.mission()->spec->waves.size());
+        for (int i = 0; i < 120 * 200 && w.wave().number <= scripted; ++i) {
+            strike_everything(w);
+            w.player().teleport({300.0f, 860.0f}, World::play_bounds());
+            w.tick({});
+        }
+        CHECK(w.wave().number == scripted + 1);
+        CHECK(w.mission()->outcome == Outcome::Flying);
+    }
+}
+
+TEST_CASE("a script can hold its first formation back") {
+    World w(Hull::Lance, 3);
+    const MissionSpec& spec = mission_of(MissionKind::Catch);
+    const float delay = spec.waves[0].groups[0].delay;
+    REQUIRE(delay > 0.0f);
+    w.begin_mission(spec);
+    run(w, World::kMissionIntroSeconds + delay - 0.1f);
+    CHECK(w.enemies().empty());
+    run(w, 0.2f);
+    CHECK_FALSE(w.enemies().empty());
 }
 
 // ---------------------------------------------------------------- winning and losing
@@ -277,7 +334,47 @@ TEST_CASE("beating the boss wins a boss mission and its crates come aboard") {
     CHECK(w.bosses_defeated() == 1);
     CHECK(w.crates().empty());
     CHECK(w.found().size() >= 3);  // the boss's two and the mission's own
+    CHECK(std::ranges::any_of(w.found(), [](const Part& p) { return p.rarity == Rarity::Prototype; }));
     CHECK_FALSE(w.dock_beacon().has_value());
+}
+
+TEST_CASE("a nearly full hold keeps the best of what a win brings") {
+    World w = quiet(MissionKind::Hold, true);
+    w.set_cargo_room(1);
+    Part scrap;
+    scrap.rarity = Rarity::Scrap;
+    Part best;
+    best.rarity = Rarity::Prototype;
+    best.level = 30;
+    w.add_crate(scrap, {60.0f, 100.0f});
+    w.add_crate(best, {90.0f, 100.0f});
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission_won());
+    REQUIRE(w.found().size() == 1);
+    CHECK(w.found()[0].rarity == Rarity::Prototype);
+    CHECK(w.found()[0].level == 30);
+    CHECK(w.parts_left_behind() == 2);
+}
+
+TEST_CASE("nothing can take a boss win back while the boss breaks up") {
+    World w = quiet(MissionKind::Boss);
+    w.set_spawning(true);
+    w.start_wave(static_cast<int>(w.mission()->spec->waves.size()));
+    for (int guard = 0; guard < 120 * 120 && !(w.boss() && w.boss()->state == Boss::State::Dying); ++guard) {
+        strike_everything(w);
+        w.tick({});
+    }
+    REQUIRE(w.boss().has_value());
+    REQUIRE(w.boss()->state == Boss::State::Dying);
+    run(w, 1.1f);  // past the safety the helper gave
+    const int hp = w.player().hp();
+    for (int guard = 0; guard < 120 * 5 && w.mission()->outcome == Outcome::Flying; ++guard) {
+        enemy_shot(w, w.player().position());
+        w.tick({});
+    }
+    CHECK(w.mission_won());
+    CHECK(w.player().hp() == hp);
 }
 
 TEST_CASE("winning pays the mission's reward once") {
@@ -319,11 +416,13 @@ TEST_CASE("nothing can hurt the ship once a mission is won") {
     w.tick({});
     REQUIRE(w.mission_won());
     const int hp = w.player().hp();
-    for (int i = 0; i < 240; ++i) {
+    while (!w.run_finished()) {
         enemy_shot(w, w.player().position());
+        w.spawn_enemy(EnemyKind::Dart, w.player().position());
         w.tick({});
     }
     CHECK(w.player().hp() == hp);
+    CHECK(w.lives() == World::kStartLives);
 }
 
 TEST_CASE("losing the last ship loses the mission") {
@@ -362,9 +461,14 @@ TEST_CASE("shots and ships that reach the station hurt it") {
     CHECK(w.mission()->station.hp == full - 1);
 
     const auto score = w.score();
-    w.spawn_enemy(EnemyKind::Tank, {400.0f, kFieldHeight - 60.0f});
-    w.tick({});
-    CHECK(w.mission()->station.hp == full - 6);
+    int expected = full - 1;
+    for (const auto& [kind, damage] : {std::pair{EnemyKind::Tank, 5}, std::pair{EnemyKind::Fighter, 3},
+                                       std::pair{EnemyKind::Drone, 3}, std::pair{EnemyKind::Dart, 1}}) {
+        w.spawn_enemy(kind, {400.0f, kFieldHeight - 50.0f});
+        w.tick({});
+        expected -= damage;
+        CHECK(w.mission()->station.hp == expected);
+    }
     CHECK(w.enemies().empty());
     CHECK(w.score() == score);  // it got through: nothing to be paid for
 }
@@ -415,6 +519,13 @@ TEST_CASE("a tab counts, a bill takes one back and neither goes below nothing") 
     CHECK(w.salvage() == 2);
     drop(true);
     CHECK(w.mission()->caught == 1);
+    const auto score = w.score();
+    drop(false);  // wins back what the bill took, and isn't paid for twice
+    CHECK(w.mission()->caught == 2);
+    CHECK(w.salvage() == 2);
+    CHECK(w.score() == score);
+    drop(false);
+    CHECK(w.salvage() == 3);
     CHECK(w.player().hp() == w.player().max_hp());  // it costs a tab, not the hull
 }
 
@@ -423,10 +534,11 @@ TEST_CASE("each regular throws its tabs and one bill, all on the field") {
     const MissionSpec& spec = *w.mission()->spec;
     const int all = spec.regulars * (Regular::kThrows - Regular::kBills);
     CHECK(w.mission()->tabs_left() == all);
-    // Watch the first two fly past from a corner, where nothing lands on the ship.
+    // Watch the first few fly past from a corner, where nothing lands on the ship.
+    std::set<float> lanes;  // each flies at a height of its own
     int most_bills = 0;
     std::size_t most = 0;
-    for (int i = 0; i < 120 * 9; ++i) {
+    for (int i = 0; i < 120 * 27; ++i) {
         w.player().teleport({16.0f, 860.0f}, World::play_bounds());
         w.tick({});
         const auto& tabs = w.mission()->tabs;
@@ -436,10 +548,20 @@ TEST_CASE("each regular throws its tabs and one bill, all on the field") {
             CHECK(t.pos.x > Tab::kRadius);
             CHECK(t.pos.x < kFieldWidth - Tab::kRadius);
         }
-        CHECK(w.mission()->tabs_left() + w.mission()->caught <= all);
+        // Still to come: what the regulars owe, less what they threw, and the tabs in the air.
+        int left = w.mission()->regulars_left * (Regular::kThrows - Regular::kBills);
+        for (const Regular& r : w.mission()->regulars) {
+            lanes.insert(r.pos.y);
+            left += Regular::kThrows - r.thrown - (r.thrown <= r.bill_at ? 1 : 0);
+        }
+        left += static_cast<int>(std::ranges::count_if(tabs, [](const Tab& t) { return !t.bill; }));
+        REQUIRE(w.mission()->tabs_left() == left);
     }
-    CHECK(most == static_cast<std::size_t>(Regular::kThrows));
-    CHECK(most_bills == Regular::kBills);
+    CHECK(lanes.size() == 3);
+    CHECK(most >= static_cast<std::size_t>(Regular::kThrows));
+    CHECK(most_bills >= Regular::kBills);
+    CHECK(w.mission()->caught == 0);
+    CHECK(w.mission()->tabs_left() < all);
 }
 
 TEST_CASE("the tab mission is won on the last tab and lost once too few are left") {
@@ -487,6 +609,21 @@ TEST_CASE("a full ring stays full, and both full win") {
     CHECK(w.mission_won());
 }
 
+TEST_CASE("a parked ship loses the ring") {
+    World w = quiet(MissionKind::Hold);
+    const Vec2 parked = w.mission()->rings[0].anchor;
+    bool inside = false;
+    bool outside = false;
+    for (int i = 0; i < 120 * 20; ++i) {
+        w.player().teleport(parked, World::play_bounds());
+        w.tick({});
+        inside = inside || w.mission()->rings[0].occupied;
+        outside = outside || !w.mission()->rings[0].occupied;
+    }
+    CHECK(inside);
+    CHECK(outside);
+}
+
 TEST_CASE("the rings stay where the ship can reach them") {
     World w = quiet(MissionKind::Hold);
     const Rect area = World::play_bounds();
@@ -512,8 +649,44 @@ TEST_CASE("the clock waits for the first formation, then running out loses the r
     CHECK(w.mission()->clock == Catch::Approx(spec.clock - 1.0f).margin(0.05));
     w.mission()->clock = 0.001f;
     w.tick({});
+    CHECK(w.mission()->outcome == Outcome::Flying);  // the tick it runs out can still win
+    w.tick({});
     CHECK(w.mission()->outcome == Outcome::Lost);
     CHECK(w.mission()->loss == Loss::OutOfTime);
+}
+
+TEST_CASE("clearing the last wave as the clock runs out wins the race") {
+    World w = quiet(MissionKind::Race);
+    to_last_formation(w);
+    w.mission()->clock = 0.001f;
+    strike_everything(w);
+    w.tick({});
+    CHECK(w.mission()->clock == 0.0f);
+    CHECK(w.mission_won());
+}
+
+TEST_CASE("the race clock stops while a wave is announced") {
+    World w = quiet(MissionKind::Race);
+    w.start_wave(3);
+    REQUIRE(w.wave().phase == World::WavePhase::Intro);
+    const float clock = w.mission()->clock;
+    run(w, 1.0f);
+    CHECK(w.mission()->clock == clock);
+}
+
+TEST_CASE("what the regulars threw keeps falling once the mission is lost") {
+    World w = quiet(MissionKind::Catch);
+    Tab t;
+    t.pos = {100.0f, 200.0f};
+    t.anchor_x = 100.0f;
+    w.mission()->tabs.push_back(t);
+    w.mission()->regulars_left = 0;
+    w.tick({});
+    REQUIRE(w.mission()->outcome == Outcome::Lost);
+    REQUIRE(w.mission()->tabs.size() == 1);
+    const float y = w.mission()->tabs[0].pos.y;
+    run(w, 1.0f);
+    CHECK(w.mission()->tabs[0].pos.y > y + 50.0f);
 }
 
 // ---------------------------------------------------------------- flying them for real
@@ -596,6 +769,49 @@ TEST_CASE("a mission that is lost says why and offers it again first") {
     choose(game, Action::OpenHangar);
     REQUIRE(game.screen() == Screen::Hangar);
     CHECK(game.hangar_row() == Row::Missions);
+}
+
+TEST_CASE("nothing interrupts the flight out after a win") {
+    Game game = on_missions(MissionKind::Hold);
+    tap(game, fire());
+    fill_rings(game.world());
+    game.tick({});
+    REQUIRE(game.world().mission_won());
+    CHECK_FALSE(game.pause());
+    press(game, &PlayerInput::pause_pressed);
+    CHECK(game.screen() == Screen::Playing);
+    press(game, &PlayerInput::cargo_pressed);
+    CHECK(game.screen() == Screen::Playing);
+}
+
+TEST_CASE("quitting a mission keeps what it earned but not its reward") {
+    Game game = on_missions(MissionKind::Race);
+    tap(game, fire());
+    game.world().spawn_enemy(EnemyKind::Tank, {300.0f, 300.0f});
+    strike_everything(game.world());
+    game.tick({});
+    const auto xp = game.world().xp();
+    REQUIRE(xp > 0);
+    REQUIRE(game.pause());
+    game.tick({});
+    while (game.menu()[static_cast<std::size_t>(game.cursor())] != Action::QuitToTitle) {
+        press(game, &PlayerInput::down_pressed);
+    }
+    tap(game, fire());
+    REQUIRE(game.screen() == Screen::Title);
+    CHECK(game.last_result().xp == xp);
+    CHECK(game.last_result().xp_bonus == 0);
+    CHECK_FALSE(game.last_result().mission_cleared);
+
+    // Choosing a pilot opens the list at the top, not at the mission of whoever flew last.
+    tap(game, fire());
+    tap(game, fire());
+    REQUIRE(game.screen() == Screen::Hangar);
+    while (game.hangar_row() != Row::Missions) {
+        press(game, &PlayerInput::up_pressed);
+    }
+    tap(game, fire());
+    CHECK(&game.highlighted_mission() == &missions().front());
 }
 
 TEST_CASE("restarting from the pause menu flies the same mission") {
