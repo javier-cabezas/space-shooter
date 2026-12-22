@@ -44,6 +44,7 @@ std::optional<std::pair<std::size_t, std::string_view>> spare_field(std::string_
 /// there under both names, and then the two records are one.
 MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>& fields) {
     MissionLog log;
+    std::size_t unknown = 0;
     const auto each = [&](auto&& use) {
         for (const auto& [field, value] : fields) {
             constexpr std::string_view kPrefix = "mission.";
@@ -66,7 +67,7 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
         const int wins = static_cast<int>(std::min(number, std::int64_t{kMaxWins}));
         if (it != log.end()) {
             it->wins = wins;
-        } else if (log.size() < kMaxRecords || find_mission(current_mission_id(id)) != nullptr) {
+        } else if (find_mission(current_mission_id(id)) != nullptr || unknown++ < kMaxRecords) {
             // A known mission always gets in, and one with no time gets the slowest.
             log.push_back({std::string(id), wins, 0, kMaxBestSeconds});
         }

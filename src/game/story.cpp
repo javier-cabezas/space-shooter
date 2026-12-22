@@ -51,9 +51,9 @@ constexpr std::array kHomeFieldReplies{
     Reply{"SHOULDN'T WE MOVE HOUSE?", {Hale, "WE COULD. THE ENGINES ARE ON THE FLOOR AS WELL."}},
 };
 constexpr std::array kHomeFieldDebrief{
-    Speech{Wren, "EVERY GUN'S BACK ON. AND I KNOW WHY THEY WERE WORKING NOW. IT WAS MOSTLY THE PAINT."},
+    Speech{Wren, "EVERY GUN'S BACK ON. HALF OF THEM WERE ONLY HELD TOGETHER BY THE PAINT."},
     Speech{Bear, "THE BREAD SANK. I'M NOT BLAMING ANYONE. I'M JUST LOOKING AT WREN."},
-    Speech{Bear, "SO NOW YOU'VE HEARD ODETTE FINCH. HER REAL NAME TAKES FOUR MINUTES, AND MOST OF IT IS GROWLING."},
+    Speech{Wren, "ANYWAY. THAT'S AMBROSE FINCH ON THE RADIO. HIS REAL NAME TAKES FOUR MINUTES, AND MOST OF IT IS GROWLING."},
     Speech{Hale, "KANE ATE AT THAT TABLE FOR ELEVEN YEARS. HE KNOWS WHERE THE KITCHEN IS. NOT ONE OF THEM WENT FOR IT."},
     Speech{Tanaka, "SO HE CAN'T SHOOT AND HE'S SENTIMENTAL. I'M GOING TO ENJOY THIS."},
 };
@@ -81,10 +81,10 @@ constexpr std::array kDeliveryDebrief{
     Speech{Dov, "FOUR HUNDRED FOR THE LOT. FORKS COME IN FORTIES. DON'T THANK ME, THAT'S ANOTHER FIFTY."},
     Speech{Bear, "ELEVEN EGGS OUT OF TWELVE. FROM A MOVING SHIP. ROOKIE, YOU'RE CARRYING MY SHOPPING FROM NOW ON."},
     Speech{Tanaka, "ONE RED ONE DIDN'T GO OFF. IT HAD HIS PHOTOGRAPH IN IT. IT'S ON THE FIRING RANGE. MY AIM'S NEVER BEEN BETTER."},
-    Speech{Wren, "AND A FUEL PUMP WITH NO BILL ON IT. IT'S EVEN THE RIGHT ONE. DOV, YOU'RE SLIPPING."},
+    Speech{Wren, "AND A FUEL PUMP WITH NO BILL ON IT. IT'S EVEN THE RIGHT ONE. DOV SWEARS IT ISN'T HIS."},
 };
 constexpr std::array kDeliveryRadio{
-    RadioCall{1, {Dov, "FIRST DRIVER'S COMING IN. HE THROWS LIKE HE DRIVES. APOLOGIES ARE EXTRA."}},
+    RadioCall{1, {Dov, "FIRST DRIVER'S COMING IN. HE THROWS LIKE HE DRIVES, SO DUCK."}},
     RadioCall{2, {Kane, "DID MY PRESENTS ARRIVE? I WRAPPED THEM MYSELF. WELL, I WATCHED."}},
     RadioCall{3, {Finch, "POSTAL NOTICE. THE RED PARCELS ARE LAWFUL POST. PLEASE BE OUT WHEN THEY CALL."}},
 };
@@ -106,7 +106,7 @@ constexpr std::array kFillUpDebrief{
     Speech{Wren, "YOUR PUMP READS FOURTEEN PERCENT HIGH, DOV. I TOOK IT APART WHILE YOU WERE TALKING."},
     Speech{Dov, "NOBODY'S EVER COME BACK TO COMPLAIN."},
     Speech{Wren, "THEY COULDN'T. THEY'D RUN OUT OF FUEL."},
-    Speech{Hale, "TWO TANKS, DOV, AND SHE'LL PUT IT BACK TOGETHER. THREE, AND SHE WON'T."},
+    Speech{Hale, "TWO TANKS, DOV, AND SHE'LL PUT IT BACK TOGETHER. THREE, AND SHE WON'T TOUCH IT AGAIN."},
 };
 constexpr std::array kFillUpRadio{
     RadioCall{1, {Wren, "DON'T FIRE NEAR THE FUEL. NO, YOU'LL HAVE TO. FIRE POLITELY."}},
@@ -123,7 +123,7 @@ constexpr std::array kDinnerBrief{
 };
 constexpr std::array kDinnerReplies{
     Reply{"CAN'T BEAR KEEP IT WARM?", {Bear, "HE CAN HEAR YOU. AND NO."}},
-    Reply{"WHAT'S IN THE STEW?", {Wren, "SOME OF MY TOOLS. HE STIRS IT WITH WHATEVER'S NEAREST."}},
+    Reply{"WHAT'S IN THE STEW?", {Wren, "ONIONS. AFTER THAT IT DEPENDS WHAT HE WAS STANDING NEAR."}},
 };
 constexpr std::array kDinnerDebrief{
     Speech{Bear, "FIVE FIFTY-NINE. WIPE YOUR FEET. SIT DOWN."},
@@ -135,7 +135,7 @@ constexpr std::array kDinnerDebrief{
 constexpr std::array kDinnerRadio{
     RadioCall{1, {Bear, "THE ONIONS ARE IN. THE CLOCK'S RUNNING. SO ARE MY EYES."}},
     RadioCall{4, {Tanaka, "I'M THROUGH. WHAT'S KEEPING YOU? OH. THEY ALL TURNED ROUND, DIDN'T THEY?"}},
-    RadioCall{7, {Finch, "TRAFFIC NOTICE. THE GATE WILL NOW CLOSE. IT ALWAYS STICKS A LITTLE. THANK YOU."}},
+    RadioCall{7, {Finch, "TRAFFIC NOTICE. THE GATE IS DUE TO CLOSE. IT ALWAYS STICKS A LITTLE. THANK YOU."}},
 };
 
 // ---------------------------------------------------------------- Victory Lap
@@ -147,7 +147,7 @@ constexpr std::array kLapBrief{
     Speech{Kane, "MARCUS! YOU BROUGHT THE ROOKIE! PUT THEM WHERE EVERYONE CAN SEE. THIS PART IS EDUCATIONAL."},
 };
 constexpr std::array kLapReplies{
-    Reply{"DID ANYONE ELSE BUY A TICKET?", {Bear, "TWO. ONE'S FOR THE SANDWICHES."}},
+    Reply{"DID ANYONE ELSE BUY A TICKET?", {Bear, "I BOUGHT TWO. ONE'S FOR THE SANDWICHES."}},
     Reply{"DOES HE HAVE A WEAK SPOT?", {Hale, "APPLAUSE."}},
 };
 constexpr std::array kLapDebrief{
@@ -160,7 +160,7 @@ constexpr std::array kLapDebrief{
 constexpr std::array kLapRadio{
     RadioCall{1, {Kane, "MY OPENING ACT, EVERYBODY! THEY CAN'T HEAR YOU, BUT CLAP ANYWAY!"}},
     RadioCall{3, {Finch, "THIS IS THE BOARD. I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT."}},
-    RadioCall{5, {Hale, "WIDE. KANE'S NEXT. HE FIRES ONE WING, THEN THE OTHER. BE UNDER THE QUIET ONE."}},
+    RadioCall{5, {Hale, "MOVE. KANE'S NEXT, AND HE AIMS AT WHERE YOU ARE. SO BE SOMEWHERE ELSE."}},
 };
 
 constexpr std::array kStories{
@@ -183,7 +183,7 @@ constexpr std::array<std::pair<std::string_view, std::int64_t>, 4> kAgain{{
     {"AGGRAVATED SHOWING OFF.", 90},
     {"WINNING IT AGAIN. WE HAD FILED IT.", 70},
     {"REPEATED EXCELLENCE. STOP THAT.", 110},
-    {"THE SAME CRIME, BUT TIDIER.", 85},
+    {"THE SAME CRIME. WE KEPT THE FORM.", 85},
 }};
 
 }  // namespace
@@ -195,7 +195,7 @@ std::string_view speaker_name(Speaker who) {
         case Bear: return "BEAR";
         case Wren: return "WREN";
         case Dov: return "DOV";
-        case Finch: return "ODETTE FINCH";
+        case Finch: return "AMBROSE FINCH";
         case Kane: return "VIKTOR KANE";
     }
     return "";
@@ -238,7 +238,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
     }
     if (flight.wins > 0) {
         if (flight.wins == 5) {
-            return {"FIFTH VISIT. YOU MAY KEEP THE PEN.", 5};
+            return {"FIFTH WIN. YOU MAY KEEP THE PEN.", 5};
         }
         if (flight.hull_hits == 0) {
             return {"NOT ONE SCRATCH. MOST SUSPICIOUS.", 150};

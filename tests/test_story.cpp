@@ -233,8 +233,8 @@ TEST_CASE("the Board has a notice for every way a mission can end") {
     expect({.wins = 2, .hull_hits = 2, .hull_left = 2}, "AGGRAVATED SHOWING OFF.", 90);
     expect({.wins = 3, .hull_hits = 2, .hull_left = 2}, "WINNING IT AGAIN. WE HAD FILED IT.", 70);
     expect({.wins = 4, .hull_hits = 2, .hull_left = 2}, "REPEATED EXCELLENCE. STOP THAT.", 110);
-    expect({.wins = 9, .hull_hits = 2, .hull_left = 2}, "THE SAME CRIME, BUT TIDIER.", 85);
-    expect({.wins = 5, .hull_left = 4}, "FIFTH VISIT. YOU MAY KEEP THE PEN.", 5);
+    expect({.wins = 9, .hull_hits = 2, .hull_left = 2}, "THE SAME CRIME. WE KEPT THE FORM.", 85);
+    expect({.wins = 5, .hull_left = 4}, "FIFTH WIN. YOU MAY KEEP THE PEN.", 5);
     expect({.wins = 6, .hull_left = 4}, "NOT ONE SCRATCH. MOST SUSPICIOUS.", 150);
     expect({.wins = 6, .hull_hits = 3, .hull_left = 1}, "FLYING WHAT WAS LEFT OF A SHIP.", 130);
     const auto text = [&](const FlightReport& flight) { return mission_charge(m, flight).text; };
