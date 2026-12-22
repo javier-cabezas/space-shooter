@@ -2,7 +2,7 @@
 """Renders the game's 3D models into sheets of frames, assets/baked/models/<name>.png, and writes
 models.txt, which tells the game how each sheet is laid out.
 
-    pip install bpy pillow          (Blender as a Python module; Python must match its version)
+    pip install bpy pillow imagequant          (Blender as a Python module; Python must match its version)
     python3 tools/art/models/render.py [name ...]
 
 With no names it renders everything. The sheets are committed, so a normal build needs none of this.
@@ -42,15 +42,6 @@ class Sheet:
 
 
 SHEETS = {
-    "player_lance": Sheet("lance", (72, 72), headings=32, banks=5, max_bank=32),
-    # In the hangar: seen from the front, lower down, swaying to be looked at.
-    "show_lance": Sheet("lance", (76, 48), headings=25, sweep=76.0, facing=112.0, tilt=58, lens=138, scale=5, columns=5,
-                        exact=False, samples=96),
-    # On the loadout screen: as in flight, but close up.
-    "top_lance": Sheet("lance", (64, 68), scale=6, samples=128),
-    "fighter": Sheet("fighter", (60, 60), headings=32, facing=180),
-    "boss_victory": Sheet("victory", (232, 168), facing=180, samples=128),
-    "boss_victory_port": Sheet("victory", (232, 168), build=dict(port="wrecked"), facing=180, samples=128),
     "station_perch": Sheet("perch", (372, 92), samples=128),
     "ring": Sheet("fuel_ring", (168, 168), tilt=0, lens=60, samples=96, bloom=0.0),
     "ring_amber": Sheet("fuel_ring", (168, 168), build=dict(lamps="amber"), tilt=0, lens=60, samples=96),
@@ -58,6 +49,25 @@ SHEETS = {
     "ring_collar": Sheet("fuel_ring", (168, 168), build=dict(part="collar", lamps="amber"), headings=18, sweep=90.0, tilt=0, lens=60,
                          columns=6, samples=64),
 }
+
+# The player's ships, in every paint of the hangar: p1 to p3 are the ones after the factory finish.
+for ship, tall, room in (("lance", 68, 1.0), ("aegis", 72, 1.1), ("wisp", 68, 1.0)):  # the Aegis has long barrels
+    for paint in ("factory", "p1", "p2", "p3"):
+        name = ship if paint == "factory" else "%s_%s" % (ship, paint)
+        look = dict(paint=paint)
+        SHEETS["player_" + name] = Sheet(ship, (72 if room == 1.0 else 78,) * 2, build=look, headings=32, banks=5, max_bank=32)
+        # In the hangar: seen from the front, lower down, swaying to be looked at.
+        SHEETS["show_" + name] = Sheet(ship, (round(76 * room), round(48 * room)), build=look, headings=25, sweep=76.0,
+                                       facing=112.0, tilt=58, lens=round(138 * room),
+                                       scale=5, columns=5, exact=False, samples=64)
+        # On the loadout screen: as in flight, but close up.
+        SHEETS["top_" + name] = Sheet(ship, (64, tall), build=look, scale=6, samples=128)
+
+
+def pack(img):
+    """256 colours of the sheet's own choosing: the eye can't tell, and the file is a third of the size."""
+    import imagequant
+    return imagequant.quantize_pil_image(img, dithering_level=0.5, max_colors=256)
 
 
 def bloom(img, strength, radius):
@@ -114,7 +124,7 @@ def render_sheet(name, spec):
                 done = bloom(img.convert("RGBA"), spec.bloom, 1.6 * spec.scale)
             sheet.paste(done, (i % columns * w, i // columns * h))
     os.makedirs(OUT, exist_ok=True)
-    sheet.save(os.path.join(OUT, name + ".png"), optimize=True)
+    pack(sheet).save(os.path.join(OUT, name + ".png"), optimize=True)
 
 
 def write_manifest():

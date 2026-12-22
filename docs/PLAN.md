@@ -112,22 +112,21 @@ each of the six missions, per class. The old ones are from the build of PR 23.
 - [ ] **4. 3D-rendered ships, in flight and in the hangar.** The ships get the same 3D treatment as
   the squadron's new portraits (in progress, campaign step 5), in place of today's flat drawings. This
   takes in the earlier roadmap note about more 3D hull movement.
-  - [ ] Try one ship first, the Lance, in flight and in the hangar, for Javier to approve the look.
-  - [ ] Proposed method: model each ship in 3D and render it ahead of time from many angles, so it
-    banks, pitches and turns with real depth. This keeps the current renderer and works on any PC.
-    Drawing the models live would mean moving the game to SDL GPU, so it is only worth it if the
-    rendered angles look too coarse.
-  - [ ] The Lance trial also settles how many angles to render. Every direction, bank, pitch and paint
-    for three ships runs to thousands of images, about 300 MB of textures. Rotating fewer images saves
-    most of that, but the light then turns with the ship. The trial settles how the planned visual
-    tiers for parts can work too: six slots with three looks each are too many to render in every
-    combination.
-  - [ ] The hangar and the create-pilot screen show a large ship turning slowly, in the pilot's paint and
-    engine colour. The loadout shows it still, because its slot markers point at fixed places on the ship.
-  - [ ] The other two player ships and every paint scheme, then the enemies and bosses so they match.
-    The Smuggler is made this way from the start.
-  - [ ] Update `docs/art/STYLE.md`, `AGENTS.md` and `docs/design/STORY.md`, which say the ships are vector
-    art or that the sprites stay.
+  - [x] Try one ship first, the Lance, in flight and in the hangar. Javier approved the look for every
+    ship, boss and station.
+  - [x] Method: each ship is modelled in 3D and rendered ahead of time from many angles, so it banks and
+    turns with real depth while the light stays where it is. The game keeps its renderer and works on any
+    PC. 32 headings and 5 angles of bank are enough: the few degrees between two headings are made up by
+    turning the picture. A paint is loaded the first time it is shown, about 15 MB of texture each.
+  - [x] The hangar and the create-pilot screen show a large ship turning from side to side, in the pilot's
+    paint and engine colour. The loadout shows it still, because its slot markers point at fixed places on
+    the ship.
+  - [x] All three player ships in every paint scheme, The Perch, and the rings of Fill Her Up as fuel hoops
+    with a gauge of lamps and arms that turn.
+  - [ ] The enemies with their variants, the Dreadnought and Kane's Victory, so they match.
+  - [ ] Decide how the planned visual tiers for parts can work: six slots with three looks each are too
+    many to render in every combination.
+  - The Smuggler is made this way from the start.
 
 ## Roadmap notes
 

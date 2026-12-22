@@ -178,18 +178,26 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
         return std::unexpected(std::format("models.txt: {}", sheets.error()));
     }
     for (ModelSheet& sheet : *sheets) {
-        auto texture = load_texture(sdl_, dir / std::format("{}.png", sheet.name));
-        if (!texture) {
-            return std::unexpected(texture.error());
-        }
-        models_.push_back({.sheet = std::move(sheet), .texture = std::move(*texture)});
+        models_.push_back({.sheet = std::move(sheet), .texture = {}});
     }
+    model_dir_ = dir;
     return {};
 }
 
-const Renderer::Model* Renderer::find_model(std::string_view name) const {
+const Renderer::Model* Renderer::find_model(std::string_view name) {
     const auto it = std::ranges::find(models_, name, [](const Model& m) -> std::string_view { return m.sheet.name; });
-    return it == models_.end() ? nullptr : &*it;
+    if (it == models_.end()) {
+        return nullptr;
+    }
+    if (!it->tried) {
+        it->tried = true;
+        if (auto texture = load_texture(sdl_, model_dir_ / std::format("{}.png", name)); texture) {
+            it->texture = std::move(*texture);
+        } else {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", texture.error().c_str());  // the flat sprite is drawn instead
+        }
+    }
+    return it->texture ? &*it : nullptr;
 }
 
 void Renderer::draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look) {
@@ -218,6 +226,18 @@ void Renderer::draw_model(std::string_view name, Vec2 centre, float turn_deg, co
     SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
 }
 
+std::span<const Vec2> Renderer::engines(Hull hull) {
+    static constexpr std::array kLance{Vec2{-7.6f, 25.5f}, Vec2{7.6f, 25.5f}};
+    static constexpr std::array kAegis{Vec2{-20.2f, 26.0f}, Vec2{0.0f, 25.0f}, Vec2{20.2f, 26.0f}};
+    static constexpr std::array kWisp{Vec2{-6.8f, 22.0f}, Vec2{6.8f, 22.0f}};
+    switch (hull) {
+        case Hull::Lance: return kLance;
+        case Hull::Aegis: return kAegis;
+        case Hull::Wisp: return kWisp;
+    }
+    return {};
+}
+
 void Renderer::draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size) {
     const std::string_view flame = trail_sprite(outfit.trail);
     const float turn = turn_deg * std::numbers::pi_v<float> / 180.0f;
@@ -226,14 +246,12 @@ void Renderer::draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float t
                     SDL_BLENDMODE_ADD);
         return;
     }
-    // A flame from each engine. The 3D models are seen by a camera that leans back 28 degrees, which
+    // The 3D models are seen by a camera that leans back 28 degrees, which
     // squeezes the picture from top to bottom, and a roll brings the engines closer together.
     constexpr float kSqueeze = 0.883f;
-    constexpr float kApart = 7.6f;  // of each engine from the middle of the ship
-    constexpr float kBehind = 30.0f;
-    const float apart = kApart * std::cos(look.bank * 0.56f);
-    for (const float side : {-1.0f, 1.0f}) {
-        const Vec2 at = rotated({side * apart, kBehind}, turn);
+    constexpr float kMaxBank = 0.56f;  // radians, as render.py rolls them
+    for (const Vec2 engine : engines(hull)) {
+        const Vec2 at = rotated({engine.x * std::cos(look.bank * kMaxBank), engine.y + 4.0f}, turn);
         draw_sprite(flame, centre + Vec2{at.x, at.y * kSqueeze} * look.scale, size * 0.85f * look.scale, turn_deg, look.alpha,
                     SDL_BLENDMODE_ADD);
     }

@@ -2,14 +2,13 @@
 big engines at the back."""
 
 from kit import Model, glass, light_mat, metal, plating
+from paints import scheme
 
-PAINTS = {
-    "factory": dict(hull=(132, 140, 154), panel=(58, 64, 78), accent=(24, 74, 176)),
-}
+FACTORY = dict(hull=(132, 140, 154), panel=(58, 64, 78), accent=(24, 74, 176))
 
 
 def build(paint="factory"):
-    c = PAINTS[paint]
+    c = scheme(paint, FACTORY)
     hull = plating("hull", c["hull"], panel=0.62)
     dark = plating("panel", c["panel"], panel=0.4, roughness=0.5)
     accent = plating("accent", c["accent"], panel=0.7, roughness=0.34, metallic=0.25, wear=0.9, grime=0.5)

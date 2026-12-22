@@ -1,7 +1,21 @@
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <ranges>
+#include <sstream>
+#include <string>
+#include <string_view>
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "assets/model_sheets.hpp"
+#include "core/utf8_path.hpp"
+#include "game/hangar.hpp"
+#include "test_paths.hpp"
 
 using namespace shooter;
 using Catch::Matchers::WithinAbs;
@@ -46,5 +60,45 @@ TEST_CASE("a model sheet picks the nearest frame and leaves the rest to turn") {
         const auto f = sheet.frame(turn, 0.3f);
         CHECK((f.index >= 0 && f.index < sheet.frames()));
         CHECK(std::abs(f.turn_deg) <= 360.0f / 32.0f * 0.5f + 1e-3f);
+    }
+}
+
+TEST_CASE("the baked models have every ship in every paint, and their sheets are the size they say") {
+    const auto dir = path_from_utf8(test::kSourceDir) / "assets" / "baked" / "models";
+    std::ifstream in(dir / "models.txt");
+    REQUIRE(in);
+    std::stringstream text;
+    text << in.rdbuf();
+    const auto sheets = parse_model_sheets(text.str());
+    REQUIRE(sheets);
+    const auto has = [&](std::string_view name) { return std::ranges::contains(*sheets, name, &ModelSheet::name); };
+    for (const auto& paints : kPaintSprites) {
+        for (const std::string_view ship : paints) {
+            INFO(ship);
+            CHECK(has(ship));
+            const std::string_view look = ship.substr(std::string_view("player_").size());
+            CHECK(has(std::format("show_{}", look)));
+            CHECK(has(std::format("top_{}", look)));
+        }
+    }
+    for (const std::string_view name : {"station_perch", "ring", "ring_amber", "ring_green", "ring_collar"}) {
+        INFO(name);
+        CHECK(has(name));
+    }
+    for (const ModelSheet& s : *sheets) {
+        INFO(s.name);
+        std::ifstream png(dir / std::format("{}.png", s.name), std::ios::binary);
+        REQUIRE(png);
+        std::array<char, 24> head{};
+        REQUIRE(png.read(head.data(), head.size()));
+        const auto size_at = [&](std::size_t at) {
+            int v = 0;
+            for (std::size_t i = 0; i < 4; ++i) {
+                v = v * 256 + static_cast<unsigned char>(head[at + i]);
+            }
+            return v;
+        };
+        CHECK(size_at(16) == s.frame_w * s.columns);
+        CHECK(size_at(20) == s.frame_h * s.rows());
     }
 }

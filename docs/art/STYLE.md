@@ -5,9 +5,10 @@ space backdrop. Concept sheets are in [docs/design/round2](../design/round2).
 
 ## Rules
 
-- **Everything is generated vector art.** Sources are SVG written by Python in `tools/art/`.
-  No hand-edited bitmaps and no third-party art. The one exception is the squadron's portraits,
-  which are 3D renders (see Portraits).
+- **Everything is made by code.** Ships and stations are 3D models written in Python and rendered with
+  Blender (see 3D models). Backgrounds, icons, power-ups and effects are SVG written by Python in
+  `tools/art/`. No hand-edited bitmaps and no third-party art. The one exception is the squadron's
+  portraits, which start from a public-domain head (see Portraits).
 - **Light comes from the upper left.** Hulls get a top-left highlight, a soft terminator and a
   dark lower-right edge. Planets use the same direction for their day and night sides.
 - **Materials stay muted.** Hulls are brushed grey metal with one accent colour per faction:
@@ -21,6 +22,35 @@ space backdrop. Concept sheets are in [docs/design/round2](../design/round2).
   dust band, the nebulae and star tints (warm white, blue-white, amber).
 - **Detail scales with size.** Small sprites get only the panel lines that still read at
   game size. Grain and noise stay subtle.
+
+## 3D models
+
+`tools/art/models/` has a file for each model, built out of the parts in `kit.py` (lofted hulls, plates,
+turned parts, pipes) and its materials: plated metal with seams, worn edges and dirt in the corners,
+bare steel, tinted glass and lamps. `render.py` renders them into sheets of frames in
+`assets/baked/models/`, and `models.txt` says how each sheet is laid out.
+
+- **One light for all.** A warm key from the upper left and a cold rim from the lower right. A ship is
+  rendered at 32 headings, so the light stays put as it turns. The player's ships also have five angles
+  of bank.
+- **The camera leans back 28 degrees**, so a ship seen from above still shows its sides. It squeezes the
+  picture from top to bottom a little, and `heading_for` corrects the headings for that. The hangar's view
+  looks at the front of the ship from much lower.
+- **One model unit is 10 game units**, nose along +Y, up along +Z. Frames are rendered at 2 pixels a game
+  unit, 5 in the hangar and 6 on the loadout screen.
+- **Lamps are saturated and dim** (a strength of about 1.5 to 2.5). Brighter ones wash out to white, which
+  is right only for engines. `render.py` adds the glow around them.
+- Parts must read at game size: large shapes in two or three tones first, small machinery last.
+- The hangar's paints are in `paints.py`. Each ship brings its own factory finish.
+
+The enemies and the bosses still use their flat sprites; their models follow.
+
+To render after a change, with a Python that matches the version `bpy` is built for:
+
+```
+pip install bpy pillow imagequant
+python3 tools/art/models/render.py player_lance show_lance top_lance   # or nothing, for all of them
+```
 
 ## Sizes
 
@@ -58,16 +88,17 @@ also writes the review sheet in `docs/design/enemies`. Their effects are sprites
 
 ## Hangar paints and trails
 
-Each hull has its factory paint plus three schemes drawn from the same parts by
-`tools/art/export_game_art.py` (`PAINTS`), so only the hull, panel and accent colours change:
+Each hull has its factory paint plus three schemes that change only the hull, panel and accent colours
+(`tools/art/models/paints.py`; they are darker than they look, because the light is strong):
 
 | Scheme | Hull | Panels | Accent |
 | --- | --- | --- | --- |
-| Graphite | (78, 82, 92) | (48, 50, 58) | (206, 66, 54) |
-| Sand | (170, 152, 118) | (116, 102, 76) | (44, 140, 128) |
-| Ivory | (226, 220, 204) | (162, 154, 136) | (196, 148, 44) |
+| Graphite | (62, 66, 78) | (34, 37, 46) | (168, 34, 28) |
+| Sand | (156, 128, 86) | (74, 62, 46) | (16, 112, 96) |
+| Ivory | (206, 198, 178) | (88, 84, 78) | (186, 122, 14) |
 
-They are baked as `player_<hull>_p1` to `_p3`. Engine trails are `fx_flame` (amber),
+They are rendered as `player_<hull>_p1` to `_p3`, with `show_` for the hangar and `top_` for the loadout.
+The flat sprites of the same names in the atlas are only drawn if a sheet can't be read. Engine trails are `fx_flame` (amber),
 `fx_flame_blue`, `fx_flame_green` and `fx_flame_violet`.
 
 ## Part icons
@@ -103,10 +134,13 @@ pylon strobes and frames a translucent `TRADER DOCK` nameplate above the pad.
 
 ## Mission sprites
 
-`tools/art/gen_mission.py` draws what only missions show. The Perch (`station_perch`, 360 x
-72 units) lies along the bottom edge of the field in the same lit plating as the ships. A `parcel` is
+`tools/art/gen_mission.py` draws what only missions show. The Perch (`tools/art/models/perch.py`)
+lies along the bottom edge of the field: a diner under a neon sign, the hangar, the crew's quarters, a dome
+and a dish on one long deck. A `parcel` is
 a round drum in gold bands and a `gift` a square red box with a bow and two crosses, 30 units each, so
-the two can be told apart by shape as well as colour. The rings of a Hold mission are drawn by the renderer.
+the two can be told apart by shape as well as colour. The rings of a Hold mission are
+fuel hoops (`fuel_ring.py`) with four arms that turn inside them, and 36 lamps that light up clockwise as the
+ship fills and turn green when it is full.
 
 The star chart's markers are 52-unit dark discs: `map_open` with an amber rim, `map_beaten` with a
 green rim and a tick, `map_locked` with a grey rim and a padlock, so the state reads without the
@@ -135,5 +169,5 @@ tools/art/bake.py (resvg)     ->  assets/baked/atlas.png + atlas.txt, background
 ```
 
 The baked PNGs and ICO are committed, so a normal build needs neither Python nor resvg. Run
-`cmake --build --preset <preset> --target bake-art` after changing art. This target needs
-`resvg` and Python 3 on your PATH.
+`cmake --build --preset <preset> --target bake-art` after changing vector art. This target needs
+`resvg` and Python 3 on your PATH. The 3D models have a script of their own (see 3D models).

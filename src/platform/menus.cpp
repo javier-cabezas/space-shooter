@@ -700,8 +700,8 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
         const Vec2 nose{std::sin(heading), -std::cos(heading) * kTilt};
         const Vec2 wing{std::cos(heading), std::sin(heading) * kTilt};
         const float behind = std::atan2(nose.x, -nose.y) * 180.0f / std::numbers::pi_v<float>;
-        for (const float side : {-1.0f, 1.0f}) {
-            draw_sprite(trail_sprite(outfit.trail), ship - nose * (30.0f * size) + wing * (side * 7.6f * size),
+        for (const Vec2 engine : engines(hull)) {
+            draw_sprite(trail_sprite(outfit.trail), ship - nose * ((engine.y + 4.5f) * size) + wing * (engine.x * size),
                         size * 0.8f * flicker, behind, 0.95f, SDL_BLENDMODE_ADD);
         }
         // The next frame fades in over the one before, so the turn has no steps.
@@ -802,7 +802,7 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
     SDL_RenderFillRect(sdl_, &xp_fill);
 
     // The ship as it will fly: its paint, its engine colour.
-    draw_showcase(hull, outfit, {kUiWidth * 0.5f, 164.0f}, 1.55f, time_seconds);
+    draw_showcase(hull, outfit, {kUiWidth * 0.5f, 168.0f}, 1.55f, time_seconds);
     draw_text_centered(std::format("SALVAGE {}", pilot->salvage), 230.0f, 2.2f, kHighlight);
 
     constexpr float kTop = 260.0f;

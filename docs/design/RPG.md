@@ -500,10 +500,11 @@ endless run only, and "Loadout, docked" is the loadout screen during one. A run 
 way (game over, a mission won or lost, extracting via END MISSION after a boss, a restart or quitting from the pause menu, or
 closing the game) banks its salvage, experience and parts first.
 
-**Planned**
+The hangar and create-pilot screens show the ship as a large 3D render that sways from side to side, in
+the pilot's paint and engine colour. The loadout shows it still, from above, because the lines from its
+slots point at places on the ship.
 
-The hangar and create-pilot screens show the ship as a large 3D render turning slowly, in the pilot's
-paint and engine colour, and the loadout shows it still (urgent, see [`docs/PLAN.md`](../PLAN.md)).
+**Planned**
 
 The hangar adds a tab for the stash (step 6). Parts are still bought only at trader stops in
 flight.

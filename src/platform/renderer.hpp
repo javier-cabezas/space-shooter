@@ -7,6 +7,7 @@
 #include <expected>
 #include <filesystem>
 #include <initializer_list>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -70,15 +71,20 @@ private:
     /// falls back to its flat sprite, turned.
     void draw_model(std::string_view name, Vec2 centre, float turn_deg, const ModelLook& look);
     void draw_model(std::string_view name, Vec2 centre, float turn_deg = 0.0f) { draw_model(name, centre, turn_deg, {}); }
+    /// Where the engines of a hull's 3D model are, from its middle, nose up.
+    [[nodiscard]] static std::span<const Vec2> engines(Hull hull);
     /// The engine flames of a ship drawn by draw_model at `centre` with the same turn and look;
     /// draw them first. `size` is how big they burn.
     void draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size);
-    /// A 3D model rendered from several angles, loaded from assets/baked/models.
+    /// A 3D model rendered from several angles (assets/baked/models). Its texture is loaded the first
+    /// time it is drawn: a player only ever sees a few of the ships and paints.
     struct Model {
         ModelSheet sheet;
         TexturePtr texture;
+        bool tried = false;
     };
-    [[nodiscard]] const Model* find_model(std::string_view name) const;
+    /// The model, ready to draw, or nullptr if there is none.
+    [[nodiscard]] const Model* find_model(std::string_view name);
     void draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look);
     std::expected<void, std::string> load_models(const std::filesystem::path& dir);
     /// Fill Her Up's fuel ring: `filled` of its gauge from 0 to 1.
@@ -182,6 +188,7 @@ private:
         return none;
     }();
     std::vector<Model> models_;
+    std::filesystem::path model_dir_;
     TexturePtr atlas_;
     TexturePtr font_;
     TexturePtr backdrop_;
