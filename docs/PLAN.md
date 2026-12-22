@@ -129,8 +129,8 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [ ] Update `docs/art/STYLE.md`, `AGENTS.md` and `docs/design/STORY.md`, which say the ships are vector
     art or that the sprites stay.
 
-- [x] **5. Tougher and more varied enemies.** Asked for later the same day. Javier found the game easy, the
-  waves monotone and small, and the ships repetitive.
+- [x] **5. Tougher and more varied enemies** (PR 29). Asked for later the same day. Javier found the game
+  easy, the waves monotone and small, and the ships repetitive.
   - [x] About twice as many enemies: larger formations, five new ones, shorter gaps, and more formations in
     almost every mission wave. Two formations can enter side by side from wave 3. The wave budget is
     28 + 11 per wave, capped at 180.
@@ -139,8 +139,8 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [x] A life bar over every enemy but the mines.
   - [x] Each kill pays half the experience, salvage and drops it did, so a mission pays about the same.
   - [x] Checked with demo pilots on Normal, 20 flights a mission. The one that aims freely still wins them
-    all, except the Vanguard's Home Field at 11 of 20, but the Striker and the Vanguard take 3 to 6 times
-    the hull damage. The Phantom is still nearly untouched, because its shots seek: that is for the balance
+    all, except about half in the Vanguard's Home Field, as before, but the Striker and the Vanguard lose
+    several times as much hull. The Phantom is still nearly untouched, because its shots seek: that is for the balance
     pass. A Striker that only fires straight up wins 8 of 20 in Fill Her Up and in Late for Dinner.
   - [ ] Art of their own for the variants, with the 3D models of step 4. Until then they are the standard
     machines with guns and fins bolted on.
