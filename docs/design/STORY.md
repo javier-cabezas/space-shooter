@@ -59,7 +59,7 @@ your bounty.
 
 It never blocks anything and never has to be paid. An ace files the claim and one person writes
 every notice by hand: the Board's announcer, Ambrose Finch. Notices answer how you flew as well as
-what you did, such as winning on your last hull point, taking no hits, or flying the same mission a
+what you did, such as winning on your last hull point, taking no hits, or winning the same mission a
 fifth time. That keeps the joke fresh over sixty hours. Later he starts fining himself.
 
 - Region 6: `WITHHOLDING EVIDENCE. FINCH, AMBROSE. 800.`
@@ -137,7 +137,7 @@ believe Hale ran.
 | 1 | Two perfectly matching wings turn up in a yard Wren had already searched | She is good at finding things |
 | 1 | You reach ninth and stop | The Board is petty |
 | 1 | The Board lists an L. Hale in third. He says: `NO RELATION. ANY MORE.` | A joke, and it is also a joke |
-| 1 | Finch: `I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT.` | He is bored with his job. In fact he cannot say that he is winning |
+| 1 | Finch: `I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT.` | He is bored with his job. In fact he cannot say that Kane is winning |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
 | 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
 | 2 | The oldest machine in the ring has its transponder bay welded shut from the factory | Shoddy work |
@@ -465,7 +465,7 @@ taking bets on how long it lasts.
 | **Story:** The Turn | Defend | Hale flies in to tell her himself, on a beacon she says is broken. Thorne has followed him. Hold the way out until the Ninth is clear. Hale cuts his engines and gives himself up to buy you the time |
 | **Story:** Empty Chair | Dark | Tanaka blames you, Wren blames Bear and Bear has stopped eating. Search for Hale, with nobody talking |
 | **Story:** Kane's Plan | Chase | A distress call and a forty-metre hologram, both of himself, to lure out Thorne's dispatch yacht. The patrols shoot the hologram first. Nobody tells him why. You give the orders, because you are the only one nobody is angry with |
-| **Story:** His to Tell | Disarm | Thorne is taking Finch and the tape home under escort. Shoot the guns off and leave him at the controls. He has a copy |
+| **Story:** His to Tell | Disarm | Thorne is taking Finch and the tape home under escort. Shoot the guns off and leave Finch at the controls. He has a copy |
 | **Boss:** The House Edge | Boss | Lucasta will hear the tape if you win. She uses every class's special |
 | **Character:** The Name on the Ship | Disarm | Under the gold paint her ship still says HALE. Cutters are here to strip it for a debt. Take their torches off |
 | **Character:** Table for Four | Hold | The crew are on four separate patrols, not speaking. Hold the one spot where the radio reaches everybody until somebody does |
