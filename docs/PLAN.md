@@ -72,33 +72,27 @@ else on this page except the six rewritten missions already under way in campaig
 below is a proposal: the two pacing fixes are small, and aiming decides which angles the 3D ships have
 to be drawn from. The numbers marked as targets are first guesses to play and adjust.
 
-The measurements come from the demo pilot, kept alive in stock ships on the build of PR 23: ten waves
-of the endless run on four seeds per class, and each of the six missions once per class.
+The measurements come from the demo pilot, kept alive in stock ships: ten waves of the endless run and
+each of the six missions, per class. The old ones are from the build of PR 23.
 
-- [ ] **1. Fewer power-ups, with today's rate as "Super easy".** A power-up drops every 5 to 7
-  seconds: 9 to 13 a minute in the endless run and 8 to 10 in missions. They come from kills
-  (`drop_chance` in `combat.hpp`, 5% for a drone up to 60% for a tank or warden), asteroids (8%), a
-  guaranteed one in the middle of each endless wave without a boss and of most mission waves, and
-  three from each boss.
-  - [ ] A difficulty setting with two modes to start. **Super easy** keeps today's rate. **Normal** is
-    the default, with a target of one every 15 to 20 seconds on average. Proposed: the setting belongs
-    to the pilot and can be changed in the hangar.
-  - [ ] Normal keeps the mid-wave drop, cuts the random ones hard and trims the boss's three. The
-    guaranteed drops alone already come every 17 to 30 seconds, so the random ones can only add a few.
-  - [ ] Race missions get a scripted pickup: Last Orders has no mid-wave drop and no boss.
-  - [ ] Check that every mission can still be won on Normal in every class, and again once aiming
-    changes.
-  - Part crates, salvage and experience stay the same in both modes. These modes are separate from
+- [x] **1. Fewer power-ups, with the old rate as "Super easy"** (PR 25). A power-up used to drop every 5 to 8
+  seconds. Each pilot now has a difficulty, changed in the hangar. **Super easy** keeps that rate.
+  **Normal**, the default, gives one every 13 to 20 seconds in the endless run and 13 to 31 in missions.
+  - [x] Normal cuts the random drops to a fifth, gives two power-ups for a boss instead of three, and
+    keeps the mid-wave one, which is a weapon power-up until the guns reach level 3.
+  - [x] Missions without mid-wave drops (only the Race so far) get a pickup with every other wave.
+  - [x] Every mission can still be won on Normal in every class. The closest is Home Field in a stock
+    Vanguard: the demo pilot, which doesn't protect the station, wins 11 of 20 flights, against 19 of
+    20 on Super easy.
+  - [ ] Check that again once aiming changes.
+  - Part crates, salvage and experience are the same in both modes. These modes are separate from
     the difficulty tiers planned after level 30.
-- [ ] **2. Slower levels at the start.** A new pilot reaches level 2 in about 20 seconds, level 7 in
-  the first mission and level 13 or 14 of 30 after the six missions built so far.
-  - [ ] A steeper curve (`xp_step` in `skills.cpp`). Target: level 3 after the first mission, about 6
-    after today's six and about 9 at the end of region 1, then three levels in each later region. Steps
-    of 1,800 + 1,350 x (level - 1) XP come close, with level 30 at 600,300 XP.
-  - [ ] Existing pilots keep their level and skills. Saves hold only XP, and skills that don't fit the
-    level are dropped on load, so this needs a new save version that converts the XP.
-  - This takes over the rough stretch planned for campaign step 5. Step 5 makes missions longer,
-    so it checks the curve again, and the balance pass settles it.
+- [x] **2. Slower levels at the start** (PR 25). A new pilot used to reach level 7 in the first mission and
+  level 13 or 14 after the six built so far. Those are now level 3 and level 6.
+  - [x] Steps of 1,800 + 1,350 x (level - 1) XP, with level 30 at 600,300 XP. That should be about
+    level 9 at the end of region 1, then three levels in each later region.
+  - [x] Existing pilots keep their level and skills: version 7 of the pilot file converts their XP.
+  - Step 5 makes missions longer, so it checks the curve again, and the balance pass settles it.
 - [ ] **3. Aim and move separately.** Today the ship moves in every direction but its main guns only
   fire up the screen. The player should steer the ship and point its guns independently.
   - [ ] Gamepad: left stick moves, right stick aims. Keyboard and mouse: WASD moves, the mouse aims,
@@ -265,8 +259,8 @@ Timing the demo pilot (kept alive, stock ships, 40 waves, two seeds per class) o
 PR 19 showed what the campaign has to fix:
 
 - **Levels run out too soon.** At its measured rate, level 30 comes after roughly 70 minutes in a
-  Phantom or Striker and under 3 hours in a Vanguard. An [urgent item](#urgent) stretches the
-  curve and step 10 settles it.
+  Phantom or Striker and under 3 hours in a Vanguard. The first [urgent items](#urgent)
+  stretched the curve since, and step 10 settles it.
 - **Difficulty goes flat.** The wave budget stops growing at wave 15 and enemy hit points at wave
   26, so later regions rely on new enemies and tunings.
 - **Runs are short.** Ten waves with two bosses take 4 to 7 minutes, so a 12 minute mission needs

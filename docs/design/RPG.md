@@ -38,9 +38,12 @@ and relics.
   has no salvage.
 - **Deleting a pilot:** bomb button on the pilots screen, then confirm.
 - **Saves:** each pilot is `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder
-  (`Pilot::kVersion = 6`). Files are written safely (a temp file, then a rename). A file that
+  (`Pilot::kVersion = 7`). Files are written safely (a temp file, then a rename). A file that
   can't be read, isn't a pilot, or comes from a newer version locks its slot and is never
   overwritten. Demo and test runs never read or write saves.
+- **Difficulty:** each pilot flies on `NORMAL` (the default, also for older saves) or `SUPER EASY`,
+  changed in the hangar and used for every flight from then on. It only sets how often power-ups drop
+  (see [Loot and economy](#loot-and-economy)).
 - **From before pilots:** the first start with no `pilots` folder turns an old `hangar.cfg`
   into one pilot per hull that was upgraded or repainted (or one Lance pilot if only unspent
   salvage was left), then renames `hangar.cfg` to `hangar.cfg.old`. Each pilot keeps its look
@@ -107,7 +110,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 - **Stock parts:** a new ship has a stock part in each slot that adds nothing (level 0), no
   shield emitter and two empty module bays.
-- **Line key & saves:** pilot saves are version 6 (`Pilot::kVersion = 6`). Every non-stock part
+- **Line key & saves:** pilot saves are version 7 (`Pilot::kVersion = 7`). Every non-stock part
   saves its canonical `line` key (`plasma_core`, etc.) alongside its `rarity`, item `level`,
   `name` and stats; pilot `xp`, the pilot's bounty (`owed`), non-zero `skill.<key>=<rank>` entries and `mission.<id>.*`
   records are saved alongside them. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels (1, 6, 13) and
@@ -167,6 +170,19 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   Every boss drops 2 crates rolled 2 waves deeper (`min_level = 6`), guaranteeing **at least one
   Prototype** and a second crate of `Tuned` or better. Item level tracks wave depth (±1,
   clamped 1..30) and rarity weights shift upward with wave depth and `ItemFind`.
+- **Power-ups** (`drop_chance`, `drop_scale` and `Challenge` in `combat.hpp`) last for the flight only.
+  The pilot's difficulty decides how many there are. Crates, salvage, experience and the enemies are the
+  same in both.
+
+  | Source | Super easy | Normal |
+  | --- | --- | --- |
+  | Kills | 5% (drone) to 60% (tank, warden) | A fifth of that |
+  | Asteroids | 8% | 1.6% |
+  | The middle of a wave | 1, of any kind | 1, a weapon until the guns are at level 3 |
+  | Every other mission wave with no middle | None | 1, likewise |
+  | Boss | Weapon, repair and 1 of any kind | Weapon and repair |
+  | One comes about every | 5 to 8 seconds | 13 to 20 seconds |
+
 - **The hold.** Flying through a crate puts its part in the run's hold. The hold has room for
   `24` minus the pilot's occupied cargo cells. While full, crates show grey and pass by. A
   rarity-coloured notice with the part's icon and name shows each part collected.
@@ -207,9 +223,6 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 **Planned**
 
-- **Fewer power-ups (urgent):** a Normal mode with fewer power-ups becomes the default, and
-  today's rate stays as a Super easy mode. Crates, salvage and experience are the same in both (see
-  "Urgent" in [`docs/PLAN.md`](../PLAN.md)).
 - **Trader:** sealed crates bought blind for one slot, like Kadala in Diablo 3.
 - **Stash:** a store in the hangar for parts not in use, per pilot.
 - **Known drops:** the map shows which relics and set pieces a region can drop, so replaying a
@@ -374,8 +387,9 @@ that one is beaten too.
   boss kills), and finishing a run after defeating at least one boss adds a mission XP bonus
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
-  smoothly (`xp_step(L) = 200 + 140*(L-1) + 20*(L-1)^2`, so level 2 needs 200 XP and level 30
-  needs ~217k cumulative XP). Each level-up awards 1 skill point (up to 29 points at level 30).
+  steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
+  all). The demo pilot is level 3 after the first mission and level 6 after the six there are. Each
+  level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.
   Pilot cards on the Pilots screen show `LV <N>` and any unspent `+<K> PTS` badge; the Hangar
@@ -409,14 +423,12 @@ that one is beaten too.
   Dome's cooldown only starts when it repairs a hull point.
 - **Saves (since version 4):** `xp` and non-zero `skill.<key>=<rank>` lines are stored in
   each pilot's save file and sanitized on load so edited files cannot exceed legal ranks, tier
-  thresholds or total points.
+  thresholds or total points. Files up to version 6 hold XP from an older, faster
+  curve. Loading one converts it to the same level and the same share of the way to the next
+  (`xp_from_old_curve`), so nobody loses a level or a skill.
 
 **Planned**
 
-- **Slower levels at the start (urgent):** a steeper curve, aiming for level 3 after the first mission,
-  about 6 after today's six and about 9 at the end of region 1. The demo pilot reaches level 7 in the
-  first mission today. Existing pilots keep their level and skills, through a new save version (see
-  "Urgent" in [`docs/PLAN.md`](../PLAN.md)).
 - **Aim and move separately (urgent):** the right stick or the mouse aims, independently of
   movement. The skills that shape a shot or beam, and the flak the dome sends back, follow the aim.
 - **Balance pass over all skills and weapons,** once the story and the enemies' capabilities are
@@ -438,7 +450,7 @@ flowchart LR
     Pilots -- new pilot --> Create["Create pilot<br/>class, name, paint, trail"]
     Create -- back --> Pilots
     Create -- create --> Hangar
-    Pilots -- select --> Hangar["Hangar<br/>loadout, cargo, skills, paint, trail"]
+    Pilots -- select --> Hangar["Hangar<br/>loadout, cargo, skills, paint, trail, difficulty"]
     Hangar -- back --> Pilots
     Hangar <--> Loadout
     Hangar <--> Cargo["Cargo<br/>8x3 grid, bulk dismantle"]
@@ -485,8 +497,7 @@ closing the game) banks its salvage, experience and parts first.
 **Planned**
 
 The hangar and create-pilot screens show the ship as a large 3D render turning slowly, in the pilot's
-paint and engine colour, and the loadout shows it still (urgent, see [`docs/PLAN.md`](../PLAN.md)). A
-difficulty setting in the hangar picks Normal or Super easy for the pilot.
+paint and engine colour, and the loadout shows it still (urgent, see [`docs/PLAN.md`](../PLAN.md)).
 
 The hangar adds a tab for the stash (step 6). Parts are still bought only at trader stops in
 flight.

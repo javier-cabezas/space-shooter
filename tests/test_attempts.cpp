@@ -43,10 +43,11 @@ void wait(Game& game, float seconds) {
     }
 }
 
-/// In flight on Home Field, with a pilot who has beaten what comes before it.
+/// In flight on Home Field, with a level 1 pilot who has beaten what comes before it.
 Game in_flight() {
     Pilot pilot = new_pilot(Hull::Aegis, "NOVA 2");
     record_win(pilot.missions, *find_mission("tryouts"), 1, 1);
+    pilot.xp = xp_for_level(2) - 10;  // so that a win brings a level
     Game::Options options;
     options.roster.pilots[0] = pilot;
     Game game(options);

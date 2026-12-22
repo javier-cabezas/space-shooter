@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -303,6 +304,64 @@ TEST_CASE("drops are rolled from the weighted table") {
     }
     // Weapon (weight 26) is far more common than Life (weight 4).
     CHECK(counts[static_cast<std::size_t>(PowerUpKind::Weapon)] > 4 * counts[static_cast<std::size_t>(PowerUpKind::Life)]);
+}
+
+TEST_CASE("kills drop far fewer power-ups on Normal, and as many crates") {
+    const auto flown = [](Challenge challenge) {
+        World w = quiet_world();
+        w.set_challenge(challenge);
+        w.set_loot(true);
+        std::pair<int, int> drops{};  // power-ups, crates
+        for (int i = 0; i < 1000; ++i) {
+            w.spawn_enemy(EnemyKind::Tank, {300.0f, 200.0f});
+            const auto power_ups = w.power_ups().size();
+            const auto crates = w.crates().size();
+            Bullet b;
+            b.pos = {300.0f, 200.0f};
+            b.damage = 1000.0f;
+            w.add_bullet(b);
+            w.tick({});
+            drops.first += w.power_ups().size() > power_ups ? 1 : 0;
+            drops.second += w.crates().size() > crates ? 1 : 0;
+        }
+        return drops;
+    };
+    const auto [easy, easy_crates] = flown(Challenge::SuperEasy);
+    const auto [normal, normal_crates] = flown(Challenge::Normal);
+    CHECK(static_cast<float>(easy) == Catch::Approx(1000.0f * drop_chance(EnemyKind::Tank)).epsilon(0.1));
+    CHECK(static_cast<float>(normal) ==
+          Catch::Approx(1000.0f * drop_chance(EnemyKind::Tank) * drop_scale(Challenge::Normal)).epsilon(0.25));
+    CHECK(normal_crates == easy_crates);
+    CHECK(normal_crates > 0);
+}
+
+TEST_CASE("a power-up comes about every 12 to 23 seconds on Normal, and at least twice as often on Super easy") {
+    for (const HullSpec& hull : kHulls) {
+        INFO(hull.name);
+        const auto seconds_per_drop = [&](Challenge challenge) {
+            int drops = 0;
+            int ticks = 0;
+            for (std::uint64_t seed = 1; seed <= 8; ++seed) {
+                World w(hull.hull, seed);
+                w.set_challenge(challenge);
+                const int limit = ticks + 120 * 1200;
+                for (; ticks < limit && w.wave().number <= 10; ++ticks) {
+                    w.player().make_invulnerable(1.0f);
+                    w.tick(demo_input(w));
+                    drops += static_cast<int>(std::ranges::count_if(w.power_ups(), [](const PowerUp& p) {
+                        return p.age > 0.0f && p.age < 1.5f * static_cast<float>(World::kTickSeconds);  // seen once
+                    }));
+                }
+                REQUIRE(w.wave().number > 10);
+            }
+            REQUIRE(drops > 0);
+            return static_cast<float>(ticks) / 120.0f / static_cast<float>(drops);
+        };
+        const float normal = seconds_per_drop(Challenge::Normal);
+        CHECK(normal > 12.0f);
+        CHECK(normal < 23.0f);
+        CHECK(normal > 2.0f * seconds_per_drop(Challenge::SuperEasy));
+    }
 }
 
 // ---------------------------------------------------------------- bombs

@@ -94,7 +94,13 @@ constexpr std::array<SkillSpec, kClassSkillCount> kPhantomSkills{{
 }};
 
 std::int64_t xp_step(int level) {
-    // Smooth RPG curve: lv 1->2 is 200 XP (1-2 waves), rising steadily to lv 30 (~203k total).
+    // Lv 1->2 is 1,800 XP and each step is 1,350 longer than the last: level 3 after the first
+    // mission, about 6 after six, and 600,300 XP in all for level 30.
+    return 1800 + static_cast<std::int64_t>(level - 1) * 1350;
+}
+
+/// The curve before that, only to read old pilots: 216,920 XP in all for level 30.
+std::int64_t old_xp_step(int level) {
     const auto d = static_cast<std::int64_t>(level - 1);
     return 200 + d * 140 + d * d * 20;
 }
@@ -108,6 +114,18 @@ std::int64_t xp_for_level(int level) {
         total += xp_step(i);
     }
     return total;
+}
+
+std::int64_t xp_from_old_curve(std::int64_t old_xp) {
+    std::int64_t left = std::clamp(old_xp, std::int64_t{0}, kMaxPilotXp);
+    for (int lv = 1; lv < kMaxPilotLevel; ++lv) {
+        const std::int64_t step = old_xp_step(lv);
+        if (left < step) {
+            return xp_for_level(lv) + left * xp_step(lv) / step;
+        }
+        left -= step;
+    }
+    return std::min(xp_for_level(kMaxPilotLevel) + left, kMaxPilotXp);  // past the last level
 }
 
 int pilot_level(std::int64_t xp) {

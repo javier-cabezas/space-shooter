@@ -1359,7 +1359,7 @@ void World::add_power_up(PowerUpKind kind, Vec2 pos) {
 }
 
 void World::maybe_drop(Vec2 pos, float chance) {
-    if (game_over_timer_ <= 0.0f && rng_.unit() < chance) {
+    if (game_over_timer_ <= 0.0f && rng_.unit() < chance * drop_scale(challenge_)) {
         const float x = std::clamp(pos.x, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin);
         add_power_up(roll_power_up(rng_), {x, pos.y});
     }
@@ -1387,6 +1387,16 @@ void World::add_crate(const Part& part, Vec2 pos) {
     c.pos = {std::clamp(pos.x, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin), pos.y};
     c.anchor_x = c.pos.x;
     crates_.push_back(std::move(c));
+}
+
+void World::drift_in_power_up() {
+    // Two statements, so every compiler makes the draws in this order.
+    PowerUpKind kind = roll_power_up(rng_);
+    const float x = rng_.range(kWidth * 0.3f, kWidth * 0.7f);
+    if (challenge_ == Challenge::Normal && loadout_.weapon_level < kSureWeaponLevel) {
+        kind = PowerUpKind::Weapon;  // with few drops, the guns can't be left to luck
+    }
+    add_power_up(kind, {x, kBreatherPickupY});
 }
 
 void World::maybe_drop_part(Vec2 pos, float chance) {
@@ -1662,13 +1672,10 @@ void World::update_waves(float dt) {
             if (!w.calm) {
                 const bool clear = std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead; });
                 if (clear || w.timer <= 0.0f) {
-                    // A guaranteed pickup drifts in while the second half lines up. The two
-                    // draws are separate statements so every compiler makes them in this order.
+                    // A guaranteed pickup drifts in while the second half lines up.
                     w.calm = true;
                     w.timer = kBreatherSeconds;
-                    const PowerUpKind kind = roll_power_up(rng_);
-                    const float x = rng_.range(kWidth * 0.3f, kWidth * 0.7f);
-                    add_power_up(kind, {x, kBreatherPickupY});
+                    drift_in_power_up();
                 }
             } else if (w.timer <= 0.0f) {
                 w.breather_done = true;
@@ -1681,6 +1688,12 @@ void World::update_waves(float dt) {
             if (clear || w.timer <= 0.0f) {
                 wave_ended(false);
                 next_wave();
+                // Some scripts have no breathers. On Normal, where kills drop little, a pickup
+                // comes with every other wave of those instead.
+                if (challenge_ == Challenge::Normal && mission_ && !mission_won() && !w.plan.boss &&
+                    w.number % 2 == 0 && std::ranges::none_of(w.plan.groups, &WaveGroup::breather)) {
+                    drift_in_power_up();
+                }
             }
             break;
         }
@@ -2319,14 +2332,16 @@ void World::defeat_boss() {
     explode(b.pos + Vec2{-70.0f, 0.0f}, 120.0f, 16);
     explode(b.pos + Vec2{70.0f, 0.0f}, 120.0f, 16);
     clear_enemy_shots();
-    // A reward: a weapon level, repairs and one more from the table.
+    // A reward: a weapon level and repairs, and on Super easy one more from the table.
     if (game_over_timer_ <= 0.0f) {
         auto at = [&](float dx, float dy) {
             return Vec2{std::clamp(b.pos.x + dx, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin), b.pos.y + dy};
         };
         add_power_up(PowerUpKind::Weapon, at(-50.0f, 0.0f));
         add_power_up(PowerUpKind::Heal, at(50.0f, 0.0f));
-        add_power_up(roll_power_up(rng_), at(0.0f, 20.0f));
+        if (challenge_ == Challenge::SuperEasy) {
+            add_power_up(roll_power_up(rng_), at(0.0f, 20.0f));
+        }
     }
 }
 

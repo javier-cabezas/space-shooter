@@ -98,6 +98,10 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
     return merged;
 }
 
+/// How a pilot file spells the challenge.
+constexpr std::string_view kSuperEasy = "super_easy";
+constexpr std::string_view kNormal = "normal";
+
 /// A frame's name (lance) or a class's (striker), any case.
 std::optional<Hull> read_class(std::string_view text) {
     if (const auto hull = parse_hull(text)) {
@@ -155,6 +159,7 @@ std::string_view suggested_name(std::uint64_t n) { return kCallsigns[n % kCallsi
 
 std::optional<Pilot> parse_pilot(std::string_view text) {
     std::optional<Hull> hull;
+    Challenge challenge = Challenge::Normal;  // also for older files, which have none
     std::string name;
     std::optional<std::int64_t> salvage;
     std::optional<std::int64_t> xp;
@@ -173,6 +178,8 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             hull = read_class(value);
         } else if (key == "name") {
             name = clean_name(value);
+        } else if (key == "challenge") {
+            challenge = lower_ascii(value) == kSuperEasy ? Challenge::SuperEasy : Challenge::Normal;
         } else if (key == "salvage") {
             if (const auto v = read_number(value)) {
                 salvage = std::clamp(*v, std::int64_t{0}, kMaxSalvage);
@@ -250,6 +257,10 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
         }
     }
     p.missions = read_missions(fields);
+    p.challenge = challenge;
+    if (version < 7) {
+        p.xp = xp_from_old_curve(p.xp);  // keeps the level, and so the skills
+    }
     sanitize_skills(p.level(), p.skills);
     add_salvage(p.salvage, invested(levels));
     return p;
@@ -259,6 +270,7 @@ std::string format_pilot(const Pilot& pilot) {
     std::string out = std::format("# Space Shooter pilot\nversion={}\nname={}\nclass={}\nsalvage={}\nxp={}\nowed={}\n{}",
                                   Pilot::kVersion, pilot.name, lower_ascii(hull_spec(pilot.hull).name), pilot.salvage,
                                   pilot.xp, pilot.bounty, format_outfit(pilot.outfit));
+    out += std::format("challenge={}\n", pilot.challenge == Challenge::SuperEasy ? kSuperEasy : kNormal);
     const auto list = class_skills(pilot.hull);
     for (std::size_t i = 0; i < list.size(); ++i) {
         if (pilot.skills[i] > 0) {

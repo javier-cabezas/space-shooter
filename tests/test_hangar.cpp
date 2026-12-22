@@ -683,6 +683,24 @@ TEST_CASE("paint and engine colour step both ways and wrap") {
     CHECK(game.pilot()->outfit.trail == 1);
 }
 
+TEST_CASE("the difficulty is changed in the hangar, kept with the pilot and used in every flight") {
+    Game game({});
+    to_hangar(game, Hull::Lance);
+    REQUIRE(game.pilot()->challenge == Challenge::Normal);
+    to_row(game, Row::Challenge);
+    const auto version = game.pilot_version(*game.pilot_slot());
+    tap(game, fire());
+    CHECK(game.pilot()->challenge == Challenge::SuperEasy);
+    CHECK(game.pilot_version(*game.pilot_slot()) != version);  // so it is saved
+    tap(game, key(&PlayerInput::right_pressed));
+    CHECK(game.pilot()->challenge == Challenge::Normal);
+    tap(game, key(&PlayerInput::left_pressed));
+    CHECK(game.pilot()->challenge == Challenge::SuperEasy);
+    tap(game, key(&PlayerInput::start_pressed));
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(game.world().challenge() == Challenge::SuperEasy);
+}
+
 TEST_CASE("the run flies the ship as built in the hangar") {
     Game::Options options;
     Pilot p = new_pilot(Hull::Aegis, "BUILT");
