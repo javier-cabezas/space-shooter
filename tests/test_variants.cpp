@@ -186,6 +186,31 @@ TEST_CASE("a cluster splitter breaks into four darts") {
     CHECK(std::ranges::all_of(w.enemies(), [](const Enemy& e) { return e.kind == EnemyKind::Dart; }));
 }
 
+TEST_CASE("a splitter's darts all dive from the screen, wherever it breaks up") {
+    for (const EnemyVariant v : {EnemyVariant::Standard, EnemyVariant::Cluster}) {
+        for (const Vec2 at : {Vec2{300.0f, 10.0f}, Vec2{300.0f, 60.0f}, Vec2{30.0f, 200.0f}, Vec2{110.0f, 200.0f},
+                              Vec2{490.0f, 200.0f}, Vec2{570.0f, 30.0f}}) {
+            INFO("variant " << static_cast<int>(v) << " at " << at.x << ", " << at.y);
+            World w = quiet_world();
+            w.spawn_enemy(EnemyKind::Splitter, at);
+            w.fit_variant(w.enemies().front(), v);
+            shoot(w, at, 100.0f);
+            const std::size_t darts = w.enemies().size();
+            REQUIRE(darts == (v == EnemyVariant::Cluster ? 4 : 2));
+            bool aside = false;
+            for (int i = 0; i < ticks_for(1.3f); ++i) {
+                run(w, 1.0f / 120.0f);
+                aside = aside || std::ranges::any_of(w.enemies(), [](const Enemy& e) {
+                    return e.fire_timer > 0.0f && (e.pos.x < 0.0f || e.pos.x > World::kWidth);
+                });
+            }
+            CHECK_FALSE(aside);
+            REQUIRE(w.enemies().size() == darts);
+            CHECK(std::ranges::all_of(w.enemies(), [](const Enemy& e) { return e.vel.length() > 200.0f; }));
+        }
+    }
+}
+
 TEST_CASE("a seeker's mines drift towards the ship") {
     for (const float side : {-1.0f, 1.0f}) {
         World w = quiet_world();
@@ -237,17 +262,44 @@ TEST_CASE("a sweeper's beam follows the ship, slower than the ship flies") {
 }
 
 TEST_CASE("a pair of sweepers still takes turns, with an elite too") {
-    for (const bool elite : {false, true}) {
-        World w = with(Formation::LancerPair, EnemyVariant::Sweeper, elite);
-        int shots = 0;
+    for (const int wave : {1, 11, 14, 29}) {
+        for (const bool elite : {false, true}) {
+            INFO("wave " << wave << ", elite " << elite);
+            World w = quiet_world();
+            w.start_wave(wave);
+            w.spawn_formation(Formation::LancerPair, World::kWidth * 0.5f, EnemyVariant::Sweeper, elite);
+            int shots = 0;
+            std::ptrdiff_t most = 0;
+            for (int i = 0; i < ticks_for(World::kLancerLeaveSeconds); ++i) {
+                run(w, 1.0f / 120.0f);
+                const auto firing =
+                    std::ranges::count_if(w.enemies(), [](const Enemy& e) { return e.lance == Enemy::Lance::Firing; });
+                most = std::max(most, firing);
+                shots += static_cast<int>(firing);
+            }
+            CHECK(most == 1);
+            CHECK(shots > 0);
+        }
+    }
+}
+
+TEST_CASE("a sweeper never jumps, wherever the ship leads it") {
+    for (const float x : {60.0f, 300.0f, 450.0f, 550.0f}) {
+        INFO("ship at " << x);
+        World w = quiet_world();
+        w.player().teleport({x, 760.0f}, World::play_bounds());
+        w.spawn_formation(Formation::LancerPair, 300.0f, EnemyVariant::Sweeper);
+        std::vector<float> last{w.enemies()[0].pos.x, w.enemies()[1].pos.x};
+        float furthest = 0.0f;
         for (int i = 0; i < ticks_for(World::kLancerLeaveSeconds); ++i) {
             run(w, 1.0f / 120.0f);
-            const auto firing =
-                std::ranges::count_if(w.enemies(), [](const Enemy& e) { return e.lance == Enemy::Lance::Firing; });
-            CHECK(firing <= 1);
-            shots += static_cast<int>(firing);
+            REQUIRE(w.enemies().size() == 2);
+            for (std::size_t k = 0; k < 2; ++k) {
+                furthest = std::max(furthest, std::abs(w.enemies()[k].pos.x - last[k]));
+                last[k] = w.enemies()[k].pos.x;
+            }
         }
-        CHECK(shots > 0);
+        CHECK(furthest <= World::kSweepSpeed / 120.0f + 0.01f);
     }
 }
 
@@ -353,13 +405,75 @@ TEST_CASE("every elite but a mine has a gun, but doesn't use it point-blank") {
     CHECK(most_shots(w, 5.0f) == 0);
 }
 
+TEST_CASE("an elite's own extras: a stronger shield, more passes, a larger hull to hit") {
+    World w = quiet_world();
+    w.spawn_enemy(EnemyKind::Warden, {300.0f, 200.0f});
+    const float shield = w.enemies().front().shield;
+    w.make_elite(w.enemies().front());
+    CHECK(w.enemies().front().shield == 2.0f * shield);
+    CHECK(w.enemies().front().max_shield == 2.0f * shield);
+
+    w = quiet_world();
+    w.spawn_enemy(EnemyKind::Dart, {300.0f, 200.0f});
+    w.make_elite(w.enemies().front());
+    CHECK(w.enemies().front().passes == 3);
+
+    for (const bool elite : {false, true}) {
+        w = quiet_world();
+        w.spawn_enemy(EnemyKind::Tank, {300.0f, 300.0f});
+        if (elite) {
+            w.make_elite(w.enemies().front());
+        }
+        const float hp = w.enemies().front().hp;
+        shoot(w, {300.0f + enemy_spec(EnemyKind::Tank).radius + 6.0f, 300.0f}, 1.0f);  // beyond a plain one's side
+        CHECK((w.enemies().front().hp < hp) == elite);
+    }
+}
+
+TEST_CASE("elites drop the same share at both difficulties, more than the rest") {
+    for (const Challenge c : {Challenge::Normal, Challenge::SuperEasy}) {
+        World w = quiet_world();
+        w.set_challenge(c);
+        w.set_loot(true);
+        int power_ups = 0;
+        int crates = 0;
+        constexpr int kKills = 2000;
+        for (int i = 0; i < kKills; ++i) {
+            const auto had = w.power_ups().size();
+            const auto held = w.crates().size();
+            w.spawn_enemy(EnemyKind::Drone, {300.0f, 200.0f});
+            w.make_elite(w.enemies().back());
+            shoot(w, {300.0f, 200.0f}, 1000.0f);
+            power_ups += w.power_ups().size() > had ? 1 : 0;
+            crates += w.crates().size() > held ? 1 : 0;
+        }
+        CHECK(static_cast<double>(power_ups) / kKills == Catch::Approx(kElitePowerUpChance).margin(0.04));
+        CHECK(static_cast<double>(crates) / kKills == Catch::Approx(kEliteCrateChance).margin(0.025));
+    }
+}
+
+TEST_CASE("every other drone of a formation gets a gun") {
+    const World w = with(Formation::DroneColumn, EnemyVariant::Gunner);
+    CHECK(std::ranges::count(w.enemies(), EnemyVariant::Gunner, &Enemy::variant) == 3);
+}
+
 TEST_CASE("the boss's escorts are plain drones") {
     World w(Hull::Lance, 7);
-    w.set_spawning(false);
     w.start_wave(20);
-    w.spawn_enemy(EnemyKind::Drone, {300.0f, 200.0f});
-    CHECK_FALSE(w.enemies().back().elite);
-    CHECK(w.enemies().back().variant == EnemyVariant::Standard);
+    for (int guard = 0; guard < ticks_for(30.0f) && !w.boss(); ++guard) {
+        run(w, 1.0f / 120.0f);
+    }
+    REQUIRE(w.boss());
+    w.boss()->phase = 1;
+    for (int guard = 0; guard < ticks_for(30.0f) && w.enemies().empty(); ++guard) {
+        run(w, 1.0f / 120.0f);
+    }
+    REQUIRE_FALSE(w.enemies().empty());
+    for (const Enemy& e : w.enemies()) {
+        CHECK(e.minion);
+        CHECK_FALSE(e.elite);
+        CHECK(e.variant == EnemyVariant::Standard);
+    }
 }
 
 // ---------------------------------------------------------------- fitting out a wave

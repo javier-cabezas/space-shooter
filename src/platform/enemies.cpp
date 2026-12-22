@@ -173,7 +173,8 @@ void Renderer::draw_life_bars(const World& world) {
         }
         const float w = std::clamp(e.radius() * 1.7f, 24.0f, 72.0f);
         const float h = e.elite ? 5.0f : 3.0f;
-        const float y = std::max(e.pos.y - e.radius() - (e.elite ? 24.0f : 13.0f), 5.0f);
+        // Whole at the top of the screen too, with the chevrons over an elite's.
+        const float y = std::max(e.pos.y - e.radius() - (e.elite ? 24.0f : 13.0f), e.elite ? 15.0f : 5.0f);
         const float left = e.hp_fraction();
         if (e.elite) {
             bar(e.pos.x, y, w, h, left, {255, 200, 64, 255});
@@ -208,7 +209,8 @@ void Renderer::draw_inbound_warnings(const World& world, float time_seconds) {
         // A double arrow on the edge it is about to cross, pointing in.
         const Rect inner{22.0f, 22.0f, World::kWidth - 44.0f, World::kHeight - 44.0f};
         const Vec2 at = clamp_to(e.pos, inner);
-        const Vec2 in = e.pos.y > World::kHeight ? Vec2{0.0f, -1.0f} : Vec2{e.pos.x < World::kWidth * 0.5f ? 1.0f : -1.0f, 0.0f};
+        const Vec2 in = e.pos.y > World::kHeight ? Vec2{0.0f, -1.0f}
+                                                 : Vec2{e.pos.x < World::kWidth * 0.5f ? 1.0f : -1.0f, 0.0f};
         const Vec2 across{-in.y, in.x};
         draw_tinted("fx_glow", at, 2.2f, {1.0f, 0.3f, 0.2f}, 0.6f);
         for (const float back : {0.0f, 9.0f}) {

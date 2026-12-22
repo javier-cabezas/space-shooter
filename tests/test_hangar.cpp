@@ -373,6 +373,17 @@ TEST_CASE("kills give salvage") {
     CHECK(w.salvage() > 0);
 }
 
+TEST_CASE("salvage left over from a kill counts towards the next") {
+    World w(Hull::Lance, 1);
+    w.set_spawning(false);
+    w.background().asteroids().clear();
+    REQUIRE(enemy_spec(EnemyKind::Drone).score < World::kScorePerSalvage);
+    for (int i = 0; i < 10; ++i) {
+        kill(w, EnemyKind::Drone);
+    }
+    CHECK(w.salvage() == 10 * enemy_spec(EnemyKind::Drone).score / World::kScorePerSalvage);
+}
+
 TEST_CASE("a boss pays salvage, its escorts pay none") {
     World w = boss_world();
     w.boss()->phase = 1;

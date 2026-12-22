@@ -129,6 +129,22 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [ ] Update `docs/art/STYLE.md`, `AGENTS.md` and `docs/design/STORY.md`, which say the ships are vector
     art or that the sprites stay.
 
+- [x] **5. Tougher and more varied enemies.** Asked for later the same day. Javier found the game easy, the
+  waves monotone and small, and the ships repetitive.
+  - [x] About twice as many enemies: larger formations, five new ones, shorter gaps, and more formations in
+    almost every mission wave. Two formations can enter side by side from wave 3. The wave budget is
+    28 + 11 per wave, capped at 180.
+  - [x] Ten variants with their own behaviour, and gold elites that lead some formations
+    ([STORY.md](design/STORY.md#enemies)).
+  - [x] A life bar over every enemy but the mines.
+  - [x] Each kill pays half the experience, salvage and drops it did, so a mission pays about the same.
+  - [x] Checked with demo pilots on Normal, 20 flights a mission. The one that aims freely still wins them
+    all, except the Vanguard's Home Field at 11 of 20, but the Striker and the Vanguard take 3 to 6 times
+    the hull damage. The Phantom is still nearly untouched, because its shots seek: that is for the balance
+    pass. A Striker that only fires straight up wins 8 of 20 in Fill Her Up and in Late for Dinner.
+  - [ ] Art of their own for the variants, with the 3D models of step 4. Until then they are the standard
+    machines with guns and fins bolted on.
+
 ## Roadmap notes
 
 Ideas from play-testing Phase 4. Each one gets a short design pass before it is built; the
@@ -182,7 +198,7 @@ design pass" doc.
     (including crit chance/damage, graze radius, dodge, armour mitigation and item find),
     item levels (1–30), an 8 x 3 cargo grid (24 cells) with bulk dismantling by rarity,
     guaranteed Prototype boss drops, boss mission extraction and the mission result screen.
-  - [x] Pilot experience, levels and a skill tree per class: levels 1–30 from kill XP (10% of
+  - [x] Pilot experience, levels and a skill tree per class: levels 1–30 from kill XP (5% of
     enemy score) and boss/extraction bonuses, 1 skill point per level, three 3 x 6 class skill
     trees (ranks 1–5) with passive stats and active combat mechanics, salvage-funded respec,
     HUD XP bar and level-up toast, and v4 pilot saves (`src/game/skills.hpp`).
@@ -259,22 +275,6 @@ A target to test against real play, not a promise. It counts one pilot's map of 
 
 If region 1 takes much less than seven hours to clear, the other seven change before they are
 built. Levelling up is never required to continue the story.
-
-- [x] **5. Tougher and more varied enemies.** Asked for later the same day. Javier found the game easy, the waves monotone and small,
-  and the ships repetitive.
-  - [x] About twice as many enemies: larger formations, five new ones, shorter gaps, and more formations in
-    almost every mission wave. Two formations can enter side by side from wave 3. The wave budget is
-    28 + 11 per wave, capped at 180.
-  - [x] Ten variants with their own behaviour, and gold elites that lead some formations
-    ([STORY.md](design/STORY.md#enemies)).
-  - [x] A life bar over every enemy.
-  - [x] Each kill pays half the experience, salvage and drops it did, so a mission pays about the same.
-  - [x] Checked with demo pilots on Normal, 20 flights a mission. The one that aims freely still wins them all, except the
-    Vanguard's Home Field at 11 of 20, but the Striker and the Vanguard take 3 to 6 times the hull damage.
-    The Phantom is still nearly untouched, because its shots seek: that is for the balance pass.
-    A Striker that only fires straight up wins 8 of 20 in Fill Her Up and in Late for Dinner.
-  - [ ] Art of their own for the variants, with the 3D models of step 4. Until then they are the standard
-    machines with guns and fins bolted on.
 
 Timing the demo pilot (kept alive, stock ships, 40 waves, two seeds per class) on the build of
 PR 19 showed what the campaign has to fix:

@@ -620,6 +620,11 @@ void World::fit_variant(Enemy& e, EnemyVariant variant) {
         case EnemyVariant::Returner:
             e.passes = 1;
             break;
+        case EnemyVariant::Flanker:
+            if (e.vel.x == 0.0f) {  // one that didn't come in from a side heads for the nearer one
+                e.vel = {e.anchor_x < kWidth * 0.5f ? -140.0f : 140.0f, 0.0f};
+            }
+            break;
         default:
             break;  // the rest differ in how they fight: see update_enemies and enemy_fire
     }
@@ -750,6 +755,10 @@ void World::update_dart(Enemy& e, float dt) {
         }
     }
     e.pos += e.vel * dt;
+    if (e.fire_timer > 0.0f && !e.inbound) {
+        // One thrown from a splitter by the side waits on the screen for its dive.
+        e.pos.x = std::clamp(e.pos.x, e.radius(), kWidth - e.radius());
+    }
     if (e.vel.length() > 100.0f) {
         e.facing = turn_towards(e.facing, heading_of(e.vel), 9.0f * dt);
     }
@@ -822,14 +831,16 @@ void World::update_lancer(Enemy& e, float dt) {
         e.pos.y = std::min(e.pos.y + e.vel.y * dt, e.target_y);
         return;  // nothing happens until it is parked
     }
+    // Sideways towards `want`, never far from where it came in.
+    const auto drift = [&](float want, float speed) {
+        const float lo = std::max(e.anchor_x - kLancerRange, 30.0f);
+        const float hi = std::min(e.anchor_x + kLancerRange, kWidth - 30.0f);
+        e.pos.x = std::clamp(e.pos.x + std::clamp(want - e.pos.x, -speed * dt, speed * dt), lo, hi);
+    };
     e.fire_timer -= dt;
     switch (e.lance) {
         case Lance::Tracking: {
-            const float want = enemy_target().value_or(Vec2{e.anchor_x, 0.0f}).x;
-            const float lo = std::max(e.anchor_x - kLancerRange, 30.0f);
-            const float hi = std::min(e.anchor_x + kLancerRange, kWidth - 30.0f);
-            const float step = kLancerTrackSpeed * dt;
-            e.pos.x = std::clamp(e.pos.x + std::clamp(want - e.pos.x, -step, step), lo, hi);
+            drift(enemy_target().value_or(Vec2{e.anchor_x, 0.0f}).x, kLancerTrackSpeed);
             if (e.fire_timer <= 0.0f) {
                 e.lance = Lance::Aiming;
                 e.fire_timer = kLancerAimSeconds;  // the warning never gets shorter
@@ -844,9 +855,7 @@ void World::update_lancer(Enemy& e, float dt) {
             break;
         case Lance::Firing: {
             if (e.variant == EnemyVariant::Sweeper) {
-                const float want = enemy_target().value_or(e.pos).x;
-                const float step = kSweepSpeed * dt;
-                e.pos.x = std::clamp(e.pos.x + std::clamp(want - e.pos.x, -step, step), 30.0f, kWidth - 30.0f);
+                drift(enemy_target().value_or(e.pos).x, kSweepSpeed);
             }
             const Vec2 p = player_.position();
             if (player_hittable() && p.y > e.pos.y + kLancerMuzzle && p.y < lancer_beam_end(e) &&
@@ -987,7 +996,8 @@ void World::kill_enemy(Enemy& e) {
             births_.push_back(dart);
             if (e.variant == EnemyVariant::Cluster) {  // and two more behind them, that dive a little later
                 dart.pos.y -= 14.0f;
-                dart.vel = {side * 150.0f, -30.0f};
+                // Up and out, or on into the screen if it broke up right at the top.
+                dart.vel = {side * 150.0f, e.pos.y > 80.0f ? -30.0f : 30.0f};
                 dart.fire_timer = 0.9f;
                 births_.push_back(dart);
             }
@@ -1168,7 +1178,7 @@ void World::resolve_collisions() {
                     w.shield_flash = kWardenShieldFlashSeconds;
                     sparks_.push_back({b.pos, {rng_.range(-50.0f, 50.0f), 50.0f}, 0.0f, 0.2f});
                     if (w.shield <= 0.0f) {
-                        explode(w.pos + Vec2{0.0f, 30.0f}, 50.0f, 10);  // the shield breaks
+                        explode(w.pos + w.forward() * 30.0f, 50.0f, 10);  // the shield breaks
                     }
                     break;
                 }
@@ -1434,7 +1444,7 @@ void World::fire_rail_lance() {
             if (!e.dead && e.targetable() && in_lane(e.pos, e.radius())) {
                 if (breaker > 0 && e.kind == EnemyKind::Warden && e.shield > 0.0f) {
                     e.shield = 0.0f;
-                    explode(e.pos + Vec2{0.0f, 30.0f}, 50.0f, 10);
+                    explode(e.pos + e.forward() * 30.0f, 50.0f, 10);
                 }
                 damage_enemy(e, dmg);
             }
@@ -1913,10 +1923,14 @@ void World::spawn_formation(Formation formation, float x, EnemyVariant variant, 
         // Every other drone gets a gun; any other variant goes to all of its kind.
         int seen = 0;
         for (Enemy& e : group) {
-            if (e.kind == v->kind && (variant != EnemyVariant::Gunner || seen++ % 2 == 0)) {
+            if (e.kind == v->kind && e.variant == EnemyVariant::Standard && (variant != EnemyVariant::Gunner || seen++ % 2 == 0)) {
                 fit_variant(e, variant);
             }
         }
+    }
+    if (formation == Formation::LancerPair) {
+        // Now that it is known how long their beams burn: they take turns at every difficulty.
+        group.back().fire_timer += 0.5f * lancer_cycle(group.back());
     }
     if (elite && !group.empty()) {
         // The toughest of them leads, and of equals the one nearest the middle.
@@ -2021,15 +2035,13 @@ void World::lay_out(Formation formation, float x) {
             break;
         }
         case Formation::LancerPair: {
-            // They park on one line, so they start their cycles together, and the second runs
-            // half a cycle behind: they take turns at every difficulty.
+            // They park on one line, so they start their cycles together. spawn_formation then has
+            // the second run half a cycle behind.
             const float station = rng_.range(120.0f, 190.0f);
             spawn_enemy(EnemyKind::Lancer, {x - 110.0f, -40.0f});
             enemies_.back().target_y = station;
             spawn_enemy(EnemyKind::Lancer, {x + 110.0f, -40.0f});
-            Enemy& second = enemies_.back();
-            second.target_y = station;
-            second.fire_timer += 0.5f * lancer_cycle(second);
+            enemies_.back().target_y = station;
             break;
         }
         case Formation::DroneSwarm: {

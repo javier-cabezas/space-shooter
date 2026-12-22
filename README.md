@@ -112,8 +112,8 @@ From the second wave on, some of them come as variants: drones with guns, darts 
 dive again, fighters that hold level with you at the side of the screen, tanks that fire rings of
 shells and more, ten in all. Elites lead some formations. They are larger, with a gold halo and a gold
 frame round their life bar, and they take far more shots, have an extra gun and drop more. Every enemy
-shows a life bar. Some attack from the sides and from below, and the edge of the screen blinks where
-a dart is about to come in. [docs/design/STORY.md](docs/design/STORY.md#enemies) lists them all.
+but the mines shows a life bar. Some attack from the sides and from below, and the edge of the screen blinks where
+they are about to come in. [docs/design/STORY.md](docs/design/STORY.md#enemies) lists them all.
 
 Every fifth wave the Dreadnought arrives and fights in three phases, one per third of its hull,
 with a breather between them. It comes back stronger each time round.
