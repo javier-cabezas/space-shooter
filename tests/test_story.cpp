@@ -156,7 +156,7 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
         INFO(text);
         CHECK(said.insert(text).second);  // no joke is told twice
     };
-    for (const Speaker who : {Speaker::Mags, Speaker::Pell, Speaker::Anselm, Speaker::Dov, Speaker::Crabbe, Speaker::Constance}) {
+    for (const Speaker who : {Speaker::Roxy, Speaker::Duke, Speaker::Skid, Speaker::Brakka, Speaker::Vic, Speaker::Mags, Speaker::Pell, Speaker::Anselm, Speaker::Dov, Speaker::Crabbe, Speaker::Constance}) {
         check_text(speaker_name(who), kSceneRow, 1);
     }
     for (const MissionStory& s : stories()) {
@@ -232,7 +232,7 @@ TEST_CASE("amounts are printed in thousands") {
     CHECK(amount_text(0) == "0");
     CHECK(amount_text(999) == "999");
     CHECK(amount_text(1000) == "1,000");
-    CHECK(amount_text(kFirstSum) == "49,200");
+    CHECK(amount_text(49'200) == "49,200");
     CHECK(amount_text(kMaxOwed) == "999,999,999");
     CHECK(amount_text(-1234) == "-1,234");
 }

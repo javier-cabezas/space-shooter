@@ -164,7 +164,7 @@ TEST_CASE("beating a mission opens the ones after it, and says which") {
     const MissionSpec& will = mission("reading_of_the_will");
     const MissionSpec& hours = mission("opening_hours");
     CHECK_FALSE(mission_open(hours, log));
-    CHECK(mission_lock_text(hours, log) == "BEAT THE READING OF THE WILL FIRST");
+    CHECK(mission_lock_text(hours, log) == "BEAT TRYOUTS FIRST");
     const WinResult win = record_win(log, will, 5000, 200);
     CHECK(win.first);
     CHECK_FALSE(win.best_score);  // a first win has nothing to beat

@@ -9,28 +9,32 @@ namespace {
 
 using enum Speaker;
 
-// ---------------------------------------------------------------- The Reading of the Will
+// ---------------------------------------------------------------- Tryouts
 
-constexpr std::array kWillBrief{
-    Speech{Mags, "YOU'RE THE HEIR. GOOD. GUS LEFT YOU A BAR, FORTY STOOLS AND ONE DEBT. THE DEBT HAS ITS OWN FLEET."},
-    Speech{Pell, "TECHNICALLY A WILL IS READ ALOUD. THIS ONE IS BEING SERVED. THE DIFFERENCE IS THAT IT SHOOTS."},
-    Speech{Mags, "PLAN A. FLY THE DEED HOME BEFORE THE BAILIFFS HAND YOU ANY PAPERS. DON'T STOP TO SIGN THINGS."},
+constexpr std::array kTryoutsBrief{
+    Speech{Roxy, "WELCOME TO THE LEFTOVERS, ROOKIE. WORST SQUADRON IN THE GALAXY. WE'RE RANKED NINE HUNDRED AND TWELFTH."},
+    Speech{Duke, "OUT OF NINE HUNDRED AND ELEVEN. THEY PUT US BEHIND A WEATHER BALLOON."},
+    Speech{Skid, "I LOST TO THAT BALLOON! IT CAME OUT OF NOWHERE!"},
+    Speech{Roxy, "TODAY'S YOUR TRYOUT. TEN WAVES OF RAIDERS, LIVE AMMO. SHOOT EVERYTHING THAT ISN'T SKID."},
 };
-constexpr std::array kWillReplies{
-    Reply{"WHAT'S PLAN B?", {Mags, "PLAN B IS PLAN A, FASTER. COME HOME."}},
-    Reply{"HOW BIG A DEBT?", {Pell, "I WOULD SIT DOWN FIRST. AH. YOU ARE SITTING. THEN I WOULD FLY."}},
+constexpr std::array kTryoutsReplies{
+    Reply{"AND IF I HIT SKID?", {Skid, "YOU WON'T BE THE FIRST. TODAY."}},
+    Reply{"WHERE'S THE LAST ROOKIE?",
+          {Roxy, "LASTED ELEVEN SECONDS. BRAKKA SANG AT THE FUNERAL. HE WASN'T DEAD. HE JUST COULDN'T GET A WORD IN."}},
 };
-constexpr std::array kWillDebrief{
-    Speech{Mags, "THAT'S THE DEED AND THIS IS THE DOOR. MIND THE STEP. GUS WAS ALWAYS ABOUT TO FIX IT."},
-    Speech{Mags, "AND THAT'S HIS URN. THE TALLY SENT IT. IT STAYS SHUT. THERE'S A FEE FOR OPENING IT."},
-    Speech{Pell, "EVERY PAGE OF THIS IS INITIALLED C.I. SOMEBODY WENT THROUGH IT ALL BY HAND."},
-    Speech{Mags, "YOU'VE HAD A DAY. EAT SOMETHING. THAT IS PLAN B."},
+constexpr std::array kTryoutsDebrief{
+    Speech{Roxy, "TEN WAVES AND BOTH WINGS STILL ON. YOU'RE HIRED. YOU'RE ALSO OUR BEST PILOT NOW, WHICH IS EMBARRASSING."},
+    Speech{Skid, "I ONLY EJECTED TWICE! PERSONAL BEST!"},
+    Speech{Vic, "VIC VICTORY HERE. I'VE ORDERED A TROPHY FOR BEATING YOU. YOUR SHIP'S ON IT. IT'S ON FIRE."},
+    Speech{Duke, "THAT DOES LOOK GOOD. WHO'S YOUR TROPHY GUY?"},
+    Speech{Roxy, "HE OWNS THIS WHOLE SECTOR. SO WE'RE TAKING IT. THEN THE NEXT ONE. ALL THE WAY TO NUMBER ONE."},
 };
-constexpr std::array kWillRadio{
-    RadioCall{1, {Mags, "HEAD FOR THE LIGHT. IT'S THE ONLY ONE ON."}},
-    RadioCall{3, {Constance, "THIS IS CONDOLENCES. WE ARE SORRY FOR YOUR LOSS. PLEASE SLOW DOWN."}},
-    RadioCall{6, {Pell, "TECHNICALLY THEY MAY NOT FIRE ON A MOURNER. DO TRY TO LOOK SAD."}},
-    RadioCall{9, {Mags, "I CAN SEE YOU FROM THE WINDOW. I'VE PUT THE KETTLE ON."}},
+constexpr std::array kTryoutsRadio{
+    RadioCall{1, {Duke, "THIS DOGFIGHT IS SPONSORED BY ZOOM COLA. ZOOM COLA. LEGALLY, IT'S A DRINK."}},
+    RadioCall{3, {Skid, "MAYDAY, I'M ON FIRE! FALSE ALARM. THAT'S THE HEATED SEAT."}},
+    RadioCall{5, {Brakka, "DID YOU SEE THAT EXPLOSION? SO MANY COLOURS. BRAKKA NEEDS A MOMENT."}},
+    RadioCall{7, {Vic, "VIC VICTORY, RANKED NUMBER EIGHT. CUTE TRYOUT. WHO LEFT THE TARGETS IN CHARGE?"}},
+    RadioCall{9, {Roxy, "THAT'S TWELVE KILLS FOR ME! FINE, SOME WERE YOURS. FINE, ALL OF THEM."}},
 };
 
 // ---------------------------------------------------------------- Opening Hours
@@ -154,8 +158,8 @@ constexpr std::array kReminderRadio{
 };
 
 constexpr std::array kStories{
-    MissionStory{"reading_of_the_will", {kWillBrief, kWillReplies}, {kWillDebrief}, kWillRadio,
-                 "1 BAR, INHERITED. CONDOLENCES: FREE.", 310},
+    MissionStory{"reading_of_the_will", {kTryoutsBrief, kTryoutsReplies}, {kTryoutsDebrief}, kTryoutsRadio,
+                 "SHOWING OFF WITHOUT A LICENCE.", 310},
     MissionStory{"opening_hours", {kHoursBrief, kHoursReplies}, {kHoursDebrief}, kHoursRadio,
                  "DAMAGE TO OUR SHIPS BY YOUR DOOR.", 640},
     MissionStory{"the_tab", {kTabBrief, kTabReplies}, {kTabDebrief}, kTabRadio,
@@ -177,6 +181,11 @@ std::string_view speaker_name(Speaker who) {
         case Anselm: return "ANSELM";
         case Dov: return "DOV";
         case Crabbe: return "CRABBE";
+        case Roxy: return "ROXY";
+        case Duke: return "DUKE";
+        case Skid: return "SKID";
+        case Brakka: return "BRAKKA";
+        case Vic: return "VIC VICTORY";
         case Constance: return "THE TALLY";  // nobody has met her: she is whichever office calls
     }
     return "";
@@ -189,6 +198,11 @@ std::string_view speaker_face(Speaker who) {
         case Anselm: return "face_anselm";
         case Dov: return "face_dov";
         case Crabbe: return "face_crabbe";
+        case Roxy: return "face_roxy";
+        case Duke: return "face_duke";
+        case Skid: return "face_skid";
+        case Brakka: return "face_brakka";
+        case Vic: return "face_vic";
         case Constance: return "face_tally";
     }
     return "face_tally";
@@ -214,14 +228,14 @@ Charge mission_charge(const MissionSpec& spec, bool won, bool first, MissionStat
     if (won) {
         const MissionStory* story = find_story(spec.id);
         return first && story != nullptr ? Charge{std::string(story->charge), story->amount}
-                                         : Charge{"RESTOCKING. THE SAME AS LAST TIME.", 90};
+                                         : Charge{"THE SAME CRIME, WITH MORE PRACTICE.", 90};
     }
     switch (loss) {
         case MissionState::Loss::None: break;  // left early
-        case MissionState::Loss::ShipLost: return {"TOWING. 1 SHIP. 1 PILOT.", 240};
-        case MissionState::Loss::StationLost: return {"SWEEPING UP. 1 STATION.", 180};
-        case MissionState::Loss::OutOfTabs: return {"LITTERING.", 60};
-        case MissionState::Loss::OutOfTime: return {"WAITING, WHILE YOU WERE LATE.", 45};
+        case MissionState::Loss::ShipLost: return {"PARKING. IN PIECES.", 240};
+        case MissionState::Loss::StationLost: return {"LOSING A STATION. HOW?", 180};
+        case MissionState::Loss::OutOfTabs: return {"LITTERING. IN SPACE.", 60};
+        case MissionState::Loss::OutOfTime: return {"LOITERING.", 45};
     }
     return {};
 }

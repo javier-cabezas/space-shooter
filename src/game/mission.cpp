@@ -259,9 +259,9 @@ constexpr std::array<std::string_view, 1> kAfterDrinks{"two_drink_minimum"};
 
 constexpr std::array kMissions{
     MissionSpec{.id = "reading_of_the_will",
-                .name = "THE READING OF THE WILL",
+                .name = "TRYOUTS",
                 .kind = MissionKind::Waves,
-                .briefing = "FLY HOME WITH THE DEED WHILE BAILIFFS TRY TO SERVE YOU PAPERS.",
+                .briefing = "SURVIVE TEN WAVES AND YOU'RE ON THE TEAM. THE LAST ROOKIE ALMOST SURVIVED ONE.",
                 .chart = {86.0f, 290.0f},
                 .waves = kWill,
                 .xp = 250,
@@ -327,7 +327,7 @@ const MissionSpec* find_mission(std::string_view id) {
     return it == kMissions.end() ? nullptr : &*it;
 }
 
-std::string_view region_name(int region) { return region == 1 ? "LAST CALL" : ""; }
+std::string_view region_name(int region) { return region == 1 ? "VICTORY LANE" : ""; }
 
 std::string_view mission_kind_name(MissionKind kind) {
     switch (kind) {

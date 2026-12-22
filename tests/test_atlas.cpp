@@ -132,7 +132,7 @@ TEST_CASE("the baked atlas has a portrait of everybody who talks") {
     const auto atlas = parse_atlas_manifest(text.str());
     REQUIRE(atlas);
     using enum Speaker;
-    for (const Speaker who : {Mags, Pell, Anselm, Dov, Crabbe, Constance}) {
+    for (const Speaker who : {Roxy, Duke, Skid, Brakka, Vic, Mags, Pell, Anselm, Dov, Crabbe, Constance}) {
         INFO(speaker_name(who));
         const AtlasRegion* face = atlas->find(speaker_face(who));
         REQUIRE(face != nullptr);

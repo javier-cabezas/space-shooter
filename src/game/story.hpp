@@ -13,7 +13,7 @@ namespace shooter {
 // What people say: the briefings and debriefs around a mission, the radio during it, and the
 // Tally's Statement after it. docs/design/STORY.md has the cast and the rule each voice keeps.
 
-enum class Speaker { Mags, Pell, Anselm, Dov, Crabbe, Constance };
+enum class Speaker { Roxy, Duke, Skid, Brakka, Vic, Mags, Pell, Anselm, Dov, Crabbe, Constance };
 
 [[nodiscard]] std::string_view speaker_name(Speaker who);
 /// The sprite of their portrait: "face_mags".
@@ -64,8 +64,6 @@ inline constexpr std::size_t kRadioRow = 44;
 inline constexpr std::size_t kRadioRows = 2;
 inline constexpr std::size_t kChargeRow = 38;
 
-/// What Mags borrowed. It is on every Statement and never changes.
-inline constexpr std::int64_t kFirstSum = 49'200;
 inline constexpr std::int64_t kMaxOwed = 999'999'999;
 
 [[nodiscard]] std::span<const MissionStory> stories();
