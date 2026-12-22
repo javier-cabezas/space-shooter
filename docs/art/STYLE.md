@@ -119,7 +119,8 @@ renderer draws the routes, the glow and the corners around the highlighted marke
 Everybody who talks has a realistic 3D render: a weathered face, clothes or flight gear that have
 been worn, and a dark hangar behind, lit from one warm side with a cold rim. Each has an outline of
 their own, in hair, headgear or collar, so they can be told apart at the 35 x 42 units the radio shows
-them at. An ace has a red light behind them. They live in `assets/src/portraits/` as
+them at. An ace has a red light behind them. Odette Finch is a Lirri: slate-blue
+skin with darker spots, black eyes with gold irises, and a crest of pale feathers with teal tips. They live in `assets/src/portraits/` as
 `face_<name>.png`, 400 x 480 pixels (200 x 240 units at the bake scale), and `bake.py` packs them
 as they are. The heads are shaped from the public-domain (CC0) MakeHuman base mesh and skins; the
 gear, clothes, hair, scars and light are made for this project.

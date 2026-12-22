@@ -137,6 +137,7 @@ believe Hale ran.
 | 1 | Two perfectly matching wings turn up in a yard Wren had already searched | She is good at finding things |
 | 1 | You reach ninth and stop | The Board is petty |
 | 1 | The Board lists an L. Hale in third. He says: `NO RELATION. ANY MORE.` | A joke, and it is also a joke |
+| 1 | Finch: `I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT.` | She is bored with her job. In fact she cannot say that he is winning |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
 | 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
 | 2 | The oldest machine in the ring has its transponder bay welded shut from the factory | Shoddy work |
@@ -157,7 +158,7 @@ believe Hale ran.
 | Tomas "Bear" Okoro, 45 | Flies the heavy gunship and the tow line | Nobody written off, ever | Cheerful out of stubbornness, and laughs off what he should say | He reported the holes and took a comfortable answer | Says it out loud, in front of everyone |
 | Wren Ellis, 26 | Flight engineer | Every ship back in one piece | Left fighter school because she could not walk past an empty chair | Who her mother is. Everyone knows, and nobody mentions it | Depends on the ending |
 | Dov Marchetti, 55 | Trader, owner of the landing pads | Never to be owed anything by a hero again | Puts a price on everything, apologies included | He lost his own crews on lanes nobody guarded. He sells to Thorne, whose machines at least turn up | Gives something away, and has to sit down |
-| Odette Finch, 60 | The voice of the Board | To read out one true thing | Does as she is told, beautifully | She cut the relay, and kept the tape | Opens it |
+| Odette Finch, about 60 in our years | The voice of the Board, and a Lirri | To read out one true thing | Does as she is told, beautifully | She cut the relay, and kept the tape | Opens it |
 
 ### The aces
 
@@ -187,6 +188,18 @@ did not ask for in region 2, a friendly voice on Pym's gate in region 3, the med
 order not to look in region 5, the man who has Hale in region 6, and the man on every screen in
 region 7.
 
+**Finch is not human.** She is a Lirri: tall, blue and feathered, with gold eyes and a pair of human
+reading glasses she is proud of. Her people were in the Reach before anyone else and took no side in the
+war. They hear everything, never forget a voice, and **cannot say a thing that is false**. They can
+leave things out, and she has made an art of it. Her own name takes four minutes to say, so she chose
+one from a human book, where she liked the idea of a finch.
+
+That is why the Board hired her. When a Lirri reads the news, nobody checks it. What she passed on
+from Lantern was true, every word, and it was half a sentence. She has read half sentences ever
+since, and she knows exactly what they did. It is also why there is a tape: to a Lirri, wiping a voice
+is killing somebody. The other Lirri you meet run relays, light buoys and post offices, and are the
+people everyone asks to witness a bet.
+
 **Finch is not the villain.** She is the voice against you because she reads what she is given. From
 the start she also slips you warnings, phrased as regulations.
 
@@ -203,7 +216,7 @@ habit is seasoning. A character whose every line is the habit is a catchphrase, 
 | Wren | Calls disasters by their part number. Frank about machines and hopeless about people | `THAT LIGHT MEANS NOTHING. PLEASE TELL ME IF IT BLINKS.` / `YOU CAN HAVE FOUR GUNS OR A TOILET. I ASKED TANAKA. YOU HAVE FOUR GUNS.` |
 | Kane | Always on stage. His own publicity keeps backfiring | `YOU'RE FLYING UNDER KANE'S MOON. WIPE YOUR FEET.` / `I LET YOU WIN. IT TOOK EVERYTHING I HAD.` |
 | Dov | Prices everything, to avoid being thanked | `FOUR HUNDRED. SIX IF YOU WANT A RECEIPT. SEVEN IF YOU WANT THE RIGHT NAME ON IT.` / `LAST HERO I TRUSTED OWES ME A TUG.` |
-| Finch | Official notices, with help hidden in them | `THIS IS AN AUTOMATED WARNING. PLEASE DO NOT DUCK LEFT IN THREE SECONDS. THANK YOU.` / when she slips: `THIS IS A RECORDED MESSAGE. IT ISN'T. HELLO.` |
+| Finch | Official notices, with help hidden in them. Never a lie, so listen for what she does not say | `THIS IS AN OFFICIAL WARNING. PLEASE DO NOT DUCK LEFT IN THREE SECONDS. THANK YOU.` / when she slips: `THIS IS A RECORDED MESSAGE. I AM RECORDING IT NOW. HELLO.` |
 | Grice | Fond, and already choosing what to keep | `I'LL HAVE THE LEFT WING. IT NEVER SUITED YOU.` / `EJECT CLEANLY, DEAR. SCORCH MARKS ARE TERRIBLE FOR THE VALUE.` |
 | Pym | An air traffic controller at the end of his rope | `GATE FOUR SHUTS IN SIX SECONDS. YOU ARE RUINING MY QUARTER-HOUR AVERAGE.` / `YOU ARE EARLY. GO BACK AND BE SHOT ON TIME.` |
 | Amari | A live broadcast. Adores you on air. Off air, talks only to Dave, her sound man | `FOLKS, THIS BRAVE ROOKIE WILL NOW SHOW US THE EMERGENCY EJECT. APPLAUD!` / `CUT THEIR MIC, DAVE. THEY'RE IN MY LIGHT.` |
@@ -264,7 +277,7 @@ are truth, safety and freedom, and each one costs the other two. All three are a
 seven missions marked **Wing** below, one for each beaten ace, make every ending better: each ace
 you finished one for is there in the last scene, and does something about it.
 
-- **Read it out.** Finch broadcasts the tape. Hale's name is cleared, 88 families know, Thorne
+- **Read it out.** Finch broadcasts the tape, and nobody has ever known a Lirri to lie. Hale's name is cleared, 88 families know, Thorne
   answers for it and so do the aces who took a seat. The machines are scrapped that night. *The
   price:* safety. There are not enough pilots. Two outer lanes go dark for years, and their towns
   ration air. The Ninth stays together and flies relief until it is thin with tiredness, and not
@@ -436,7 +449,7 @@ opens.
 | **Hidden:** Eighty-Eight | Defend | *After.* Tanaka crosses a name off, properly. Then she asks for a bounty |
 
 *Turn:* the machines killed them, and they were built to. Thorne launched them, and there is a tape.
-Finch: `THE BOARD HAS NO RECORD OF A TAPE. THE BOARD IS LOOKING AT IT.`
+Finch: `THE BOARD HAS FILED NO RECORD OF A TAPE. THE BOARD IS LOOKING AT IT.`
 
 ### 6. The Long Odds
 
@@ -648,6 +661,7 @@ Relics planned in `RPG.md` keep their powers and names.
 - The pilot is named by the player and answers with one of two short replies (2026-12-21).
 - All classes share one story. Each has a companion with five missions of its own (2026-12-21).
 - Ordinary enemies are mostly machines. **The main villains are human** (2026-12-21).
+- **Odette Finch is an alien** (2026-12-22).
 - The map is a star chart of linked missions. Free flight stays a separate roadmap item
   (2026-12-21).
 - A squadron and its rival aces instead of the bar and its debt, funnier and closer to a space

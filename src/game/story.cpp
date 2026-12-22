@@ -53,6 +53,7 @@ constexpr std::array kHomeFieldReplies{
 constexpr std::array kHomeFieldDebrief{
     Speech{Wren, "EVERY GUN'S BACK ON. THERE'S ONE PIECE LEFT OVER. IT'S PROBABLY DECORATIVE."},
     Speech{Bear, "THE BREAD SANK. I'M NOT BLAMING ANYONE. IT WAS WAVE SIX."},
+    Speech{Bear, "SO NOW YOU'VE HEARD ODETTE FINCH. HER REAL NAME TAKES FOUR MINUTES. ONE OF THEM IS WHISTLING."},
     Speech{Hale, "KANE ATE AT THAT TABLE FOR ELEVEN YEARS. HE KNOWS WHERE THE KITCHEN IS. NOT ONE OF THEM WENT FOR IT."},
     Speech{Tanaka, "MAYBE HE'S JUST A BAD SHOT."},
 };
@@ -158,7 +159,7 @@ constexpr std::array kLapDebrief{
 };
 constexpr std::array kLapRadio{
     RadioCall{1, {Kane, "MY OPENING ACT, EVERYBODY! THEY CAN'T HEAR YOU, BUT CLAP ANYWAY!"}},
-    RadioCall{3, {Finch, "THIS IS THE BOARD. BEATING THE EIGHTH PILOT TAKES TWO FORMS. BOTH ARE SIGNED."}},
+    RadioCall{3, {Finch, "THIS IS THE BOARD. I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT."}},
     RadioCall{5, {Hale, "KANE'S NEXT. DON'T CHASE HIM. HE'LL COME TO WHERE THE CROWD CAN SEE."}},
 };
 
