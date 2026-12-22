@@ -89,6 +89,9 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
                 region == nullptr ? -1 : static_cast<int>(region - r.manifest_.regions.data());
         }
     }
+    if (auto ok = r.load_models(asset_dir / "models"); !ok) {
+        return std::unexpected(ok.error());
+    }
     r.build_font();
     return r;
 }
@@ -162,6 +165,77 @@ void Renderer::draw_sprite(std::string_view name, Vec2 centre, float scale, floa
                            SDL_BlendMode blend) {
     if (const AtlasRegion* region = manifest_.find(name); region != nullptr) {
         draw_region(*region, centre, scale, angle_deg, alpha, blend);
+    }
+}
+
+std::expected<void, std::string> Renderer::load_models(const std::filesystem::path& dir) {
+    auto text = read_text(dir / "models.txt");
+    if (!text) {
+        return std::unexpected(text.error());
+    }
+    auto sheets = parse_model_sheets(*text);
+    if (!sheets) {
+        return std::unexpected(std::format("models.txt: {}", sheets.error()));
+    }
+    for (ModelSheet& sheet : *sheets) {
+        auto texture = load_texture(sdl_, dir / std::format("{}.png", sheet.name));
+        if (!texture) {
+            return std::unexpected(texture.error());
+        }
+        models_.push_back({.sheet = std::move(sheet), .texture = std::move(*texture)});
+    }
+    return {};
+}
+
+const Renderer::Model* Renderer::find_model(std::string_view name) const {
+    const auto it = std::ranges::find(models_, name, [](const Model& m) -> std::string_view { return m.sheet.name; });
+    return it == models_.end() ? nullptr : &*it;
+}
+
+void Renderer::draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look) {
+    const ModelSheet& s = model.sheet;
+    const SDL_FRect src{static_cast<float>(frame % s.columns * s.frame_w), static_cast<float>(frame / s.columns * s.frame_h),
+                        static_cast<float>(s.frame_w), static_cast<float>(s.frame_h)};
+    const float w = src.w / s.scale * look.scale;
+    const float h = src.h / s.scale * look.scale;
+    const SDL_FRect dst{centre.x - w * 0.5f, centre.y - h * 0.5f, w, h};
+    SDL_Texture* texture = model.texture.get();  // no other drawing uses it, so nothing needs putting back
+    SDL_SetTextureColorModFloat(texture, look.tint.r, look.tint.g, look.tint.b);
+    SDL_SetTextureAlphaModFloat(texture, look.alpha);
+    SDL_SetTextureBlendMode(texture, look.blend);
+    SDL_RenderTextureRotated(sdl_, texture, &src, &dst, angle_deg, nullptr, SDL_FLIP_NONE);
+}
+
+void Renderer::draw_model(std::string_view name, Vec2 centre, float turn_deg, const ModelLook& look) {
+    if (const Model* model = find_model(name); model != nullptr) {
+        const auto [frame, rest] = model->sheet.frame(turn_deg, look.bank);
+        draw_model_frame(*model, frame, centre, rest, look);
+        return;
+    }
+    constexpr float kFlatBank = 8.0f;  // a flat sprite leans into its bank instead
+    SDL_SetTextureColorModFloat(atlas_.get(), look.tint.r, look.tint.g, look.tint.b);
+    draw_sprite(name, centre, look.scale, turn_deg + look.bank * kFlatBank, look.alpha, look.blend);
+    SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
+}
+
+void Renderer::draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size) {
+    const std::string_view flame = trail_sprite(outfit.trail);
+    const float turn = turn_deg * std::numbers::pi_v<float> / 180.0f;
+    if (find_model(paint_sprite(hull, outfit.paint)) == nullptr) {
+        draw_sprite(flame, centre + rotated({0.0f, 26.0f * look.scale}, turn), size * look.scale, turn_deg, look.alpha,
+                    SDL_BLENDMODE_ADD);
+        return;
+    }
+    // A flame from each engine. The 3D models are seen by a camera that leans back 28 degrees, which
+    // squeezes the picture from top to bottom, and a roll brings the engines closer together.
+    constexpr float kSqueeze = 0.883f;
+    constexpr float kApart = 7.6f;  // of each engine from the middle of the ship
+    constexpr float kBehind = 30.0f;
+    const float apart = kApart * std::cos(look.bank * 0.56f);
+    for (const float side : {-1.0f, 1.0f}) {
+        const Vec2 at = rotated({side * apart, kBehind}, turn);
+        draw_sprite(flame, centre + Vec2{at.x, at.y * kSqueeze} * look.scale, size * 0.85f * look.scale, turn_deg, look.alpha,
+                    SDL_BLENDMODE_ADD);
     }
 }
 
@@ -393,7 +467,7 @@ void Renderer::draw_hud(const World& world) {
     // Lives: small hull icons, in the hull's paint.
     const std::string_view ship = paint_sprite(p.hull(), world.outfit().paint);
     for (int i = 0; i < world.lives(); ++i) {
-        draw_sprite(ship, {kUiWidth - 22.0f - static_cast<float>(i) * 24.0f, 46.0f}, 0.32f);
+        draw_model(ship, {kUiWidth - 22.0f - static_cast<float>(i) * 24.0f, 46.0f}, 0.0f, {.scale = 0.32f});
     }
 
     // Special meter, bottom left, with the special's name above it.
@@ -717,10 +791,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         // Engine flame flickers and grows when thrusting forward.
         const float thrust = std::clamp(-rotated(p.velocity(), -p.facing()).y / p.max_speed(), 0.0f, 1.0f);
         const float flicker = 0.9f + 0.1f * std::sin(time_seconds * 40.0f);
-        draw_sprite(trail_sprite(world.outfit().trail), p.mount({0.0f, 26.0f}),
-                    (0.7f + 0.5f * thrust) * flicker, degrees(p.facing()), 0.9f, SDL_BLENDMODE_ADD);
-        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), p.position(), 1.0f,
-                    degrees(p.facing()) + p.bank() * 8.0f);
+        draw_flames(p.hull(), world.outfit(), p.position(), degrees(p.facing()), {.bank = p.bank(), .alpha = 0.9f},
+                    (0.7f + 0.5f * thrust) * flicker);
+        draw_model(paint_sprite(p.hull(), world.outfit().paint), p.position(), degrees(p.facing()), {.bank = p.bank()});
     }
     if (p.alive() && !world.game_over()) {
         const Tint3 accent = hull_accent(p.hull());
@@ -743,6 +816,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                         0.5f + 0.5f * k);
         }
     }
+    constexpr Tint3 kHologram{0.75f, 0.55f, 1.0f};  // the Wisp's decoy and afterimages
     // Phantom Phase Mines: pulsing violet plasma charges waiting to detonate.
     for (const auto& m : sp.phase_mines) {
         const float pulse = 0.7f + 0.3f * std::sin(time_seconds * 26.0f);
@@ -754,17 +828,13 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         const float fade = std::clamp(1.0f - sp.decoy->timer / std::max(sp.decoy->duration, 0.1f), 0.15f, 1.0f);
         const float flicker = 0.65f + 0.35f * std::sin(time_seconds * 22.0f);
         draw_tinted("fx_glow", sp.decoy->pos, 2.8f, {0.72f, 0.48f, 1.0f}, 0.35f * fade * flicker);
-        SDL_SetTextureColorModFloat(atlas_.get(), 0.75f, 0.55f, 1.0f);
-        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), sp.decoy->pos, 1.0f, degrees(sp.decoy->facing),
-                    0.75f * fade * flicker, SDL_BLENDMODE_ADD);
-        SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
+        draw_model(paint_sprite(p.hull(), world.outfit().paint), sp.decoy->pos, degrees(sp.decoy->facing),
+                   {.alpha = 0.75f * fade * flicker, .tint = kHologram, .blend = SDL_BLENDMODE_ADD});
     }
     for (const auto& a : sp.afterimages) {
         const float fade = 1.0f - a.age / World::Afterimage::kLifetime;
-        SDL_SetTextureColorModFloat(atlas_.get(), 0.75f, 0.55f, 1.0f);
-        draw_sprite(paint_sprite(p.hull(), world.outfit().paint), a.pos, 1.0f, degrees(a.facing),
-                    0.6f * fade, SDL_BLENDMODE_ADD);
-        SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
+        draw_model(paint_sprite(p.hull(), world.outfit().paint), a.pos, degrees(a.facing),
+                   {.alpha = 0.6f * fade, .tint = kHologram, .blend = SDL_BLENDMODE_ADD});
     }
 
     for (const auto& b : world.bullets()) {
@@ -914,50 +984,80 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
     if (m.spec->kind == MissionKind::Defend) {
         const Vec2 at{World::kWidth * 0.5f, World::kHeight - 36.0f};  // the sprite is 72 tall
         if (m.station.hp > 0) {
-            draw_sprite("station_perch", at);
+            draw_model("station_perch", at);
             if (m.station.flash > 0.0f) {
-                draw_sprite("station_perch", at, 1.0f, 0.0f, 0.55f * m.station.flash / Station::kFlashSeconds,
-                            SDL_BLENDMODE_ADD);
+                draw_model("station_perch", at, 0.0f,
+                           {.alpha = 0.55f * m.station.flash / Station::kFlashSeconds, .blend = SDL_BLENDMODE_ADD});
             }
         } else {
-            SDL_SetTextureColorModFloat(atlas_.get(), 0.32f, 0.3f, 0.32f);  // lights out
-            draw_sprite("station_perch", at);
-            SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
+            draw_model("station_perch", at, 0.0f, {.tint = {0.32f, 0.3f, 0.32f}});  // lights out
         }
     }
     for (const HoldRing& ring : m.rings) {
-        // A dim ring that a bright arc closes as it fills, clockwise from the top.
-        constexpr int kSegments = 72;
-        const SDL_FColor base = ring.full ? SDL_FColor{0.45f, 0.95f, 0.6f, 0.35f} : SDL_FColor{1.0f, 0.82f, 0.5f, 0.5f};
-        const SDL_FColor lit = ring.occupied ? SDL_FColor{1.0f, 0.86f, 0.5f, 0.95f} : SDL_FColor{1.0f, 0.7f, 0.35f, 0.7f};
-        const float fraction = ring.held / m.spec->ring_seconds;
-        const auto point = [&](int i) {
-            const float a = 2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / static_cast<float>(kSegments);
-            return ring.pos + Vec2{std::sin(a), -std::cos(a)} * HoldRing::kRadius;
-        };
-        for (int i = 0; i < kSegments; ++i) {
-            const bool filled = !ring.full && static_cast<float>(i) < fraction * static_cast<float>(kSegments);
-            thick_line(point(i), point(i + 1), filled ? 5.0f : 3.0f, filled ? lit : base);
-        }
-        if (ring.full) {
-            draw_tinted("fx_glow", ring.pos, 4.2f, {0.4f, 0.95f, 0.55f}, 0.22f);
-            continue;
-        }
-        const float pulse = 0.5f + 0.5f * std::sin(time_seconds * 3.0f);
-        draw_tinted("fx_glow", ring.pos, 4.7f, {1.0f, 0.72f, 0.36f}, ring.occupied ? 0.3f : 0.1f + 0.08f * pulse);
-        for (int k = 0; k < 4; ++k) {  // four beacons riding the ring
-            draw_tinted("fx_glow", point(kSegments / 4 * k), 0.7f, {1.0f, 0.8f, 0.45f}, 0.9f);
+        draw_fuel_ring(ring, ring.full ? 1.0f : ring.held / m.spec->ring_seconds, time_seconds);
+    }
+}
+
+void Renderer::draw_fuel_ring(const HoldRing& ring, float filled, float time_seconds) {
+    const Tint3 light = ring.full ? Tint3{0.4f, 0.95f, 0.55f} : Tint3{1.0f, 0.66f, 0.3f};
+    const float pulse = 0.5f + 0.5f * std::sin(time_seconds * 3.0f);
+    draw_tinted("fx_glow", ring.pos, 5.4f, light, ring.full ? 0.2f : (ring.occupied ? 0.28f : 0.08f + 0.06f * pulse));
+    const Model* off = find_model("ring");
+    const Model* amber = find_model("ring_amber");
+    const Model* green = find_model("ring_green");
+    const Model* collar = find_model("ring_collar");
+    if (off == nullptr || amber == nullptr || green == nullptr || collar == nullptr) {
+        return;
+    }
+    // The collar's fuel arms turn, faster while they pump, and stop once the ship is full.
+    if (!ring.full) {
+        const ModelSheet& s = collar->sheet;
+        const float turn = wrap(time_seconds * 14.0f, s.sweep);
+        const int frame = static_cast<int>(turn / s.sweep * static_cast<float>(s.headings)) % s.headings;
+        const float rest = turn - static_cast<float>(frame) * s.sweep / static_cast<float>(s.headings);
+        draw_model_frame(*collar, frame, ring.pos, rest, {});
+    }
+    draw_model_frame(ring.full ? *green : *off, 0, ring.pos, 0.0f, {});
+    if (!ring.full && filled > 0.0f) {
+        // The gauge: the hoop with its lamps lit, cut to a wedge that opens clockwise from the top.
+        draw_wedge(*amber, ring.pos, std::min(filled, 1.0f));
+    }
+}
+
+void Renderer::draw_wedge(const Model& model, Vec2 centre, float share) {
+    const ModelSheet& s = model.sheet;
+    const Vec2 half{static_cast<float>(s.frame_w) / s.scale * 0.5f, static_cast<float>(s.frame_h) / s.scale * 0.5f};
+    constexpr int kSteps = 72;
+    std::array<SDL_Vertex, kSteps + 2> v{};
+    std::array<int, static_cast<std::size_t>(kSteps) * 3> index{};
+    const auto vertex = [&](Vec2 out) {
+        // `out` is in half frames from the middle; the picture may not fill its texture.
+        const Vec2 at = centre + Vec2{out.x * half.x, out.y * half.y};
+        return SDL_Vertex{.position = {at.x, at.y},
+                          .color = {1.0f, 1.0f, 1.0f, 1.0f},
+                          .tex_coord = {(out.x + 1.0f) * 0.5f, (out.y + 1.0f) * 0.5f}};
+    };
+    v[0] = vertex({});
+    const float full_turn = 2.0f * std::numbers::pi_v<float>;
+    for (std::size_t i = 0; i <= static_cast<std::size_t>(kSteps); ++i) {
+        const float a = full_turn * share * static_cast<float>(i) / static_cast<float>(kSteps);
+        v[i + 1] = vertex({std::sin(a), -std::cos(a)});  // the hoop fits in the circle in the frame
+        if (i > 0) {
+            index[(i - 1) * 3] = 0;
+            index[(i - 1) * 3 + 1] = static_cast<int>(i);
+            index[(i - 1) * 3 + 2] = static_cast<int>(i) + 1;
         }
     }
+    SDL_RenderGeometry(sdl_, model.texture.get(), v.data(), static_cast<int>(v.size()), index.data(), static_cast<int>(index.size()));
 }
 
 void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
     for (const Courier& r : m.couriers) {
         const float angle = r.direction > 0.0f ? 90.0f : -90.0f;
         const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + r.pos.y);
-        draw_sprite(trail_sprite(stock_outfit(r.hull).trail), r.pos - Vec2{r.direction * 21.0f, 0.0f}, 0.75f * flicker, angle,
-                    0.8f, SDL_BLENDMODE_ADD);
-        draw_sprite(paint_sprite(r.hull, r.paint), r.pos, 0.75f, angle);
+        const Outfit outfit{.paint = r.paint, .trail = stock_outfit(r.hull).trail};
+        draw_flames(r.hull, outfit, r.pos, angle, {.scale = 0.75f, .alpha = 0.8f}, flicker);
+        draw_model(paint_sprite(r.hull, r.paint), r.pos, angle, {.scale = 0.75f});
     }
     for (const Parcel& t : m.parcels) {
         // Parcels spin like tossed coins; gifts only rock, so their shape stays readable.

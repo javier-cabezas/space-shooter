@@ -1,0 +1,50 @@
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include "assets/model_sheets.hpp"
+
+using namespace shooter;
+using Catch::Matchers::WithinAbs;
+
+TEST_CASE("model sheets are read line by line") {
+    const auto sheets = parse_model_sheets("# a comment\nplayer_lance 144 144 2 16 32 360 5\r\n\nshow 750 420 5 5 25 76.5 1\n");
+    REQUIRE(sheets);
+    REQUIRE(sheets->size() == 2);
+    CHECK((*sheets)[0].name == "player_lance");
+    CHECK((*sheets)[0].frames() == 160);
+    CHECK((*sheets)[0].rows() == 10);
+    CHECK_THAT((*sheets)[1].sweep, WithinAbs(76.5, 1e-4));
+}
+
+TEST_CASE("model sheets reject bad input") {
+    CHECK_FALSE(parse_model_sheets("a 10 10 2 1 1 360\n"));                         // missing field
+    CHECK_FALSE(parse_model_sheets("a 10 10 2 1 1 360 1 9\n"));                     // one too many
+    CHECK_FALSE(parse_model_sheets("a 10 0 2 1 1 360 1\n"));                        // empty frame
+    CHECK_FALSE(parse_model_sheets("a 10 10 2 0 1 360 1\n"));                       // no columns
+    CHECK_FALSE(parse_model_sheets("a 9 9 2 1 1 360 1\na 9 9 2 1 1 360 1\n"));      // duplicate
+}
+
+TEST_CASE("a model sheet picks the nearest frame and leaves the rest to turn") {
+    const ModelSheet sheet{.name = "a", .frame_w = 1, .frame_h = 1, .headings = 32, .banks = 5};
+    constexpr int kLevel = 2 * 32;  // the middle row of banks
+
+    CHECK(sheet.frame(0.0f).index == kLevel);
+    CHECK_THAT(sheet.frame(0.0f).turn_deg, WithinAbs(0.0, 1e-4));
+    CHECK(sheet.frame(90.0f).index == kLevel + 8);
+    CHECK(sheet.frame(-90.0f).index == kLevel + 24);
+    CHECK(sheet.frame(360.0f + 90.0f).index == kLevel + 8);
+    CHECK(sheet.frame(-3.0f).index == kLevel);
+    CHECK_THAT(sheet.frame(-3.0f).turn_deg, WithinAbs(-3.0, 1e-4));
+    CHECK(sheet.frame(356.0f).index == kLevel);  // round to the first heading, not past the last
+    CHECK_THAT(sheet.frame(356.0f).turn_deg, WithinAbs(-4.0, 1e-3));
+
+    CHECK(sheet.frame(0.0f, -1.0f).index == 0);
+    CHECK(sheet.frame(0.0f, 1.0f).index == 4 * 32);
+    CHECK(sheet.frame(0.0f, 0.5f).index == 3 * 32);
+    CHECK(sheet.frame(0.0f, 7.0f).index == 4 * 32);  // never past the last bank
+    for (float turn = -720.0f; turn <= 720.0f; turn += 1.7f) {
+        const auto f = sheet.frame(turn, 0.3f);
+        CHECK((f.index >= 0 && f.index < sheet.frames()));
+        CHECK(std::abs(f.turn_deg) <= 360.0f / 32.0f * 0.5f + 1e-3f);
+    }
+}

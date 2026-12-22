@@ -9,6 +9,7 @@ add_executable(shooter_tests
     test_powerups.cpp
     test_waves.cpp
     test_missions.cpp
+    test_model_sheets.cpp
     test_progress.cpp
     test_story.cpp
     test_attempts.cpp

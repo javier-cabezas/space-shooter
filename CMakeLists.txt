@@ -29,6 +29,7 @@ include(Warnings)
 add_library(shooter_core STATIC
     src/assets/atlas_manifest.cpp
     src/assets/atlas_packer.cpp
+    src/assets/model_sheets.cpp
     src/game/background.cpp
     src/game/player.cpp
     src/game/world.cpp

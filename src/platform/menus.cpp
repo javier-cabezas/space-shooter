@@ -424,8 +424,8 @@ void Renderer::draw_title(const Game& game, float time_seconds, const Prompts& p
         const Vec2 at = base + Vec2{0.0f, bob};
         const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + base.x);
         const Outfit outfit = stock_outfit(hull);
-        draw_sprite(trail_sprite(outfit.trail), at + Vec2{0.0f, 26.0f}, 0.9f * flicker, 0.0f, 0.9f, SDL_BLENDMODE_ADD);
-        draw_sprite(paint_sprite(hull, outfit.paint), at, 0.8f);
+        draw_flames(hull, outfit, at, 0.0f, {.scale = 0.8f, .alpha = 0.9f}, 1.1f * flicker);
+        draw_model(paint_sprite(hull, outfit.paint), at, 0.0f, {.scale = 0.8f});
     }
 
     draw_menu_list(game, 440.0f, 44.0f);
@@ -681,13 +681,41 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
     draw_prompt_row({{PB::Back, "BACK"}}, 568.0f, prompts);
 }
 
-void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds) {
+void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds, View view) {
     const Vec2 ship = at + Vec2{0.0f, std::sin(time_seconds * 1.6f) * 3.0f};
     draw_tinted("fx_glow", ship + Vec2{0.0f, 6.0f}, 7.0f * scale / 1.9f, hull_accent(hull), 0.28f);
     const float flicker = 0.88f + 0.12f * std::sin(time_seconds * 37.0f);
-    draw_sprite(trail_sprite(outfit.trail), ship + Vec2{0.0f, 26.0f * scale}, scale * flicker, 0.0f, 0.95f,
-                SDL_BLENDMODE_ADD);
-    draw_sprite(paint_sprite(hull, outfit.paint), ship, scale);
+    const std::string_view name = paint_sprite(hull, outfit.paint);
+    constexpr std::string_view kFlying = "player_";
+    const std::string_view model_name = name.substr(kFlying.size());
+    if (const Model* model = find_model(std::format("show_{}", model_name)); model != nullptr && view == View::Turning) {
+        // Seen from the front, from the camera of tools/art/models/render.py, swaying from side to side.
+        constexpr float kFirstHeading = 112.0f;
+        constexpr float kTilt = 0.53f;  // the cosine of the camera's lean
+        const ModelSheet& s = model->sheet;
+        const float at_frame = (0.5f - 0.5f * std::cos(time_seconds * 0.7f)) * static_cast<float>(s.headings - 1);
+        const float heading =
+            (kFirstHeading + s.sweep * at_frame / static_cast<float>(s.headings - 1)) * std::numbers::pi_v<float> / 180.0f;
+        const float size = scale * 1.6f;  // foreshortened, it has room to be bigger than the ship from above
+        const Vec2 nose{std::sin(heading), -std::cos(heading) * kTilt};
+        const Vec2 wing{std::cos(heading), std::sin(heading) * kTilt};
+        const float behind = std::atan2(nose.x, -nose.y) * 180.0f / std::numbers::pi_v<float>;
+        for (const float side : {-1.0f, 1.0f}) {
+            draw_sprite(trail_sprite(outfit.trail), ship - nose * (30.0f * size) + wing * (side * 7.6f * size),
+                        size * 0.8f * flicker, behind, 0.95f, SDL_BLENDMODE_ADD);
+        }
+        // The next frame fades in over the one before, so the turn has no steps.
+        const int frame = static_cast<int>(at_frame);
+        draw_model_frame(*model, frame, ship, 0.0f, {.scale = size});
+        if (frame + 1 < s.headings) {
+            draw_model_frame(*model, frame + 1, ship, 0.0f, {.scale = size, .alpha = at_frame - static_cast<float>(frame)});
+        }
+        return;
+    }
+    draw_flames(hull, outfit, ship, 0.0f, {.scale = scale, .alpha = 0.95f}, flicker);
+    // The close-up has more detail than the ship in flight.
+    const std::string close_up = std::format("top_{}", model_name);
+    draw_model(find_model(close_up) != nullptr ? std::string_view(close_up) : name, ship, 0.0f, {.scale = scale});
 }
 
 namespace {
@@ -1056,7 +1084,7 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
         SDL_SetRenderDrawColor(sdl_, 255, 196, 128, static_cast<Uint8>(i == chosen ? 210 : 60));
         SDL_RenderLine(sdl_, from.x, from.y, target.x, target.y);
     }
-    draw_showcase(pilot->hull, pilot->outfit, ship, kShipScale, t);
+    draw_showcase(pilot->hull, pilot->outfit, ship, kShipScale, t, View::Above);  // the lines point at its parts
     for (int i = 0; i < kPartSlots; ++i) {
         const Part& part = parts.at(i);
         const bool on = i == chosen;
@@ -1850,8 +1878,8 @@ void Renderer::draw_pilots(const Game& game, float time_seconds, const Prompts& 
             const Outfit& o = pilot->outfit;
             const Vec2 ship{kUiLeft + 66.0f, y0 + kHeight * 0.5f - 4.0f};
             const float flicker = 0.88f + 0.12f * std::sin(time_seconds * 37.0f + static_cast<float>(i));
-            draw_sprite(trail_sprite(o.trail), ship + Vec2{0.0f, 18.0f}, 0.65f * flicker, 0.0f, 0.9f, SDL_BLENDMODE_ADD);
-            draw_sprite(paint_sprite(pilot->hull, o.paint), ship, 0.65f);
+            draw_flames(pilot->hull, o, ship, 0.0f, {.scale = 0.65f, .alpha = 0.9f}, flicker);
+            draw_model(paint_sprite(pilot->hull, o.paint), ship, 0.0f, {.scale = 0.65f});
             draw_text(pilot->name, {text_x, y0 + 12.0f}, 3.0f, on ? kHighlight : kText);
             const std::string lv_tag = std::format("LV {}", pilot->level());
             const float right_edge = frame.x + frame.w - 14.0f;
