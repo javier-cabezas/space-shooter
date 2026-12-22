@@ -91,6 +91,7 @@ void win(Game& game) {
 }
 
 void choose(Game& game, Game::Action action) {
+    REQUIRE(std::ranges::contains(game.menu(), action));
     while (game.menu()[static_cast<std::size_t>(game.cursor())] != action) {
         press(game, &PlayerInput::down_pressed);
     }
@@ -206,11 +207,15 @@ TEST_CASE("a mission decided just before the window closes is noted as decided")
 
     Game won = in_flight();
     win(won);
+    wait(won, 2.0f);  // the ship is still flying on
     REQUIRE(won.screen() == Screen::Playing);
+    const int seconds = won.world().mission()->seconds;
     won.bank_salvage();
     ended = won.take_attempts();
     REQUIRE(ended.size() == 1);
     CHECK(ended[0].won);
+    CHECK(ended[0].seconds == seconds);  // when it was won, not when the window closed
+    CHECK(won.world().run_time() >= static_cast<float>(seconds) + 1.0f);
 }
 
 TEST_CASE("only a pilot's missions are noted, not the endless run or a flight without a pilot") {

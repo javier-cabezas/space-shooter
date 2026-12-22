@@ -155,9 +155,16 @@ bool write_text_file(const fs::path& path, std::string_view text, std::string& e
     return false;
 }
 
-bool append_text_file(const fs::path& path, std::string_view header, std::string_view text, std::string& error) {
+bool append_text_file(const fs::path& path, std::string_view header, std::string_view text, bool retry,
+                      std::string& error) {
     std::error_code ec;
-    File file = open_file(path, Mode::Append, ec);
+    File file;
+    const auto open = [&](std::error_code& e) { file = open_file(path, Mode::Append, e); };
+    if (retry) {
+        with_retries(open, ec);
+    } else {
+        open(ec);
+    }
     if (file == nullptr) {
         error = describe(path, ec);
         return false;
@@ -165,13 +172,15 @@ bool append_text_file(const fs::path& path, std::string_view header, std::string
     errno = 0;
     // Where a file opened to append starts out differs between systems, so go to its end first.
     const long before = std::fseek(file.get(), 0, SEEK_END) == 0 ? std::ftell(file.get()) : -1L;
-    std::string all;
-    if (before == 0) {
-        all = header;
+    if (before < 0) {
+        error = describe(path, last_errno(std::errc::io_error));
+        return false;
     }
+    std::string all(before == 0 ? header : std::string_view{});
     all += text;
-    const bool written = before >= 0 && std::fwrite(all.data(), 1, all.size(), file.get()) == all.size() &&
-                         std::fflush(file.get()) == 0;
+    errno = 0;
+    const bool written =
+        std::fwrite(all.data(), 1, all.size(), file.get()) == all.size() && std::fflush(file.get()) == 0;
     const std::error_code write_error = last_errno(std::errc::io_error);  // before fclose changes it
     errno = 0;
     const bool closed = std::fclose(file.release()) == 0;
@@ -179,9 +188,13 @@ bool append_text_file(const fs::path& path, std::string_view header, std::string
         return true;
     }
     error = describe(path, written ? last_errno(std::errc::io_error) : write_error);
-    if (before >= 0) {  // take back what did get written, so that trying again repeats nothing
-        std::error_code ignored;
-        fs::resize_file(path, static_cast<std::uintmax_t>(before), ignored);
+    // Take back what did get written, so that trying again repeats nothing. Only ever shorten it.
+    const auto length = static_cast<std::uintmax_t>(before);
+    if (const std::uintmax_t now = fs::file_size(path, ec); !ec && now > length) {
+        fs::resize_file(path, length, ec);
+        if (ec) {
+            error += std::format(" (and it keeps a cut-short line: {})", ec.message());
+        }
     }
     return false;
 }

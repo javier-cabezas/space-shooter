@@ -300,7 +300,7 @@ int run_app(const AppOptions& options) {
             return;
         }
         std::string error;
-        if (append_text_file(dir / "attempts.csv", kAttemptHeader, attempt_lines, error)) {
+        if (append_text_file(dir / "attempts.csv", kAttemptHeader, attempt_lines, force, error)) {
             attempt_lines.clear();
         } else {
             SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot note the attempt: %s", error.c_str());
