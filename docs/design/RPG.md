@@ -61,7 +61,7 @@ and relics.
   are Contraband (a bigger cargo hold, item find, better trader prices), Tricks (longer cloak,
   decoys, dropped mines) and Gunrunner (side-mounted scatter guns).
 - **Class items:** most parts fit any class; some relics and set pieces are class-only.
-- **Classes in the story:** each class has a job in the crew and a companion with five missions of
+- **Classes in the story:** each class has a job in the squadron and a companion with five missions of
   its own (see [`STORY.md`](STORY.md)).
 
 ## Ship parts
@@ -109,7 +109,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   shield emitter and two empty module bays.
 - **Line key & saves:** pilot saves are version 6 (`Pilot::kVersion = 6`). Every non-stock part
   saves its canonical `line` key (`plasma_core`, etc.) alongside its `rarity`, item `level`,
-  `name` and stats; pilot `xp`, what the pilot has added to the debt (`owed`), non-zero `skill.<key>=<rank>` entries and `mission.<id>.*`
+  `name` and stats; pilot `xp`, the pilot's bounty (`owed`), non-zero `skill.<key>=<rank>` entries and `mission.<id>.*`
   records are saved alongside them. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels (1, 6, 13) and
   fills in the line key from the part name; v2 and v3 saves default to level 1 (0 XP, empty
   skills).
@@ -179,7 +179,8 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   a rarity tally and the top parts kept with icons and rarity colours, then leads to Retry,
   Hangar, Change Pilot or Title. After a mission it shows the mission's name, says
   `MISSION COMPLETE` only when the objective was met, gives the reason when it was not, shows the
-  score and time of a win, says what it opened on the map (or that it set a new best), adds the Tally's charge, and leads
+  score and time of a win, says what it opened on the map (or that it set a new best), shows what the pilot is
+  `WANTED FOR` and what it adds to the bounty, and leads
   to Missions, Fly Again, Hangar or Title after a win and Retry, Missions, Hangar or Title after
   a loss.
 - **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
@@ -225,8 +226,8 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 | Standard | White | 0 | Built | PLASMA CORE MK II |
 | Tuned | Blue | 1 to 2 (prefix and/or suffix) | Built | OVERCLOCKED PLASMA CORE OF THE COMET |
 | Prototype | Yellow | 3 to 5, two-word random name | Built | EMBER LATTICE |
-| Fleet set | Green | Fixed, plus set bonuses | Planned (step 6) | Defaulters Engine (2 of 4) |
-| Relic | Orange | Fixed, plus one unique power | Planned (step 6) | Heart of the Final Notice |
+| Fleet set | Green | Fixed, plus set bonuses | Planned (step 6) | Graveyard Engine (2 of 4) |
+| Relic | Orange | Fixed, plus one unique power | Planned (step 6) | Heart of the Dreadnought |
 
 - **Affixes:** prefix and suffix pools per slot (`kPrefixes`, `kSuffixes`), each with 4 tiers
   rising with item level. Tuned parts draw 1 to 2 affixes and combine prefix/suffix into the
@@ -234,7 +235,7 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 
 **Planned**
 
-- **Relics** are unclaimed deposits (see [`STORY.md`](STORY.md)) with a power no affix gives. About 20 to start, a few
+- **Relics** are parts of the ships lost at Lantern (see [`STORY.md`](STORY.md)) with a power no affix gives. About 20 to start, a few
   class-only. Examples by slot:
 
   | Slot | Relic |
@@ -243,12 +244,12 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
   | Wings | Swallow Vanes: hard turns leave a burst of shots |
   | Engine | Comet Tail: the engine trail burns enemies it touches |
   | Plating | Mirror Lattice: 10% of orbs that hit bounce back |
-  | Reactor | Heart of the Final Notice: the special is full after each boss phase |
-  | Shield emitter | Time at the Bar: once a wave, dying sets off a bomb instead |
+  | Reactor | Heart of the Dreadnought: the special is full after each boss phase |
+  | Shield emitter | Supernova Seed: once a wave, dying sets off a bomb instead |
   | Module | Navigator's Compass: shows the next drop on the map |
 
 - **Fleet sets** are 3 to 4 pieces from one lost fleet, with bonuses at 2 pieces and at the
-  full set. For example, the Defaulters: 2 pieces give +1 hull point per wave survived
+  full set. For example, the Graveyard Fleet: 2 pieces give +1 hull point per wave survived
   without a hit; 4 pieces make destroyed enemies fire their last shot back at their own side.
 - **Carried artifacts** occupy 1 to 3 vertical cells in the 8 x 3 cargo grid, giving passive
   bonuses (star charts for item find, a salvaged black box for experience) at the cost of cargo
@@ -261,11 +262,12 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 `src/game/progress.cpp`, `src/game/story.hpp`, `src/game/story.cpp`, `World::begin_mission`)
 
 A mission is flown from `MISSIONS` in the Hangar. It has a kind, scripted waves, an objective and
-an end. The story around them is in [`STORY.md`](STORY.md).
+an end. The story around them is in [`STORY.md`](STORY.md). Only Tryouts tells the current story so far.
+The other five keep the names and lines of the old one until step 5 of the campaign rewrites them.
 
 | Mission | Kind | Objective | XP | Salvage |
 | --- | --- | --- | --- | --- |
-| The Reading of the Will | Waves | Survive 10 waves | 250 | 40 |
+| Tryouts | Waves | Survive 10 waves | 250 | 40 |
 | Opening Hours | Defend | Survive 8 waves with Halfway station (60 hull) still standing | 300 | 50 |
 | The Tab | Catch | Catch 75 tabs out of the 120 that 24 regulars throw | 300 | 1 a tab |
 | Two Drink Minimum | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
@@ -273,7 +275,7 @@ an end. The story around them is in [`STORY.md`](STORY.md).
 | First Reminder | Boss | Clear 5 waves, then beat the boss | 500 | 80 |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
-missions are beaten and what the pilot owes. Each mission is a marker with a glyph for its kind: amber when it is open,
+missions are beaten and the pilot's bounty. Each mission is a marker with a glyph for its kind: amber when it is open,
 green with a tick when it is beaten, grey with a padlock when it is locked. The stick or arrows
 step to the nearest marker that way. A panel below shows the highlighted mission's briefing,
 objective and reward, and then the pilot's best score, fastest win and number of wins, `NOT BEATEN
@@ -281,7 +283,7 @@ YET`, or what has to be beaten first. A route is grey until the mission it comes
 amber while the one it leads to is still locked, and bright once that is open. Its dashes move until
 that one is beaten too.
 
-- **Unlocking.** A new pilot has only The Reading of the Will. It opens Opening Hours and Two Drink
+- **Unlocking.** A new pilot has only Tryouts. It opens Opening Hours and Two Drink
   Minimum; Opening Hours opens The Tab, and Two Drink Minimum opens Last Orders. A region's boss
   opens once 10 in 14 of its other missions are beaten, rounded up, whichever they are. With five
   others built that is any four. A locked mission can be looked at but not flown.
@@ -302,10 +304,10 @@ that one is beaten too.
 - `--mission ID` flies any mission without a pilot, so it ignores the map and records nothing.
 
 **The story around a mission** (`Game::Screen::Scene`, text in `story.cpp`, portraits from
-`tools/art/gen_portraits.py`)
+`assets/src/portraits/` and `tools/art/gen_portraits.py`)
 
 - **Briefing.** Choosing a mission that isn't beaten yet opens three to five lines from the crew,
-  each with a painted portrait and written out as it is said, then two replies to choose from.
+  each with a portrait and written out as it is said, then two replies to choose from.
   Neither reply is wrong and the choice changes nothing but the answer. The first press finishes a
   line and the next goes on. The bomb button or Start skips to the flight, and Back returns to the
   map. Beaten missions, and the one just flown, start straight away.
@@ -316,11 +318,10 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss.
-- **The Statement.** Every mission that ends adds a line and an amount to what the pilot owes: its
+- **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 90 for a win after that, 240 for a lost ship, 180 for a
   lost station, 60 for running out of tabs and 45 for running out of time. Leaving early costs
-  nothing. The result screen shows the line, and the map shows the total beside the first sum of
-  49,200. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
+  nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
 
 **In flight**
@@ -347,9 +348,12 @@ that one is beaten too.
 
 **Planned**
 
+- The five missions that still tell the old story, rewritten: Home Field, Special Delivery, Fill Her Up,
+  Late for Dinner and Victory Lap.
+- The pilot's rank on the Board, from 912th to ninth in the first region.
 - The rest of the 120 missions, the other kinds and a chart for each of the eight regions (from
   step 5 of the campaign in [`docs/PLAN.md`](../PLAN.md)).
-- The bar as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
+- The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
   panel for each region's turning point.
 - Longer missions. The six above take 2 to 5 minutes, and the plan counts on 10 to 15.
 
