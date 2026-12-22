@@ -36,6 +36,7 @@ until nothing critical or major is left. Then open the PR.
   tested directly in Catch2 (`tests/`).
 - The built-in bitmap font draws uppercase ASCII (`A-Z`, `0-9`, spaces, `-`, `:`, `.`, `+`,
   `%`, `/`, `<`, `>`, `_`, `?`, `!`, `,`, `'`); anything else is drawn as a gap, so keep to these in in-game text.
-- All artwork is generated vector SVG in `tools/art/` following `docs/art/STYLE.md`. Baked
+- All artwork is generated vector SVG in `tools/art/` following `docs/art/STYLE.md`, except the
+  portraits of the squadron and the aces: 3D renders kept as PNG in `assets/src/portraits/`. Baked
   PNGs and `icon.ico` under `assets/baked/` are committed so normal builds need neither Python
   nor `resvg`.

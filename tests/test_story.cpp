@@ -156,7 +156,7 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
         INFO(text);
         CHECK(said.insert(text).second);  // no joke is told twice
     };
-    for (const Speaker who : {Speaker::Roxy, Speaker::Duke, Speaker::Skid, Speaker::Brakka, Speaker::Vic, Speaker::Mags, Speaker::Pell, Speaker::Anselm, Speaker::Dov, Speaker::Crabbe, Speaker::Constance}) {
+    for (const Speaker who : {Speaker::Hale, Speaker::Tanaka, Speaker::Bear, Speaker::Wren, Speaker::Kane, Speaker::Mags, Speaker::Pell, Speaker::Anselm, Speaker::Dov, Speaker::Crabbe, Speaker::Constance}) {
         check_text(speaker_name(who), kSceneRow, 1);
     }
     for (const MissionStory& s : stories()) {

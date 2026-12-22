@@ -13,7 +13,7 @@ namespace shooter {
 // What people say: the briefings and debriefs around a mission, the radio during it, and the
 // Tally's Statement after it. docs/design/STORY.md has the cast and the rule each voice keeps.
 
-enum class Speaker { Roxy, Duke, Skid, Brakka, Vic, Mags, Pell, Anselm, Dov, Crabbe, Constance };
+enum class Speaker { Hale, Tanaka, Bear, Wren, Kane, Mags, Pell, Anselm, Dov, Crabbe, Constance };
 
 [[nodiscard]] std::string_view speaker_name(Speaker who);
 /// The sprite of their portrait: "face_mags".

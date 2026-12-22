@@ -6,7 +6,8 @@ space backdrop. Concept sheets are in [docs/design/round2](../design/round2).
 ## Rules
 
 - **Everything is generated vector art.** Sources are SVG written by Python in `tools/art/`.
-  No hand-edited bitmaps and no third-party art.
+  No hand-edited bitmaps and no third-party art. The one exception is the squadron's portraits,
+  which are 3D renders (see Portraits).
 - **Light comes from the upper left.** Hulls get a top-left highlight, a soft terminator and a
   dark lower-right edge. Planets use the same direction for their day and night sides.
 - **Materials stay muted.** Hulls are brushed grey metal with one accent colour per faction:
@@ -114,6 +115,14 @@ colour. A 28-unit glyph for the kind of mission sits on top (`kind_waves`, `kind
 renderer draws the routes, the glow and the corners around the highlighted marker.
 
 ## Portraits
+
+The squadron and the aces are realistic 3D renders: weathered faces, real flight gear and a dark
+hangar behind, lit from one warm side with a cold rim. They live in `assets/src/portraits/` as
+`face_<name>.png`, 400 x 480 pixels (200 x 240 units at the bake scale), and `bake.py` packs them
+as they are. The heads are shaped from the public-domain (CC0) MakeHuman base mesh and skins; the
+gear, hair, scars and light are made for this project.
+
+The people below still have their painted portraits, until their missions are rewritten.
 
 `tools/art/gen_portraits.py` paints the people of the story as `face_<name>`, 200 x 240 units, from
 the chest up and facing the player. Each is a list of flat shapes, lines and soft shadows that the

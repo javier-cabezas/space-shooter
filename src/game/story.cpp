@@ -12,29 +12,29 @@ using enum Speaker;
 // ---------------------------------------------------------------- Tryouts
 
 constexpr std::array kTryoutsBrief{
-    Speech{Roxy, "WELCOME TO THE LEFTOVERS, ROOKIE. RANKED 912TH. PERSONALLY I'M TOP TEN. THESE THREE DRAG MY AVERAGE DOWN."},
-    Speech{Skid, "SIXTY-ONE SHIPS TOTALLED! THE SCRAPYARD NAMED A CRANE AFTER ME. YOU DON'T GET THAT IN THE TOP TEN!"},
-    Speech{Duke, "912TH IS MY BETTER SIDE. NOBODY DOWN HERE HAS THESE TEETH, AND GLOWPASTE PAYS PER MENTION. GLOWPASTE."},
-    Speech{Roxy, "TODAY'S YOUR TRYOUT. TEN WAVES OF RAIDERS, LIVE AMMO. SHOOT EVERYTHING THAT ISN'T SKID."},
+    Speech{Hale, "HALE. THIS IS THE NINTH SQUADRON. THERE USED TO BE EIGHT OTHERS. DO AS I SAY AND THERE'LL BE A NINTH TOMORROW."},
+    Speech{Tanaka, "HE GIVES EVERY ROOKIE THAT SPEECH. THE LAST ONE CRIED."},
+    Speech{Bear, "THAT WAS ME. IT'S A GOOD SPEECH."},
+    Speech{Wren, "YOURS IS THE SHIP WITH TWO MATCHING WINGS. IT TOOK ME A MONTH TO FIND THEM. PLEASE BRING BOTH BACK."},
+    Speech{Hale, "TEN WAVES OF RAIDERS ON OUR SUPPLY LANE. THIS IS YOUR TRYOUT. NOBODY TOLD THEM, SO THEY WON'T GO EASY."},
 };
 constexpr std::array kTryoutsReplies{
-    Reply{"AND IF I HIT SKID?", {Skid, "YOU'LL HAVE TO BE QUICK. I USUALLY GET TO MYSELF FIRST!"}},
-    Reply{"WHERE'S THE LAST ROOKIE?",
-          {Roxy, "GOT THREE KILLS IN TEN SECONDS, THEN QUIT WHEN I LOGGED THEM UNDER MY NAME. NO TEAM SPIRIT."}},
+    Reply{"WHAT IF I LOSE A WING?", {Wren, "THEN REMEMBER EXACTLY WHERE YOU LEFT IT. I'LL GO OUT AND GET IT."}},
+    Reply{"ANY ADVICE, COMMANDER?", {Hale, "DON'T BE BRAVE BEFORE WAVE FIVE. YOU'LL WANT SOME LEFT FOR AFTER."}},
 };
 constexpr std::array kTryoutsDebrief{
-    Speech{Roxy, "TEN WAVES AND BOTH WINGS STILL ON. YOU'RE HIRED. THIRD-BEST PILOT WE HAVE, AFTER ME AND ME ON A BAD DAY."},
-    Speech{Skid, "I ONLY EJECTED TWICE! PERSONAL BEST!"},
-    Speech{Vic, "VIC VICTORY HERE. THOSE WERE MY RAIDERS. I'VE ORDERED A TROPHY FOR BEATING YOU. YOUR SHIP'S ON IT. IT'S ON FIRE."},
-    Speech{Duke, "THAT DOES LOOK GOOD. WHO'S YOUR TROPHY GUY?"},
-    Speech{Roxy, "HE OWNS THIS SECTOR, SO WE'RE TAKING IT. AND WHY IS THE BOUNTY ON THE ROOKIE? I'VE BEEN A MENACE FOR YEARS!"},
+    Speech{Hale, "YOU BEAT TEN WAVES AND YOU CAME HOME. MOST ROOKIES PICK ONE. WELCOME TO THE NINTH."},
+    Speech{Wren, "BOTH WINGS! AND THEY'RE THE SAME WINGS! NOBODY EVER BRINGS BACK THE SAME WINGS."},
+    Speech{Kane, "VIKTOR KANE. EIGHTH BEST PILOT ALIVE. THOSE WERE MY RAIDERS, SO THERE'S A PRICE ON YOU NOW. IT'S SMALL. DON'T BE FLATTERED."},
+    Speech{Tanaka, "SIX YEARS I'VE BEEN SHOOTING AT THAT MAN. WHERE'S MY PRICE?"},
+    Speech{Hale, "HE FLEW ELEVEN YEARS ON MY WING. THEN ONE DAY HE WANTED THE KILL MORE THAN HE WANTED US HOME. WE'RE TAKING HIS LANE."},
 };
 constexpr std::array kTryoutsRadio{
-    RadioCall{1, {Duke, "WAVE ONE IS BROUGHT TO YOU BY ZOOM COLA! SHOOT WIDE OF MY HULL, THE LOGO'S FRESH."}},
-    RadioCall{3, {Skid, "GOOD NEWS, I'M ON FIRE! I DON'T NEED THE COCKPIT HEATER TODAY!"}},
-    RadioCall{5, {Brakka, "DID YOU SEE THAT EXPLOSION? SO MANY COLOURS. BRAKKA NEEDS A MOMENT."}},
-    RadioCall{7, {Vic, "VIC VICTORY, RANKED EIGHTH! IGNORE THE FIREWORKS. I'M CELEBRATING EARLY."}},
-    RadioCall{9, {Roxy, "TWELVE KILLS FOR ME! YES, YOU PULLED THE TRIGGER, ROOKIE, BUT I POINTED AT THEM."}},
+    RadioCall{1, {Tanaka, "THE LEFT IS MINE, ROOKIE. SO IS THE RIGHT. YOU CAN HAVE WHAT I MISS."}},
+    RadioCall{3, {Wren, "YOUR ENGINE'S HOT. IT'S FINE. I'M FINE. DON'T LOOK AT THE GAUGE."}},
+    RadioCall{5, {Bear, "THREE OF THEM ARE SHOOTING AT ME. GOOD. THAT'S THREE NOT SHOOTING AT YOU."}},
+    RadioCall{7, {Kane, "STILL TEACHING CHILDREN, MARCUS? THIS LANE IS MINE NOW. I HAD SIGNS MADE."}},
+    RadioCall{9, {Hale, "THAT WAS KANE. HE TALKS WHEN HE'S WORRIED. KEEP HIM WORRIED."}},
 };
 
 // ---------------------------------------------------------------- Opening Hours
@@ -181,11 +181,11 @@ std::string_view speaker_name(Speaker who) {
         case Anselm: return "ANSELM";
         case Dov: return "DOV";
         case Crabbe: return "CRABBE";
-        case Roxy: return "ROXY";
-        case Duke: return "DUKE";
-        case Skid: return "SKID";
-        case Brakka: return "BRAKKA";
-        case Vic: return "VIC VICTORY";
+        case Hale: return "COMMANDER HALE";
+        case Bear: return "BEAR";
+        case Wren: return "WREN";
+        case Tanaka: return "TANAKA";
+        case Kane: return "VIKTOR KANE";
         case Constance: return "THE TALLY";  // nobody has met her: she is whichever office calls
     }
     return "";
@@ -198,11 +198,11 @@ std::string_view speaker_face(Speaker who) {
         case Anselm: return "face_anselm";
         case Dov: return "face_dov";
         case Crabbe: return "face_crabbe";
-        case Roxy: return "face_roxy";
-        case Duke: return "face_duke";
-        case Skid: return "face_skid";
-        case Brakka: return "face_brakka";
-        case Vic: return "face_vic";
+        case Hale: return "face_hale";
+        case Bear: return "face_bear";
+        case Wren: return "face_wren";
+        case Tanaka: return "face_tanaka";
+        case Kane: return "face_kane";
         case Constance: return "face_tally";
     }
     return "face_tally";
@@ -232,7 +232,7 @@ Charge mission_charge(const MissionSpec& spec, bool won, bool first, MissionStat
     }
     switch (loss) {
         case MissionState::Loss::None: break;  // left early
-        case MissionState::Loss::ShipLost: return {"IMPERSONATING SKID.", 240};
+        case MissionState::Loss::ShipLost: return {"LITTERING. ONE WHOLE SHIP.", 240};
         case MissionState::Loss::StationLost: return {"MISPLACING A STATION.", 180};
         case MissionState::Loss::OutOfTabs: return {"CRIMINAL NEGLECT OF SHINY THINGS.", 60};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
