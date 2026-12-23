@@ -44,8 +44,6 @@ bare steel, tinted glass and lamps. `render.py` renders them into sheets of fram
 - Parts must read at game size: large shapes in two or three tones first, small machinery last.
 - The hangar's paints are in `paints.py`. Each ship brings its own factory finish.
 
-The enemies and the bosses still use their flat sprites; their models follow.
-
 To render after a change, with a Python that matches the version `bpy` is built for:
 
 ```
@@ -59,7 +57,7 @@ python3 tools/art/models/render.py player_lance show_lance top_lance   # or noth
   exported at that size. The HUD and menus are laid out at 480x720 and scaled up 1.25x.
 - Art is baked at 2x (`SCALE = 2` in `tools/art/bake.py`), so a 54-unit-wide hull is 108 px
   wide in the atlas.
-- Player hulls are about 50 units across, small enemies 30 to 40, and the boss 210.
+- Player hulls are about 50 units across, small enemies 30 to 40, and the bosses 210.
 - Power-ups are about 44 units across with their rings (56-unit frames drawn at 0.8).
 
 ## Power-ups
@@ -76,10 +74,9 @@ and leaves a coloured burst when collected.
 
 ## Enemies
 
-Enemies point down the screen, towards the player, in rust red and oxide green. The four
-added for the roadmap (splitter, sower with its mines, warden, lancer) are drawn in
-`tools/art/gen_enemies.py` with the same parts and renderer as the first four, and that script
-also writes the review sheet in `docs/design/enemies`. Their effects are sprites too:
+Enemies point down the screen, towards the player, in rust red and oxide green. They are 3D models
+(`tools/art/models/enemies.py`, and `fighter.py` for the fighter), named after their rows in `kEnemySpecs`
+and `kVariants` and rendered at 32 headings. The game doesn't start without them. Their effects are sprites:
 
 - `fx_shield`: the warden's arc, as wide as the game's shield (56 units out, 70 degrees either
   side of straight down). It shimmers and flares when it stops a shot.
@@ -87,12 +84,19 @@ also writes the review sheet in `docs/design/enemies`. Their effects are sprites
   while it aims, full width while it fires.
 - Mines blink red, faster and faster, for the last second before they burst.
 
-Variants and elites (`src/platform/enemies.cpp`) are drawn from the standard machine. What a variant
-carries is bolted on in gunmetal under the hull, with a lamp in its colour at each end, and the
-colour lies over the hull too. An elite is 1.3 times as large, with a gold halo and two gold arcs
-turning round it. Gold is kept for elites. If the atlas has a sprite with a variant's name
-(`drone_gunner`, `drone_weaver`, `dart_returner`, `fighter_burst`, `fighter_flanker`, `tank_siege`,
-`splitter_cluster`, `sower_seeker`, `warden_turret`, `lancer_sweeper`), it is used in place of all that.
+A variant has a colour and an outline of its own, because its colour alone is hard to see behind shots:
+barrels, fins, pods or a dish where the standard machine has none. An elite (`src/platform/enemies.cpp`) is
+1.3 times as large, with a gold halo and two gold arcs turning round it. Gold is kept for elites and for
+Kane's ship.
+
+The bosses are `dreadnought.py` and `victory.py`, about 210 by 144 units, at five angles of roll up to 14
+degrees. Each has four sheets, because its wing guns come off: `boss_victory` with both, `_0` without the
+one on the left of the screen, `_1` without the right one and `_01` without either. `Boss::kGunBoxes` and
+`Boss::kHitboxes` lie over the model, so a change of shape has to keep to them. The game adds the fire and
+the smoke of a lost gun.
+
+The flat drawings of the enemies and the boss from `tools/art/gen_enemies.py` and `gen_round2.py` are still
+in the atlas, but nothing draws them any more.
 
 ## Hangar paints and trails
 

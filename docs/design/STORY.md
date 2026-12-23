@@ -592,15 +592,15 @@ threat 2, rising to 70% from threat 8. Threat is the wave of the endless run tha
 | Variant | From threat | What it does | Answer | How you see it |
 | --- | --- | --- | --- | --- |
 | Drone, gunner | 2 | Fires aimed shots, but not at point blank | Shoot it first, it is still weak | Two barrels, orange |
-| Drone, weaver | 3 | Swings wide and comes down faster | Lead it, or wait at the edge of its swing | Swept fins, green |
-| Dart, returner | 3 | Turns round off the screen and dives again | Keep track of it, and aim behind you | Tail fins, blue |
+| Drone, weaver | 3 | Swings wide and comes down faster | Lead it, or wait at the edge of its swing | Swept wings, green |
+| Dart, returner | 3 | Turns round off the screen and dives again | Keep track of it, and aim behind you | Blue, with white side fins |
 | Fighter, burst | 3 | Fires three quick shots in a row, each aimed at you | Keep moving | Three barrels, red |
-| Fighter, flanker | 4 | Comes in from a side and holds level with you | Aim sideways, or move up and down | Swept-forward wings, violet |
-| Tank, siege | 4 | A ring of 12 shells between its fans | Stand further off, where the gaps are wide | Four stub guns, amber |
+| Fighter, flanker | 4 | Comes in from a side and holds level with you | Aim sideways, or move up and down | Wings swept forward, violet |
+| Tank, siege | 4 | A ring of 12 shells between its fans | Stand further off, where the gaps are wide | Four mortars at its corners, brown |
 | Splitter, cluster | 5 | Breaks into four darts, not two | Break it far away | Four pods, pink |
-| Sower, seeker | 5 | Its mines drift towards you | Shoot them, or lead them away | Long racks, yellow |
-| Warden, turret | 6 | Turns its shield to face you | Fly round it faster than it turns | Rear fins, light blue |
-| Lancer, sweeper | 6 | Its beam burns for a second and follows you | Keep going the way you were going | Side vanes, red |
+| Sower, seeker | 5 | Its mines drift towards you | Shoot them, or lead them away | A dish on its back, yellow |
+| Warden, turret | 6 | Turns its shield to face you | Fly round it faster than it turns | A ring on its back, teal |
+| Lancer, sweeper | 6 | Its beam burns for a second and follows you | Keep going the way you were going | A disc behind its barrel, orange |
 
 **Elites.** Some formations are led by a machine that an ace keeps for show. It is a third larger, has two
 and a half times the hit points and at least 18 more (18 times the wave's hit point scale), and has an extra

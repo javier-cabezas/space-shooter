@@ -178,6 +178,13 @@ constexpr std::string_view kFlightView = "player_";
 constexpr std::string_view kHangarView = "show_";
 constexpr std::string_view kLoadoutView = "top_";
 
+/// A boss with the guns it has left: "_0" in its name stands for the one on the left shot off, "_1" for the
+/// right one and "_01" for both.
+std::string boss_model(BossKind kind, bool port, bool starboard) {
+    const std::string_view name = kind == BossKind::Victory ? "victory" : "dreadnought";
+    return std::format("boss_{}{}{}{}", name, port && starboard ? "" : "_", port ? "" : "0", starboard ? "" : "1");
+}
+
 bool is_ship(std::string_view model) {
     return model.starts_with(kFlightView) || model.starts_with(kHangarView) || model.starts_with(kLoadoutView);
 }
@@ -206,7 +213,19 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
         }
         models_.push_back(std::move(model));
     }
-    for (const std::string_view name : {"ring", "ring_amber", "ring_green", "ring_collar", "station_perch"}) {
+    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch"};
+    for (const EnemySpec& e : kEnemySpecs) {
+        needed.emplace_back(e.sprite);
+    }
+    for (const VariantSpec& v : kVariants) {
+        needed.emplace_back(v.sprite);
+    }
+    for (const BossKind kind : {BossKind::Dreadnought, BossKind::Victory}) {
+        for (const auto& [port, starboard] : {std::pair{true, true}, {false, true}, {true, false}, {false, false}}) {
+            needed.push_back(boss_model(kind, port, starboard));
+        }
+    }
+    for (const std::string& name : needed) {
         if (!has_model(name)) {
             return std::unexpected(std::format("models.txt: no '{}'", name));
         }
@@ -272,6 +291,20 @@ void Renderer::draw_model_frame(const Model& model, int frame, Vec2 centre, floa
     SDL_SetTextureAlphaModFloat(texture, look.alpha);
     SDL_SetTextureBlendMode(texture, look.blend);
     SDL_RenderTextureRotated(sdl_, texture, &src, &dst, angle_deg, nullptr, SDL_FLIP_NONE);
+}
+
+void Renderer::draw_model_between(const Model& model, int first, int frames, float at, Vec2 centre, const ModelLook& look) {
+    // The next frame fades in over this one, then this one fades out under it: one of them is always solid,
+    // and nothing appears or goes all at once.
+    const int frame = std::clamp(static_cast<int>(at), 0, frames - 1);
+    const float t = std::clamp(at - static_cast<float>(frame), 0.0f, 1.0f);
+    ModelLook faded = look;
+    faded.alpha = look.alpha * std::min(2.0f - 2.0f * t, 1.0f);
+    draw_model_frame(model, first + frame, centre, 0.0f, faded);
+    if (t > 0.0f && frame + 1 < frames) {
+        faded.alpha = look.alpha * std::min(2.0f * t, 1.0f);
+        draw_model_frame(model, first + frame + 1, centre, 0.0f, faded);
+    }
 }
 
 void Renderer::draw_model(std::string_view name, Vec2 centre, float turn_deg, const ModelLook& look) {
@@ -831,20 +864,31 @@ void Renderer::draw_boss_marks(const Boss& boss, float time_seconds) {
     }
 }
 
+void Renderer::draw_boss_hull(const Boss& boss, Vec2 at, const ModelLook& look) {
+    // Its sheets have one heading, nose down the screen, at every bank; load_models() made sure of them.
+    const Model& model = *find_model(boss_model(boss.kind, boss.gun_working(0), boss.gun_working(1)));
+    const int banks = model.sheet.banks;
+    // Moving to the right of the screen it leans that way, which is its own left.
+    const float level = (1.0f - std::clamp(boss.lean, -1.0f, 1.0f)) * 0.5f * static_cast<float>(banks - 1);
+    draw_model_between(model, 0, banks, level, at, look);
+}
+
 void Renderer::draw_boss_guns(const Boss& boss, Vec2 at, float alpha, float time_seconds) {
     for (int i = 0; i < Boss::kGuns; ++i) {
         const auto& box = Boss::kGunBoxes[static_cast<std::size_t>(i)];
-        const Vec2 gun = at + box.offset;
+        // As the hull leans, the gun on the side it leans to drops a little and the other one rises.
+        constexpr float kMaxBank = 14.0f * std::numbers::pi_v<float> / 180.0f;  // max_bank in render.py
+        const Vec2 gun = at + box.offset + Vec2{0.0f, box.offset.x * std::sin(boss.lean * kMaxBank) * std::sin(kModelTilt)};
         if (!boss.gun_working(i)) {
-            // Shot off: a scorched stump with a fire in it, and smoke trailing up from it.
-            fill_circle(gun, box.radius * 0.8f, {0.03f, 0.03f, 0.05f, 0.85f * alpha});
+            // Shot off: a fire in what is left of it, and smoke trailing up from it.
+            const Vec2 stump = gun - Vec2{0.0f, 13.0f};  // the barrel is gone
             for (int puff = 0; puff < 4; ++puff) {
                 const float k = wrap(time_seconds * 0.7f + static_cast<float>(puff) * 0.25f + static_cast<float>(i) * 0.4f, 1.0f);
                 const float sway = std::sin(time_seconds * 2.0f + static_cast<float>(puff) * 1.7f) * 7.0f * k;
-                fill_circle(gun + Vec2{sway, -58.0f * k}, 7.0f + 13.0f * k, {0.13f, 0.12f, 0.14f, 0.5f * (1.0f - k) * alpha});
+                fill_circle(stump + Vec2{sway, -58.0f * k}, 7.0f + 13.0f * k, {0.13f, 0.12f, 0.14f, 0.5f * (1.0f - k) * alpha});
             }
             const float flicker = 0.7f + 0.3f * std::sin(time_seconds * 23.0f + static_cast<float>(i) * 2.0f);
-            draw_tinted("fx_glow", gun, 1.3f * flicker, {1.0f, 0.42f, 0.12f}, 0.85f * alpha);
+            draw_tinted("fx_glow", stump, 1.3f * flicker, {1.0f, 0.42f, 0.12f}, 0.85f * alpha);
             continue;
         }
         if (boss.gun_flash[static_cast<std::size_t>(i)] > 0.0f) {
@@ -976,9 +1020,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                                          : Vec2{});
         const float alpha =
             b.state == Boss::State::Dying ? std::clamp((Boss::kDyingSeconds - b.state_time) / 0.6f, 0.0f, 1.0f) : 1.0f;
-        draw_sprite("boss", at, 1.0f, 0.0f, alpha);
+        draw_boss_hull(b, at, {.alpha = alpha});
         if (b.hit_flash > 0.0f) {
-            draw_sprite("boss", at, 1.0f, 0.0f, 0.35f * alpha, SDL_BLENDMODE_ADD);
+            draw_boss_hull(b, at, {.alpha = 0.35f * alpha, .blend = SDL_BLENDMODE_ADD});
         }
         draw_boss_guns(b, at, alpha, time_seconds);
         if (b.phase == 2 && b.state != Boss::State::Dying) {

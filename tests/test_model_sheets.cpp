@@ -14,6 +14,7 @@
 
 #include "assets/model_sheets.hpp"
 #include "core/utf8_path.hpp"
+#include "game/combat.hpp"
 #include "game/hangar.hpp"
 #include "test_paths.hpp"
 
@@ -104,7 +105,7 @@ TEST_CASE("points of a model follow it as it turns and banks") {
     }
 }
 
-TEST_CASE("the baked models have every ship in every paint, and their sheets are the size they say") {
+TEST_CASE("the baked models have every ship in every paint, every enemy and every boss, and their sheets are the size they say") {
     const auto dir = path_from_utf8(test::kSourceDir) / "assets" / "baked" / "models";
     std::ifstream in(dir / "models.txt");
     REQUIRE(in);
@@ -125,6 +126,27 @@ TEST_CASE("the baked models have every ship in every paint, and their sheets are
     for (const std::string_view name : {"station_perch", "ring", "ring_amber", "ring_green", "ring_collar"}) {
         INFO(name);
         CHECK(has(name));
+    }
+    const auto sheet = [&](std::string_view name) { return *std::ranges::find(*sheets, name, &ModelSheet::name); };
+    for (const EnemySpec& e : kEnemySpecs) {
+        INFO(e.sprite);
+        REQUIRE(has(e.sprite));
+        CHECK(sheet(e.sprite).sweep == 360.0f);
+        CHECK((e.kind == EnemyKind::Mine || sheet(e.sprite).headings == 32));  // a mine doesn't turn
+    }
+    for (const VariantSpec& v : kVariants) {
+        INFO(v.sprite);
+        REQUIRE(has(v.sprite));
+        CHECK(sheet(v.sprite).headings == 32);
+    }
+    for (const std::string_view boss : {"boss_dreadnought", "boss_victory"}) {
+        for (const std::string_view guns_lost : {"", "_0", "_1", "_01"}) {
+            const std::string name = std::format("{}{}", boss, guns_lost);
+            INFO(name);
+            REQUIRE(has(name));
+            CHECK(sheet(name).headings == 1);
+            CHECK(sheet(name).banks == 5);
+        }
     }
     for (const ModelSheet& s : *sheets) {
         INFO(s.name);

@@ -86,7 +86,7 @@ struct Boss {
         Dying,       // chain explosions before the final blast
     };
 
-    /// Hit circles relative to the sprite centre (the sprite is 210 x 144 units).
+    /// Hit circles relative to the sprite centre (the hull is about 210 x 144 units).
     struct Circle {
         Vec2 offset;
         float radius;
@@ -108,6 +108,7 @@ struct Boss {
     static constexpr float kEntryY = -90.0f;
     static constexpr float kStationY = 200.0f;  // clear of the boss bar, which the UI scale moves down
     static constexpr float kEntrySpeed = 75.0f;
+    static constexpr float kLeanSpeed = 220.0f;  // moving this fast sideways, it leans all the way
     static constexpr float kReelSeconds = 2.7f;
     static constexpr float kReelY = 190.0f;  // it backs away to here
     static constexpr float kTransitionSeconds = 2.6f;
@@ -136,7 +137,8 @@ struct Boss {
 
     BossKind kind = BossKind::Dreadnought;
     Vec2 pos{kFieldWidth * 0.5f, kEntryY};
-    Vec2 vel;  // units per second it is moving at, for drawing it leaning into its moves
+    Vec2 vel;  // units per second it is moving at
+    float lean = 0.0f;  // how far it leans into its moves, from -1 (to the left of the screen) to 1, for drawing it
     float hp = 1.0f;
     float max_hp = 1.0f;
     std::array<float, kGuns> gun_hp{};  // part of hp

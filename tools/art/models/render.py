@@ -51,6 +51,38 @@ SHEETS = {
                          columns=6, samples=64),
 }
 
+# The enemies, by the names of kEnemySpecs and kVariants in src/game/combat.hpp: a frame just big enough
+# for each to turn round in. They fly nose down the screen.
+for name, module, build, size in (
+    ("drone", "enemies", dict(kind="drone"), 52),
+    ("drone_gunner", "enemies", dict(kind="drone", fit="gunner"), 64),
+    ("drone_weaver", "enemies", dict(kind="drone", fit="weaver"), 72),
+    ("dart", "enemies", dict(kind="dart"), 62),
+    ("dart_returner", "enemies", dict(kind="dart", fit="returner"), 60),
+    ("fighter", "fighter", dict(), 60),
+    ("fighter_burst", "fighter", dict(fit="burst"), 68),
+    ("fighter_flanker", "fighter", dict(fit="flanker"), 80),
+    ("tank", "enemies", dict(kind="tank"), 86),
+    ("tank_siege", "enemies", dict(kind="tank", fit="siege"), 92),
+    ("splitter", "enemies", dict(kind="splitter"), 86),
+    ("splitter_cluster", "enemies", dict(kind="splitter", fit="cluster"), 76),
+    ("sower", "enemies", dict(kind="sower"), 80),
+    ("sower_seeker", "enemies", dict(kind="sower", fit="seeker"), 80),
+    ("warden", "enemies", dict(kind="warden"), 72),
+    ("warden_turret", "enemies", dict(kind="warden", fit="turret"), 72),
+    ("lancer", "enemies", dict(kind="lancer"), 74),
+    ("lancer_sweeper", "enemies", dict(kind="lancer", fit="sweeper"), 74),
+):
+    SHEETS[name] = Sheet(module, (size, size), build=build, headings=32, facing=180, samples=40)
+SHEETS["mine"] = Sheet("enemies", (32, 32), build=dict(kind="mine"), facing=180, samples=128)
+
+# The bosses, with both wing guns and with either or both shot off: 0 is the gun on the left of the
+# screen, as in Boss::kGunBoxes, which is the starboard one of a ship flying nose down.
+for boss in ("dreadnought", "victory"):
+    for lost in ("", "_0", "_1", "_01"):
+        guns = dict(starboard="wrecked" if "0" in lost else "whole", port="wrecked" if "1" in lost else "whole")
+        SHEETS["boss_%s%s" % (boss, lost)] = Sheet(boss, (240, 176), build=guns, facing=180, banks=5, max_bank=14, columns=1, samples=96)
+
 # The player's ships, in every paint of the hangar: p1 to p3 are the ones after the factory finish.
 for ship, tall, room in (("lance", 68, 1.0), ("aegis", 72, 1.1), ("wisp", 68, 1.0)):  # the Aegis has long barrels
     for paint in ("factory", "p1", "p2", "p3"):

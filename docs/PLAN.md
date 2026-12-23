@@ -125,7 +125,8 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     the ship.
   - [x] All three player ships in every paint scheme, The Perch, and the rings of Fill Her Up as fuel hoops
     with a gauge of lamps and arms that turn (PR 30).
-  - [ ] The enemies with their variants, the Dreadnought and Kane's Victory, so they match.
+  - [x] The enemies, each variant with a shape of its own, the Dreadnought and Kane's Victory, whose guns come
+    off. They are loaded at start-up, about 77 MB of texture together.
   - [ ] Decide how the planned visual tiers for parts can work: six slots with three looks each are too
     many to render in every combination.
   - The Smuggler is made this way from the start.
@@ -143,8 +144,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     all, except about half in the Vanguard's Home Field, as before, but the Striker and the Vanguard lose
     several times as much hull. The Phantom is still nearly untouched, because its shots seek: that is for the balance
     pass. A Striker that only fires straight up wins 8 of 20 in Fill Her Up and in Late for Dinner.
-  - [ ] Art of their own for the variants, with the 3D models of step 4. Until then they are the standard
-    machines with guns and fins bolted on.
+  - [x] Art of their own for the variants, with the 3D models of step 4.
 
 ## Roadmap notes
 

@@ -171,24 +171,23 @@ enum class EnemyVariant {
 struct VariantSpec {
     EnemyVariant variant;
     EnemyKind kind;
-    std::string_view sprite;  // the kind's own sprite, tinted, stands in while the atlas has none
+    std::string_view sprite;  // its 3D model (assets/baked/models)
     int min_threat;           // the first wave whose formations can come fitted like this
     float hp;                 // multiplier on the kind's hit points
     float score;              // and on its score
-    std::array<std::uint8_t, 3> color;
 };
 
 inline constexpr std::array<VariantSpec, 10> kVariants{{
-    {EnemyVariant::Gunner, EnemyKind::Drone, "drone_gunner", 2, 1.3f, 1.5f, {255, 150, 90}},
-    {EnemyVariant::Weaver, EnemyKind::Drone, "drone_weaver", 3, 1.0f, 1.5f, {120, 230, 160}},
-    {EnemyVariant::Returner, EnemyKind::Dart, "dart_returner", 3, 1.5f, 1.5f, {120, 200, 255}},
-    {EnemyVariant::Burst, EnemyKind::Fighter, "fighter_burst", 3, 1.25f, 1.4f, {255, 140, 110}},
-    {EnemyVariant::Flanker, EnemyKind::Fighter, "fighter_flanker", 4, 1.0f, 1.3f, {200, 160, 255}},
-    {EnemyVariant::Siege, EnemyKind::Tank, "tank_siege", 4, 1.2f, 1.4f, {255, 170, 80}},
-    {EnemyVariant::Cluster, EnemyKind::Splitter, "splitter_cluster", 5, 1.2f, 1.4f, {255, 120, 170}},
-    {EnemyVariant::Seeker, EnemyKind::Sower, "sower_seeker", 5, 1.0f, 1.4f, {255, 220, 100}},
-    {EnemyVariant::Turret, EnemyKind::Warden, "warden_turret", 6, 1.0f, 1.4f, {120, 220, 255}},
-    {EnemyVariant::Sweeper, EnemyKind::Lancer, "lancer_sweeper", 6, 1.0f, 1.4f, {255, 110, 110}},
+    {EnemyVariant::Gunner, EnemyKind::Drone, "drone_gunner", 2, 1.3f, 1.5f},
+    {EnemyVariant::Weaver, EnemyKind::Drone, "drone_weaver", 3, 1.0f, 1.5f},
+    {EnemyVariant::Returner, EnemyKind::Dart, "dart_returner", 3, 1.5f, 1.5f},
+    {EnemyVariant::Burst, EnemyKind::Fighter, "fighter_burst", 3, 1.25f, 1.4f},
+    {EnemyVariant::Flanker, EnemyKind::Fighter, "fighter_flanker", 4, 1.0f, 1.3f},
+    {EnemyVariant::Siege, EnemyKind::Tank, "tank_siege", 4, 1.2f, 1.4f},
+    {EnemyVariant::Cluster, EnemyKind::Splitter, "splitter_cluster", 5, 1.2f, 1.4f},
+    {EnemyVariant::Seeker, EnemyKind::Sower, "sower_seeker", 5, 1.0f, 1.4f},
+    {EnemyVariant::Turret, EnemyKind::Warden, "warden_turret", 6, 1.0f, 1.4f},
+    {EnemyVariant::Sweeper, EnemyKind::Lancer, "lancer_sweeper", 6, 1.0f, 1.4f},
 }};
 static_assert([] {
     for (std::size_t i = 0; i < kVariants.size(); ++i) {

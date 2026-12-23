@@ -716,14 +716,7 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
         draw_sprite(trail_sprite(outfit.trail), ship + model_point(engine + Vec2{0.0f, 4.5f}, heading, 0.0f, kTilt) * size,
                     size * 0.8f * flicker, flame_deg, 0.95f, SDL_BLENDMODE_ADD);
     }
-    // The next frame fades in over this one, then this one fades out under it: one of them is always solid,
-    // and nothing appears or goes all at once.
-    const int frame = std::min(static_cast<int>(at_frame), s.headings - 1);
-    const float t = at_frame - static_cast<float>(frame);
-    draw_model_frame(*model, frame, ship, 0.0f, {.scale = size, .alpha = std::min(2.0f - 2.0f * t, 1.0f)});
-    if (frame + 1 < s.headings) {
-        draw_model_frame(*model, frame + 1, ship, 0.0f, {.scale = size, .alpha = std::min(2.0f * t, 1.0f)});
-    }
+    draw_model_between(*model, 0, s.headings, at_frame, ship, {.scale = size});
 }
 
 namespace {

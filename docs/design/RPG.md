@@ -411,6 +411,8 @@ that one is beaten too.
   seconds for the Victory's whole hull, 50 for the Dreadnought's). Only 12% of anything beyond it
   counts. A plain Rail Lance (25) gets through whole, and the maxed one (150) counts for about 44.
   A bomb, a beam or a mine that reaches both guns is shared between them.
+- **Seen in 3D.** Each kind has its own model, which leans into its moves. A gun that is shot off is gone from
+  the hull, and what is left of it burns.
 - **Kane talks** over the radio as his first gun breaks and as phases 1 and 2 end, for 3.3 seconds
   while nothing is fired, in a panel under his ship.
 - **How long it takes.** Against Kane, a simulated player with level 3 guns takes 75 to 115 seconds
@@ -421,8 +423,6 @@ that one is beaten too.
 **Planned**
 
 - The seven other bosses in [`STORY.md`](STORY.md), each with moves of its own on the same script.
-- A model of its own for the Victory, with guns that come off (urgent item 4 in
-  [`docs/PLAN.md`](../PLAN.md)).
 - Settling hull points, pace and the armour's share in the balance pass, together with the weapons.
 
 ## Pilot experience and skills

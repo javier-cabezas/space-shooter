@@ -81,7 +81,7 @@ private:
     void draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size,
                      std::string_view ship = {});
     /// A 3D model rendered from several angles (assets/baked/models). A player's ship is loaded the
-    /// first time it is drawn, because only a few of the ships and paints are ever seen.
+    /// first time it is drawn, because only a few of the ships and paints are ever seen; the rest at start-up.
     struct Model {
         ModelSheet sheet;
         TexturePtr texture;
@@ -91,14 +91,13 @@ private:
     /// The model, ready to draw, or nullptr if there is none.
     [[nodiscard]] const Model* find_model(std::string_view name);
     void draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look);
+    /// A model between two of its frames, `at` counted along a row of `frames` that starts at `first`.
+    void draw_model_between(const Model& model, int first, int frames, float at, Vec2 centre, const ModelLook& look);
     std::expected<void, std::string> load_models(const std::filesystem::path& dir);
     /// Fill Her Up's fuel ring: `filled` of its gauge from 0 to 1.
     void draw_fuel_ring(const HoldRing& ring, float filled, float time_seconds);
     /// The first `share` of a one-frame model, as a wedge that opens clockwise from the top.
     void draw_wedge(const Model& model, Vec2 centre, float share);
-    /// One enemy machine turned to `heading`: `sprite`, or `base` while the atlas has no such sprite.
-    void draw_machine(std::string_view sprite, std::string_view base, Vec2 pos, float scale, float heading, float alpha,
-                      SDL_BlendMode blend);
     void draw_enemies(const World& world, float time_seconds);
     void draw_life_bars(const World& world);
     /// Where an enemy is about to come in from a side or from below.
@@ -109,6 +108,8 @@ private:
     /// What a boss marks on the field before it strikes: its spotlights, the way round its lap and
     /// the column it dives down. Drawn under the ships.
     void draw_boss_marks(const Boss& boss, float time_seconds);
+    /// The boss's hull, leaning into its moves, with the guns it has left.
+    void draw_boss_hull(const Boss& boss, Vec2 at, const ModelLook& look);
     /// Its guns: the ones to shoot at, and the wrecks of those shot off.
     void draw_boss_guns(const Boss& boss, Vec2 at, float alpha, float time_seconds);
     /// What a mission puts on the field: under the ships (the station, the rings) or among them
