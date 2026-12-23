@@ -595,7 +595,7 @@ threat 2, rising to 70% from threat 8. Threat is the wave of the endless run tha
 | Drone, weaver | 3 | Swings wide and comes down faster | Lead it, or wait at the edge of its swing | Swept wings, green |
 | Dart, returner | 3 | Turns round off the screen and dives again | Keep track of it, and aim behind you | Blue, with white side fins |
 | Fighter, burst | 3 | Fires three quick shots in a row, each aimed at you | Keep moving | Three barrels, red |
-| Fighter, flanker | 4 | Comes in from a side and holds level with you | Aim sideways, or move up and down | Wings swept forward, violet |
+| Fighter, flanker | 4 | Comes in from a side and holds level with you | Aim sideways, or move up and down | Long wings swept back, violet |
 | Tank, siege | 4 | A ring of 12 shells between its fans | Stand further off, where the gaps are wide | Four mortars at its corners, brown |
 | Splitter, cluster | 5 | Breaks into four darts, not two | Break it far away | Four pods, pink |
 | Sower, seeker | 5 | Its mines drift towards you | Shoot them, or lead them away | A dish on its back, yellow |

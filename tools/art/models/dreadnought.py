@@ -3,7 +3,7 @@ with a red eye in a deep socket, jaws below it and the same two wing cannons as 
 
 import math
 
-from kit import Model, glass, light_mat, metal, plating
+from kit import Model, glass, light_mat, metal, on_side, plating
 from victory import cannon
 
 
@@ -59,9 +59,6 @@ def build(port="whole", starboard="whole"):
         m.box((-1.00 + 0.40 * k, 6.02, 0.64), (0.12, 1.02, 0.16), black, bevel=0.02)
     m.box((1.00, 6.02, 0.64), (0.12, 1.02, 0.16), black, bevel=0.02)
 
-    def deck(x, y):
-        return 0.55 - 0.045 * (abs(x) - 4.0) + 0.10
-
     def side(s, state):
         jaw = [(1.35, 4.7), (2.75, 4.35), (2.95, 5.35), (2.35, 6.55), (1.05, 7.35), (0.72, 7.05), (1.45, 6.35), (1.62, 5.5)]
         m.plate([(s * x, y) for x, y in jaw], iron, z=0.10, thick=1.10, bevel=0.12)
@@ -79,8 +76,8 @@ def build(port="whole", starboard="whole"):
         for k in range(4):
             m.box((s * 7.55, -1.05 - 0.52 * k, 0.72), (1.75, 0.24, 0.14), black, rot=(-20, 0, 0), bevel=0.02)
         m.box((s * 7.55, -2.05, 0.60), (1.55, 1.70, 0.06), ember, bevel=0.0)
-        m.greeble((4.9, -3.3, 6.1, 1.4), 0.66, 16, [dark, steel, rust], seed=31 if s > 0 else 32, size=(0.18, 0.56), height=(0.08, 0.30), mirror=False)
-        m.greeble((8.7, -3.4, 9.2, 0.6), 0.55, 8, [dark, steel], seed=41 if s > 0 else 42, size=(0.12, 0.34), height=(0.08, 0.22), mirror=False)
+        m.greeble(on_side(s, 4.9, -3.3, 6.1, 1.4), 0.66, 16, [dark, steel, rust], seed=31 if s > 0 else 32, size=(0.18, 0.56), height=(0.08, 0.30), mirror=False)
+        m.greeble(on_side(s, 8.7, -3.4, 9.2, 0.6), 0.55, 8, [dark, steel], seed=41 if s > 0 else 42, size=(0.12, 0.34), height=(0.08, 0.22), mirror=False)
         for x, y in ((5.2, 2.15), (8.6, 2.55), (9.75, -4.1)):
             m.ball((s * x, y, 0.66), (0.16, 0.16, 0.12), port_light)
         # Struts bracing the wing to the hull.
@@ -91,7 +88,7 @@ def build(port="whole", starboard="whole"):
             m.lathe([(0, 0.62), (0.26, 0.62), (0.50, 0.44), (0.52, 0.0)], dark, axis="Z", at=(s * x, y, 1.02), n=32)
             for d in (-0.18, 0.18):
                 m.lathe([(0, 0.08), (1.00, 0.075), (1.02, 0.11), (1.24, 0.11), (1.24, 0.0)], steel, at=(s * x + d, y + 0.2, 1.32), n=20)
-        cannon(m, s, state, dict(wine=dark, gold=rust, steel=steel, black=black, jet=jet, eye=ember), th)
+        cannon(m, s, state, dict(wine=dark, gold=rust, steel=steel, black=black, jet=jet, eye=ember))
         for x in (0.95, 2.60):
             m.lathe([(-4.6, 0.72), (-6.0, 0.72), (-6.5, 0.64), (-6.6, 0.52), (-6.2, 0.40), (-6.15, 0.0)], black, at=(s * x, 0, 0.05), n=36)
             m.lathe([(-6.22, 0.42), (-6.24, 0.0)], jet, at=(s * x, 0, 0.05), n=28)

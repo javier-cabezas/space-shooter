@@ -297,12 +297,14 @@ void Renderer::draw_model_between(const Model& model, int first, int frames, flo
     // The next frame fades in over this one, then this one fades out under it: one of them is always solid,
     // and nothing appears or goes all at once.
     const int frame = std::clamp(static_cast<int>(at), 0, frames - 1);
+    // Added light has nothing to hide: there the two share the brightness.
     const float t = std::clamp(at - static_cast<float>(frame), 0.0f, 1.0f);
+    const float solid = look.blend == SDL_BLENDMODE_ADD ? 1.0f : 2.0f;
     ModelLook faded = look;
-    faded.alpha = look.alpha * std::min(2.0f - 2.0f * t, 1.0f);
+    faded.alpha = look.alpha * std::min(solid * (1.0f - t), 1.0f);
     draw_model_frame(model, first + frame, centre, 0.0f, faded);
     if (t > 0.0f && frame + 1 < frames) {
-        faded.alpha = look.alpha * std::min(2.0f * t, 1.0f);
+        faded.alpha = look.alpha * std::min(solid * t, 1.0f);
         draw_model_frame(model, first + frame + 1, centre, 0.0f, faded);
     }
 }

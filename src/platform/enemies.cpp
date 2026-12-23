@@ -1,10 +1,7 @@
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <numbers>
-#include <span>
 
-#include "platform/render_util.hpp"
 #include "platform/renderer.hpp"
 
 // The ordinary enemies in flight: their machines, what tells a variant and an elite from the rest,

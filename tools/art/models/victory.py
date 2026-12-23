@@ -3,7 +3,7 @@ iris, his name on the deck and searchlights to be admired by. Its two wing canno
 
 import math
 
-from kit import Model, glass, light_mat, metal, plating
+from kit import Model, glass, light_mat, metal, on_side, plating
 
 
 def build(port="whole", starboard="whole", cannons=True):
@@ -63,7 +63,7 @@ def build(port="whole", starboard="whole", cannons=True):
 
     # His name, to be read by whoever is in front of him, on a plaque across the bows.
     m.box((0, 3.10, 1.12), (3.5, 0.92, 0.22), black, rot=(-7, 0, 0), bevel=0.05)
-    m.text("VICTORY", (0, 3.10, 1.27), 0.80, gold, depth=0.10, rot=(-7, 0, 180), spacing=1.06)
+    m.text("VICTORY", (0, 3.10, 1.27), 0.80, gold, depth=0.10, rot=(7, 0, 180), spacing=1.06)
     m.both(lambda s: m.box((s * 1.84, 3.10, 1.16), (0.20, 1.04, 0.30), gold, rot=(-7, 0, 0), bevel=0.04))
 
     # The bridge, aft, all windows.
@@ -102,7 +102,7 @@ def build(port="whole", starboard="whole", cannons=True):
             m.plate([(s * (x - 0.30), y + 1.15), (s * (x + 0.30), y + 1.02), (s * (x + 0.42), y - 0.75), (s * (x + 0.10), y - 1.25),
                      (s * (x - 0.22), y - 0.80)], gold if k % 2 == 0 else red, z=0.0,
                     thick=lambda a, b: th(a, b) + 0.40, lift=lambda a, b: lift(a, b), bevel=0.035)
-        m.greeble((4.6, -0.10, 9.2, 0.85), lambda x, y: deck(x, y) + 0.07, 26, [dark, steel, wine], seed=5 if s > 0 else 6,
+        m.greeble(on_side(s, 4.6, -0.10, 9.2, 0.85), lambda x, y: deck(x, y) + 0.07, 26, [dark, steel, wine], seed=5 if s > 0 else 6,
                   size=(0.14, 0.50), height=(0.06, 0.22), mirror=False)
         m.row((s * 4.55, -3.62, deck(4.6, -3.6) - 0.10), (s * 5.55, -3.24, deck(5.5, -3.2) - 0.10), 5, (0.12, 0.10, 0.10), window)
         # A searchlight on a gold drum.
@@ -116,7 +116,7 @@ def build(port="whole", starboard="whole", cannons=True):
             for d in (-0.13, 0.13):
                 m.lathe([(0, 0.06), (0.78, 0.055), (0.80, 0.075), (0.95, 0.075), (0.95, 0.0)], steel, at=(s * x + d, y + 0.2, 1.24))
         if cannons:
-            cannon(m, s, state, dict(red=red, wine=wine, gold=gold, steel=steel, black=black, dark=dark, jet=jet, eye=eye), th)
+            cannon(m, s, state, dict(red=red, wine=wine, gold=gold, steel=steel, black=black, dark=dark, jet=jet, eye=eye))
         # Engines.
         for x in (0.75, 2.05):
             m.lathe([(-5.2, 0.62), (-6.0, 0.62), (-6.35, 0.55), (-6.45, 0.46), (-6.1, 0.36), (-6.05, 0.0)], black, at=(s * x, 0, 0.10))
@@ -130,7 +130,7 @@ def build(port="whole", starboard="whole", cannons=True):
     return m
 
 
-def cannon(m, s, state, mats, th):
+def cannon(m, s, state, mats):
     """The big gun under each wing; `state` is whole or wrecked."""
     x = s * 7.3
     z = 0.42

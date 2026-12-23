@@ -31,8 +31,8 @@ bare steel, tinted glass and lamps. `render.py` renders them into sheets of fram
 `assets/baked/models/`, and `models.txt` says how each sheet is laid out.
 
 - **One light for all.** A warm key from the upper left and a cold rim from the lower right. A ship is
-  rendered at 32 headings, so the light stays put as it turns. The player's ships also have five angles
-  of bank. The key's shine is spread much wider than its light: otherwise a flat wing flashes white at the
+  rendered at 32 headings, so the light stays put as it turns. The player's ships and the bosses
+  also have five angles of bank. The key's shine is spread much wider than its light: otherwise a flat wing flashes white at the
   one angle that mirrors it.
 - **The camera leans back 28 degrees**, so a ship seen from above still shows its sides. It squeezes the
   picture from top to bottom a little, and `heading_for` corrects the headings for that. The hangar's view
@@ -76,7 +76,7 @@ and leaves a coloured burst when collected.
 
 Enemies point down the screen, towards the player, in rust red and oxide green. They are 3D models
 (`tools/art/models/enemies.py`, and `fighter.py` for the fighter), named after their rows in `kEnemySpecs`
-and `kVariants` and rendered at 32 headings. The game doesn't start without them. Their effects are sprites:
+and `kVariants` and rendered at 32 headings, except the mine, which doesn't turn. The game doesn't start without them. Their effects are sprites:
 
 - `fx_shield`: the warden's arc, as wide as the game's shield (56 units out, 70 degrees either
   side of straight down). It shimmers and flares when it stops a shot.

@@ -77,7 +77,8 @@ each of the six missions, per class. The old ones are from the build of PR 23.
 
 - [x] **1. Fewer power-ups, with the old rate as "Super easy"** (PR 25). A power-up used to drop every 5 to 8
   seconds. Each pilot now has a difficulty, changed in the hangar. **Super easy** keeps that rate.
-  **Normal**, the default, gives one every 13 to 20 seconds in the endless run and 13 to 31 in missions.
+  **Normal**, the default, gave one every 13 to 20 seconds in the endless run and 13 to 31 in missions. The figures since step 5
+  and the new bosses are in [RPG.md](design/RPG.md).
   - [x] Normal cuts the random drops to a fifth, gives two power-ups for a boss instead of three, and
     keeps the mid-wave one, which is a weapon power-up until the guns reach level 3.
   - [x] Missions without mid-wave drops (only the Race so far) get a pickup with every other wave.
@@ -144,6 +145,8 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     all, except about half in the Vanguard's Home Field, as before, but the Striker and the Vanguard lose
     several times as much hull. The Phantom is still nearly untouched, because its shots seek: that is for the balance
     pass. A Striker that only fires straight up wins 8 of 20 in Fill Her Up and in Late for Dinner.
+    Victory Lap, flown again with Kane's new fight, is still won 20 times of 20 in every class, for 6 to 10
+    hull points.
   - [x] Art of their own for the variants, with the 3D models of step 4.
 
 ## Roadmap notes
