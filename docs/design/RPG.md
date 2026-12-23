@@ -181,6 +181,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   | The middle of a wave | 1, of any kind | 1, a weapon until the guns are at level 3 |
   | Every other mission wave with no middle | None | 1, likewise |
   | Boss | Weapon, repair and 1 of any kind | Weapon and repair |
+  | Each boss phase that ends, but the last | 1 weapon or repair | 1 weapon or repair |
   | One comes about every | 5 to 8 seconds | 13 to 20 seconds |
 
 - **The hold.** Flying through a crate puts its part in the run's hold. The hold has room for
@@ -341,7 +342,7 @@ that one is beaten too.
   too once it is beaten.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
-  and never over a boss.
+  and never over a boss. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
   running out of parcels and 45 for running out of time. A win after the first is judged by how it was
@@ -378,6 +379,46 @@ that one is beaten too.
 - The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
   panel for each region's turning point.
 - Longer missions. The six above take 2 to 5 minutes, and the plan counts on 10 to 15.
+
+## Bosses
+
+**Built** (`src/game/boss.hpp`, `src/game/boss.cpp`, `src/game/world_boss.cpp`)
+
+- **A boss is a script.** Each kind has a name, a toughness, a pace and, for each of its three
+  phases, a list of steps it repeats. A step is a move (drift, spotlights, lap, dive) with a pattern
+  of fire (guns, spiral, fireworks, rage). A new boss is a new script plus the moves only it has.
+- **Two so far.** The *Dreadnought* ends every fifth wave of the endless run. It is a machine, so it
+  only shoots, launches drones and dives. *The Victory* is Kane's, in Victory Lap, with twice the hull
+  points: 1,400 against 700 at wave 5. The endless run's grows by 60% each time round.
+- **Phase 1, the guns.** Only its two wing guns can be hurt, and each is worth a sixth of the boss.
+  Losing one makes it back away with its guns quiet for 2.7 seconds, still open to fire. The gun
+  left fires faster and wider, and Kane lights one more spotlight.
+- **Phases 2 and 3** open the whole hull. Each phase that ends, but the last, clears the screen of shots, gives 2.6
+  seconds of calm and drops a pickup: a weapon until the guns reach level 3, a repair after that.
+- **Spotlights** follow the ship for 1.2 seconds and stand still for 0.7. Then a volley lands in them
+  that costs 2 hull points and throws ten shots outwards. With two or three, the others cut off a way
+  out. The Bulwark dome stops the volley.
+- **The lap.** A marked way round the edge of the field, 1.3 seconds before Kane flies it. He starts
+  down the side further from the ship and throws fireworks, shells that burst into nine shots.
+- **The dive.** The ship's column lights up, turns red and stands still for 0.6 seconds, and the boss
+  comes straight down it. It throws a ring of shots at the bottom and climbs back.
+- **Armour.** A boss takes 30 damage in full at once, and that room refills over the fight's pace (93
+  seconds for the Victory's whole hull, 50 for the Dreadnought's). Only 12% of anything beyond it
+  counts. A plain Rail Lance (25) gets through whole, and the maxed one (150) counts for about 44.
+  A bomb, a beam or a mine that reaches both guns is shared between them.
+- **Kane talks** over the radio as his first gun breaks and as phases 1 and 2 end, for 3.3 seconds
+  while nothing is fired, in a panel under his ship.
+- **How long it takes.** Against Kane, a simulated player with level 3 guns takes 75 to 115 seconds
+  in a stock ship, 68 to 96 in one as region 1 leaves it, and 28 to 73 with everything maxed. The
+  first two take two to five hits. Before, it was 14 to 36, 12 to 28 and 5 to 15 seconds, without
+  one hit. No spot on the field is safe to sit in.
+
+**Planned**
+
+- The seven other bosses in [`STORY.md`](STORY.md), each with moves of its own on the same script.
+- A model of its own for the Victory, with guns that come off (urgent item 4 in
+  [`docs/PLAN.md`](../PLAN.md)).
+- Settling hull points, pace and the armour's share in the balance pass, together with the weapons.
 
 ## Pilot experience and skills
 
@@ -439,7 +480,8 @@ that one is beaten too.
 
 - **Balance pass over all skills and weapons,** once the story and the enemies' capabilities are
   settled (see [`docs/PLAN.md`](../PLAN.md)). Until then the numbers above are provisional; Rail
-  Lance with Twin Lance, Shield Breaker and Wide Beam against bosses is a known case to look at.
+  Lance with Twin Lance, Shield Breaker and Wide Beam is a known case to look at. Bosses already
+  soften it with their armour (see Bosses).
 - Skill tree for the Smuggler once the fourth class is added.
 - Difficulty tiers after level 30.
 

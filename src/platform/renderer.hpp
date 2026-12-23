@@ -58,6 +58,11 @@ private:
     void draw_power_ups(const World& world);
     void draw_crates(const World& world);
     void draw_dock_beacon(const World& world);
+    /// What a boss marks on the field before it strikes: its spotlights, the way round its lap and
+    /// the column it dives down. Drawn under the ships.
+    void draw_boss_marks(const Boss& boss, float time_seconds);
+    /// Its guns: the ones to shoot at, and the wrecks of those shot off.
+    void draw_boss_guns(const Boss& boss, Vec2 at, float alpha, float time_seconds);
     /// What a mission puts on the field: under the ships (the station, the rings) or among them
     /// (the couriers and what they throw).
     void draw_mission_ground(const MissionState& m, float time_seconds);
@@ -129,6 +134,7 @@ private:
     float draw_button(PromptButton button, float left, float y, const Prompts& prompts, bool trigger = false);
     [[nodiscard]] float button_width(PromptButton button, const Prompts& prompts, bool trigger = false) const;
     void fill_circle(Vec2 c, float r, SDL_FColor color);
+    void draw_ring(Vec2 c, float r, float width, SDL_FColor color);
     void thick_line(Vec2 a, Vec2 b, float width, SDL_FColor color);
     void draw_keycap(std::string_view text, float left, float y);
     void draw_pill(std::string_view text, float left, float y);

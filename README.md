@@ -109,7 +109,9 @@ answer:
   beam straight down. Step out of the line. The Bulwark dome stops the beam.
 
 Every fifth wave the Dreadnought arrives and fights in three phases, one per third of its hull,
-with a breather between them. It comes back stronger each time round.
+with a breather between them. Shoot its two wing guns off first: nothing else can be hurt until they
+are gone. When a column lights up, get out of it, because the boss is about to dive down it. It comes
+back stronger each time round. Kane, at the end of region 1, has spotlights and a lap of honour too.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Story and mission list for the campaign (six missions built so far): [docs/design/STORY.md](docs/design/STORY.md)
