@@ -171,10 +171,6 @@ def main():
     write(BG_DIR, "backdrop", r2.scene_backdrop_file(with_planet=False, W=fw, H=fh))
     write(BG_DIR, "stars_far", r2.star_tile(101, round(140 * density), (0.3, 0.8), (0.35, 0.8), W=fw, H=fh))
     write(BG_DIR, "stars_near", r2.star_tile(202, round(45 * density), (0.7, 1.5), (0.6, 1.0), W=fw, H=fh))
-    write(BG_DIR, "comet", r2.comet_file())
-    write(BG_DIR, "supernova", r2.supernova_file())
-    for kind in ("gas", "terran", "ice", "volcanic", "moon"):
-        write(BG_DIR, "planet_" + kind, r2.planet_file(kind))
     write(SRC_DIR, "icon", gi.icon_svg())
     print("exported game art to", os.path.relpath(SRC_DIR, os.getcwd()))
 

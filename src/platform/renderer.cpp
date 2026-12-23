@@ -31,9 +31,6 @@ std::expected<std::string, std::string> read_text(const std::filesystem::path& p
     return text;
 }
 
-constexpr std::array<std::string_view, BackgroundSim::kPlanetCount> kPlanets{"planet_gas", "planet_terran", "planet_ice", "planet_volcanic",
-                                                   "planet_moon"};
-
 /// Where a line on the radio goes while a boss is at its station: just below it.
 constexpr float kUnderBoss = (Boss::kStationY + 88.0f) / Renderer::kUiScale;
 
@@ -66,24 +63,16 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
         into = std::move(*tex);
         return {};
     };
-    for (auto [name, slot] : std::array<std::pair<std::string_view, TexturePtr*>, 6>{{
+    for (auto [name, slot] : std::array<std::pair<std::string_view, TexturePtr*>, 4>{{
              {"atlas", &r.atlas_},
              {"backdrop", &r.backdrop_},
              {"stars_far", &r.stars_far_},
              {"stars_near", &r.stars_near_},
-             {"comet", &r.comet_},
-             {"supernova", &r.supernova_},
          }}) {
         if (auto ok = load(name, *slot); !ok) {
             return std::unexpected(ok.error());
         }
     }
-    for (std::size_t i = 0; i < kPlanets.size(); ++i) {
-        if (auto ok = load(kPlanets[i], r.planets_[i]); !ok) {
-            return std::unexpected(ok.error());
-        }
-    }
-    SDL_SetTextureBlendMode(r.supernova_.get(), SDL_BLENDMODE_ADD);
     SDL_SetRenderDrawBlendMode(sdl, SDL_BLENDMODE_BLEND);  // HUD rects use alpha
     for (std::size_t k = 0; k < kPowerUps.size(); ++k) {
         for (int f = 0; f < kPowerUpFrames; ++f) {
@@ -97,71 +86,6 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
     }
     r.build_font();
     return r;
-}
-
-void Renderer::draw_layer(SDL_Texture* tex, float scroll, float alpha, bool mirror) {
-    // Each layer is one field-sized screen tiled vertically and scrolled down. A mirrored
-    // layer alternates flipped copies so art that does not tile still has no seam.
-    SDL_SetTextureAlphaModFloat(tex, alpha);
-    const float period = mirror ? World::kHeight * 2.0f : World::kHeight;
-    const float offset = wrap(scroll, period);
-    for (int i = -2; i <= 0; ++i) {
-        const float y = offset + static_cast<float>(i) * World::kHeight;
-        if (y >= World::kHeight || y + World::kHeight <= 0.0f) {
-            continue;
-        }
-        const bool flipped = mirror && (i % 2 != 0);
-        const SDL_FRect dst{0.0f, y, World::kWidth, World::kHeight};
-        SDL_RenderTextureRotated(sdl_, tex, nullptr, &dst, 0.0, nullptr,
-                                 flipped ? SDL_FLIP_VERTICAL : SDL_FLIP_NONE);
-    }
-}
-
-void Renderer::draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet) {
-    // Stars sit behind the planet; asteroids and comets give the foreground motion.
-    draw_layer(backdrop_.get(), bg.scroll(0), 1.0f, true);
-    draw_layer(stars_far_.get(), bg.scroll(1), 0.85f + 0.15f * std::sin(time_seconds * 0.7f));
-    draw_layer(stars_near_.get(), bg.scroll(2));
-    for (const auto& n : bg.supernovae()) {
-        const float p = n.progress();
-        // Bright flash, then a slowly expanding, fading shell.
-        const float flash = p < 0.08f ? p / 0.08f : std::exp(-(p - 0.08f) * 4.0f);
-        const float size = 60.0f + 220.0f * std::sqrt(p);
-        SDL_SetTextureAlphaModFloat(supernova_.get(), std::clamp(flash, 0.0f, 1.0f));
-        const SDL_FRect dst{n.pos.x - size * 0.5f, n.pos.y - size * 0.5f, size, size};
-        SDL_RenderTexture(sdl_, supernova_.get(), nullptr, &dst);
-    }
-    if (show_planet) {
-        SDL_Texture* planet = planets_[static_cast<std::size_t>(bg.planet())].get();
-        float w = 0.0f;
-        float h = 0.0f;
-        SDL_GetTextureSize(planet, &w, &h);
-        // Planet art is baked at the atlas scale; draw it at its native game size.
-        w /= static_cast<float>(manifest_.scale);
-        h /= static_cast<float>(manifest_.scale);
-        const Vec2 c = bg.planet_position();
-        const SDL_FRect dst{c.x - w * 0.5f, c.y - h * 0.5f, w, h};
-        SDL_RenderTexture(sdl_, planet, nullptr, &dst);
-    }
-    for (const auto& c : bg.comets()) {
-        float w = 0.0f;
-        float h = 0.0f;
-        SDL_GetTextureSize(comet_.get(), &w, &h);
-        // Comet art has its head on the right (pointing along +x); rotate to the travel direction.
-        const float angle = std::atan2(c.vel.y, c.vel.x) * 180.0f / std::numbers::pi_v<float>;
-        const auto atlas_scale = static_cast<float>(manifest_.scale);
-        const float sw = w / atlas_scale * c.scale;
-        const float sh = h / atlas_scale * c.scale;
-        const SDL_FRect dst{c.pos.x - sw * 0.5f, c.pos.y - sh * 0.5f, sw, sh};
-        SDL_RenderTextureRotated(sdl_, comet_.get(), nullptr, &dst, angle, nullptr, SDL_FLIP_NONE);
-    }
-    for (const auto& a : bg.asteroids()) {
-        if (a.hp <= 0.0f) {
-            continue;  // shot down this tick; its explosion is drawn instead
-        }
-        draw_sprite(a.variant == 0 ? "asteroid_a" : "asteroid_b", a.pos, a.scale,
-                    a.angle * 180.0f / std::numbers::pi_v<float>);
-    }
 }
 
 void Renderer::draw_sprite(std::string_view name, Vec2 centre, float scale, float angle_deg, float alpha,
@@ -213,7 +137,8 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
         }
         models_.push_back(std::move(model));
     }
-    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch"};
+    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "asteroid_a", "asteroid_b", "comet",
+                                    "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon"};
     for (const EnemySpec& e : kEnemySpecs) {
         needed.emplace_back(e.sprite);
     }
@@ -339,7 +264,7 @@ void Renderer::draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float t
     constexpr float kRadians = std::numbers::pi_v<float> / 180.0f;
     const Model* model = find_model(ship.empty() ? paint_sprite(hull, outfit.paint) : ship);
     if (model == nullptr) {
-        draw_sprite(flame, centre + rotated({0.0f, 26.0f * look.scale}, turn_deg * kRadians), size * look.scale, turn_deg, look.alpha,
+        draw_sprite(flame, centre + rotated(Vec2{kFlameAxis * size, 26.0f} * look.scale, turn_deg * kRadians), size * look.scale, turn_deg, look.alpha,
                     SDL_BLENDMODE_ADD);
         return;
     }
@@ -349,7 +274,9 @@ void Renderer::draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float t
     const float heading = model_heading(frame.heading_deg * kRadians, kModelTilt);
     for (const Vec2 engine : engines(hull)) {
         const Vec2 at = model_point(engine + Vec2{0.0f, 4.0f}, heading, frame.bank * kMaxBank, kModelTilt);
-        draw_sprite(flame, centre + rotated(at, frame.turn_deg * kRadians) * look.scale, size * 0.85f * look.scale, turn_deg, look.alpha, SDL_BLENDMODE_ADD);
+        const float scale = size * 0.85f * look.scale;
+        draw_sprite(flame, centre + rotated(at, frame.turn_deg * kRadians) * look.scale + rotated({kFlameAxis * scale, 0.0f}, turn_deg * kRadians),
+                    scale, turn_deg, look.alpha, SDL_BLENDMODE_ADD);
     }
 }
 

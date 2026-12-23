@@ -105,6 +105,19 @@ TEST_CASE("points of a model follow it as it turns and banks") {
     }
 }
 
+TEST_CASE("the turntable's camera shows a point where it finds it") {
+    const TurntableCamera camera{.tilt = 1.0f, .distance = 290.0f};
+    for (const float heading : {0.0f, 0.7f, 2.5f, 4.0f}) {
+        const Vec2 wing{22.0f, 9.0f};
+        const Vec2 back = camera.find(camera.show(wing, heading), heading);
+        CHECK_THAT(back.x, WithinAbs(wing.x, 1e-3));
+        CHECK_THAT(back.y, WithinAbs(wing.y, 1e-3));
+    }
+    // What is nearer the camera, down the screen, looks bigger.
+    const Vec2 nose{0.0f, -30.0f};
+    CHECK(camera.show(nose, 3.14159265f).y > -camera.show(nose, 0.0f).y);
+}
+
 TEST_CASE("the baked models have every ship in every paint, every enemy and every boss, and their sheets are the size they say") {
     const auto dir = path_from_utf8(test::kSourceDir) / "assets" / "baked" / "models";
     std::ifstream in(dir / "models.txt");
@@ -119,11 +132,16 @@ TEST_CASE("the baked models have every ship in every paint, every enemy and ever
             INFO(ship);
             CHECK(has(ship));
             const std::string_view look = ship.substr(std::string_view("player_").size());
-            CHECK(has(std::format("show_{}", look)));
+            const auto show = std::ranges::find(*sheets, std::format("show_{}", look), &ModelSheet::name);
+            REQUIRE(show != sheets->end());
+            CHECK(show->sweep == 360.0f);  // it goes all the way round
+            CHECK(show->banks == 1);
             CHECK(has(std::format("top_{}", look)));
         }
     }
-    for (const std::string_view name : {"station_perch", "ring", "ring_amber", "ring_green", "ring_collar"}) {
+    for (const std::string_view name : {"station_perch", "ring", "ring_amber", "ring_green", "ring_collar", "comet", "supernova", "planet_gas",
+                                       "planet_gas_ring", "planet_terran", "planet_terran_glow", "planet_terran_clouds", "planet_ice",
+                                       "planet_volcanic", "planet_volcanic_glow", "planet_moon"}) {
         INFO(name);
         CHECK(has(name));
     }
@@ -133,6 +151,12 @@ TEST_CASE("the baked models have every ship in every paint, every enemy and ever
         REQUIRE(has(e.sprite));
         CHECK(sheet(e.sprite).sweep == 360.0f);
         CHECK((e.kind == EnemyKind::Mine || sheet(e.sprite).headings == 32));  // a mine doesn't turn
+    }
+    for (const std::string_view rock : {"asteroid_a", "asteroid_b"}) {
+        INFO(rock);
+        REQUIRE(has(rock));
+        CHECK(sheet(rock).sweep == 360.0f);
+        CHECK(sheet(rock).headings >= 24);  // few enough degrees apart to be turned in between
     }
     for (const VariantSpec& v : kVariants) {
         INFO(v.sprite);

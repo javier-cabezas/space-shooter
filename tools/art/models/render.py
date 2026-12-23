@@ -40,6 +40,10 @@ class Sheet:
     exact: bool = True     # correct the heading for the camera's lean
     bloom: float = 0.55
     samples: int = 48
+    tumble: bool = False   # turns about the top of the screen instead of about the line of sight
+    ages: int = 0          # frames that show it getting older, each built anew, instead of headings
+    world: bool = False    # a map of a planet, for the game to wrap round a sphere
+    veil: bool = False     # white, as solid as it was rendered bright
 
 
 SHEETS = {
@@ -89,12 +93,25 @@ for ship, tall, room in (("lance", 68, 1.0), ("aegis", 72, 1.1), ("wisp", 68, 1.
         name = ship if paint == "factory" else "%s_%s" % (ship, paint)
         look = dict(paint=paint)
         SHEETS["player_" + name] = Sheet(ship, (72 if room == 1.0 else 78,) * 2, build=look, headings=32, banks=5, max_bank=32, samples=32)
-        # In the hangar: seen from the front, lower down, swaying to be looked at.
-        SHEETS["show_" + name] = Sheet(ship, (round(76 * room), round(48 * room)), build=look, headings=25, sweep=76.0, loops=False,
-                                       facing=112.0, tilt=58, lens=round(138 * room),
-                                       scale=5, columns=5, exact=False, samples=48)
+        # In the hangar: from lower down, turning all the way round. draw_turntable in the renderer makes the
+        # pictures in between, so they can be five degrees apart.
+        SHEETS["show_" + name] = Sheet(ship, (round(76 * room), round(48 * room)), build=look, headings=72, tilt=58,
+                                       lens=138, scale=5, columns=8, exact=False, samples=48)
         # On the loadout screen: as in flight, but close up.
         SHEETS["top_" + name] = Sheet(ship, (64, tall), build=look, scale=6, samples=128)
+
+
+# The background (space.py). A planet has the map of its ground and perhaps one of what glows on it.
+for planet in ("gas", "terran", "ice", "volcanic", "moon"):
+    SHEETS["planet_" + planet] = Sheet("space", (2048, 1024), build=dict(kind=planet), scale=1, world=True, bloom=0, samples=8)
+for glow in ("terran", "volcanic"):
+    SHEETS["planet_%s_glow" % glow] = Sheet("space", (1024, 512), build=dict(kind=glow + "_glow"), scale=1, world=True, bloom=0, samples=16)
+SHEETS["planet_terran_clouds"] = Sheet("space", (2048, 1024), build=dict(kind="terran_clouds"), scale=1, world=True, veil=True, bloom=0, samples=8)
+SHEETS["planet_gas_ring"] = Sheet("space", (360, 180), build=dict(make="gas_ring"), tilt=0, bloom=0, samples=64)
+SHEETS["asteroid_a"] = Sheet("space", (80, 80), build=dict(make="asteroid", kind="a"), headings=32, tilt=0, tumble=True, bloom=0, columns=8, samples=32)
+SHEETS["asteroid_b"] = Sheet("space", (52, 52), build=dict(make="asteroid", kind="b"), headings=32, tilt=0, tumble=True, bloom=0, columns=8, samples=32)
+SHEETS["comet"] = Sheet("space", (360, 120), build=dict(make="comet"), tilt=0, bloom=0, samples=64)
+SHEETS["supernova"] = Sheet("space", (240, 240), build=dict(make="supernova"), ages=10, scale=1.5, columns=5, tilt=0, bloom=0, samples=48)
 
 
 def pack(img):
@@ -132,16 +149,43 @@ def bloom(img, strength, radius):
     return out
 
 
+def render_world(name, spec):
+    import kit
+    import space
+    from PIL import Image
+    kit.reset()
+    space.draw_map(spec.build["kind"], *spec.size, spec.samples)
+    with tempfile.TemporaryDirectory() as tmp:
+        frame = os.path.join(tmp, "frame.png")
+        kit.render(frame, spec.samples)
+        with Image.open(frame) as img:
+            done = img.convert("RGB")
+    if spec.veil:
+        solid = done.convert("L")
+        done = Image.new("RGBA", done.size, (255, 255, 255, 255))
+        done.putalpha(solid)
+    os.makedirs(OUT, exist_ok=True)
+    pack(done.convert("RGBA")).save(os.path.join(OUT, name + ".png"), optimize=True)
+
+
 def render_sheet(name, spec):
     import kit
     from PIL import Image
-    kit.reset()
-    kit.light_rig()
-    model = importlib.import_module(spec.module).build(**spec.build)
+    if spec.world:
+        render_world(name, spec)
+        return
     tilt = kit.CAMERA_TILT if spec.tilt is None else spec.tilt
-    kit.camera(*spec.size, spec.scale, tilt=tilt, perspective=spec.lens)
+
+    def set_up(**extra):
+        kit.reset()
+        kit.light_rig()
+        made = importlib.import_module(spec.module).build(**spec.build, **extra)
+        kit.camera(*spec.size, spec.scale, tilt=tilt, perspective=spec.lens)
+        return made
+
+    model = None if spec.ages else set_up()
     w, h = round(spec.size[0] * spec.scale), round(spec.size[1] * spec.scale)
-    count = spec.headings * spec.banks
+    count = spec.ages or spec.headings * spec.banks
     columns = min(spec.columns, count)
     sheet = Image.new("RGBA", (w * columns, h * -(-count // columns)))
     with tempfile.TemporaryDirectory() as tmp:
@@ -150,7 +194,12 @@ def render_sheet(name, spec):
             b, k = divmod(i, spec.headings)
             heading = spec.facing + spec.sweep * k / (spec.headings if spec.loops else max(spec.headings - 1, 1))
             bank = 0.0 if spec.banks == 1 else spec.max_bank * (2.0 * b / (spec.banks - 1) - 1.0)
-            kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
+            if spec.ages:
+                set_up(age=i / (spec.ages - 1))
+            elif spec.tumble:
+                kit.pose(model, 0.0, heading)
+            elif count > 1 or heading:
+                kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
             kit.render(frame, spec.samples)
             with Image.open(frame) as img:
                 done = bloom(img.convert("RGBA"), spec.bloom, 1.6 * spec.scale)
@@ -163,9 +212,10 @@ def write_manifest():
     with open(os.path.join(OUT, "models.txt"), "w", encoding="ascii", newline="\n") as f:
         f.write("# name, frame width and height in pixels, pixels a unit, columns, headings, sweep, banks\n")
         for name, s in SHEETS.items():
-            count = s.headings * s.banks
+            turns = s.ages or s.headings
+            count = turns * s.banks
             f.write("%s %d %d %g %d %d %g %d\n" % (name, round(s.size[0] * s.scale), round(s.size[1] * s.scale), s.scale,
-                                                  min(s.columns, count), s.headings, s.sweep, s.banks))
+                                                  min(s.columns, count), turns, s.sweep, s.banks))
 
 
 def main():

@@ -54,6 +54,9 @@ private:
     Renderer() = default;
 
     void draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet = true);
+    /// Planet `kind` of BackgroundSim, turning: its maps wrapped round a sphere, lit from the upper left. `alpha` is
+    /// how solid its ground is.
+    void draw_planet(int kind, Vec2 centre, float time_seconds, float scale = 1.0f, float alpha = 1.0f);
     void draw_sprite(std::string_view name, Vec2 centre, float scale = 1.0f, float angle_deg = 0.0f,
                      float alpha = 1.0f, SDL_BlendMode blend = SDL_BLENDMODE_BLEND);
     void draw_region(const AtlasRegion& region, Vec2 centre, float scale, float angle_deg, float alpha,
@@ -73,6 +76,7 @@ private:
     void draw_model(std::string_view name, Vec2 centre, float turn_deg = 0.0f) { draw_model(name, centre, turn_deg, {}); }
     /// Where the engines of a hull's 3D model are, from its middle, nose up.
     [[nodiscard]] static std::span<const Vec2> engines(Hull hull);
+    static constexpr float kFlameAxis = 3.2f;  // the flame in the fx_flame sprites is this far left of their middle
     /// Lets go of the ships that are no longer needed as a world is entered or left.
     void manage_ships(const Game& game);
     /// The engine flames of a ship drawn by draw_model at `centre` with the same turn and look;
@@ -96,6 +100,13 @@ private:
     /// A ship on the hangar's turntable, its nose `heading` radians clockwise from away from the camera, from
     /// a sheet that goes all the way round. `scale` is as in ModelLook.
     void draw_turntable(const Model& model, float heading, Vec2 centre, float scale);
+    /// A rock from a sheet that goes all the way round, turned `angle` radians about its own axis, which leans
+    /// `roll` from the top of the screen.
+    void draw_tumbling(const Model& model, float angle, Vec2 centre, float scale, float roll);
+    /// The frame of a sheet whose top left pixel is `corner`, pulled out of shape: `place` says where on the
+    /// screen each of its pixels goes, and is asked about a grid of them.
+    template <typename Place>
+    void draw_warped(const Model& model, Vec2 corner, float alpha, Place place);
     std::expected<void, std::string> load_models(const std::filesystem::path& dir);
     /// Fill Her Up's fuel ring: `filled` of its gauge from 0 to 1.
     void draw_fuel_ring(const HoldRing& ring, float filled, float time_seconds);
@@ -221,9 +232,39 @@ private:
     TexturePtr backdrop_;
     TexturePtr stars_far_;
     TexturePtr stars_near_;
-    TexturePtr comet_;
-    TexturePtr supernova_;
-    std::array<TexturePtr, BackgroundSim::kPlanetCount> planets_;
 };
+
+template <typename Place>
+void Renderer::draw_warped(const Model& model, Vec2 corner, float alpha, Place place) {
+    constexpr int kCells = 12;
+    std::array<SDL_Vertex, static_cast<std::size_t>((kCells + 1) * (kCells + 1))> points{};
+    std::array<int, static_cast<std::size_t>(kCells * kCells * 6)> corners{};
+    SDL_Texture* texture = model.texture.get();
+    float sheet_w = 1.0f;
+    float sheet_h = 1.0f;
+    SDL_GetTextureSize(texture, &sheet_w, &sheet_h);
+    std::size_t n = 0;
+    for (int y = 0; y <= kCells; ++y) {
+        for (int x = 0; x <= kCells; ++x) {
+            const Vec2 pixel{static_cast<float>(x * model.sheet.frame_w) / kCells, static_cast<float>(y * model.sheet.frame_h) / kCells};
+            const Vec2 to = place(pixel);
+            points[n++] = {.position = {to.x, to.y},
+                           .color = {1.0f, 1.0f, 1.0f, alpha},
+                           .tex_coord = {(corner.x + pixel.x) / sheet_w, (corner.y + pixel.y) / sheet_h}};
+        }
+    }
+    n = 0;
+    for (int y = 0; y < kCells; ++y) {
+        for (int x = 0; x < kCells; ++x) {
+            const int a = y * (kCells + 1) + x;
+            const int b = a + kCells + 1;
+            for (const int c : {a, a + 1, b, a + 1, b + 1, b}) {
+                corners[n++] = c;
+            }
+        }
+    }
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+    SDL_RenderGeometry(sdl_, texture, points.data(), static_cast<int>(points.size()), corners.data(), static_cast<int>(corners.size()));
+}
 
 }  // namespace shooter

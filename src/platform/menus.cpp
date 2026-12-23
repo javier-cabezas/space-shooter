@@ -681,6 +681,47 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
     draw_prompt_row({{PB::Back, "BACK"}}, 568.0f, prompts);
 }
 
+namespace {
+
+/// The camera of the `show_` sheets of tools/art/models/render.py.
+TurntableCamera turntable_camera(const ModelSheet& sheet) {
+    constexpr float kTilt = 58.0f * kDegToRad;
+    constexpr float kLens = 138.0f / 36.0f;  // its focal length over its width
+    return {.tilt = kTilt, .distance = kLens * static_cast<float>(sheet.frame_w) / sheet.scale};
+}
+
+}  // namespace
+
+void Renderer::draw_turntable(const Model& model, float heading, Vec2 centre, float scale) {
+    const ModelSheet& s = model.sheet;
+    const TurntableCamera camera = turntable_camera(s);
+    const float step = s.sweep * kDegToRad / static_cast<float>(s.headings);
+    const float at = wrap(heading / step, static_cast<float>(s.headings));
+    const int first = static_cast<int>(at) % s.headings;
+    const float t = at - std::floor(at);
+
+    // Both pictures next to the heading are turned to it, by moving each point of them to where that point of a
+    // flat ship would be: they lie on each other but for the little that stands up from the ship, and one
+    // fades into the other without a double edge.
+    const auto draw = [&](int frame, float turn, float alpha) {
+        const float from = static_cast<float>(frame) * step;
+        const Vec2 size{static_cast<float>(s.frame_w), static_cast<float>(s.frame_h)};
+        draw_warped(model, {static_cast<float>(frame % s.columns) * size.x, static_cast<float>(frame / s.columns) * size.y}, alpha, [&](Vec2 pixel) {
+            const Vec2 in_picture = (pixel - size * 0.5f) * (1.0f / s.scale);
+            return centre + camera.show(camera.find(in_picture, from), from + turn) * scale;
+        });
+    };
+    // The nearer picture shows, and the change is halfway: only fins, which stand up, are ever seen double.
+    // As in draw_model_between, one of the two is always solid.
+    const float next = std::clamp((t - 0.25f) * 2.0f, 0.0f, 1.0f);
+    if (next < 1.0f) {
+        draw(first, t * step, std::min(2.0f * (1.0f - next), 1.0f));
+    }
+    if (next > 0.0f) {
+        draw((first + 1) % s.headings, (t - 1.0f) * step, std::min(2.0f * next, 1.0f));
+    }
+}
+
 void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds, View view) {
     const std::string_view name = paint_sprite(hull, outfit.paint);
     const std::string_view look = name.substr(std::string_view("player_").size());
@@ -701,22 +742,28 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
         draw_model(name, ship, 0.0f, {.scale = scale});
         return;
     }
-    // Seen from the front, from the camera of tools/art/models/render.py, swaying from side to side.
-    constexpr float kRadians = std::numbers::pi_v<float> / 180.0f;
-    constexpr float kFirstHeading = 112.0f;
-    constexpr float kTilt = 58.0f * kRadians;
-    const ModelSheet& s = model->sheet;
-    const auto last = static_cast<float>(s.headings - 1);
-    const float at_frame = (0.5f - 0.5f * std::cos(time_seconds * 0.7f)) * last;
-    const float heading = (kFirstHeading + s.sweep * at_frame / std::max(last, 1.0f)) * kRadians;
+    constexpr float kTurnSeconds = 14.0f;
+    constexpr float kFullTurn = 2.0f * std::numbers::pi_v<float>;
+    const float heading = kFullTurn * std::fmod(time_seconds / kTurnSeconds, 1.0f);
+    const TurntableCamera camera = turntable_camera(model->sheet);
     const float size = scale * 1.6f;  // foreshortened, it has room to be bigger than the ship from above
-    const Vec2 tail = model_point({0.0f, 1.0f}, heading, 0.0f, kTilt);
-    const float flame_deg = std::atan2(-tail.x, tail.y) / kRadians;
-    for (const Vec2 engine : engines(hull)) {
-        draw_sprite(trail_sprite(outfit.trail), ship + model_point(engine + Vec2{0.0f, 4.5f}, heading, 0.0f, kTilt) * size,
-                    size * 0.8f * flicker, flame_deg, 0.95f, SDL_BLENDMODE_ADD);
-    }
-    draw_model_between(*model, 0, s.headings, at_frame, ship, {.scale = size});
+    // The flames are behind the ship while its nose is this way, and in front of it once its tail is.
+    const float in_front = std::clamp(0.5f + 1.5f * std::cos(heading), 0.0f, 1.0f);
+    const auto flames = [&](float alpha) {
+        for (const Vec2 engine : engines(hull)) {
+            const Vec2 from = ship + camera.show(engine + Vec2{0.0f, -6.0f}, heading) * size;
+            const Vec2 to = ship + camera.show(engine + Vec2{0.0f, 15.0f * flicker}, heading) * size;
+            const float width = 10.0f * size * flicker;
+            const float length = (to - from).length();
+            const float angle = std::atan2(from.x - to.x, to.y - from.y);
+            const Vec2 mid = (from + to) * 0.5f + rotated({kFlameAxis / 12.0f * width, 0.0f}, angle);  // the sprite is 12 wide
+            draw_region_stretched(trail_sprite(outfit.trail), {mid.x - width * 0.5f, mid.y - length * 0.5f, width, length},
+                                  {1.0f, 1.0f, 1.0f}, alpha, angle / kDegToRad);
+        }
+    };
+    flames(0.95f * (1.0f - in_front));
+    draw_turntable(*model, heading, ship, size);
+    flames(0.95f * in_front);
 }
 
 namespace {
@@ -1531,11 +1578,8 @@ void Renderer::draw_chart(const Game& game, const MissionLog& log, Vec2 origin) 
     const SDL_FRect frame{origin.x, origin.y, kChartWidth, kChartHeight};
     draw_panel(frame);
     SDL_SetRenderClipRect(sdl_, &clip);
-    SDL_Texture* moon = planets_.back().get();
-    SDL_SetTextureAlphaModFloat(moon, 0.3f);
-    const SDL_FRect moon_at{origin.x + 118.0f, origin.y + 84.0f, 230.0f, 230.0f};
-    SDL_RenderTexture(sdl_, moon, nullptr, &moon_at);
-    SDL_SetTextureAlphaModFloat(moon, 1.0f);
+    constexpr int kMoon = BackgroundSim::kPlanetCount - 1;
+    draw_planet(kMoon, origin + Vec2{233.0f, 199.0f}, time, 0.64f, 0.35f);
     SDL_SetRenderDrawColor(sdl_, 140, 170, 220, 18);
     for (float x = 36.0f; x < kChartWidth; x += 36.0f) {
         SDL_RenderLine(sdl_, origin.x + x, origin.y, origin.x + x, origin.y + kChartHeight);

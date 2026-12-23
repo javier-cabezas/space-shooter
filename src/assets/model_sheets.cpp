@@ -34,6 +34,18 @@ Vec2 model_point(Vec2 on_ship, float heading, float bank, float tilt) {
     return {ground.x, ground.y * std::cos(tilt) - up * std::sin(tilt)};
 }
 
+Vec2 TurntableCamera::show(Vec2 on_ship, float heading) const {
+    const Vec2 ground = rotated(on_ship, heading);
+    const float nearer = distance / (distance - ground.y * std::sin(tilt));  // down the screen is towards the camera
+    return Vec2{ground.x, ground.y * std::cos(tilt)} * nearer;
+}
+
+Vec2 TurntableCamera::find(Vec2 at, float heading) const {
+    const float y = at.y * distance / (distance * std::cos(tilt) + at.y * std::sin(tilt));
+    const float x = at.x * (distance - y * std::sin(tilt)) / distance;
+    return rotated({x, y}, -heading);
+}
+
 std::expected<std::vector<ModelSheet>, std::string> parse_model_sheets(std::string_view text) {
     std::vector<ModelSheet> sheets;
     int line_no = 0;

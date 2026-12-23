@@ -110,7 +110,7 @@ def camera(width, height, scale, tilt=CAMERA_TILT, aim=(0, 0, 0), perspective=No
         cam.ortho_scale = max(width, height) / UNIT
         dist = 60.0
     ob.location = Vector(aim) + away * dist
-    ob.rotation_euler = away.to_track_quat("Z", "Y").to_euler()
+    ob.rotation_euler = (t, 0.0, 0.0)  # a tracking quaternion would roll it over when it looks straight down
     cam.clip_end = 500
     scene.camera = ob
     return ob

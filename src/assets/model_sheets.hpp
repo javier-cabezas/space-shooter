@@ -43,6 +43,19 @@ inline constexpr float kModelTilt = 28.0f * 3.14159265f / 180.0f;
 /// up the screen, level with the middle of the ship; `bank` is to its right, and `tilt` is the camera's lean.
 [[nodiscard]] Vec2 model_point(Vec2 on_ship, float heading, float bank, float tilt);
 
+/// The camera of a ship on the hangar's turntable, which sees it in perspective: `tilt` is its lean in radians
+/// and `distance` how far it is, in game units. Points of a picture are from its middle, y down.
+struct TurntableCamera {
+    float tilt = 0.0f;
+    float distance = 1.0f;
+
+    /// Where a point level with the middle of the ship shows once it is turned to `heading`. `on_ship` is as
+    /// in `model_point`.
+    [[nodiscard]] Vec2 show(Vec2 on_ship, float heading) const;
+    /// The point of the ship that shows at `at` in its picture at `heading`: the opposite of `show`.
+    [[nodiscard]] Vec2 find(Vec2 at, float heading) const;
+};
+
 /// Reads models.txt, written by tools/art/models/render.py: a line for each sheet,
 /// `<name> <frame width> <frame height> <scale> <columns> <headings> <sweep> <banks>`.
 [[nodiscard]] std::expected<std::vector<ModelSheet>, std::string> parse_model_sheets(std::string_view text);
