@@ -384,6 +384,7 @@ that one is beaten too.
 - The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
   panel for each region's turning point.
 - Longer missions. The six above take 2 to 5 minutes, and the plan counts on 10 to 15.
+- A short animation of the ship flying off after a win, in place of those 3.5 seconds, which a button skips.
 
 ## Bosses
 
@@ -554,7 +555,7 @@ slots point at places on the ship.
 **Planned**
 
 The hangar adds a tab for the stash (step 6). Parts are still bought only at trader stops in
-flight.
+flight. The ship on the hangar and create-pilot screens spins all the way round, more smoothly.
 
 ## Build order
 
