@@ -127,7 +127,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [x] All three player ships in every paint scheme, The Perch, and the rings of Fill Her Up as fuel hoops
     with a gauge of lamps and arms that turn (PR 30).
   - [x] The enemies, each variant with a shape of its own, the Dreadnought and Kane's Victory, whose guns come
-    off. They are loaded at start-up, about 77 MB of texture together.
+    off. They are loaded at start-up, about 77 MB of texture together (PR 31).
   - [ ] Decide how the planned visual tiers for parts can work: six slots with three looks each are too
     many to render in every combination.
   - The Smuggler is made this way from the start.
