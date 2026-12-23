@@ -2,7 +2,7 @@
 
 An original vertical space shoot 'em up written in C++26 for Windows and Linux.
 All artwork, music and sound are made for this project; the 3D portraits start from the public-domain
-(CC0) MakeHuman head and skins.
+(CC0) MakeHuman head and skins, and the 3D ships are modelled in code (`tools/art/models/`).
 
 **Status: Phase 5, menus and gamepad polish done; sound, music and high scores next.** The art
 is locked ([style guide](docs/art/STYLE.md)).

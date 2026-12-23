@@ -756,6 +756,27 @@ TEST_CASE("a ring fills while the ship is inside and drains slowly when it leave
     CHECK(w.mission()->rings[0].held == Catch::Approx(2.0f - HoldRing::kDrainRate).margin(0.02));
 }
 
+TEST_CASE("a ring's fuel arms go round faster while it pumps and stop when it is full") {
+    World w = quiet(MissionKind::Hold);
+    HoldRing& ring = w.mission()->rings[0];
+    w.player().teleport({300.0f, 860.0f}, World::play_bounds());
+    const float before = ring.turned;
+    run(w, 1.0f);
+    const float idle = ring.turned - before;
+    CHECK(idle == Catch::Approx(HoldRing::kIdleTurn).margin(0.2));
+    for (int i = 0; i < 120; ++i) {
+        w.player().teleport(ring.pos, World::play_bounds());
+        w.tick({});
+    }
+    CHECK(ring.turned - before - idle == Catch::Approx(HoldRing::kPumpTurn).margin(0.6));
+    ring.held = w.mission()->spec->ring_seconds;
+    w.tick({});
+    REQUIRE(ring.full);
+    const float stopped = ring.turned;
+    run(w, 1.0f);
+    CHECK(ring.turned == stopped);
+}
+
 TEST_CASE("a full ring stays full, and both full win") {
     World w = quiet(MissionKind::Hold);
     const float need = w.mission()->spec->ring_seconds;

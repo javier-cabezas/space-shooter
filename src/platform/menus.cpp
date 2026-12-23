@@ -424,8 +424,8 @@ void Renderer::draw_title(const Game& game, float time_seconds, const Prompts& p
         const Vec2 at = base + Vec2{0.0f, bob};
         const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + base.x);
         const Outfit outfit = stock_outfit(hull);
-        draw_sprite(trail_sprite(outfit.trail), at + Vec2{0.0f, 26.0f}, 0.9f * flicker, 0.0f, 0.9f, SDL_BLENDMODE_ADD);
-        draw_sprite(paint_sprite(hull, outfit.paint), at, 0.8f);
+        draw_flames(hull, outfit, at, 0.0f, {.scale = 0.8f, .alpha = 0.9f}, 1.1f * flicker);
+        draw_model(paint_sprite(hull, outfit.paint), at, 0.0f, {.scale = 0.8f});
     }
 
     draw_menu_list(game, 440.0f, 44.0f);
@@ -681,13 +681,49 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
     draw_prompt_row({{PB::Back, "BACK"}}, 568.0f, prompts);
 }
 
-void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds) {
+void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds, View view) {
+    const std::string_view name = paint_sprite(hull, outfit.paint);
+    const std::string_view look = name.substr(std::string_view("player_").size());
+    const float flicker = 0.88f + 0.12f * std::sin(time_seconds * 37.0f);
+    if (view == View::Above) {
+        draw_tinted("fx_glow", at + Vec2{0.0f, 6.0f}, 7.0f * scale / 1.9f, hull_accent(hull), 0.28f);
+        const std::string close_up = std::format("top_{}", look);
+        const std::string_view picture = find_model(close_up) != nullptr ? std::string_view(close_up) : name;
+        draw_flames(hull, outfit, at, 0.0f, {.scale = scale, .alpha = 0.95f}, flicker, picture);
+        draw_model(picture, at, 0.0f, {.scale = scale});
+        return;
+    }
     const Vec2 ship = at + Vec2{0.0f, std::sin(time_seconds * 1.6f) * 3.0f};
     draw_tinted("fx_glow", ship + Vec2{0.0f, 6.0f}, 7.0f * scale / 1.9f, hull_accent(hull), 0.28f);
-    const float flicker = 0.88f + 0.12f * std::sin(time_seconds * 37.0f);
-    draw_sprite(trail_sprite(outfit.trail), ship + Vec2{0.0f, 26.0f * scale}, scale * flicker, 0.0f, 0.95f,
-                SDL_BLENDMODE_ADD);
-    draw_sprite(paint_sprite(hull, outfit.paint), ship, scale);
+    const Model* model = find_model(std::format("show_{}", look));
+    if (model == nullptr) {
+        draw_flames(hull, outfit, ship, 0.0f, {.scale = scale, .alpha = 0.95f}, flicker);
+        draw_model(name, ship, 0.0f, {.scale = scale});
+        return;
+    }
+    // Seen from the front, from the camera of tools/art/models/render.py, swaying from side to side.
+    constexpr float kRadians = std::numbers::pi_v<float> / 180.0f;
+    constexpr float kFirstHeading = 112.0f;
+    constexpr float kTilt = 58.0f * kRadians;
+    const ModelSheet& s = model->sheet;
+    const auto last = static_cast<float>(s.headings - 1);
+    const float at_frame = (0.5f - 0.5f * std::cos(time_seconds * 0.7f)) * last;
+    const float heading = (kFirstHeading + s.sweep * at_frame / std::max(last, 1.0f)) * kRadians;
+    const float size = scale * 1.6f;  // foreshortened, it has room to be bigger than the ship from above
+    const Vec2 tail = model_point({0.0f, 1.0f}, heading, 0.0f, kTilt);
+    const float flame_deg = std::atan2(-tail.x, tail.y) / kRadians;
+    for (const Vec2 engine : engines(hull)) {
+        draw_sprite(trail_sprite(outfit.trail), ship + model_point(engine + Vec2{0.0f, 4.5f}, heading, 0.0f, kTilt) * size,
+                    size * 0.8f * flicker, flame_deg, 0.95f, SDL_BLENDMODE_ADD);
+    }
+    // The next frame fades in over this one, then this one fades out under it: one of them is always solid,
+    // and nothing appears or goes all at once.
+    const int frame = std::min(static_cast<int>(at_frame), s.headings - 1);
+    const float t = at_frame - static_cast<float>(frame);
+    draw_model_frame(*model, frame, ship, 0.0f, {.scale = size, .alpha = std::min(2.0f - 2.0f * t, 1.0f)});
+    if (frame + 1 < s.headings) {
+        draw_model_frame(*model, frame + 1, ship, 0.0f, {.scale = size, .alpha = std::min(2.0f * t, 1.0f)});
+    }
 }
 
 namespace {
@@ -774,7 +810,7 @@ void Renderer::draw_hangar(const Game& game, float time_seconds, const Prompts& 
     SDL_RenderFillRect(sdl_, &xp_fill);
 
     // The ship as it will fly: its paint, its engine colour.
-    draw_showcase(hull, outfit, {kUiWidth * 0.5f, 164.0f}, 1.55f, time_seconds);
+    draw_showcase(hull, outfit, {kUiWidth * 0.5f, 168.0f}, 1.55f, time_seconds);
     draw_text_centered(std::format("SALVAGE {}", pilot->salvage), 230.0f, 2.2f, kHighlight);
 
     constexpr float kTop = 260.0f;
@@ -872,11 +908,11 @@ std::string Renderer::part_summary(const Part& part, std::string_view gap) {
 namespace {
 
 /// Where each slot's marker sits round the ship on the loadout (its top-left corner), and the
-/// point on the ship it points at (from the ship's centre, in the ship's own units). The
-/// layout matches loadout_neighbour() in game.cpp.
+/// point on each ship it points at (Lance, Aegis and Wisp, from the ship's centre, in the ship's own
+/// units). The layout matches loadout_neighbour() in game.cpp.
 struct SlotMarker {
     Vec2 at;
-    Vec2 on_ship;
+    std::array<Vec2, kHulls.size()> on_ship;
 };
 constexpr float kMarkerW = 136.0f;
 constexpr float kMarkerH = 42.0f;
@@ -884,14 +920,14 @@ constexpr float kLeftX = 10.0f;
 constexpr float kRightX = 480.0f - 10.0f - kMarkerW;
 constexpr float kMidX = (480.0f - kMarkerW) * 0.5f;
 constexpr std::array<SlotMarker, kPartSlots> kSlotMarkers{{
-    {{kMidX, 96.0f}, {0.0f, -24.0f}},     // core
-    {{kLeftX, 150.0f}, {-20.0f, 4.0f}},   // wings
-    {{kMidX, 318.0f}, {0.0f, 24.0f}},     // engine
-    {{kRightX, 150.0f}, {13.0f, -6.0f}},  // plating
-    {{kRightX, 206.0f}, {4.0f, 6.0f}},    // reactor
-    {{kLeftX, 206.0f}, {-7.0f, -12.0f}},  // shield
-    {{kLeftX, 262.0f}, {-11.0f, 16.0f}},  // module 1
-    {{kRightX, 262.0f}, {11.0f, 16.0f}},  // module 2
+    {{kMidX, 96.0f}, {{{0.0f, -24.0f}, {0.0f, -18.0f}, {0.0f, -22.0f}}}},     // core
+    {{kLeftX, 150.0f}, {{{-21.0f, 11.0f}, {-20.0f, -12.0f}, {-20.0f, 9.0f}}}},  // wings
+    {{kMidX, 318.0f}, {{{0.0f, 18.0f}, {0.0f, 20.0f}, {0.0f, 17.0f}}}},      // engine
+    {{kRightX, 150.0f}, {{{8.0f, -4.0f}, {20.0f, -7.0f}, {9.0f, -5.0f}}}},   // plating
+    {{kRightX, 206.0f}, {{{3.0f, 5.0f}, {5.0f, 0.0f}, {3.0f, 3.0f}}}},       // reactor
+    {{kLeftX, 206.0f}, {{{-5.0f, -5.0f}, {-9.0f, -1.0f}, {-5.0f, -5.0f}}}},  // shield
+    {{kLeftX, 262.0f}, {{{-7.0f, 12.0f}, {-20.0f, 10.0f}, {-7.0f, 11.0f}}}},  // module 1
+    {{kRightX, 262.0f}, {{{7.0f, 12.0f}, {20.0f, 10.0f}, {7.0f, 11.0f}}}},   // module 2
 }};
 constexpr Vec2 kShipCentre{240.0f, 222.0f};
 constexpr float kShipScale = 2.2f;
@@ -1046,7 +1082,9 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
         const SlotMarker& m = kSlotMarkers[static_cast<std::size_t>(i)];
         return SDL_FRect{x0 + m.at.x, m.at.y, kMarkerW, kMarkerH};
     };
-    const auto target_of = [&](int i) { return ship + kSlotMarkers[static_cast<std::size_t>(i)].on_ship * kShipScale; };
+    const auto target_of = [&](int i) {
+        return ship + kSlotMarkers[static_cast<std::size_t>(i)].on_ship[static_cast<std::size_t>(pilot->hull)] * kShipScale;
+    };
     // Leader lines run under the ship, from each marker's nearer edge to where its part sits.
     for (int i = 0; i < kPartSlots; ++i) {
         const SDL_FRect box = box_of(i);
@@ -1056,7 +1094,7 @@ void Renderer::draw_loadout(const Game& game, const Prompts& prompts) {
         SDL_SetRenderDrawColor(sdl_, 255, 196, 128, static_cast<Uint8>(i == chosen ? 210 : 60));
         SDL_RenderLine(sdl_, from.x, from.y, target.x, target.y);
     }
-    draw_showcase(pilot->hull, pilot->outfit, ship, kShipScale, t);
+    draw_showcase(pilot->hull, pilot->outfit, ship, kShipScale, t, View::Above);  // the lines point at its parts
     for (int i = 0; i < kPartSlots; ++i) {
         const Part& part = parts.at(i);
         const bool on = i == chosen;
@@ -1850,8 +1888,8 @@ void Renderer::draw_pilots(const Game& game, float time_seconds, const Prompts& 
             const Outfit& o = pilot->outfit;
             const Vec2 ship{kUiLeft + 66.0f, y0 + kHeight * 0.5f - 4.0f};
             const float flicker = 0.88f + 0.12f * std::sin(time_seconds * 37.0f + static_cast<float>(i));
-            draw_sprite(trail_sprite(o.trail), ship + Vec2{0.0f, 18.0f}, 0.65f * flicker, 0.0f, 0.9f, SDL_BLENDMODE_ADD);
-            draw_sprite(paint_sprite(pilot->hull, o.paint), ship, 0.65f);
+            draw_flames(pilot->hull, o, ship, 0.0f, {.scale = 0.65f, .alpha = 0.9f}, flicker);
+            draw_model(paint_sprite(pilot->hull, o.paint), ship, 0.0f, {.scale = 0.65f});
             draw_text(pilot->name, {text_x, y0 + 12.0f}, 3.0f, on ? kHighlight : kText);
             const std::string lv_tag = std::format("LV {}", pilot->level());
             const float right_edge = frame.x + frame.w - 14.0f;
@@ -2000,6 +2038,7 @@ void Renderer::draw_name_keyboard(const Game& game, const Prompts& prompts) {
 
 void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts) {
     using S = Game::Screen;
+    manage_ships(game);
     if (game.over_run()) {
         draw_world(game.world(), time_seconds);
     } else {

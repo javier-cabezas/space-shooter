@@ -7,11 +7,14 @@
 #include <expected>
 #include <filesystem>
 #include <initializer_list>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "assets/atlas_manifest.hpp"
+#include "assets/model_sheets.hpp"
 #include "game/game.hpp"
 #include "game/world.hpp"
 #include "platform/input.hpp"
@@ -55,6 +58,44 @@ private:
                      float alpha = 1.0f, SDL_BlendMode blend = SDL_BLENDMODE_BLEND);
     void draw_region(const AtlasRegion& region, Vec2 centre, float scale, float angle_deg, float alpha,
                      SDL_BlendMode blend);
+    /// How draw_model draws: `bank` from -1 (rolled to its left) to 1.
+    struct ModelLook {
+        float scale = 1.0f;
+        float bank = 0.0f;
+        float alpha = 1.0f;
+        Tint3 tint{1.0f, 1.0f, 1.0f};
+        SDL_BlendMode blend = SDL_BLENDMODE_BLEND;
+    };
+    /// A ship turned `turn_deg` clockwise from how its sprite faces: the 3D render nearest to that
+    /// heading and bank, so the light stays put while the ship turns. A name without a 3D model
+    /// falls back to its flat sprite, turned.
+    void draw_model(std::string_view name, Vec2 centre, float turn_deg, const ModelLook& look);
+    void draw_model(std::string_view name, Vec2 centre, float turn_deg = 0.0f) { draw_model(name, centre, turn_deg, {}); }
+    /// Where the engines of a hull's 3D model are, from its middle, nose up.
+    [[nodiscard]] static std::span<const Vec2> engines(Hull hull);
+    /// Lets go of the ships that are no longer needed as a world is entered or left.
+    void manage_ships(const Game& game);
+    /// The engine flames of a ship drawn by draw_model at `centre` with the same turn and look;
+    /// draw them first. `size` is how big they burn, and `ship` what draw_model will draw, unless it is
+    /// the ship as it flies.
+    void draw_flames(Hull hull, const Outfit& outfit, Vec2 centre, float turn_deg, const ModelLook& look, float size,
+                     std::string_view ship = {});
+    /// A 3D model rendered from several angles (assets/baked/models). A player's ship is loaded the
+    /// first time it is drawn, because only a few of the ships and paints are ever seen.
+    struct Model {
+        ModelSheet sheet;
+        TexturePtr texture;
+        bool broken = false;  // it could not be loaded
+    };
+    [[nodiscard]] bool has_model(std::string_view name) const;
+    /// The model, ready to draw, or nullptr if there is none.
+    [[nodiscard]] const Model* find_model(std::string_view name);
+    void draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look);
+    std::expected<void, std::string> load_models(const std::filesystem::path& dir);
+    /// Fill Her Up's fuel ring: `filled` of its gauge from 0 to 1.
+    void draw_fuel_ring(const HoldRing& ring, float filled, float time_seconds);
+    /// The first `share` of a one-frame model, as a wedge that opens clockwise from the top.
+    void draw_wedge(const Model& model, Vec2 centre, float share);
     /// One enemy machine turned to `heading`: `sprite`, or `base` while the atlas has no such sprite.
     void draw_machine(std::string_view sprite, std::string_view base, Vec2 pos, float scale, float heading, float alpha,
                       SDL_BlendMode blend);
@@ -115,7 +156,9 @@ private:
     /// The ship's stats with parts: what each comes to, highlighted where parts add to it.
     void draw_ship_stats(Hull hull, const ShipStats& stats, float top);
     /// A ship as it will fly, its engine lit, gently bobbing, for the hangar and new-pilot screens.
-    void draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds);
+    /// Turning shows it from the front, swaying, if it has a 3D model; Above shows it as in flight.
+    enum class View { Turning, Above };
+    void draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds, View view = View::Turning);
     /// One stat of a hull frame as rating segments, out of the most any frame has.
     void draw_stat_bar(Hull hull, Stat stat, Vec2 at);
     static constexpr int kStatSegments = 5;  // the highest rating any frame has
@@ -162,6 +205,9 @@ private:
         }
         return none;
     }();
+    std::vector<Model> models_;
+    std::filesystem::path model_dir_;
+    bool ships_for_world_ = false;
     TexturePtr atlas_;
     TexturePtr font_;
     TexturePtr backdrop_;
