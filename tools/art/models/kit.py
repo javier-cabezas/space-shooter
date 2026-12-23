@@ -272,6 +272,11 @@ def light_mat(name, colour, strength):
 # ---------------------------------------------------------------- shapes
 
 
+def on_side(s, x0, y0, x1, y1):
+    """An area of the right half of a model, or the same one on the left for `s` = -1, for `greeble`."""
+    return (min(s * x0, s * x1), y0, max(s * x0, s * x1), y1)
+
+
 class Model:
     """Collects the parts of a model under one parent, so it can be turned as a whole."""
 

@@ -199,6 +199,8 @@ void World::update_boss(float dt) {
             break;
     }
     b.vel = (b.pos - before) * (1.0f / dt);
+    // It is heavy: it takes about a third of a second to lean over.
+    b.lean += (std::clamp(b.vel.x / Boss::kLeanSpeed, -1.0f, 1.0f) - b.lean) * (1.0f - std::exp(-5.0f * dt));
 }
 
 void World::next_boss_step(Boss& b) {

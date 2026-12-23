@@ -1,10 +1,7 @@
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <numbers>
-#include <span>
 
-#include "platform/render_util.hpp"
 #include "platform/renderer.hpp"
 
 // The ordinary enemies in flight: their machines, what tells a variant and an elite from the rest,
@@ -16,84 +13,19 @@ namespace {
 
 constexpr float kDegrees = 180.0f / std::numbers::pi_v<float>;
 constexpr Renderer::Tint3 kGold{1.0f, 0.78f, 0.25f};
-
-Renderer::Tint3 tint_of(const VariantSpec& v) {
-    return {static_cast<float>(v.color[0]) / 255.0f, static_cast<float>(v.color[1]) / 255.0f,
-            static_cast<float>(v.color[2]) / 255.0f};
-}
+constexpr Renderer::Tint3 kSeekerLamp{1.0f, 0.86f, 0.4f};  // the colour of the sower that drops them
 
 SDL_FColor with_alpha(Renderer::Tint3 c, float a) { return {c.r, c.g, c.b, a}; }
 
-/// What a variant has bolted on, so its outline differs until it has art of its own. In the machine's
-/// own frame, nose along -y, for its standard size.
-struct Strut {
-    Vec2 from;
-    Vec2 to;
-    float width;
-};
-
-/// The same strut on both sides of the machine.
-constexpr std::array<Strut, 2> mirrored(Vec2 from, Vec2 to, float width) {
-    return {Strut{{-from.x, from.y}, {-to.x, to.y}, width}, Strut{from, to, width}};
-}
-
-std::span<const Strut> struts(EnemyVariant v) {
-    static constexpr auto kGunner = mirrored({5.0f, -8.0f}, {5.0f, -25.0f}, 4.0f);
-    static constexpr auto kWeaver = mirrored({11.0f, 0.0f}, {27.0f, 11.0f}, 4.0f);
-    static constexpr auto kReturner = mirrored({5.0f, -2.0f}, {17.0f, 15.0f}, 4.0f);
-    static constexpr std::array kBurst{
-        Strut{{-7.0f, -8.0f}, {-7.0f, -25.0f}, 3.5f},
-        Strut{{0.0f, -10.0f}, {0.0f, -30.0f}, 3.5f},
-        Strut{{7.0f, -8.0f}, {7.0f, -25.0f}, 3.5f},
-    };
-    static constexpr auto kFlanker = mirrored({8.0f, 0.0f}, {27.0f, -10.0f}, 5.0f);
-    static constexpr std::array kSiege{
-        Strut{{-20.0f, -8.0f}, {-33.0f, -26.0f}, 9.0f},
-        Strut{{20.0f, -8.0f}, {33.0f, -26.0f}, 9.0f},
-        Strut{{-24.0f, 6.0f}, {-38.0f, 6.0f}, 9.0f},
-        Strut{{24.0f, 6.0f}, {38.0f, 6.0f}, 9.0f},
-    };
-    static constexpr std::array kCluster{
-        Strut{{-14.0f, -14.0f}, {-24.0f, -24.0f}, 8.0f},
-        Strut{{14.0f, -14.0f}, {24.0f, -24.0f}, 8.0f},
-        Strut{{-14.0f, 14.0f}, {-24.0f, 24.0f}, 8.0f},
-        Strut{{14.0f, 14.0f}, {24.0f, 24.0f}, 8.0f},
-    };
-    static constexpr auto kSeeker = mirrored({8.0f, 2.0f}, {14.0f, 24.0f}, 4.0f);
-    static constexpr auto kTurret = mirrored({20.0f, 6.0f}, {33.0f, 20.0f}, 7.0f);
-    static constexpr auto kSweeper = mirrored({6.0f, 4.0f}, {20.0f, -8.0f}, 5.0f);
-    switch (v) {
-        case EnemyVariant::Standard: return {};
-        case EnemyVariant::Gunner: return kGunner;
-        case EnemyVariant::Weaver: return kWeaver;
-        case EnemyVariant::Returner: return kReturner;
-        case EnemyVariant::Burst: return kBurst;
-        case EnemyVariant::Flanker: return kFlanker;
-        case EnemyVariant::Siege: return kSiege;
-        case EnemyVariant::Cluster: return kCluster;
-        case EnemyVariant::Seeker: return kSeeker;
-        case EnemyVariant::Turret: return kTurret;
-        case EnemyVariant::Sweeper: return kSweeper;
-    }
-    return {};
-}
-
 }  // namespace
-
-void Renderer::draw_machine(std::string_view sprite, std::string_view base, Vec2 pos, float scale, float heading,
-                            float alpha, SDL_BlendMode blend) {
-    // The art has its nose down the screen.
-    draw_sprite(manifest_.find(sprite) != nullptr ? sprite : base, pos, scale, (heading - Enemy::kDown) * kDegrees,
-                alpha, blend);
-}
 
 void Renderer::draw_enemies(const World& world, float time_seconds) {
     for (const Enemy& e : world.enemies()) {
-        const VariantSpec* v = variant_spec(e.variant);
         const float scale = e.elite ? kEliteSize : 1.0f;
-        const std::string_view base = e.spec().sprite;
-        const bool own_art = v != nullptr && v->kind == e.kind && manifest_.find(v->sprite) != nullptr;
-        const std::string_view sprite = own_art ? v->sprite : base;
+        // A seeking mine is a mine with the variant of the sower that dropped it.
+        const VariantSpec* v = variant_spec(e.variant);
+        const std::string_view machine = v != nullptr && v->kind == e.kind ? v->sprite : e.spec().sprite;
+        const float turn = (e.facing - Enemy::kDown) * kDegrees;  // the models have their nose down the screen
         if (e.elite) {
             // A slow gold halo under the machine and two arcs turning round it.
             const float pulse = 0.5f + 0.5f * std::sin(time_seconds * 4.0f);
@@ -112,31 +44,12 @@ void Renderer::draw_enemies(const World& world, float time_seconds) {
                 }
             }
         }
-        const bool stand_in = v != nullptr && v->kind == e.kind && !own_art;
-        if (stand_in) {
-            // What it carries goes under the hull, so only the ends show: gunmetal, lit from one side,
-            // with a lamp in the variant's colour.
-            for (const Strut& s : struts(e.variant)) {
-                const Vec2 from = e.pos + rotated(s.from * scale, e.facing);
-                const Vec2 to = e.pos + rotated(s.to * scale, e.facing);
-                const Vec2 lit{-0.18f * s.width * scale, -0.18f * s.width * scale};
-                thick_line(from, to, (s.width + 2.0f) * scale, {0.05f, 0.05f, 0.07f, 1.0f});
-                thick_line(from, to, s.width * scale, {0.27f, 0.28f, 0.32f, 1.0f});
-                thick_line(from + lit, to + lit, 0.4f * s.width * scale, {0.55f, 0.57f, 0.62f, 1.0f});
-                draw_tinted("fx_glow", to, 0.42f * scale, tint_of(*v), 1.0f);
-            }
-        }
-        draw_machine(sprite, base, e.pos, scale, e.facing, 1.0f, SDL_BLENDMODE_BLEND);
-        if (stand_in) {
-            const Tint3 c = tint_of(*v);
-            SDL_SetTextureColorModFloat(atlas_.get(), c.r, c.g, c.b);
-            draw_machine(sprite, base, e.pos, scale, e.facing, 0.55f, SDL_BLENDMODE_ADD);  // its colour, over the hull
-            SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
-        } else if (e.kind == EnemyKind::Mine && e.variant == EnemyVariant::Seeker) {
-            draw_tinted("fx_glow", e.pos, 1.3f, tint_of(*v), 0.55f);  // a lamp the plain ones don't have
+        draw_model(machine, e.pos, turn, {.scale = scale});
+        if (e.kind == EnemyKind::Mine && e.variant == EnemyVariant::Seeker) {
+            draw_tinted("fx_glow", e.pos, 1.3f, kSeekerLamp, 0.55f);  // a lamp the plain ones don't have
         }
         if (e.hit_flash > 0.0f) {
-            draw_machine(sprite, base, e.pos, scale, e.facing, 0.6f, SDL_BLENDMODE_ADD);
+            draw_model(machine, e.pos, turn, {.scale = scale, .alpha = 0.6f, .blend = SDL_BLENDMODE_ADD});
         }
         if (e.kind == EnemyKind::Mine && e.age >= World::kMineArmSeconds) {
             // Armed: a red blink that quickens until it bursts.
@@ -151,9 +64,8 @@ void Renderer::draw_enemies(const World& world, float time_seconds) {
             // with the game's arc, which ends 19 ahead of the warden.
             const float flash = e.shield_flash / World::kWardenShieldFlashSeconds;
             const float shimmer = 0.85f + 0.15f * std::sin(time_seconds * 6.0f + e.anchor_x);
-            draw_sprite("fx_shield", e.pos + e.forward() * (19.0f - 3.0f + 22.0f), 1.0f,
-                        (e.facing - Enemy::kDown) * kDegrees, std::min(0.7f * shimmer + 0.5f * flash, 1.0f),
-                        SDL_BLENDMODE_ADD);
+            draw_sprite("fx_shield", e.pos + e.forward() * (19.0f - 3.0f + 22.0f), 1.0f, turn,
+                        std::min(0.7f * shimmer + 0.5f * flash, 1.0f), SDL_BLENDMODE_ADD);
         }
     }
 }

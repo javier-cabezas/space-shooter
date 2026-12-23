@@ -76,8 +76,9 @@ The measurements come from the demo pilot, kept alive in stock ships: ten waves 
 each of the six missions, per class. The old ones are from the build of PR 23.
 
 - [x] **1. Fewer power-ups, with the old rate as "Super easy"** (PR 25). A power-up used to drop every 5 to 8
-  seconds. Each pilot now has a difficulty, changed in the hangar. **Super easy** keeps that rate.
-  **Normal**, the default, gives one every 13 to 20 seconds in the endless run and 13 to 31 in missions.
+  seconds. Each pilot now has a difficulty, changed in the hangar. **Super easy** kept that rate.
+  **Normal**, the default, gave one every 13 to 20 seconds in the endless run and 13 to 31 in missions. The figures since step 5
+  and the new bosses are in [RPG.md](design/RPG.md).
   - [x] Normal cuts the random drops to a fifth, gives two power-ups for a boss instead of three, and
     keeps the mid-wave one, which is a weapon power-up until the guns reach level 3.
   - [x] Missions without mid-wave drops (only the Race so far) get a pickup with every other wave.
@@ -125,7 +126,8 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     the ship.
   - [x] All three player ships in every paint scheme, The Perch, and the rings of Fill Her Up as fuel hoops
     with a gauge of lamps and arms that turn (PR 30).
-  - [ ] The enemies with their variants, the Dreadnought and Kane's Victory, so they match.
+  - [x] The enemies, each variant with a shape of its own, the Dreadnought and Kane's Victory, whose guns come
+    off. They are loaded at start-up, about 77 MB of texture together (PR 31).
   - [ ] Decide how the planned visual tiers for parts can work: six slots with three looks each are too
     many to render in every combination.
   - The Smuggler is made this way from the start.
@@ -143,8 +145,9 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     all, except about half in the Vanguard's Home Field, as before, but the Striker and the Vanguard lose
     several times as much hull. The Phantom is still nearly untouched, because its shots seek: that is for the balance
     pass. A Striker that only fires straight up wins 8 of 20 in Fill Her Up and in Late for Dinner.
-  - [ ] Art of their own for the variants, with the 3D models of step 4. Until then they are the standard
-    machines with guns and fins bolted on.
+    Victory Lap, flown again with Kane's new fight, is still won 20 times of 20 in every class, for 6 to 10
+    hull points.
+  - [x] Art of their own for the variants, with the 3D models of step 4.
 
 ## Roadmap notes
 

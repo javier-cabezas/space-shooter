@@ -257,6 +257,30 @@ TEST_CASE("the lap is marked first, then goes all the way round and stays on scr
     CHECK(std::ranges::all_of(passed, [](bool p) { return p; }));
 }
 
+TEST_CASE("a boss leans the way it goes, without a jerk") {
+    World w = kane_world();
+    start_move(w, 1, BossMove::Lap);
+    float least = 0.0f;
+    float most = 0.0f;
+    float last = w.boss()->lean;
+    float last_speed = 0.0f;
+    for (int i = 0; i < 120 * 20 && w.boss()->doing(BossMove::Lap); ++i) {
+        safe_tick(w);
+        const Boss& b = *w.boss();
+        CHECK(std::abs(b.lean - last) < 0.1f);
+        if (std::abs(b.vel.x) > 1.0f && std::abs(last_speed - b.vel.x) < 1.0f) {
+            CHECK((b.lean - last) * (std::clamp(b.vel.x / Boss::kLeanSpeed, -1.0f, 1.0f) - last) >= 0.0f);
+        }
+        last = b.lean;
+        last_speed = b.vel.x;
+        least = std::min(least, b.lean);
+        most = std::max(most, b.lean);
+    }
+    CHECK(least < -0.8f);  // all the way over to one side along the top or the bottom
+    CHECK(most > 0.8f);    // and to the other on the way back
+    CHECK(std::max(-least, most) <= 1.0f);
+}
+
 TEST_CASE("the dive comes down the column it marked and climbs back") {
     World w = kane_world();
     w.player().teleport({450.0f, 700.0f}, World::play_bounds());
