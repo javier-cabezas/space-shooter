@@ -21,124 +21,145 @@ constexpr WaveGroup rest(Formation f, float x) { return {f, 0.0f, x, true}; }
 // ---------------------------------------------------------------- Tryouts
 
 constexpr std::array kTryouts1{
-    after(0.0f, DroneColumn, 300.0f), after(4.0f, DroneColumn, 150.0f), after(3.0f, DroneColumn, 450.0f),
-    rest(DroneVee, 300.0f),           after(3.5f, DroneColumn, 220.0f), after(2.0f, DroneColumn, 380.0f),
+    after(0.0f, DroneColumn, 300.0f), after(2.5f, DroneColumn, 150.0f), after(2.0f, DroneColumn, 450.0f),
+    rest(DroneVee, 300.0f),           after(2.25f, DroneColumn, 220.0f), after(1.5f, DroneColumn, 380.0f),
+    after(2.5f, DroneVee, 300.0f),
 };
 constexpr std::array kTryouts2{
-    after(0.0f, DartPair, 180.0f),    after(2.5f, DartPair, 420.0f), after(2.5f, DroneColumn, 300.0f),
-    after(3.0f, DartPair, 300.0f),    rest(DartSweep, 300.0f),       after(3.5f, DroneVee, 220.0f),
-    after(2.5f, DartPair, 480.0f),
+    after(0.0f, DartPair, 180.0f),    after(1.5f, DartPair, 420.0f), after(1.5f, DroneColumn, 300.0f),
+    after(2.0f, DartPair, 300.0f),    rest(DartSweep, 300.0f),       after(2.25f, DroneVee, 220.0f),
+    after(1.5f, DartPair, 480.0f),
+    after(2.5f, DroneCross, 300.0f), after(3.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kTryouts3{
-    after(0.0f, FighterPair, 300.0f), after(4.0f, DroneColumn, 130.0f), with(DroneColumn, 470.0f),
-    after(4.0f, DartPair, 300.0f),    rest(FighterPair, 180.0f),        after(2.5f, DroneVee, 400.0f),
-    after(3.0f, DartSweep, 300.0f),
+    after(0.0f, FighterPair, 300.0f), after(2.5f, DroneColumn, 130.0f), with(DroneColumn, 470.0f),
+    after(2.5f, DartPair, 300.0f),    rest(FighterPair, 180.0f),        after(1.5f, DroneVee, 400.0f),
+    after(2.0f, DartSweep, 300.0f),
+    after(2.0f, DroneCross, 300.0f), after(3.0f, FighterPair, 420.0f),
 };
 constexpr std::array kTryouts4{
-    after(0.0f, DroneWall, 300.0f),   after(3.0f, DroneWall, 260.0f), after(3.0f, DroneWall, 340.0f),
-    after(3.0f, FighterPair, 300.0f), rest(TankEscort, 300.0f),       after(4.0f, DartPair, 120.0f),
+    after(0.0f, DroneWall, 300.0f),   after(2.0f, DroneWall, 260.0f), after(2.0f, DroneWall, 340.0f),
+    after(2.0f, FighterPair, 300.0f), rest(TankEscort, 300.0f),       after(2.5f, DartPair, 120.0f),
     with(DartPair, 480.0f),
+    after(2.0f, DroneSwarm, 300.0f), after(2.5f, DartAmbush, 300.0f),
 };
 constexpr std::array kTryouts5{
-    after(0.0f, SplitterDrop, 300.0f), after(3.5f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
-    after(3.0f, FighterPair, 220.0f),  after(3.0f, DartSweep, 300.0f),   rest(TankEscort, 200.0f),
-    after(3.0f, DroneVee, 400.0f),     after(3.0f, FighterPair, 400.0f),
+    after(0.0f, SplitterDrop, 300.0f), after(2.25f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
+    after(2.0f, FighterPair, 220.0f),  after(2.0f, DartSweep, 300.0f),   rest(TankEscort, 200.0f),
+    after(2.0f, DroneVee, 400.0f),     after(2.0f, FighterPair, 400.0f),
+    after(2.0f, FighterFlank, 300.0f), after(2.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kTryouts6{
-    after(0.0f, DroneWall, 300.0f),   after(2.5f, FighterPair, 160.0f), with(FighterPair, 440.0f),
-    after(4.0f, DartSweep, 300.0f),   after(3.0f, DroneVee, 300.0f),    rest(TankPair, 300.0f),
-    after(4.0f, DroneColumn, 100.0f), with(DroneColumn, 500.0f),        after(3.0f, FighterTrio, 300.0f),
+    after(0.0f, DroneWall, 300.0f),   after(1.5f, FighterPair, 160.0f), with(FighterPair, 440.0f),
+    after(2.5f, DartSweep, 300.0f),   after(2.0f, DroneVee, 300.0f),    rest(TankPair, 300.0f),
+    after(2.5f, DroneColumn, 100.0f), with(DroneColumn, 500.0f),        after(2.0f, FighterTrio, 300.0f),
+    after(2.0f, DartAmbush, 300.0f), after(2.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kTryouts7{
-    after(0.0f, SowerRun, 300.0f), after(3.0f, DroneColumn, 300.0f), after(3.5f, DartPair, 160.0f),
-    with(DartPair, 440.0f), rest(FighterTrio, 300.0f), after(4.0f, DroneColumn, 120.0f),
-    with(DroneColumn, 480.0f), after(3.0f, DartSweep, 300.0f),
+    after(0.0f, SowerRun, 300.0f), after(2.0f, DroneColumn, 300.0f), after(2.25f, DartPair, 160.0f),
+    with(DartPair, 440.0f), rest(FighterTrio, 300.0f), after(2.5f, DroneColumn, 120.0f),
+    with(DroneColumn, 480.0f), after(2.0f, DartSweep, 300.0f),
+    after(2.0f, FighterFlank, 300.0f), after(1.5f, DroneSwarm, 300.0f), after(2.5f, DartAmbush, 300.0f),
 };
 constexpr std::array kTryouts8{
-    after(0.0f, DartSweep, 300.0f), after(2.5f, DartSweep, 300.0f), after(3.0f, SplitterDrop, 160.0f),
-    with(SplitterDrop, 440.0f), rest(TankEscort, 300.0f), after(3.0f, FighterPair, 140.0f),
-    with(FighterPair, 460.0f), after(3.5f, DroneVee, 300.0f),
+    after(0.0f, DartSweep, 300.0f), after(1.5f, DartSweep, 300.0f), after(2.0f, SplitterDrop, 160.0f),
+    with(SplitterDrop, 440.0f), rest(TankEscort, 300.0f), after(2.0f, FighterPair, 140.0f),
+    with(FighterPair, 460.0f), after(2.25f, DroneVee, 300.0f),
+    after(2.0f, DroneCross, 300.0f), after(2.0f, StrikeGroup, 300.0f), after(3.0f, DartAmbush, 300.0f),
 };
 constexpr std::array kTryouts9{
-    after(0.0f, TankEscort, 160.0f), after(3.0f, TankEscort, 440.0f), after(4.0f, DroneWall, 300.0f),
-    after(3.0f, DartPair, 300.0f), rest(SowerRun, 300.0f), after(3.0f, FighterTrio, 300.0f),
-    after(4.0f, DroneVee, 200.0f), after(2.5f, DroneVee, 400.0f),
+    after(0.0f, TankEscort, 160.0f), after(2.0f, TankEscort, 440.0f), after(2.5f, DroneWall, 300.0f),
+    after(2.0f, DartPair, 300.0f), rest(SowerRun, 300.0f), after(2.0f, FighterTrio, 300.0f),
+    after(2.5f, DroneVee, 200.0f), after(1.5f, DroneVee, 400.0f),
+    after(2.0f, WardenScreen, 300.0f), after(3.0f, DartAmbush, 300.0f), after(2.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kTryouts10{
-    after(0.0f, FighterTrio, 300.0f), after(3.0f, DroneWall, 300.0f), after(3.0f, DroneWall, 300.0f),
-    after(3.0f, SplitterDrop, 300.0f), rest(TankPair, 300.0f), after(3.0f, DartSweep, 300.0f),
-    after(3.0f, FighterPair, 140.0f), with(FighterPair, 460.0f), after(4.0f, DroneColumn, 200.0f),
-    with(DroneColumn, 400.0f), after(3.0f, DroneVee, 300.0f),
+    after(0.0f, FighterTrio, 300.0f), after(2.0f, DroneWall, 300.0f), after(2.0f, DroneWall, 300.0f),
+    after(2.0f, SplitterDrop, 300.0f), rest(TankPair, 300.0f), after(2.0f, DartSweep, 300.0f),
+    after(2.0f, FighterPair, 140.0f), with(FighterPair, 460.0f), after(2.5f, DroneColumn, 200.0f),
+    with(DroneColumn, 400.0f), after(2.0f, DroneVee, 300.0f),
+    after(2.0f, FighterFlank, 300.0f), after(2.0f, StrikeGroup, 300.0f), after(3.0f, LancerPair, 300.0f),
 };
 constexpr std::array kTryouts{
-    MissionWave{1, kTryouts1}, MissionWave{2, kTryouts2}, MissionWave{2, kTryouts3}, MissionWave{3, kTryouts4},
-    MissionWave{3, kTryouts5}, MissionWave{4, kTryouts6}, MissionWave{4, kTryouts7}, MissionWave{5, kTryouts8},
-    MissionWave{5, kTryouts9}, MissionWave{6, kTryouts10},
+    MissionWave{1, kTryouts1}, MissionWave{2, kTryouts2}, MissionWave{3, kTryouts3}, MissionWave{4, kTryouts4},
+    MissionWave{4, kTryouts5}, MissionWave{5, kTryouts6}, MissionWave{5, kTryouts7}, MissionWave{6, kTryouts8},
+    MissionWave{7, kTryouts9}, MissionWave{8, kTryouts10},
 };
 
 // ---------------------------------------------------------------- Home Field
 
 // Nearly everything here comes down the middle: what gets past the ship lands on the Perch.
 constexpr std::array kHomeField1{
-    after(0.0f, DroneColumn, 300.0f), after(4.0f, DroneColumn, 200.0f), after(3.5f, DroneColumn, 400.0f),
-    rest(DroneVee, 300.0f),           after(4.0f, DroneColumn, 160.0f), after(2.5f, DroneColumn, 440.0f),
+    after(0.0f, DroneColumn, 300.0f), after(3.0f, DroneColumn, 200.0f), after(2.5f, DroneColumn, 400.0f),
+    rest(DroneVee, 300.0f),           after(3.0f, DroneColumn, 160.0f), after(2.0f, DroneColumn, 440.0f),
+    after(2.5f, DroneVee, 300.0f),
 };
 constexpr std::array kHomeField2{
-    after(0.0f, DroneVee, 220.0f),    after(3.5f, DroneVee, 380.0f),    after(3.5f, FighterPair, 300.0f),
-    rest(DroneWall, 300.0f),          after(4.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f),
+    after(0.0f, DroneVee, 220.0f),    after(2.5f, DroneVee, 380.0f),    after(2.5f, FighterPair, 300.0f),
+    rest(DroneWall, 300.0f),          after(3.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f),
+    after(2.5f, DroneCross, 300.0f), after(3.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kHomeField3{
-    after(0.0f, DartPair, 300.0f),    after(2.5f, DartPair, 180.0f),  after(2.5f, DartPair, 420.0f),
-    after(3.0f, DroneColumn, 300.0f), rest(TankEscort, 300.0f),       after(5.0f, DartSweep, 300.0f),
-    after(3.0f, DroneVee, 300.0f),
+    after(0.0f, DartPair, 300.0f),    after(2.0f, DartPair, 180.0f),  after(2.0f, DartPair, 420.0f),
+    after(2.25f, DroneColumn, 300.0f), rest(TankEscort, 300.0f),       after(3.75f, DartSweep, 300.0f),
+    after(2.25f, DroneVee, 300.0f),
+    after(2.5f, FighterPair, 300.0f), after(2.5f, DroneSwarm, 300.0f),
 };
 constexpr std::array kHomeField4{
-    after(0.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),     after(4.5f, DroneWall, 300.0f),
-    after(3.5f, SplitterDrop, 300.0f), rest(DroneWall, 250.0f),      after(3.0f, DroneWall, 350.0f),
-    after(3.5f, DartPair, 300.0f),
+    after(0.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),     after(3.5f, DroneWall, 300.0f),
+    after(2.5f, SplitterDrop, 300.0f), rest(DroneWall, 250.0f),      after(2.25f, DroneWall, 350.0f),
+    after(2.5f, DartPair, 300.0f),
+    after(2.5f, FighterFlank, 300.0f), after(2.5f, DroneCross, 300.0f),
 };
 constexpr std::array kHomeField5{
-    after(0.0f, TankEscort, 200.0f),  after(4.0f, DroneColumn, 440.0f), after(3.0f, FighterPair, 400.0f),
-    after(3.0f, DroneVee, 260.0f),    rest(TankPair, 300.0f),           after(5.0f, DartSweep, 300.0f),
-    after(3.0f, DroneColumn, 160.0f), with(DroneColumn, 440.0f),        after(3.0f, FighterPair, 300.0f),
+    after(0.0f, TankEscort, 200.0f),  after(3.0f, DroneColumn, 440.0f), after(2.25f, FighterPair, 400.0f),
+    after(2.25f, DroneVee, 260.0f),    rest(TankPair, 300.0f),           after(3.75f, DartSweep, 300.0f),
+    after(2.25f, DroneColumn, 160.0f), with(DroneColumn, 440.0f),        after(2.25f, FighterPair, 300.0f),
+    after(2.5f, DroneCross, 300.0f),
 };
 constexpr std::array kHomeField6{
-    after(0.0f, DroneWall, 300.0f), after(3.0f, DroneWall, 300.0f), after(3.0f, FighterPair, 160.0f),
-    with(FighterPair, 440.0f), after(4.0f, DartPair, 300.0f), rest(SplitterDrop, 220.0f),
-    after(3.0f, SplitterDrop, 380.0f), after(4.0f, DroneVee, 300.0f),
+    after(0.0f, DroneWall, 300.0f), after(2.25f, DroneWall, 300.0f), after(2.25f, FighterPair, 160.0f),
+    with(FighterPair, 440.0f), after(3.0f, DartPair, 300.0f), rest(SplitterDrop, 220.0f),
+    after(2.25f, SplitterDrop, 380.0f), after(3.0f, DroneVee, 300.0f),
+    after(2.5f, DroneCross, 300.0f), after(3.0f, FighterFlank, 300.0f),
 };
 constexpr std::array kHomeField7{
-    after(0.0f, TankEscort, 300.0f), after(4.0f, DartSweep, 300.0f), after(3.0f, DroneColumn, 220.0f),
-    with(DroneColumn, 380.0f), rest(FighterTrio, 300.0f), after(4.0f, DroneWall, 300.0f),
-    after(3.0f, DartPair, 200.0f), with(DartPair, 400.0f),
+    after(0.0f, TankEscort, 300.0f), after(3.0f, DartSweep, 300.0f), after(2.25f, DroneColumn, 220.0f),
+    with(DroneColumn, 380.0f), rest(FighterTrio, 300.0f), after(3.0f, DroneWall, 300.0f),
+    after(2.25f, DartPair, 200.0f), with(DartPair, 400.0f),
+    after(2.5f, StrikeGroup, 300.0f),
 };
 constexpr std::array kHomeField8{
-    after(0.0f, SplitterDrop, 300.0f), after(3.0f, DroneWall, 260.0f), after(3.0f, DroneWall, 340.0f),
-    after(3.5f, FighterPair, 300.0f), rest(TankPair, 300.0f), after(4.0f, DroneVee, 300.0f),
-    after(3.0f, DartSweep, 300.0f), after(3.0f, DroneColumn, 200.0f), with(DroneColumn, 400.0f),
-    after(3.0f, DroneWall, 300.0f),
+    after(0.0f, SplitterDrop, 300.0f), after(2.25f, DroneWall, 260.0f), after(2.25f, DroneWall, 340.0f),
+    after(2.5f, FighterPair, 300.0f), rest(TankPair, 300.0f), after(3.0f, DroneVee, 300.0f),
+    after(2.25f, DartSweep, 300.0f), after(2.25f, DroneColumn, 200.0f), with(DroneColumn, 400.0f),
+    after(2.25f, DroneWall, 300.0f),
+    after(2.5f, WardenScreen, 300.0f),
 };
 constexpr std::array kHomeField{
-    MissionWave{1, kHomeField1}, MissionWave{2, kHomeField2}, MissionWave{3, kHomeField3}, MissionWave{3, kHomeField4},
-    MissionWave{4, kHomeField5}, MissionWave{4, kHomeField6}, MissionWave{5, kHomeField7}, MissionWave{5, kHomeField8},
+    MissionWave{1, kHomeField1}, MissionWave{2, kHomeField2}, MissionWave{3, kHomeField3}, MissionWave{4, kHomeField4},
+    MissionWave{5, kHomeField5}, MissionWave{5, kHomeField6}, MissionWave{6, kHomeField7}, MissionWave{7, kHomeField8},
 };
 
 // ---------------------------------------------------------------- Special Delivery
 
 // Light and steady, with room to chase what falls. The script repeats until the last courier.
 constexpr std::array kDelivery1{
-    after(4.0f, DroneColumn, 300.0f), after(6.0f, DartPair, 150.0f), after(5.0f, DroneColumn, 460.0f),
-    rest(DartPair, 450.0f),           after(5.0f, DroneVee, 300.0f),
+    after(2.75f, DroneColumn, 300.0f), after(4.25f, DartPair, 150.0f), after(3.5f, DroneColumn, 460.0f),
+    rest(DartPair, 450.0f),           after(3.5f, DroneVee, 300.0f),
+    after(3.0f, DroneCross, 300.0f),
 };
 constexpr std::array kDelivery2{
-    after(0.0f, FighterPair, 300.0f), after(6.0f, DroneColumn, 140.0f), after(5.0f, DartPair, 400.0f),
-    rest(DroneVee, 220.0f),           after(5.0f, DartSweep, 300.0f),
+    after(0.0f, FighterPair, 300.0f), after(4.25f, DroneColumn, 140.0f), after(3.5f, DartPair, 400.0f),
+    rest(DroneVee, 220.0f),           after(3.5f, DartSweep, 300.0f),
+    after(3.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kDelivery3{
-    after(0.0f, SplitterDrop, 300.0f), after(6.0f, DroneColumn, 460.0f), after(4.0f, DroneColumn, 140.0f),
-    rest(FighterPair, 300.0f),         after(5.0f, DartPair, 300.0f),
+    after(0.0f, SplitterDrop, 300.0f), after(4.25f, DroneColumn, 460.0f), after(2.75f, DroneColumn, 140.0f),
+    rest(FighterPair, 300.0f),         after(3.5f, DartPair, 300.0f),
+    after(3.0f, DroneCross, 300.0f), after(3.0f, DartSweep, 300.0f),
 };
-constexpr std::array kDelivery{MissionWave{1, kDelivery1}, MissionWave{2, kDelivery2}, MissionWave{3, kDelivery3}};
+constexpr std::array kDelivery{MissionWave{2, kDelivery1}, MissionWave{3, kDelivery2}, MissionWave{4, kDelivery3}};
 
 // ---------------------------------------------------------------- Fill Her Up
 
@@ -147,107 +168,117 @@ constexpr std::array kFillUp1{
     after(0.0f, DartPair, 180.0f),    after(3.0f, DartPair, 420.0f),  after(3.0f, FighterPair, 300.0f),
     after(4.0f, DroneColumn, 180.0f), rest(DartSweep, 300.0f),        after(4.0f, DroneColumn, 420.0f),
     after(3.0f, FighterPair, 180.0f),
+    after(3.0f, DroneCross, 300.0f),
 };
 constexpr std::array kFillUp2{
     after(0.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),      after(5.0f, DartSweep, 300.0f),
     after(4.0f, DroneVee, 300.0f),    rest(TankEscort, 300.0f),       after(4.0f, DartPair, 180.0f),
     with(DartPair, 420.0f),           after(3.0f, DroneColumn, 300.0f),
+    after(3.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kFillUp3{
     after(0.0f, SplitterDrop, 200.0f), after(3.0f, SplitterDrop, 400.0f), after(4.0f, DroneWall, 300.0f),
     after(3.0f, DartPair, 300.0f),     rest(FighterTrio, 300.0f),         after(4.0f, DartSweep, 300.0f),
     after(3.0f, DroneColumn, 160.0f),  with(DroneColumn, 440.0f),
+    after(3.0f, FighterFlank, 300.0f),
 };
 constexpr std::array kFillUp4{
     after(0.0f, DroneWall, 300.0f), after(3.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),
     after(4.0f, DartPair, 180.0f), with(DartPair, 420.0f), rest(TankEscort, 180.0f),
-    after(3.0f, DroneVee, 420.0f), after(4.0f, DartSweep, 300.0f),
+    after(3.0f, DroneVee, 380.0f), after(4.0f, DartSweep, 300.0f),
+    after(3.0f, DartAmbush, 300.0f), after(3.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kFillUp5{
     after(0.0f, SowerRun, 300.0f), after(4.0f, DartSweep, 300.0f), after(3.0f, FighterTrio, 300.0f),
     rest(SplitterDrop, 300.0f), after(3.0f, DroneColumn, 160.0f), with(DroneColumn, 440.0f),
     after(3.0f, DartPair, 300.0f),
+    after(3.0f, StrikeGroup, 300.0f), after(3.5f, DartAmbush, 300.0f),
 };
 constexpr std::array kFillUp{
-    MissionWave{2, kFillUp1}, MissionWave{3, kFillUp2}, MissionWave{4, kFillUp3}, MissionWave{4, kFillUp4},
-    MissionWave{5, kFillUp5},
+    MissionWave{1, kFillUp1}, MissionWave{2, kFillUp2}, MissionWave{3, kFillUp3}, MissionWave{3, kFillUp4},
+    MissionWave{4, kFillUp5},
 };
 
 // ---------------------------------------------------------------- Late for Dinner
 
 // No breathers: the clock doesn't stop for them.
 constexpr std::array kDinner1{
-    after(0.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f),   after(2.0f, DroneVee, 300.0f),
-    after(2.0f, DartPair, 160.0f),    with(DartPair, 440.0f),      after(2.0f, DroneWall, 300.0f),
+    after(0.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f),   after(1.5f, DroneVee, 300.0f),
+    after(1.5f, DartPair, 160.0f),    with(DartPair, 440.0f),      after(1.5f, DroneWall, 300.0f),
 };
 constexpr std::array kDinner2{
-    after(0.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),   after(2.0f, DroneVee, 300.0f),
-    after(2.0f, DartSweep, 300.0f),   after(2.0f, DroneWall, 300.0f), after(2.0f, DroneColumn, 300.0f),
+    after(0.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),   after(1.5f, DroneVee, 300.0f),
+    after(1.5f, DartSweep, 300.0f),   after(1.5f, DroneWall, 300.0f), after(1.5f, DroneColumn, 300.0f),
 };
 constexpr std::array kDinner3{
-    after(0.0f, TankEscort, 300.0f),  after(2.5f, DartPair, 120.0f),  with(DartPair, 480.0f),
-    after(2.0f, DroneWall, 300.0f),   after(2.0f, FighterPair, 300.0f), after(2.0f, DroneVee, 300.0f),
+    after(0.0f, TankEscort, 300.0f),  after(2.0f, DartPair, 120.0f),  with(DartPair, 480.0f),
+    after(1.5f, DroneWall, 300.0f),   after(1.5f, FighterPair, 300.0f), after(1.5f, DroneCross, 300.0f),
 };
 constexpr std::array kDinner4{
-    after(0.0f, SplitterDrop, 160.0f), with(SplitterDrop, 440.0f),    after(2.5f, DartSweep, 300.0f),
-    after(2.0f, FighterTrio, 300.0f),  after(2.5f, DroneWall, 300.0f), after(2.0f, DroneWall, 300.0f),
+    after(0.0f, SplitterDrop, 160.0f), with(SplitterDrop, 440.0f),    after(2.0f, DartSweep, 300.0f),
+    after(1.5f, FighterTrio, 300.0f),  after(2.0f, DroneWall, 300.0f), after(1.5f, DroneSwarm, 300.0f),
 };
 constexpr std::array kDinner5{
-    after(0.0f, TankPair, 300.0f),    after(2.5f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
-    after(2.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),        after(2.5f, DartSweep, 300.0f),
-    after(2.0f, DroneVee, 300.0f),    after(2.0f, DroneWall, 300.0f),
+    after(0.0f, TankPair, 300.0f),    after(2.0f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
+    after(1.5f, FighterPair, 180.0f), with(FighterPair, 420.0f),        after(2.0f, DartSweep, 300.0f),
+    after(1.5f, FighterFlank, 300.0f),    after(1.5f, DroneWall, 300.0f),
 };
 constexpr std::array kDinner6{
-    after(0.0f, DartSweep, 300.0f), after(1.5f, DartSweep, 300.0f), after(2.5f, FighterPair, 180.0f),
-    with(FighterPair, 420.0f), after(2.5f, DroneVee, 300.0f), after(2.0f, SplitterDrop, 300.0f),
-    after(2.0f, DroneWall, 300.0f),
+    after(0.0f, DartSweep, 300.0f), after(1.25f, DartSweep, 300.0f), after(2.0f, FighterPair, 180.0f),
+    with(FighterPair, 420.0f), after(2.0f, DroneVee, 300.0f), after(1.5f, SplitterDrop, 300.0f),
+    after(1.5f, DartAmbush, 300.0f),
 };
 constexpr std::array kDinner7{
-    after(0.0f, TankEscort, 160.0f), with(TankEscort, 440.0f), after(3.0f, DartPair, 300.0f),
-    after(2.0f, DroneWall, 300.0f), after(2.0f, FighterTrio, 300.0f), after(2.5f, DroneVee, 200.0f),
-    after(2.0f, DroneVee, 400.0f),
+    after(0.0f, TankEscort, 160.0f), with(TankEscort, 440.0f), after(2.5f, DartPair, 300.0f),
+    after(1.5f, DroneWall, 300.0f), after(1.5f, FighterTrio, 300.0f), after(2.0f, DartAmbush, 300.0f),
+    after(1.5f, StrikeGroup, 300.0f),
 };
 constexpr std::array kDinner8{
-    after(0.0f, FighterTrio, 300.0f), after(2.0f, DroneWall, 300.0f), after(2.0f, SplitterDrop, 160.0f),
-    with(SplitterDrop, 440.0f), after(3.0f, TankPair, 300.0f), after(2.5f, DartSweep, 300.0f),
-    after(2.0f, DroneColumn, 120.0f), with(DroneColumn, 480.0f), after(2.0f, FighterPair, 300.0f),
-    after(2.0f, DroneWall, 300.0f),
+    after(0.0f, FighterTrio, 300.0f), after(1.5f, DroneWall, 300.0f), after(1.5f, SplitterDrop, 160.0f),
+    with(SplitterDrop, 440.0f), after(2.5f, TankPair, 300.0f), after(2.0f, DartSweep, 300.0f),
+    after(1.5f, DroneColumn, 120.0f), with(DroneColumn, 480.0f), after(1.5f, FighterPair, 300.0f),
+    after(1.5f, DroneWall, 300.0f),
 };
 constexpr std::array kDinner{
-    MissionWave{2, kDinner1}, MissionWave{3, kDinner2}, MissionWave{3, kDinner3}, MissionWave{4, kDinner4},
-    MissionWave{4, kDinner5}, MissionWave{5, kDinner6}, MissionWave{5, kDinner7}, MissionWave{6, kDinner8},
+    MissionWave{2, kDinner1}, MissionWave{3, kDinner2}, MissionWave{4, kDinner3}, MissionWave{5, kDinner4},
+    MissionWave{5, kDinner5}, MissionWave{6, kDinner6}, MissionWave{7, kDinner7}, MissionWave{8, kDinner8},
 };
 
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
-    after(0.0f, DroneWall, 300.0f),   after(3.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),
-    after(4.0f, DartPair, 300.0f),    rest(TankEscort, 300.0f),         after(4.0f, DroneVee, 300.0f),
-    after(3.0f, DartSweep, 300.0f),
+    after(0.0f, DroneWall, 300.0f),   after(2.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),
+    after(2.5f, DartPair, 300.0f),    rest(TankEscort, 300.0f),         after(2.5f, DroneVee, 300.0f),
+    after(2.0f, DartSweep, 300.0f),
+    after(2.0f, FighterFlank, 300.0f), after(2.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kLap2{
-    after(0.0f, DartSweep, 300.0f),    after(3.0f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
-    after(3.0f, SplitterDrop, 300.0f), rest(FighterTrio, 300.0f),        after(4.0f, DroneWall, 300.0f),
-    after(3.0f, DartPair, 180.0f),     with(DartPair, 420.0f),
+    after(0.0f, DartSweep, 300.0f),    after(2.0f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
+    after(2.0f, SplitterDrop, 300.0f), rest(FighterTrio, 300.0f),        after(2.5f, DroneWall, 300.0f),
+    after(2.0f, DartPair, 180.0f),     with(DartPair, 420.0f),
+    after(2.0f, DartAmbush, 300.0f), after(2.0f, DroneCross, 300.0f), after(2.0f, FighterPair, 300.0f),
 };
 constexpr std::array kLap3{
-    after(0.0f, TankPair, 300.0f),    after(4.0f, FighterPair, 300.0f), after(3.0f, DroneVee, 220.0f),
-    rest(TankEscort, 180.0f),         after(3.0f, SplitterDrop, 420.0f), after(4.0f, FighterTrio, 300.0f),
-    after(3.0f, DroneWall, 300.0f),
+    after(0.0f, TankPair, 300.0f),    after(2.5f, FighterPair, 300.0f), after(2.0f, DroneVee, 220.0f),
+    rest(TankEscort, 180.0f),         after(2.0f, SplitterDrop, 420.0f), after(2.5f, FighterTrio, 300.0f),
+    after(2.0f, DroneWall, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f), after(2.0f, DartAmbush, 300.0f),
 };
 constexpr std::array kLap4{
-    after(0.0f, SowerRun, 300.0f), after(3.0f, DartPair, 300.0f), after(3.0f, DroneColumn, 160.0f),
+    after(0.0f, SowerRun, 300.0f), after(2.0f, DartPair, 300.0f), after(2.0f, DroneColumn, 160.0f),
     with(DroneColumn, 440.0f), rest(SplitterDrop, 180.0f), with(SplitterDrop, 420.0f),
-    after(4.0f, FighterPair, 300.0f), after(3.0f, DartSweep, 300.0f),
+    after(2.5f, FighterPair, 300.0f), after(2.0f, DartSweep, 300.0f),
+    after(2.0f, FighterFlank, 300.0f), after(2.0f, StrikeGroup, 300.0f),
 };
 constexpr std::array kLap5{
-    after(0.0f, FighterPair, 160.0f), with(FighterPair, 440.0f), after(3.5f, DroneWall, 300.0f),
-    after(3.0f, TankEscort, 300.0f), rest(DartSweep, 300.0f), after(3.0f, TankPair, 300.0f),
-    after(4.0f, DroneVee, 200.0f), with(DartPair, 480.0f), after(3.0f, DroneWall, 300.0f),
+    after(0.0f, FighterPair, 160.0f), with(FighterPair, 440.0f), after(2.25f, DroneWall, 300.0f),
+    after(2.0f, TankEscort, 300.0f), rest(DartSweep, 300.0f), after(2.0f, TankPair, 300.0f),
+    after(2.5f, DroneVee, 200.0f), with(DartPair, 480.0f), after(2.0f, DroneWall, 300.0f),
+    after(2.0f, WardenScreen, 300.0f), after(2.0f, LancerPair, 300.0f), after(2.0f, DroneSwarm, 300.0f),
 };
 constexpr std::array kLap{
-    MissionWave{3, kLap1}, MissionWave{3, kLap2}, MissionWave{4, kLap3}, MissionWave{4, kLap4},
-    MissionWave{5, kLap5}, MissionWave{5, {}, true},
+    MissionWave{4, kLap1}, MissionWave{5, kLap2}, MissionWave{6, kLap3}, MissionWave{6, kLap4},
+    MissionWave{7, kLap5}, MissionWave{5, {}, true},
 };
 
 // ---------------------------------------------------------------- the list
@@ -275,7 +306,7 @@ constexpr std::array kMissions{
                 .waves = kHomeField,
                 .xp = 300,
                 .salvage = 50,
-                .station_hp = 60},
+                .station_hp = 280},
     MissionSpec{.id = "special_delivery",
                 .name = "SPECIAL DELIVERY",
                 .kind = MissionKind::Catch,
@@ -308,7 +339,7 @@ constexpr std::array kMissions{
                 .waves = kDinner,
                 .xp = 350,
                 .salvage = 60,
-                .clock = 165.0f},
+                .clock = 180.0f},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -317,7 +348,7 @@ constexpr std::array kMissions{
                 .waves = kLap,
                 .xp = 500,
                 .salvage = 80,
-                .boss_name = "THE VICTORY"},
+                .boss = BossKind::Victory},
 };
 
 }  // namespace
@@ -361,7 +392,7 @@ std::string mission_objective(const MissionSpec& spec) {
             const int seconds = static_cast<int>(spec.clock);
             return std::format("CLEAR {} WAVES IN {}:{:02}", spec.waves.size(), seconds / 60, seconds % 60);
         }
-        case MissionKind::Boss: return std::format("BEAT {}", spec.boss_name);
+        case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
     }
     return {};
 }

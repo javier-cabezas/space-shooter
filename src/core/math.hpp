@@ -56,6 +56,13 @@ struct Rect {
     return {v.x * c - v.y * s, v.x * s + v.y * c};
 }
 
+inline constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
+
+/// The velocity of something going at `speed` along a heading of `radians`: see heading_of().
+[[nodiscard]] inline Vec2 from_angle(float radians, float speed) {
+    return {std::sin(radians) * speed, -std::cos(radians) * speed};
+}
+
 /// The heading of `v`: 0 is up, and it grows clockwise, in (-pi, pi].
 [[nodiscard]] inline float heading_of(Vec2 v) { return std::atan2(v.x, -v.y); }
 

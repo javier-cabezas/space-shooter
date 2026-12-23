@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "game/mission.hpp"
 #include "game/player.hpp"
 #include "game/skills.hpp"
+#include "game/story.hpp"
 #include "game/waves.hpp"
 
 namespace shooter {
@@ -72,6 +74,20 @@ public:
     static constexpr float kLancerTrackSpeed = 70.0f;   // how fast it drifts towards the player's x
     static constexpr float kLancerRange = 150.0f;       // it drifts at most this far from where it entered
     static constexpr float kLancerLeaveSeconds = 18.0f;
+    static constexpr float kGunnerFireSeconds = 2.8f;   // these four times the wave's fire scale
+    static constexpr float kBurstFireSeconds = 2.2f;    // from the end of one burst to the next
+    static constexpr float kEliteFireSeconds = 2.6f;    // an elite's extra gun
+    static constexpr float kFlankerFireSeconds = 1.8f;
+    static constexpr float kBurstGapSeconds = 0.12f;
+    static constexpr int kBurstShots = 3;
+    static constexpr int kSiegeShells = 12;             // in the ring between two fans
+    static constexpr float kAmbushWarnSeconds = 1.1f;   // the edge blinks this long before a dart comes in there
+    static constexpr float kFlankerInset = 42.0f;       // flankers hold this far from their side
+    static constexpr float kFlankerStaySeconds = 10.0f;
+    static constexpr float kSeekerMineSpeed = 48.0f;    // sideways, towards the ship
+    static constexpr float kTurretTurnRate = 0.9f;      // radians a second: slower than a ship can fly round it
+    static constexpr float kSweepSeconds = 1.0f;        // how long a sweeper's beam burns
+    static constexpr float kSweepSpeed = 85.0f;
     static constexpr float kWaveIntroSeconds = 2.0f;    // "WAVE N" banner before the first group
     static constexpr float kMissionIntroSeconds = 4.0f;  // a mission's name and objective, before its first wave
     static constexpr float kBossWarningSeconds = 3.0f;  // warning banner before the boss enters
@@ -83,8 +99,11 @@ public:
     static constexpr float kBreatherPickupY = 40.0f;  // where the breather's guaranteed pickup appears
     static constexpr int kSureWeaponLevel = 3;  // on Normal, those pickups are guns until this level
     static constexpr int kBossScore = 5000;             // times the boss's loop number plus one
-    static constexpr int kScorePerSalvage = 100;        // a kill gives one salvage per this many points
+    static constexpr int kScorePerSalvage = 200;        // a kill gives one salvage per this many points
+    static constexpr int kScorePerXp = 20;              // and one experience per this many
     static constexpr int kBossSalvage = 60;             // times the boss's loop number plus one
+    static constexpr float kShellFuse = 1.0f;  // seconds until a boss's firework bursts
+    static constexpr int kShellShots = 9;      // into this many shots
     static constexpr float kTractorSpeed = 260.0f;      // how fast a tractor module draws power-ups in
     static constexpr float kTraderChance = 0.10f;       // a trader beacon after a wave without a boss
     static constexpr int kTraderCooldownWaves = 2;      // minimum waves between non-boss trader beacons
@@ -230,6 +249,7 @@ public:
     [[nodiscard]] BackgroundSim& background() { return background_; }
     [[nodiscard]] const std::vector<Bullet>& bullets() const { return bullets_; }
     [[nodiscard]] const std::vector<Enemy>& enemies() const { return enemies_; }
+    [[nodiscard]] std::vector<Enemy>& enemies() { return enemies_; }
     [[nodiscard]] const std::vector<Explosion>& explosions() const { return explosions_; }
     [[nodiscard]] const std::vector<Spark>& sparks() const { return sparks_; }
     [[nodiscard]] const std::vector<PickupFlash>& pickup_flashes() const { return pickup_flashes_; }
@@ -347,12 +367,20 @@ public:
     [[nodiscard]] float lancer_beam_end(const Enemy& lancer) const;
     /// Seconds from one of a lancer's shots to its next: tracking, aiming and firing.
     [[nodiscard]] static float lancer_cycle(const Enemy& lancer) {
-        return kLancerTrackSeconds * lancer.fire_scale + kLancerAimSeconds + kLancerBeamSeconds;
+        return kLancerTrackSeconds * lancer.fire_scale + kLancerAimSeconds + lancer_beam_seconds(lancer);
+    }
+    [[nodiscard]] static float lancer_beam_seconds(const Enemy& lancer) {
+        return lancer.variant == EnemyVariant::Sweeper ? kSweepSeconds : kLancerBeamSeconds;
     }
     void add_bullet(const Bullet& bullet) { bullets_.push_back(bullet); }
     void add_power_up(PowerUpKind kind, Vec2 pos);
-    /// Lays out a formation centred on `x`, just above the screen, scaled to the current wave.
-    void spawn_formation(Formation formation, float x);
+    /// Lays out a formation centred on `x`, just off the screen, scaled to the current wave.
+    /// Its machines of `variant`'s kind are fitted like that, and `elite` has the toughest lead it.
+    void spawn_formation(Formation formation, float x, EnemyVariant variant = EnemyVariant::Standard,
+                         bool elite = false);
+    /// Refits a machine that has just been spawned as a variant of its kind, or promotes it.
+    void fit_variant(Enemy& e, EnemyVariant variant);
+    void make_elite(Enemy& e);
     /// Brings in the current wave's boss from above the screen.
     void spawn_boss();
     /// Turns the automatic spawner off (tests use this to set up exact scenes).
@@ -364,6 +392,7 @@ private:
     /// Sets the run's starting bombs and shield from the parts, and clears what parts carry over.
     void fit_out();
     void earn_salvage(std::int64_t amount);
+    void earn_salvage_hundredths(std::int64_t amount);
     void earn_xp(std::int64_t amount);
     template <typename SkillEnum>
     [[nodiscard]] int skill(SkillEnum s) const {
@@ -399,6 +428,10 @@ private:
     /// What enemies aim at: the holo decoy while one is up, else the ship, or nothing if it is dead.
     [[nodiscard]] std::optional<Vec2> enemy_target() const;
     void enemy_fire(Enemy& e);
+    void update_guns(Enemy& e, float dt);
+    void update_dart(Enemy& e, float dt);
+    void update_fighter(Enemy& e, float dt);
+    void lay_out(Formation formation, float x);
     /// A new enemy built for the current wave, not yet in play.
     [[nodiscard]] Enemy make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_phase = std::nullopt);
     void update_lancer(Enemy& e, float dt);
@@ -418,10 +451,31 @@ private:
     void win_mission();
     void lose_mission(MissionState::Loss loss);
     void update_boss(float dt);
+    /// Goes on to the next step of the boss's script.
+    void next_boss_step(Boss& b);
+    void begin_boss_step(Boss& b);
     void move_boss(Boss& b, float dt);
+    void drift_boss(Boss& b, float dt);
+    void lap_boss(Boss& b, float dt);
+    void dive_boss(Boss& b, float dt);
     void boss_attack(Boss& b, float dt);
-    /// Returns the damage actually dealt (none while invulnerable, capped at phase thresholds).
-    float damage_boss(float damage);
+    void light_spotlights(Boss& b, int count);
+    void update_spotlights(Boss& b, float dt);
+    /// The volley that lands in a spotlight.
+    void land_volley(const Spotlight& light);
+    /// Says over the radio what the boss has to say about it, in a mission.
+    void boss_says(BossCue cue);
+    /// Whether something at `pos` is stopped by the boss: its hull or a gun still working.
+    [[nodiscard]] bool boss_touches(Vec2 pos, float radius) const;
+    /// A shot or a blast at `pos` reaches it. Returns the damage dealt: none on its armour.
+    float hit_boss(Vec2 pos, float radius, float damage);
+    /// A smart bomb: the hull takes it, or the guns share it while they are all that can be hurt.
+    void bomb_boss(float damage);
+    /// Shares `damage` out between the guns it struck.
+    float damage_guns(const std::array<bool, Boss::kGuns>& struck, float damage);
+    /// Damage to `gun`, or to the hull if it is -1. Returns the damage actually dealt (none while
+    /// invulnerable, less past what its armour takes in at once, capped at phase thresholds).
+    float damage_boss(float damage, int gun = -1);
     void defeat_boss();
     void rumble(Rumble r);
     /// The input with buttons held over from a menu masked out (see hold_buttons()).
@@ -429,6 +483,9 @@ private:
     void fire_orb(Vec2 pos, Vec2 vel, bool big);
     void fire_ring(Vec2 pos, int count, float offset, float speed, bool big);
     void fire_fan(Vec2 pos, int count, float spread_deg, float speed, bool big);
+    /// A shell at the player that bursts into a ring of shots.
+    void fire_shell(Vec2 pos, float speed);
+    void burst_shells(float dt);
     void clear_enemy_shots();
     void explode(Vec2 pos, float size, int sparks);
     void kill_enemy(Enemy& e);

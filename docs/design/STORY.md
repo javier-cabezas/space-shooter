@@ -582,6 +582,43 @@ the game keep their names, their behaviour and their rust red and oxide green, w
 looks like when nobody is left to paint it. They fire on anything without one of their own
 transponders.
 
+**Built** (`kVariants` in `src/game/combat.hpp`, `fit_out_wave` in `src/game/waves.cpp`,
+`src/platform/enemies.cpp`)
+
+**Variants.** From the second wave some machines come fitted out differently. A formation carries one
+variant at most, on every machine of its kind, or every other one for drones with guns. About a third of the formations that can have one do at
+threat 2, rising to 70% from threat 8. Threat is the wave of the endless run that a wave is as hard as.
+
+| Variant | From threat | What it does | Answer | How you see it |
+| --- | --- | --- | --- | --- |
+| Drone, gunner | 2 | Fires aimed shots, but not at point blank | Shoot it first, it is still weak | Two barrels, orange |
+| Drone, weaver | 3 | Swings wide and comes down faster | Lead it, or wait at the edge of its swing | Swept fins, green |
+| Dart, returner | 3 | Turns round off the screen and dives again | Keep track of it, and aim behind you | Tail fins, blue |
+| Fighter, burst | 3 | Fires three quick shots in a row, each aimed at you | Keep moving | Three barrels, red |
+| Fighter, flanker | 4 | Comes in from a side and holds level with you | Aim sideways, or move up and down | Swept-forward wings, violet |
+| Tank, siege | 4 | A ring of 12 shells between its fans | Stand further off, where the gaps are wide | Four stub guns, amber |
+| Splitter, cluster | 5 | Breaks into four darts, not two | Break it far away | Four pods, pink |
+| Sower, seeker | 5 | Its mines drift towards you | Shoot them, or lead them away | Long racks, yellow |
+| Warden, turret | 6 | Turns its shield to face you | Fly round it faster than it turns | Rear fins, light blue |
+| Lancer, sweeper | 6 | Its beam burns for a second and follows you | Keep going the way you were going | Side vanes, red |
+
+**Elites.** Some formations are led by a machine that an ace keeps for show. It is a third larger, has two
+and a half times the hit points and at least 18 more (18 times the wave's hit point scale), and has an extra
+gun that fires fans of three. Its own guns fire a third more often, except a lancer's beam, so that a pair keeps
+taking turns. A warden's shield is twice as strong, and a dart comes back three times. It is worth four times the score, a power-up more than one time in three and a part crate one
+time in ten. Gold marks it: a halo, two arcs turning round it, and a gold frame with three chevrons on its life
+bar. One comes with a wave from threat 2, two from threat 5 and three from threat 10. Bosses and what they launch are
+never elites.
+
+**Attacks from the sides and from behind.** Drones cross the field in a line from each side, darts dive
+from the lower corners, and flankers come in level with the ship. The edge blinks for about a second where
+any of them is about to come in, once for a line of drones. Nothing comes from below in Home Field, where the station is.
+
+**Life bars.** Every enemy but the mines has a small bar over it that goes from green to amber to red. A
+warden's shield has a second one. Bosses keep their own bar.
+
+**Planned**
+
 **Four new ones,** each asking for a different answer:
 
 | New enemy | From | What it does | Answer | Kept fair by |
@@ -603,7 +640,7 @@ readable at full speed from the enemy's outline, not from an icon.
 | Linked | Shares damage with its group | Lines between them |
 | Swapper | Swaps places with an ally once, never next to you | A glowing arc for a second first |
 | Second wind | Comes back once with a third of its hull | The wreck keeps glowing |
-| Stripped down | Takes double damage and drops twice as much | Bright gold |
+| Stripped down | Takes double damage and drops twice as much | Bare silver. Gold is for elites |
 
 ## Bosses
 
@@ -612,7 +649,7 @@ Villains talk only when a weapon breaks or a phase ends, while the guns are quie
 
 | Region | Boss | Who | How it fights, and what gives them away | Rule that keeps it fair |
 | --- | --- | --- | --- | --- |
-| 1 | The Victory | Viktor Kane | The Dreadnought as it is built today, with a show-off spotlight before each big volley. When a part breaks he backs away to check the paint | The spotlight marks where the volley will land |
+| 1 | The Victory | Viktor Kane | A show-off spotlight before each big volley, a lap of honour once his guns are gone, and a dive straight at you. When a gun breaks he backs away to check the paint (built) | The spotlight marks where the volley will land. The lap and the dive are lit up first |
 | 2 | The Broker | Philippa Grice | A crane lifts a part off your ship and three lights count down while she writes the label. Break the arm first | The part always comes back, win or lose. In stock parts it takes weapon levels instead |
 | 3 | The Gate | Otto Pym | Ten bars light one by one with his shots. On ten the two halves open, every time | There is always a safe lane with a shot at the gap |
 | 4 | The Encore | Celeste Amari | Three calm rings of stage lights, and one warm gold lane with flowers in it. Take the flowers without braking the ring and the curtain closes behind you | Shooting a brake stops a ring where you want it. The flowers are a real power-up if you do |

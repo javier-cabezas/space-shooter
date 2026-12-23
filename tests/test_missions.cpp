@@ -266,7 +266,7 @@ TEST_CASE("every mission is complete and can be found by its id") {
             REQUIRE(first != std::string_view::npos);
             CHECK(m.briefing.size() - first - 1 <= 41);
         }
-        CHECK(drawable(m.boss_name));
+        CHECK(drawable(boss_spec(m.boss).name));
         CHECK(drawable(mission_objective(m)));
         CHECK(mission_objective(m).size() <= 41);  // one line of the banner, at its text size
         CHECK_FALSE(mission_kind_name(m.kind).empty());
@@ -275,7 +275,6 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK((m.kind == MissionKind::Catch) == (m.parcels_needed > 0));
         CHECK((m.kind == MissionKind::Hold) == (m.ring_seconds > 0.0f));
         CHECK((m.kind == MissionKind::Race) == (m.clock > 0.0f));
-        CHECK((m.kind == MissionKind::Boss) == !m.boss_name.empty());
         if (m.kind == MissionKind::Catch) {
             // Enough is thrown that a good third can be missed.
             CHECK(m.couriers * (Courier::kThrows - Courier::kGifts) * 2 >= m.parcels_needed * 3);
@@ -908,7 +907,7 @@ TEST_CASE("a script with no breathers gets its pickups between waves, on Normal 
         int pickups = 0;
         for (int guard = 0; guard < 120 * 900 && !w.run_finished(); ++guard) {
             w.player().make_invulnerable(1.0f);
-            w.tick(demo_input(w));
+            w.tick(demo_input(w, DemoAim::Free));
             if (w.wave().number != wave) {
                 wave = w.wave().number;
                 const bool pickup = std::ranges::any_of(w.power_ups(), [](const PowerUp& p) {

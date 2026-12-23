@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
+#include <numbers>
 #include <string_view>
 #include <vector>
 
@@ -45,6 +47,7 @@ struct Bullet {
     bool grazed = false;  // enemy shot that already charged the Wisp's meter by a near miss
     bool charges_special = true;  // false for shots made by a special, so specials can't refill themselves
     bool crit = false;    // primary shot rolled a critical hit
+    float fuse = 0.0f;    // enemy shell: seconds until it bursts into a ring of shots (0: an ordinary shot)
     bool dead = false;
 
     static constexpr float kMaxLifetime = 8.0f;  // seconds; nothing should outlive this on screen
@@ -149,10 +152,78 @@ static_assert([] {
 
 [[nodiscard]] constexpr const EnemySpec& enemy_spec(EnemyKind k) { return kEnemySpecs[static_cast<std::size_t>(k)]; }
 
+/// How a machine is fitted out. Every kind has its standard fit and one or two others that ask for a
+/// different answer; docs/design/STORY.md describes them.
+enum class EnemyVariant {
+    Standard,
+    Gunner,    // drone with a gun
+    Weaver,    // drone that swings wide and comes down faster
+    Returner,  // dart that turns round below the screen and dives again
+    Burst,     // fighter that fires three in a row
+    Flanker,   // fighter that comes in from a side and holds level with the ship
+    Siege,     // tank that fires a ring of shells between its fans
+    Cluster,   // splitter that breaks into four darts
+    Seeker,    // sower whose mines drift towards the ship
+    Turret,    // warden whose shield turns to face the ship
+    Sweeper,   // lancer whose beam follows the ship while it burns
+};
+
+struct VariantSpec {
+    EnemyVariant variant;
+    EnemyKind kind;
+    std::string_view sprite;  // the kind's own sprite, tinted, stands in while the atlas has none
+    int min_threat;           // the first wave whose formations can come fitted like this
+    float hp;                 // multiplier on the kind's hit points
+    float score;              // and on its score
+    std::array<std::uint8_t, 3> color;
+};
+
+inline constexpr std::array<VariantSpec, 10> kVariants{{
+    {EnemyVariant::Gunner, EnemyKind::Drone, "drone_gunner", 2, 1.3f, 1.5f, {255, 150, 90}},
+    {EnemyVariant::Weaver, EnemyKind::Drone, "drone_weaver", 3, 1.0f, 1.5f, {120, 230, 160}},
+    {EnemyVariant::Returner, EnemyKind::Dart, "dart_returner", 3, 1.5f, 1.5f, {120, 200, 255}},
+    {EnemyVariant::Burst, EnemyKind::Fighter, "fighter_burst", 3, 1.25f, 1.4f, {255, 140, 110}},
+    {EnemyVariant::Flanker, EnemyKind::Fighter, "fighter_flanker", 4, 1.0f, 1.3f, {200, 160, 255}},
+    {EnemyVariant::Siege, EnemyKind::Tank, "tank_siege", 4, 1.2f, 1.4f, {255, 170, 80}},
+    {EnemyVariant::Cluster, EnemyKind::Splitter, "splitter_cluster", 5, 1.2f, 1.4f, {255, 120, 170}},
+    {EnemyVariant::Seeker, EnemyKind::Sower, "sower_seeker", 5, 1.0f, 1.4f, {255, 220, 100}},
+    {EnemyVariant::Turret, EnemyKind::Warden, "warden_turret", 6, 1.0f, 1.4f, {120, 220, 255}},
+    {EnemyVariant::Sweeper, EnemyKind::Lancer, "lancer_sweeper", 6, 1.0f, 1.4f, {255, 110, 110}},
+}};
+static_assert([] {
+    for (std::size_t i = 0; i < kVariants.size(); ++i) {
+        if (static_cast<std::size_t>(kVariants[i].variant) != i + 1) {
+            return false;
+        }
+    }
+    return true;
+}(), "kVariants must be in EnemyVariant order, without Standard");
+
+/// The row of a variant, or nullptr for a standard machine.
+[[nodiscard]] constexpr const VariantSpec* variant_spec(EnemyVariant v) {
+    return v == EnemyVariant::Standard ? nullptr : &kVariants[static_cast<std::size_t>(v) - 1];
+}
+
+/// An elite is a machine an ace keeps for show: larger, tougher, with an extra gun, and worth more.
+/// These hold for every kind, on top of its variant.
+inline constexpr float kEliteHp = 2.5f;        // times its hit points, plus
+inline constexpr float kEliteHpBonus = 18.0f;  // this many (times the wave's scale), so a small one lasts too
+inline constexpr float kEliteSize = 1.3f;
+inline constexpr float kEliteFire = 0.75f;     // multiplier on fire intervals
+inline constexpr int kEliteScore = 4;
+inline constexpr float kElitePowerUpChance = 0.35f;  // the same at every difficulty
+inline constexpr float kEliteCrateChance = 0.10f;
+
 struct Enemy {
+    static constexpr float kDown = std::numbers::pi_v<float>;  // the heading of the art, nose down the screen
+
     EnemyKind kind = EnemyKind::Drone;
+    EnemyVariant variant = EnemyVariant::Standard;
+    bool elite = false;
     Vec2 pos;
     Vec2 vel;
+    float facing = kDown;  // heading of its nose, as heading_of() gives it
+    float max_hp = 1.0f;
     float hp = 1.0f;
     float age = 0.0f;
     float fire_timer = 0.0f;
@@ -160,10 +231,17 @@ struct Enemy {
     float anchor_x = 0.0f;  // weave centre / strafe centre
     float anchor_y = 0.0f;  // sower: the height it crosses at
     float target_y = 0.0f;  // fighters stop here before strafing
+    float swing = 46.0f;    // drones swing this far either side of their lane
+    float gun_timer = 0.0f; // elites: until the extra gun fires
+    int volley = 0;         // shots left in a burst, or volleys a siege tank has fired
+    int passes = 0;         // darts: how many more times it turns round for another dive
+    bool rising = false;    // darts: diving from below or the side, so it may fly up the screen
+    bool inbound = false;   // about to come in from a side or from below: the edge shows a warning
     float hit_flash = 0.0f; // seconds of white flash after being hit
     float fire_scale = 1.0f;  // multiplier on fire intervals (the wave's difficulty)
     float shot_speed = 1.0f;  // multiplier on shot speed
     float shield = 0.0f;        // warden: shield points left (0 once broken)
+    float max_shield = 0.0f;
     float shield_flash = 0.0f;  // warden: seconds of glow after the shield stops a shot
     enum class Lance { Tracking, Aiming, Firing };
     Lance lance = Lance::Tracking;  // lancer: what it is doing (fire_timer counts down each step)
@@ -171,9 +249,19 @@ struct Enemy {
     bool dead = false;
 
     [[nodiscard]] const EnemySpec& spec() const { return enemy_spec(kind); }
+    [[nodiscard]] float radius() const { return spec().radius * (elite ? kEliteSize : 1.0f); }
+    [[nodiscard]] int score() const {
+        const VariantSpec* v = variant_spec(variant);
+        const float base = static_cast<float>(spec().score) * (v != nullptr && v->kind == kind ? v->score : 1.0f);
+        return static_cast<int>(base) * (elite ? kEliteScore : 1);
+    }
+    [[nodiscard]] float hp_fraction() const { return max_hp > 0.0f ? std::clamp(hp / max_hp, 0.0f, 1.0f) : 0.0f; }
+    /// The unit vector its nose points along.
+    [[nodiscard]] Vec2 forward() const { return {std::sin(facing), -std::cos(facing)}; }
     /// On screen enough to be shot at or targeted.
     [[nodiscard]] bool targetable() const {
-        return pos.y > 0.0f && pos.y < kFieldHeight + spec().radius && pos.x > -spec().radius && pos.x < kFieldWidth + spec().radius;
+        const float r = radius();
+        return pos.y > 0.0f && pos.y < kFieldHeight + r && pos.x > -r && pos.x < kFieldWidth + r;
     }
 };
 
@@ -218,13 +306,13 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
     switch (k) {
         case EnemyKind::Tank:
         case EnemyKind::Warden:
-        case EnemyKind::Lancer: return 0.04f;
+        case EnemyKind::Lancer: return 0.02f;
         case EnemyKind::Fighter:
         case EnemyKind::Splitter:
-        case EnemyKind::Sower: return 0.015f;
+        case EnemyKind::Sower: return 0.0075f;
         case EnemyKind::Drone:
         case EnemyKind::Dart:
-        case EnemyKind::Mine: return 0.004f;
+        case EnemyKind::Mine: return 0.002f;
     }
     return 0.0f;
 }
@@ -232,15 +320,15 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
 /// Chance that a destroyed enemy of this kind drops a power-up.
 [[nodiscard]] constexpr float drop_chance(EnemyKind k) {
     switch (k) {
-        case EnemyKind::Drone: return 0.05f;
-        case EnemyKind::Dart: return 0.07f;
-        case EnemyKind::Fighter: return 0.2f;
-        case EnemyKind::Tank: return 0.6f;
-        case EnemyKind::Splitter: return 0.3f;
-        case EnemyKind::Sower: return 0.4f;
+        case EnemyKind::Drone: return 0.025f;
+        case EnemyKind::Dart: return 0.035f;
+        case EnemyKind::Fighter: return 0.1f;
+        case EnemyKind::Tank: return 0.3f;
+        case EnemyKind::Splitter: return 0.15f;
+        case EnemyKind::Sower: return 0.2f;
         case EnemyKind::Mine: return 0.0f;
-        case EnemyKind::Warden: return 0.6f;
-        case EnemyKind::Lancer: return 0.45f;
+        case EnemyKind::Warden: return 0.3f;
+        case EnemyKind::Lancer: return 0.22f;
     }
     return 0.0f;
 }

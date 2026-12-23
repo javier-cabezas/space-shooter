@@ -87,6 +87,13 @@ also writes the review sheet in `docs/design/enemies`. Their effects are sprites
   while it aims, full width while it fires.
 - Mines blink red, faster and faster, for the last second before they burst.
 
+Variants and elites (`src/platform/enemies.cpp`) are drawn from the standard machine. What a variant
+carries is bolted on in gunmetal under the hull, with a lamp in its colour at each end, and the
+colour lies over the hull too. An elite is 1.3 times as large, with a gold halo and two gold arcs
+turning round it. Gold is kept for elites. If the atlas has a sprite with a variant's name
+(`drone_gunner`, `drone_weaver`, `dart_returner`, `fighter_burst`, `fighter_flanker`, `tank_siege`,
+`splitter_cluster`, `sower_seeker`, `warden_turret`, `lancer_sweeper`), it is used in place of all that.
+
 ## Hangar paints and trails
 
 Each hull has its factory paint plus three schemes that change only the hull, panel and accent colours

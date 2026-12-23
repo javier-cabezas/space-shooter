@@ -118,7 +118,7 @@ constexpr std::array kFillUpRadio{
 
 constexpr std::array kDinnerBrief{
     Speech{Bear, "THE STEW'S AT SIX. IT'S MY MOTHER'S RECIPE. SHE WOULD HAVE WAITED FOR YOU. I WON'T."},
-    Speech{Hale, "WE'RE ON THE WRONG SIDE OF THE LANE, AND THE GATE SHUTS IN TWO MINUTES FORTY-FIVE. CLEAR THE WAY TO IT."},
+    Speech{Hale, "WE'RE ON THE WRONG SIDE OF THE LANE, AND THE GATE SHUTS IN THREE MINUTES. CLEAR THE WAY TO IT."},
     Speech{Tanaka, "LAST ONE IN WASHES UP. I COULDN'T TELL YOU WHERE THE SINK IS."},
 };
 constexpr std::array kDinnerReplies{
@@ -163,6 +163,13 @@ constexpr std::array kLapRadio{
     RadioCall{5, {Hale, "MOVE. KANE'S NEXT, AND HE AIMS AT WHERE YOU ARE. SO BE SOMEWHERE ELSE."}},
 };
 
+// What he says as a gun breaks and as each phase ends. Above all he wants Hale to be watching.
+constexpr std::array<Speech, kBossCues> kLapBoss{
+    Speech{Kane, "MIND THE PAINT! THAT COAT TOOK A MONTH! MARCUS, TELL THEM ABOUT THE PAINT!"},
+    Speech{Kane, "WHO NEEDS GUNS? LADIES AND GENTLEMEN, THE VICTORY LAP! WAVE, EVERYBODY!"},
+    Speech{Kane, "THAT WAS THE REHEARSAL. NOW THE FINALE. ARE YOU WATCHING, MARCUS?"},
+};
+
 constexpr std::array kStories{
     MissionStory{"tryouts", {kTryoutsBrief, kTryoutsReplies}, {kTryoutsDebrief}, kTryoutsRadio,
                  "SHOWING OFF WITHOUT A LICENCE.", 310},
@@ -175,7 +182,7 @@ constexpr std::array kStories{
     MissionStory{"late_for_dinner", {kDinnerBrief, kDinnerReplies}, {kDinnerDebrief}, kDinnerRadio,
                  "SPEEDING. WE KNOW ABOUT THE STEW.", 265},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
-                 "DENTING A SHIP AND ITS OWNER.", 2'200},
+                 "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss},
 };
 
 // What winning a mission again is wanted for, in turn.
@@ -228,6 +235,12 @@ const Speech* radio_call(std::string_view mission_id, int wave) {
     }
     const auto it = std::ranges::find(story->radio, wave, &RadioCall::wave);
     return it == story->radio.end() ? nullptr : &it->line;
+}
+
+const Speech* boss_call(std::string_view mission_id, BossCue cue) {
+    const MissionStory* story = find_story(mission_id);
+    const auto at = static_cast<std::size_t>(cue);
+    return story == nullptr || at >= story->boss.size() ? nullptr : &story->boss[at];
 }
 
 Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {

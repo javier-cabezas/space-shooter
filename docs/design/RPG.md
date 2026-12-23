@@ -163,25 +163,28 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
   | Enemy | Base crate chance (scaled by Item Find) |
   | --- | --- |
-  | Tank, warden, lancer | 4% |
-  | Fighter, splitter, sower | 1.5% |
-  | Drone, dart, mine | 0.4% |
+  | Any elite | 10% |
+  | Tank, warden, lancer | 2% |
+  | Fighter, splitter, sower | 0.75% |
+  | Drone, dart, mine | 0.2% |
 
   Every boss drops 2 crates rolled 2 waves deeper (`min_level = 6`), guaranteeing **at least one
   Prototype** and a second crate of `Tuned` or better. Item level tracks wave depth (±1,
   clamped 1..30) and rarity weights shift upward with wave depth and `ItemFind`.
 - **Power-ups** (`drop_chance`, `drop_scale` and `Challenge` in `combat.hpp`) last for the flight only.
   The pilot's difficulty decides how many there are. Crates, salvage, experience and the enemies are the
-  same in both.
+  same in both. Kills used to drop twice as often, before the waves had twice as many enemies.
 
   | Source | Super easy | Normal |
   | --- | --- | --- |
-  | Kills | 5% (drone) to 60% (tank, warden) | A fifth of that |
+  | Kills | 2.5% (drone) to 30% (tank, warden) | A fifth of that |
+  | Elites | 35% | 35% |
   | Asteroids | 8% | 1.6% |
   | The middle of a wave | 1, of any kind | 1, a weapon until the guns are at level 3 |
   | Every other mission wave with no middle | None | 1, likewise |
   | Boss | Weapon, repair and 1 of any kind | Weapon and repair |
-  | One comes about every | 5 to 8 seconds | 13 to 20 seconds |
+  | Each boss phase that ends, but the last | 1 weapon or repair | 1 weapon or repair |
+  | One comes about every | 6 to 11 seconds | 13 to 22 seconds |
 
 - **The hold.** Flying through a crate puts its part in the run's hold. The hold has room for
   `24` minus the pilot's occupied cargo cells. While full, crates show grey and pass by. A
@@ -199,8 +202,8 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   `WANTED FOR` and what it adds to the bounty, and leads
   to Missions, Fly Again, Hangar or Title after a win and Retry, Missions, Hangar or Title after
   a loss.
-- **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. A kill
-  pays one salvage per full 100 points of the enemy's score, and a boss pays 60 x (loop + 1):
+- **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. Kills
+  pay one salvage per 200 points of enemy score, with what is left over carried to the next kill, and a boss pays 60 x (loop + 1):
   60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage, also to
   what missions and their parcels pay.
   Dismantling parts in Loadout or Cargo also pays, scaling up with rarity.
@@ -284,10 +287,10 @@ region's story or a contract on the side, which decides what it opens.
 | Mission | Part | Kind | Objective | XP | Salvage |
 | --- | --- | --- | --- | --- | --- |
 | Tryouts | Story | Waves | Survive 10 waves | 250 | 40 |
-| Home Field | Story | Defend | Survive 8 waves with the Perch (60 hull) still standing | 300 | 50 |
+| Home Field | Story | Defend | Survive 8 waves with the Perch (280 hull) still standing | 300 | 50 |
 | Special Delivery | Story | Catch | Catch 75 parcels out of the 120 that 24 couriers throw | 300 | 1 a parcel |
 | Fill Her Up | Contract | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
-| Late for Dinner | Contract | Race | Clear 8 waves in 2:45 | 350 | 60 |
+| Late for Dinner | Contract | Race | Clear 8 waves in 3:00 | 350 | 60 |
 | Victory Lap | Story | Boss | Clear 5 waves, then beat Kane in the Victory | 500 | 80 |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -341,7 +344,7 @@ that one is beaten too.
   too once it is beaten.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
-  and never over a boss.
+  and never over a boss. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
   running out of parcels and 45 for running out of time. A win after the first is judged by how it was
@@ -352,9 +355,12 @@ that one is beaten too.
 **In flight**
 
 - **Threat.** Each scripted wave names the endless-run wave it is as hard as. That number sets
-  enemy strength, item level and the boss's salvage, in place of the wave number.
+  enemy strength, how many machines come as variants and elites, item level and the boss's salvage, in
+  place of the wave number. The variants and elites are drawn from the flight's seed, so they differ from
+  one attempt to the next while the formations stay the same. [`STORY.md`](STORY.md#enemies) lists them.
 - **Defend.** Shots that reach the station cost it 1 hull. Ships that reach it cost 1, 3 or 5 by
-  size and are lost without paying. At zero the mission is lost, whatever ships are left.
+  size and are lost without paying. At zero the mission is lost, whatever ships are left. Nothing comes in
+  from below here.
 - **Catch.** Each courier throws five parcels and one red gift from Kane. A parcel pays 1 salvage. A
   gift takes one parcel back and does no damage, and the parcel that replaces it pays nothing. The
   mission is lost once too few parcels are left to come.
@@ -379,12 +385,52 @@ that one is beaten too.
   panel for each region's turning point.
 - Longer missions. The six above take 2 to 5 minutes, and the plan counts on 10 to 15.
 
+## Bosses
+
+**Built** (`src/game/boss.hpp`, `src/game/boss.cpp`, `src/game/world_boss.cpp`)
+
+- **A boss is a script.** Each kind has a name, a toughness, a pace and, for each of its three
+  phases, a list of steps it repeats. A step is a move (drift, spotlights, lap, dive) with a pattern
+  of fire (guns, spiral, fireworks, rage). A new boss is a new script plus the moves only it has.
+- **Two so far.** The *Dreadnought* ends every fifth wave of the endless run. It is a machine, so it
+  only shoots, launches drones and dives. *The Victory* is Kane's, in Victory Lap, with twice the hull
+  points: 1,400 against 700 at wave 5. The endless run's grows by 60% each time round.
+- **Phase 1, the guns.** Only its two wing guns can be hurt, and each is worth a sixth of the boss.
+  Losing one makes it back away with its guns quiet for 2.7 seconds, still open to fire. The gun
+  left fires faster and wider, and Kane lights one more spotlight.
+- **Phases 2 and 3** open the whole hull. Each phase that ends, but the last, clears the screen of shots, gives 2.6
+  seconds of calm and drops a pickup: a weapon until the guns reach level 3, a repair after that.
+- **Spotlights** follow the ship for 1.2 seconds and stand still for 0.7. Then a volley lands in them
+  that costs 2 hull points and throws ten shots outwards. With two or three, the others cut off a way
+  out. The Bulwark dome stops the volley.
+- **The lap.** A marked way round the edge of the field, 1.3 seconds before Kane flies it. He starts
+  down the side further from the ship and throws fireworks, shells that burst into nine shots.
+- **The dive.** The ship's column lights up, turns red and stands still for 0.6 seconds, and the boss
+  comes straight down it. It throws a ring of shots at the bottom and climbs back.
+- **Armour.** A boss takes 30 damage in full at once, and that room refills over the fight's pace (93
+  seconds for the Victory's whole hull, 50 for the Dreadnought's). Only 12% of anything beyond it
+  counts. A plain Rail Lance (25) gets through whole, and the maxed one (150) counts for about 44.
+  A bomb, a beam or a mine that reaches both guns is shared between them.
+- **Kane talks** over the radio as his first gun breaks and as phases 1 and 2 end, for 3.3 seconds
+  while nothing is fired, in a panel under his ship.
+- **How long it takes.** Against Kane, a simulated player with level 3 guns takes 75 to 115 seconds
+  in a stock ship, 68 to 96 in one as region 1 leaves it, and 28 to 73 with everything maxed. The
+  first two take two to five hits. Before, it was 14 to 36, 12 to 28 and 5 to 15 seconds, without
+  one hit. No spot on the field is safe to sit in.
+
+**Planned**
+
+- The seven other bosses in [`STORY.md`](STORY.md), each with moves of its own on the same script.
+- A model of its own for the Victory, with guns that come off (urgent item 4 in
+  [`docs/PLAN.md`](../PLAN.md)).
+- Settling hull points, pace and the armour's share in the balance pass, together with the weapons.
+
 ## Pilot experience and skills
 
 **Built** (`src/game/skills.hpp`, `src/game/skills.cpp`, `src/game/world.cpp`, `src/platform/menus.cpp`)
 
-- **Experience and levels (`1` to `30`):** kills award 10% of the enemy's score as XP (including
-  boss kills), and finishing a run after defeating at least one boss adds a mission XP bonus
+- **Experience and levels (`1` to `30`):** kills award 5% of the enemy's score as XP and
+  boss kills 10%, and finishing a run after defeating at least one boss adds a mission XP bonus
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
@@ -439,7 +485,8 @@ that one is beaten too.
 
 - **Balance pass over all skills and weapons,** once the story and the enemies' capabilities are
   settled (see [`docs/PLAN.md`](../PLAN.md)). Until then the numbers above are provisional; Rail
-  Lance with Twin Lance, Shield Breaker and Wide Beam against bosses is a known case to look at.
+  Lance with Twin Lance, Shield Breaker and Wide Beam is a known case to look at. Bosses already
+  soften it with their armour (see Bosses).
 - Skill tree for the Smuggler once the fourth class is added.
 - Difficulty tiers after level 30.
 

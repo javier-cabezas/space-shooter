@@ -386,7 +386,7 @@ TEST_CASE("kills drop part crates, the tougher the enemy the likelier") {
         World w = quiet(stock_outfit(Hull::Lance));  // no room in the hold: crates stay to be counted
         w.set_loot(true);
         std::size_t dropped = 0;
-        for (int i = 0; i < 200; ++i) {
+        for (int i = 0; i < 400; ++i) {
             const auto before = w.crates().size();
             kill(w, kind);
             dropped += w.crates().size() > before ? 1 : 0;
@@ -394,7 +394,7 @@ TEST_CASE("kills drop part crates, the tougher the enemy the likelier") {
         return dropped;
     };
     const auto tanks = crates_from(EnemyKind::Tank);
-    CHECK(tanks >= 8);  // 10% a kill
+    CHECK(tanks >= 2);  // 2% a kill
     CHECK(tanks > crates_from(EnemyKind::Drone));
 
     // A run with no pilot finds nothing.
@@ -593,8 +593,8 @@ TEST_CASE("a trader sometimes stops by after an ordinary wave") {
 }
 
 TEST_CASE("crates and traders draw from their own dice, so a run plays out the same with or without them") {
-    World with(Hull::Lance, 11, 1);
-    World without(Hull::Lance, 11, 1);
+    World with(Hull::Lance, 4, 1);  // a seed that meets both a crate and a trader in time
+    World without(Hull::Lance, 4, 1);
     with.set_loot(true);
     with.set_cargo_room(kMaxSpares);
     PlayerInput hold;
