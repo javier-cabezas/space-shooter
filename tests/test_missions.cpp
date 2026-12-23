@@ -493,6 +493,50 @@ TEST_CASE("nothing can hurt the ship once a mission is won") {
     CHECK(w.lives() == World::kStartLives);
 }
 
+TEST_CASE("once a mission is won the ship flies off by itself") {
+    World w = quiet(MissionKind::Hold);
+    PlayerInput busy;  // the player goes on flying and shooting to the left
+    busy.move = {-1.0f, 1.0f};
+    busy.aim = {-1.0f, 0.0f};
+    busy.fire = true;
+    run(w, 0.5f, busy);
+    fill_rings(w);
+    w.tick(busy);
+    REQUIRE(w.mission_won());
+    const auto left = [&] { return MissionState::kWonSeconds - w.mission()->won_age(); };
+    while (w.mission()->won_age() < MissionState::kBurnAt) {
+        w.tick(busy);
+    }
+    CHECK(w.player().facing() == 0.0f);
+    CHECK(w.player().position().y > kFieldHeight * 0.5f);  // it is seen going
+    CHECK(w.player().position().y < kFieldHeight);
+    while (left() > 0.4f) {
+        w.tick(busy);
+    }
+    CHECK(w.player().position().y < -60.0f);  // and gone before the result
+    CHECK_FALSE(w.run_finished());
+    run(w, 0.5f, busy);
+    CHECK(w.run_finished());
+}
+
+TEST_CASE("a press skips the ship flying off, but not one from the fight") {
+    World w = quiet(MissionKind::Hold);
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission_won());
+    PlayerInput press;
+    press.fire = press.fire_pressed = true;
+    w.tick(press);
+    CHECK_FALSE(w.run_finished());
+    PlayerInput held;
+    held.fire = true;
+    run(w, MissionState::kSkipAfter + 0.1f, held);
+    CHECK_FALSE(w.run_finished());  // holding on is no press
+    w.tick(press);
+    CHECK(w.run_finished());
+    CHECK(w.mission_won());
+}
+
 TEST_CASE("losing the last ship loses the mission") {
     World w = quiet(MissionKind::Waves);
     for (int guard = 0; guard < 20000 && !w.game_over(); ++guard) {

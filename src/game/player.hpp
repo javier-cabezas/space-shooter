@@ -98,6 +98,10 @@ public:
     explicit Player(Hull hull, Vec2 start, const ShipStats& stats = {});
 
     void update(const PlayerInput& input, float dt, const Rect& bounds, float speed_scale = 1.0f);
+    /// Flies by itself, nose up the screen: settles at `hold`, rolled to `bank`.
+    void coast_to(Vec2 hold, float bank, float dt);
+    /// Races off the top of the screen.
+    void fly_off(float dt);
 
     [[nodiscard]] const HullSpec& spec() const { return hull_spec(hull_); }
     [[nodiscard]] Hull hull() const { return hull_; }
@@ -114,6 +118,8 @@ public:
     /// A point of the ship (as drawn pointing up, from its centre) out on the field.
     [[nodiscard]] Vec2 mount(Vec2 offset) const { return pos_ + rotated(offset, facing_); }
 
+    static constexpr float kFlyOffThrust = 2300.0f;  // units per second, per second
+    static constexpr float kGoneY = -300.0f;         // it stops here, well out of sight
     static constexpr float kTurnRate = 15.0f;  // radians per second: about 0.2 s to turn right round
     /// A pointer this close to the ship's centre says nothing about a direction.
     static constexpr float kAimRestRadius = 14.0f;

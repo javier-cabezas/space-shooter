@@ -93,6 +93,9 @@ private:
     void draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look);
     /// A model between two of its frames, `at` counted along a row of `frames` that starts at `first`.
     void draw_model_between(const Model& model, int first, int frames, float at, Vec2 centre, const ModelLook& look);
+    /// A ship on the hangar's turntable, its nose `heading` radians clockwise from away from the camera, from
+    /// a sheet that goes all the way round. `scale` is as in ModelLook.
+    void draw_turntable(const Model& model, float heading, Vec2 centre, float scale);
     std::expected<void, std::string> load_models(const std::filesystem::path& dir);
     /// Fill Her Up's fuel ring: `filled` of its gauge from 0 to 1.
     void draw_fuel_ring(const HoldRing& ring, float filled, float time_seconds);
@@ -116,6 +119,10 @@ private:
     /// (the couriers and what they throw).
     void draw_mission_ground(const MissionState& m, float time_seconds);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
+    /// The stars rushing by as the ship leaves after a win, and what its engines do: `burn` seconds
+    /// since it lit them.
+    void draw_star_rush(float burn);
+    void draw_afterburner(const Player& p, float burn, float time_seconds);
     /// What is being said over the radio, `top` units down the screen.
     void draw_radio(const MissionState& m, float top);
     /// The mission's objective as a labelled bar, where the boss's health bar goes.
@@ -157,7 +164,7 @@ private:
     /// The ship's stats with parts: what each comes to, highlighted where parts add to it.
     void draw_ship_stats(Hull hull, const ShipStats& stats, float top);
     /// A ship as it will fly, its engine lit, gently bobbing, for the hangar and new-pilot screens.
-    /// Turning shows it from the front, swaying, if it has a 3D model; Above shows it as in flight.
+    /// Turning shows it from lower down, going round and round, if it has a 3D model; Above shows it as in flight.
     enum class View { Turning, Above };
     void draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds, View view = View::Turning);
     /// One stat of a hull frame as rating segments, out of the most any frame has.

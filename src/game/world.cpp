@@ -288,7 +288,8 @@ void World::update_skill_effects(const PlayerInput& input, float dt) {
 }
 
 void World::tick(const PlayerInput& raw_input) {
-    const PlayerInput input = unheld(raw_input);
+    const PlayerInput given = unheld(raw_input);
+    const PlayerInput input = mission_won() ? PlayerInput{} : given;  // the ship flies off by itself
     const auto dt = static_cast<float>(kTickSeconds);
     ++ticks_;
     background_.update(dt);
@@ -318,7 +319,9 @@ void World::tick(const PlayerInput& raw_input) {
             player_.respawn(player_start());
             loadout_.shield_hits = std::max(loadout_.shield_hits, stats_.get(PartStat::Shield));  // the emitter's layers
         }
-        if (player_.alive()) {
+        if (player_.alive() && mission_won()) {
+            fly_home(*mission_, dt);
+        } else if (player_.alive()) {
             float speed_scale = 1.0f;
             if (hull_ == Hull::Lance) {
                 if (specials_.kill_surge_timer > 0.0f) {
@@ -347,7 +350,7 @@ void World::tick(const PlayerInput& raw_input) {
             }
         }
     }
-    prev_input_ = input.without_edges();
+    prev_input_ = given.without_edges();
     if (input.aim_at) {
         aim_mark_ = input.aim_at;  // the mouse's own cursor is hidden, so this shows even between ships
     } else if (player_.alive() && player_.aiming()) {
@@ -405,7 +408,7 @@ void World::tick(const PlayerInput& raw_input) {
     update_power_ups(dt);
     update_crates(dt);
     update_dock_beacon(dt);
-    update_mission(dt);
+    update_mission(dt, given.fire_pressed || given.special_pressed || given.bomb_pressed || given.start_pressed || given.back_pressed);
     update_effects(dt);
 
     // Enemies made this tick (mines, a splitter's darts) join before the waves look at who is
@@ -2125,7 +2128,7 @@ void World::lay_out(Formation formation, float x) {
 
 // ---------------------------------------------------------------- missions
 
-void World::update_mission(float dt) {
+void World::update_mission(float dt, bool skip) {
     if (!mission_ || run_finished_) {
         return;
     }
@@ -2142,7 +2145,11 @@ void World::update_mission(float dt) {
     }
     if (m.outcome == MissionState::Outcome::Won) {
         player_.make_invulnerable(MissionState::kWonGrace);
-        if ((m.won_timer -= dt) <= 0.0f) {
+        m.won_timer -= dt;
+        if (skip && m.won_age() >= MissionState::kSkipAfter) {
+            m.won_timer = 0.0f;
+        }
+        if (m.won_timer <= 0.0f) {
             if (auto_restart_) {
                 start_run();
             } else {
@@ -2307,6 +2314,7 @@ void World::win_mission() {
     m.won_timer = MissionState::kWonSeconds;
     m.seconds = static_cast<int>(run_time());
     m.hull_left = player_.hp();
+    specials_.lance_hold = 0.0f;  // a shot being charged is let go
     player_.make_invulnerable(MissionState::kWonGrace);  // renewed each tick: nothing can go wrong now
     // Whatever is left of the script goes with it, for no score.
     clear_enemy_shots();
@@ -2347,6 +2355,27 @@ void World::win_mission() {
             found_notices_.push_back({part});
         }
     }
+}
+
+void World::fly_home(const MissionState& m, float dt) {
+    const float age = m.won_age();
+    if (age >= MissionState::kBurnAt) {
+        player_.fly_off(dt);
+        return;
+    }
+    // From wherever it was, it comes to where the whole of it is seen leaving, and drops back a little
+    // just before it goes.
+    constexpr float kMargin = 110.0f;
+    const Vec2 at = player_.position();
+    Vec2 hold{std::clamp(at.x, kMargin, kWidth - kMargin), std::clamp(at.y, kHeight * 0.6f, kHeight * 0.8f)};
+    if (age > MissionState::kBurnAt - 0.4f) {
+        hold.y = at.y + 45.0f;
+    }
+    // Left, right and left again.
+    constexpr float kWaggles = 1.5f;
+    const float t = (age - MissionState::kWaggleAt) / (MissionState::kBurnAt - 0.2f - MissionState::kWaggleAt);
+    const float roll = t > 0.0f && t < 1.0f ? -std::sin(t * kWaggles * 2.0f * std::numbers::pi_v<float>) : 0.0f;
+    player_.coast_to(hold, roll, dt);
 }
 
 void World::lose_mission(MissionState::Loss loss) {

@@ -991,11 +991,50 @@ void Renderer::draw_aim_mark(const World& world, float time_seconds) {
     fill_circle(at, 2.2f, bright);
 }
 
+void Renderer::draw_star_rush(float burn) {
+    // It builds up as the ship goes and is gone again by the time the result is on the screen.
+    constexpr float kSeconds = MissionState::kWonSeconds - MissionState::kBurnAt;
+    const float left = kSeconds - burn;
+    const float strength = std::clamp(burn / 0.7f, 0.0f, 1.0f) * std::clamp(left / 0.4f, 0.0f, 1.0f);
+    constexpr int kStreaks = 56;
+    for (int i = 0; i < kStreaks; ++i) {
+        // Scattered by the golden ratio, so they are even without being in rows.
+        const float n = static_cast<float>(i);
+        const float across = wrap(n * 0.618034f, 1.0f);
+        const float depth = 0.35f + 0.65f * wrap(n * 0.754878f, 1.0f);  // the nearer, the faster, longer and brighter
+        const float length = 260.0f * depth * strength;
+        const float span = World::kHeight + 300.0f;
+        const float y = wrap(n * 0.569840f * span + (300.0f * burn + 1300.0f * burn * burn) * depth, span) - 300.0f;
+        draw_region_stretched("fx_laser", {across * World::kWidth - 2.0f * depth, y, 4.0f * depth, length}, {0.62f, 0.78f, 1.0f},
+                              0.85f * depth * strength);
+    }
+}
+
+void Renderer::draw_afterburner(const Player& p, float burn, float time_seconds) {
+    const Tint3 accent = hull_accent(p.hull());
+    const float flicker = 0.9f + 0.1f * std::sin(time_seconds * 47.0f);
+    const float reach = 150.0f * std::clamp(burn / 0.25f, 0.0f, 1.0f) * flicker;
+    for (const Vec2 engine : engines(p.hull())) {
+        const Vec2 at = p.mount({engine.x, engine.y * std::cos(kModelTilt)});
+        draw_region_stretched("fx_laser", {at.x - 10.0f, at.y - 4.0f, 20.0f, reach}, accent, 0.55f);
+        draw_region_stretched("fx_laser", {at.x - 4.0f, at.y - 4.0f, 8.0f, reach * 0.7f}, {1.0f, 1.0f, 1.0f}, 0.9f);
+        draw_tinted("fx_glow", at, 1.5f * flicker, accent);
+    }
+    // The kick as they light: a flash that is gone at once.
+    if (const float kick = 1.0f - burn / 0.35f; kick > 0.0f) {
+        draw_tinted("fx_glow", p.mount({0.0f, 30.0f}), 3.0f + 5.0f * (1.0f - kick), accent, 0.8f * kick);
+    }
+}
+
 void Renderer::draw_world(const World& world, float time_seconds) {
     SDL_SetRenderDrawColor(sdl_, 2, 3, 8, 255);
     SDL_RenderClear(sdl_);
     draw_background(world.background(), time_seconds);
     const World::Specials& sp = world.specials();
+    const float burn = world.mission_won() ? world.mission()->won_age() - MissionState::kBurnAt : -1.0f;
+    if (burn > 0.0f) {
+        draw_star_rush(burn);
+    }
 
     if (world.mission()) {
         draw_mission_ground(*world.mission(), time_seconds);
@@ -1045,6 +1084,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         const float flicker = 0.9f + 0.1f * std::sin(time_seconds * 40.0f);
         draw_flames(p.hull(), world.outfit(), p.position(), degrees(p.facing()), {.bank = p.bank(), .alpha = 0.9f},
                     (0.7f + 0.5f * thrust) * flicker);
+        if (burn > 0.0f) {
+            draw_afterburner(p, burn, time_seconds);
+        }
         draw_model(paint_sprite(p.hull(), world.outfit().paint), p.position(), degrees(p.facing()), {.bank = p.bank()});
     }
     if (p.alive() && !world.game_over()) {

@@ -147,7 +147,10 @@ struct MissionState {
     enum class Outcome { Flying, Won, Lost };
     /// Why it was lost.
     enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime };
-    static constexpr float kWonSeconds = 3.5f;       // the ship flies on this long after winning
+    static constexpr float kWonSeconds = 3.3f;       // from winning to the result: the ship flies off
+    static constexpr float kWaggleAt = 0.5f;         // seconds into that, it waggles its wings,
+    static constexpr float kBurnAt = 1.7f;           // and lights its engines and leaves
+    static constexpr float kSkipAfter = 0.8f;        // a button skips the rest, but not one still being mashed
     static constexpr float kWonGrace = 0.1f;         // seconds of safety at a time once it is won
     static constexpr float kRadioSeconds = 6.0f;     // a line on the radio stays this long
     static constexpr float kBossRadioSeconds = 3.3f;  // and what the boss says as he backs away, this long
@@ -174,6 +177,8 @@ struct MissionState {
     float radio_age = 0.0f;       // for how long so far
     float radio_seconds = kRadioSeconds;  // and how long it stays
 
+    /// Seconds since it was won.
+    [[nodiscard]] float won_age() const { return outcome == Outcome::Won ? kWonSeconds - won_timer : 0.0f; }
     /// Parcels that could still be caught: falling, or not thrown yet.
     [[nodiscard]] int parcels_left() const;
 };

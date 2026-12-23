@@ -104,6 +104,29 @@ void Player::update(const PlayerInput& input, float dt, const Rect& bounds, floa
     bank_ += (sideways - bank_) * bank_k;
 }
 
+void Player::coast_to(Vec2 hold, float bank, float dt) {
+    // Critically damped: it keeps the speed it had and comes to rest without swinging past.
+    constexpr float kPull = 4.5f;
+    vel_ += ((hold - pos_) * (kPull * kPull) - vel_ * (2.0f * kPull)) * dt;
+    pos_ += vel_ * dt;
+    bank_ += (bank - bank_) * (1.0f - std::exp(-14.0f * dt));
+    invulnerable_ = std::max(invulnerable_ - dt, 0.0f);
+    turn({}, dt * 0.35f);  // unhurried
+}
+
+void Player::fly_off(float dt) {
+    vel_.x *= std::exp(-6.0f * dt);
+    vel_.y -= kFlyOffThrust * dt;
+    pos_ += vel_ * dt;
+    if (pos_.y <= kGoneY) {
+        pos_.y = kGoneY;
+        vel_ = {};
+    }
+    bank_ *= std::exp(-14.0f * dt);
+    invulnerable_ = std::max(invulnerable_ - dt, 0.0f);
+    turn({}, dt);
+}
+
 void Player::turn(const PlayerInput& input, float dt) {
     const Vec2 to = input.aim_at ? *input.aim_at - pos_ : input.aim;
     aiming_ = input.aim_at.has_value() || to.length() > 0.0f;

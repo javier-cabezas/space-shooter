@@ -373,8 +373,10 @@ that one is beaten too.
   and at most three.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as
-  `FULL` on the result screen. The ship cannot be hurt after that, and the result
-  screen follows 3.5 seconds later. Losing keeps what the flight earned, without the bonus.
+  `FULL` on the result screen. The ship cannot be hurt after that, and flies by itself: it
+  waggles its wings, lights its engines and leaves by the top of the screen while the stars rush by. The result
+  screen follows 3.3 seconds after the win, or as soon as the fire, special, bomb, start or back button is
+  pressed, once 0.8 seconds have passed. Losing keeps what the flight earned, without the bonus.
 - **No traders** stop by during a mission.
 
 **Planned**
@@ -384,7 +386,6 @@ that one is beaten too.
 - The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
   panel for each region's turning point.
 - Longer missions. The six above take 2 to 5 minutes, and the plan counts on 10 to 15.
-- A short animation of the ship flying off after a win, in place of those 3.5 seconds, which a button skips.
 
 ## Bosses
 

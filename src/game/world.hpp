@@ -443,12 +443,15 @@ private:
     void update_waves(float dt);
     /// After a wave: the next one, or the end of a mission's script.
     void next_wave();
-    void update_mission(float dt);
+    /// `skip` is a button pressed to go on once it is won.
+    void update_mission(float dt, bool skip);
     void update_station(Station& station);
     void drift_traffic(MissionState& mission, float dt);
     void update_rings(MissionState& m, float dt);
     void update_parcels(MissionState& m, float dt);
     void win_mission();
+    /// The ship on its own once a mission is won: it waggles its wings and flies off.
+    void fly_home(const MissionState& m, float dt);
     void lose_mission(MissionState::Loss loss);
     void update_boss(float dt);
     /// Goes on to the next step of the boss's script.
