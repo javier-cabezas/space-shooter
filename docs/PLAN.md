@@ -76,7 +76,7 @@ The measurements come from the demo pilot, kept alive in stock ships: ten waves 
 each of the six missions, per class. The old ones are from the build of PR 23.
 
 - [x] **1. Fewer power-ups, with the old rate as "Super easy"** (PR 25). A power-up used to drop every 5 to 8
-  seconds. Each pilot now has a difficulty, changed in the hangar. **Super easy** keeps that rate.
+  seconds. Each pilot now has a difficulty, changed in the hangar. **Super easy** kept that rate.
   **Normal**, the default, gave one every 13 to 20 seconds in the endless run and 13 to 31 in missions. The figures since step 5
   and the new bosses are in [RPG.md](design/RPG.md).
   - [x] Normal cuts the random drops to a fifth, gives two power-ups for a boss instead of three, and

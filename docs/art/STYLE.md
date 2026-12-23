@@ -31,8 +31,8 @@ bare steel, tinted glass and lamps. `render.py` renders them into sheets of fram
 `assets/baked/models/`, and `models.txt` says how each sheet is laid out.
 
 - **One light for all.** A warm key from the upper left and a cold rim from the lower right. A ship is
-  rendered at 32 headings, so the light stays put as it turns. The player's ships and the bosses
-  also have five angles of bank. The key's shine is spread much wider than its light: otherwise a flat wing flashes white at the
+  rendered at 32 headings, so the light stays put as it turns. The player's ships also have
+  five angles of bank. The bosses have those too, but only one heading. The key's shine is spread much wider than its light: otherwise a flat wing flashes white at the
   one angle that mirrors it.
 - **The camera leans back 28 degrees**, so a ship seen from above still shows its sides. It squeezes the
   picture from top to bottom a little, and `heading_for` corrects the headings for that. The hangar's view
