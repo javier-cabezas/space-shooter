@@ -151,7 +151,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
 
 ## Short term
 
-Asked for by Javier on 2026-12-22, after the 3D ships. None is built yet. The order is a proposal: the
+Asked for by Javier on 2026-12-22, after the 3D ships. The order is a proposal: the
 hangar is the smallest, the effects are on screen all the time, the flight home can use the new effects, and
 the background is the most work for what is furthest from the action. They come after what is still open under
 Urgent, and can be built alongside the story missions of campaign step 5.
@@ -160,10 +160,11 @@ Urgent, and can be built alongside the story missions of campaign step 5.
   degrees in 25 pictures, three degrees apart, that fade into each other. A full turn at the same step is
   about 114 pictures, and 42 to 51 MB of texture for the one ship on show. To decide by trying: a finer step,
   or a better blend between two pictures. The new-pilot screen shows the same turning ship.
-- [ ] **2. New effects for guns, beams, blasters, missiles and explosions.** Each kind of shot gets a look
-  of its own that goes with the 3D ships: muzzle flashes, trails, hits, and explosions with fire, smoke and
-  debris in the size of what blew up. The player's shots and the enemies' stay easy to tell apart, and
-  nothing hides a shot.
+- [x] **2. New effects for guns, beams, blasters, missiles and explosions.** Each kind of shot has a look
+  of its own that goes with the 3D ships: muzzle flashes, trails, hits, and explosions with simulated fire
+  and smoke and 3D debris in the size of what blew up. The player's shots are long and light, the enemies'
+  round with a dark rim and drawn over everything else, so nothing hides one. See "Shots and explosions" in
+  the [style guide](art/STYLE.md).
 - [ ] **3. The ship flies off when a mission is completed.** Today it stays under the player's control for
   3.5 seconds and then the screen changes. A short animation takes those seconds instead, and a button skips
   it. It changes how a mission ends, so it waits if the missions are being rebuilt at the time.

@@ -48,6 +48,10 @@ struct Bullet {
     bool charges_special = true;  // false for shots made by a special, so specials can't refill themselves
     bool crit = false;    // primary shot rolled a critical hit
     float fuse = 0.0f;    // enemy shell: seconds until it bursts into a ring of shots (0: an ordinary shot)
+    // Where a homing shot has just been, the latest first, for the ribbon drawn behind it.
+    static constexpr float kWakeSeconds = 1.0f / 60.0f;  // from one point to the next
+    std::array<Vec2, 6> wake{};
+    int wake_points = 0;
     bool dead = false;
 
     static constexpr float kMaxLifetime = 8.0f;  // seconds; nothing should outlive this on screen
@@ -372,23 +376,6 @@ struct PickupFlash {
     float age = 0.0f;
     static constexpr float kLifetime = 0.4f;
     [[nodiscard]] constexpr float progress() const { return age / kLifetime; }
-};
-
-// ---------------------------------------------------------------- effects
-
-struct Explosion {
-    Vec2 pos;
-    float size = 40.0f;  // final diameter in game units
-    float age = 0.0f;
-    float lifetime = 0.6f;
-    [[nodiscard]] float progress() const { return age / lifetime; }
-};
-
-struct Spark {
-    Vec2 pos;
-    Vec2 vel;
-    float age = 0.0f;
-    float lifetime = 0.5f;
 };
 
 }  // namespace shooter

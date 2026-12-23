@@ -23,6 +23,11 @@ warden_turret 144 144 2 16 32 360 1
 lancer 148 148 2 16 32 360 1
 lancer_sweeper 148 148 2 16 32 360 1
 mine 64 64 2 1 1 360 1
+missile 104 104 4 16 32 360 1
+debris_plate 72 72 4 8 16 360 1
+debris_wing 72 72 4 8 16 360 1
+debris_strut 72 72 4 8 16 360 1
+debris_rock 72 72 4 8 16 360 1
 boss_dreadnought 480 352 2 1 1 360 5
 boss_dreadnought_0 480 352 2 1 1 360 5
 boss_dreadnought_1 480 352 2 1 1 360 5

@@ -47,6 +47,7 @@ void World::fire_orb(Vec2 pos, Vec2 vel, bool big) {
     b.vel = vel;
     b.radius = big ? 7.0f : 5.0f;
     bullets_.push_back(b);
+    effects_.enemy_fires(b.kind, pos);
 }
 
 void World::fire_ring(Vec2 pos, int count, float offset, float speed, bool big) {
@@ -82,7 +83,7 @@ void World::burst_shells(float dt) {
         b.dead = true;
         const Vec2 at = b.pos;
         const float heading = heading_of(b.vel);
-        explode(at, 46.0f, 8);
+        explode(at, 46.0f, 8, Blast::Shell);
         fire_ring(at, kShellShots, heading, 125.0f, false);
     }
 }
@@ -91,7 +92,7 @@ void World::clear_enemy_shots() {
     for (auto& b : bullets_) {
         if (!b.from_player() && !b.dead) {
             b.dead = true;
-            sparks_.push_back({b.pos, {0.0f, -40.0f}, 0.0f, 0.4f});
+            effects_.spark({b.pos, {0.0f, -40.0f}, 0.0f, 0.4f});
         }
     }
 }
@@ -364,7 +365,7 @@ void World::update_spotlights(Boss& b, float dt) {
 }
 
 void World::land_volley(const Spotlight& light) {
-    explode(light.pos, Spotlight::kRadius * 1.9f, 16);
+    explode(light.pos, Spotlight::kRadius * 1.9f, 16, Blast::Fire);
     rumble({0.4f, 0.2f, 0.15f});
     fire_ring(light.pos, Spotlight::kShots, 0.3f, 135.0f, false);
     if (!player_hittable() ||

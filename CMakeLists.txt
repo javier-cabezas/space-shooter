@@ -36,6 +36,7 @@ add_library(shooter_core STATIC
     src/game/world_boss.cpp
     src/game/boss.cpp
     src/game/combat.cpp
+    src/game/effects.cpp
     src/game/game.cpp
     src/game/demo_pilot.cpp
     src/game/waves.cpp
@@ -62,6 +63,7 @@ add_executable(space_shooter
     src/platform/texture.cpp
     src/platform/renderer.cpp
     src/platform/enemies.cpp
+    src/platform/effects.cpp
     src/platform/menus.cpp
 )
 target_link_libraries(space_shooter PRIVATE shooter_core SDL3::SDL3 stb::stb)

@@ -121,6 +121,42 @@ private:
     /// The mission's objective as a labelled bar, where the boss's health bar goes.
     void draw_objective_bar(const MissionState& m);
     void draw_pickup_flashes(const World& world);
+
+    // ---- shots and explosions (effects.cpp), from assets/baked/effects
+    std::expected<void, std::string> load_effects(const std::filesystem::path& dir);
+    /// How draw_fx draws a picture of shots.png: turned clockwise, `scale` times its size, or more one way.
+    struct FxLook {
+        Vec2 scale{1.0f, 1.0f};
+        float angle = 0.0f;  // radians
+        Tint3 tint{1.0f, 1.0f, 1.0f};
+        float alpha = 1.0f;
+        SDL_BlendMode blend = SDL_BLENDMODE_ADD;
+    };
+    void draw_fx(std::string_view name, Vec2 centre, const FxLook& look);
+    /// A light of `size` units across.
+    void draw_fx_glow(Vec2 centre, float size, Tint3 tint, float alpha);
+    /// The fire, smoke, dust and debris of explosions. Those on the boss are drawn over it, and the rest under
+    /// all that flies, so that neither a ship nor a pickup is lost in them.
+    void draw_blasts(const World& world, bool on_boss);
+    void draw_blast_frames(const Explosion& x);
+    /// What only adds light: shock waves, hits, muzzle flashes and sparks.
+    void draw_blast_light(const World& world);
+    void draw_player_shots(const World& world);
+    /// A trail from `head` through the points of `wake`, narrowing and fading to the last.
+    void draw_ribbon(Vec2 head, std::span<const Vec2> wake, float width, Tint3 tint, float alpha);
+    /// Over everything else on the field, so nothing hides them.
+    void draw_enemy_shots(const World& world, float time_seconds);
+    /// A beam of `length` along `heading` from `from`, its core `width` units across.
+    struct BeamLook {
+        Tint3 tint{1.0f, 1.0f, 1.0f};
+        float width = 14.0f;
+        float alpha = 1.0f;
+        float flow = 0.0f;  // how far the plasma in it has run, in units
+    };
+    void draw_beam(Vec2 from, float heading, float length, const BeamLook& look);
+    void draw_rail_lance(const World& world, float time_seconds);
+    void draw_lancer_beams(const World& world, float time_seconds);
+
     void draw_layer(SDL_Texture* tex, float scroll, float alpha = 1.0f, bool mirror = false);
     /// Additive, colour-modulated sprite (shots, explosions, sparks).
     void draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha = 1.0f);
@@ -190,10 +226,6 @@ private:
     void draw_keycap(std::string_view text, float left, float y);
     void draw_pill(std::string_view text, float left, float y);
     void draw_text_centered(std::string_view text, float y, float pixel, SDL_Color color);
-    /// Additive, tinted atlas region stretched into `dst` (the Rail Lance beam).
-    /// `angle_deg` turns it about its centre.
-    void draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha,
-                               float angle_deg = 0.0f);
     void build_font();
 
     SDL_Renderer* sdl_ = nullptr;
@@ -207,6 +239,9 @@ private:
         return none;
     }();
     std::vector<Model> models_;
+    std::vector<Model> blasts_;  // their frames are the moments of an explosion
+    AtlasManifest fx_manifest_;
+    TexturePtr fx_;
     std::filesystem::path model_dir_;
     bool ships_for_world_ = false;
     TexturePtr atlas_;

@@ -17,8 +17,6 @@
 
 namespace shooter {
 
-namespace {
-
 std::expected<std::string, std::string> read_text(const std::filesystem::path& path) {
     const std::string name = path_to_utf8(path);
     std::size_t size = 0;
@@ -30,6 +28,8 @@ std::expected<std::string, std::string> read_text(const std::filesystem::path& p
     SDL_free(data);
     return text;
 }
+
+namespace {
 
 constexpr std::array<std::string_view, BackgroundSim::kPlanetCount> kPlanets{"planet_gas", "planet_terran", "planet_ice", "planet_volcanic",
                                                    "planet_moon"};
@@ -93,6 +93,9 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
         }
     }
     if (auto ok = r.load_models(asset_dir / "models"); !ok) {
+        return std::unexpected(ok.error());
+    }
+    if (auto ok = r.load_effects(asset_dir / "effects"); !ok) {
         return std::unexpected(ok.error());
     }
     r.build_font();
@@ -213,7 +216,10 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
         }
         models_.push_back(std::move(model));
     }
-    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch"};
+    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "missile"};
+    for (const std::string_view piece : kDebrisModels) {
+        needed.emplace_back(piece);
+    }
     for (const EnemySpec& e : kEnemySpecs) {
         needed.emplace_back(e.sprite);
     }
@@ -1000,6 +1006,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     if (world.mission()) {
         draw_mission_ground(*world.mission(), time_seconds);
     }
+    draw_blasts(world, false);
     draw_dock_beacon(world);
     draw_power_ups(world);
     draw_crates(world);
@@ -1032,6 +1039,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
             const float throb = 0.6f + 0.4f * std::sin(time_seconds * 9.0f);
             draw_tinted("fx_glow", at + Boss::kEyeOffset, 3.2f * throb, {1.0f, 0.15f, 0.1f}, 0.8f);
         }
+        draw_blasts(world, true);
     }
 
     const Player& p = world.player();
@@ -1064,8 +1072,16 @@ void Renderer::draw_world(const World& world, float time_seconds) {
             const float need = std::max(world.lance_charge_seconds(), 0.1f);
             const float k = std::min(sp.lance_hold / need, 1.0f);
             const float pulse = k >= 1.0f ? 0.8f + 0.2f * std::sin(time_seconds * 30.0f) : 1.0f;
-            draw_tinted("fx_glow", p.mount({0.0f, -30.0f}), (0.4f + 1.6f * k) * pulse, accent,
-                        0.5f + 0.5f * k);
+            const Vec2 nose = p.mount({0.0f, -30.0f});
+            draw_tinted("fx_glow", nose, (0.4f + 1.6f * k) * pulse, accent, 0.5f + 0.5f * k);
+            // Light drawn in from all round, and a star that turns as it grows.
+            for (int i = 0; i < 8; ++i) {
+                const float in = wrap(time_seconds * 1.8f + static_cast<float>(i) * 0.37f, 1.0f);
+                const float angle = static_cast<float>(i) * 0.785f + 0.4f * in;
+                draw_fx("streak", nose + from_angle(angle, 34.0f * (1.0f - in) + 4.0f),
+                        {.scale = {0.4f, 0.5f}, .angle = angle + std::numbers::pi_v<float>, .tint = accent, .alpha = in * (0.3f + 0.6f * k)});
+            }
+            draw_fx("star_0", nose, {.scale = Vec2{1.0f, 1.0f} * (0.7f * k * pulse), .angle = time_seconds * 3.0f, .alpha = k});
         }
     }
     constexpr Tint3 kHologram{0.75f, 0.55f, 1.0f};  // the Wisp's decoy and afterimages
@@ -1089,111 +1105,11 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                    {.alpha = 0.6f * fade, .tint = kHologram, .blend = SDL_BLENDMODE_ADD});
     }
 
-    for (const auto& b : world.bullets()) {
-        switch (b.kind) {
-            case BulletKind::Laser: {
-                const float angle = degrees(heading_of(b.vel));
-                draw_sprite("fx_laser", b.pos, 0.8f, angle, 1.0f, SDL_BLENDMODE_ADD);
-                break;
-            }
-            case BulletKind::Flak:
-                draw_tinted("fx_glow", b.pos, 0.55f, {1.0f, 0.78f, 0.3f});
-                break;
-            case BulletKind::Bolt:
-                draw_tinted("fx_glow", b.pos, 0.5f, {0.75f, 0.55f, 1.0f});
-                break;
-            case BulletKind::Missile: {
-                const float angle = degrees(heading_of(b.vel));
-                SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 0.62f, 0.3f);
-                draw_sprite("fx_laser", b.pos, 0.6f, angle, 1.0f, SDL_BLENDMODE_ADD);
-                SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
-                draw_tinted("fx_glow", b.pos - b.vel.normalized() * 8.0f, 0.35f, {1.0f, 0.5f, 0.2f}, 0.8f);
-                break;
-            }
-            case BulletKind::EnemyOrb:
-                draw_sprite("fx_orb", b.pos, 0.5f, 0.0f, 1.0f, SDL_BLENDMODE_ADD);
-                break;
-            case BulletKind::EnemyOrbBig:
-                if (b.fuse > 0.0f) {
-                    // A firework: gold, and brighter and quicker to flicker as it is about to burst.
-                    const float k = 1.0f - b.fuse / World::kShellFuse;
-                    const float flicker = 0.75f + 0.25f * std::sin(b.age * (20.0f + 30.0f * k));
-                    draw_tinted("fx_glow", b.pos, (1.1f + 0.8f * k) * flicker, {1.0f, 0.75f, 0.25f}, 0.9f);
-                    draw_tinted("fx_glow", b.pos - b.vel.normalized() * 11.0f, 0.6f, {1.0f, 0.5f, 0.2f}, 0.6f);
-                    draw_tinted("fx_glow", b.pos, 0.5f, {1.0f, 1.0f, 0.9f});
-                    break;
-                }
-                draw_sprite("fx_orb_big", b.pos, 0.55f, 0.0f, 1.0f, SDL_BLENDMODE_ADD);
-                break;
-        }
-    }
-
-    for (const auto& x : world.explosions()) {
-        const float t = x.progress();
-        const float scale = x.size / 24.0f * (0.3f + 0.7f * std::sqrt(t));  // fx_glow is 24 units across
-        const float fade = 1.0f - t;
-        draw_tinted("fx_glow", x.pos, scale, {1.0f, 0.45f + 0.4f * fade, 0.15f * fade}, fade);
-        draw_tinted("fx_glow", x.pos, scale * 0.45f, {1.0f, 0.95f, 0.8f}, fade * fade);
-    }
-    for (const auto& s : world.sparks()) {
-        const float fade = 1.0f - s.age / s.lifetime;
-        draw_tinted("fx_glow", s.pos, 0.2f, {1.0f, 0.7f, 0.3f}, fade);
-    }
+    draw_blast_light(world);
     draw_pickup_flashes(world);  // over the ship, which sits where the pickup was collected
-
-    // Lancers: a thin flickering line while they aim, then the beam straight down.
-    for (const auto& e : world.enemies()) {
-        if (e.kind != EnemyKind::Lancer || e.lance == Enemy::Lance::Tracking) {
-            continue;
-        }
-        const float top = e.pos.y + World::kLancerMuzzle;
-        const float end = world.lancer_beam_end(e);
-        if (end <= top) {
-            continue;  // the dome is right under the muzzle
-        }
-        if (e.lance == Enemy::Lance::Aiming) {
-            const float k = 1.0f - e.fire_timer / World::kLancerAimSeconds;  // 0 to 1 as it charges
-            const float flicker = std::fmod(time_seconds * 12.0f, 1.0f) < 0.5f ? 1.0f : 0.6f;
-            draw_region_stretched("fx_beam", {e.pos.x - 2.0f, top, 4.0f, end - top}, {1.0f, 0.35f, 0.3f},
-                                  (0.3f + 0.4f * k) * flicker);
-            draw_tinted("fx_glow", {e.pos.x, top}, 0.6f + 1.2f * k, {1.0f, 0.3f, 0.2f}, 0.9f);
-        } else {
-            const float fade = std::clamp(e.fire_timer / 0.1f, 0.0f, 1.0f);  // narrows over its last 0.1 s
-            const float w = World::kLancerBeamHalfWidth * 2.0f * (0.4f + 0.6f * fade);
-            draw_region_stretched("fx_beam", {e.pos.x - w * 1.5f, top, w * 3.0f, end - top}, {1.0f, 0.3f, 0.2f},
-                                  0.5f);
-            draw_region_stretched("fx_beam", {e.pos.x - w * 0.5f, top, w, end - top}, {1.0f, 1.0f, 1.0f}, 1.0f);
-            draw_tinted("fx_glow", {e.pos.x, top}, 2.2f, {1.0f, 0.45f, 0.3f});
-            if (end < World::kHeight) {
-                draw_tinted("fx_glow", {e.pos.x, end}, 2.0f, {1.0f, 0.6f, 0.3f});  // splashing on the dome
-            }
-        }
-    }
-
-    // Rail Lance: a beam from the ship to the edge of the field (plus Twin Lance flanking beams if unlocked).
-    if (sp.beam_timer > 0.0f) {
-        const float fade = sp.beam_timer / World::kBeamSeconds;
-        const Tint3 accent = hull_accent(Hull::Lance);
-        const float width_scale = sp.beam_half_width / World::kBeamHalfWidth;
-        const Vec2 along = rotated({0.0f, -1.0f}, sp.beam_facing);
-        auto draw_beam = [&](float side, float scale, float alpha) {
-            const Vec2 from = sp.beam_from + rotated({side, -World::kBeamStart}, sp.beam_facing);
-            const float length = distance_to_edge(from, along, World::field()) + 90.0f;  // its thin end is out of sight
-            const Vec2 mid = from + along * (length * 0.5f);
-            const float outer = 22.0f * scale * fade;
-            const float inner = 7.0f * scale * fade;
-            const float turn = degrees(sp.beam_facing);
-            draw_region_stretched("fx_laser", {mid.x - outer, mid.y - length * 0.5f, outer * 2.0f, length}, accent,
-                                  0.8f * fade * alpha, turn);
-            draw_region_stretched("fx_laser", {mid.x - inner, mid.y - length * 0.5f, inner * 2.0f, length},
-                                  {1.0f, 1.0f, 1.0f}, fade * alpha, turn);
-        };
-        draw_beam(0.0f, width_scale, 1.0f);
-        if (sp.twin_beam) {
-            draw_beam(-World::kTwinBeamOffset, width_scale * 0.65f, 0.85f);
-            draw_beam(World::kTwinBeamOffset, width_scale * 0.65f, 0.85f);
-        }
-    }
+    draw_rail_lance(world, time_seconds);
+    draw_player_shots(world);
+    draw_lancer_beams(world, time_seconds);
     draw_inbound_warnings(world, time_seconds);
     draw_aim_mark(world, time_seconds);
     if (world.bomb_flash() > 0.0f) {
@@ -1202,6 +1118,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         const SDL_FRect full{0.0f, 0.0f, World::kWidth, World::kHeight};
         SDL_RenderFillRect(sdl_, &full);
     }
+    draw_enemy_shots(world, time_seconds);
 
     const UiScale ui(sdl_);
     draw_hud(world);
@@ -1432,22 +1349,6 @@ void Renderer::draw_pickup_flashes(const World& world) {
         draw_tinted("fx_glow", f.pos, 1.5f + 4.5f * std::sqrt(p), power_up_tint(f.kind), 0.7f * fade);
         draw_sprite(power_up_spec(f.kind).sprite, f.pos, 1.0f + 0.8f * p, 0.0f, fade * fade, SDL_BLENDMODE_ADD);
     }
-}
-
-void Renderer::draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha,
-                                     float angle_deg) {
-    const AtlasRegion* region = manifest_.find(name);
-    if (region == nullptr || dst.w <= 0.0f || dst.h <= 0.0f) {
-        return;
-    }
-    const SDL_FRect src{static_cast<float>(region->x), static_cast<float>(region->y), static_cast<float>(region->w),
-                        static_cast<float>(region->h)};
-    SDL_SetTextureColorModFloat(atlas_.get(), tint.r, tint.g, tint.b);
-    SDL_SetTextureAlphaModFloat(atlas_.get(), alpha);
-    SDL_SetTextureBlendMode(atlas_.get(), SDL_BLENDMODE_ADD);
-    SDL_RenderTextureRotated(sdl_, atlas_.get(), &src, &dst, angle_deg, nullptr, SDL_FLIP_NONE);
-    SDL_SetTextureBlendMode(atlas_.get(), SDL_BLENDMODE_BLEND);
-    SDL_SetTextureColorModFloat(atlas_.get(), 1.0f, 1.0f, 1.0f);
 }
 
 Renderer::Tint3 Renderer::hull_accent(Hull hull) {

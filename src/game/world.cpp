@@ -165,8 +165,7 @@ void World::start_run() {
     bullet_births_.clear();
     enemies_.clear();
     births_.clear();
-    explosions_.clear();
-    sparks_.clear();
+    effects_.clear();
     pickup_flashes_.clear();
     rumble_.reset();
     fire_held_over_ = special_held_over_ = false;
@@ -259,7 +258,7 @@ void World::update_skill_effects(const PlayerInput& input, float dt) {
     for (auto& mine : specials_.phase_mines) {
         mine.timer -= dt;
         if (mine.timer <= 0.0f) {
-            explode(mine.pos, mine.radius * 1.4f, 14);
+            explode(mine.pos, mine.radius * 1.4f, 14, Blast::Plasma);
             for (auto& e : enemies_) {
                 if (!e.dead && e.targetable() && circles_overlap(mine.pos, mine.radius, e.pos, e.radius())) {
                     damage_enemy(e, mine.damage);
@@ -455,6 +454,7 @@ void World::fire_primary() {
             make_homing(b);
         }
         bullets_.push_back(b);
+        effects_.player_fires(kind, offset, angle_deg * kDegToRad);
     };
     for (const Muzzle& m : primary_volley(hull_, loadout_.weapon_level)) {
         emit({m.offset_x, -kMuzzle}, m.angle_deg, w.damage, w.kind, w.speed, w.radius, w.homing);
@@ -536,7 +536,15 @@ void World::update_bullets(float dt) {
                 }
             }
         }
+        if (b.homing && std::floor(b.age / Bullet::kWakeSeconds) != std::floor((b.age - dt) / Bullet::kWakeSeconds)) {
+            std::shift_right(b.wake.begin(), b.wake.end(), 1);
+            b.wake.front() = b.pos;
+            b.wake_points = std::min(b.wake_points + 1, static_cast<int>(b.wake.size()));
+        }
         b.pos += b.vel * dt;
+        if (b.kind == BulletKind::Missile) {
+            effects_.missile_smoke(b, dt);
+        }
         if (outside_arena(b.pos, 20.0f) || b.age > Bullet::kMaxLifetime) {
             b.dead = true;
         }
@@ -697,6 +705,7 @@ void World::enemy_fire(Enemy& e) {
         b.vel = aim * (210.0f * e.shot_speed);
         b.radius = 5.0f;
         bullets_.push_back(b);
+        effects_.enemy_fires(b.kind, b.pos);
     } else if (e.kind == EnemyKind::Drone) {
         fire_orb(e.pos + e.forward() * 14.0f, aim * (170.0f * e.shot_speed), false);
     } else if (e.kind == EnemyKind::Tank && e.variant == EnemyVariant::Siege && e.volley++ % 2 == 1) {
@@ -710,6 +719,7 @@ void World::enemy_fire(Enemy& e) {
             b.vel = from_angle(base + static_cast<float>(i) * 14.0f * kDegToRad, 150.0f * e.shot_speed);
             b.radius = 7.0f;
             bullets_.push_back(b);
+            effects_.enemy_fires(b.kind, b.pos);
         }
     }
 }
@@ -891,7 +901,7 @@ float World::lancer_beam_end(const Enemy& e) const {
 
 void World::burst_mine(Enemy& e) {
     e.dead = true;  // no score: it went off
-    explode(e.pos, 26.0f, 6);
+    explode(e.pos, 26.0f, 6, Blast::Fire);
     // Any turn of the ring, up to the gap between two shots.
     const float offset = rng_.range(0.0f, 2.0f * std::numbers::pi_v<float> / static_cast<float>(kMineShots));
     fire_ring(e.pos, kMineShots, offset, 120.0f * e.shot_speed, false);
@@ -1036,7 +1046,7 @@ void World::destroy_asteroid(BackgroundSim::Asteroid& a) {
     if (game_over_timer_ <= 0.0f) {
         score_ += 50;
     }
-    explode(a.pos, a.radius() * 2.5f, 10);
+    explode(a.pos, a.radius() * 2.5f, 10, Blast::Rock);
     maybe_drop(a.pos, kAsteroidDropChance);
 }
 
@@ -1094,7 +1104,7 @@ bool World::damage_player(int damage) {
     if (dodge > 0 && rng_.unit() * 100.0f < static_cast<float>(dodge)) {
         player_.make_invulnerable(0.25f);
         for (int i = 0; i < 4; ++i) {
-            sparks_.push_back({player_.position(), {rng_.range(-120.0f, 120.0f), rng_.range(-120.0f, 120.0f)}, 0.0f, 0.25f});
+            effects_.spark({player_.position(), {rng_.range(-120.0f, 120.0f), rng_.range(-120.0f, 120.0f)}, 0.0f, 0.25f});
         }
         return false;
     }
@@ -1103,7 +1113,7 @@ bool World::damage_player(int damage) {
         --loadout_.shield_hits;
         shield_timer_ = 0.0f;  // a hit restarts the emitter's recharge
         player_.make_invulnerable(0.5f);  // a short grace so one burst can't strip the whole shield
-        explode(player_.position(), 30.0f, 6);
+        explode(player_.position(), 30.0f, 6, Blast::Shield);
         record_block();
         return false;
     }
@@ -1117,7 +1127,7 @@ bool World::damage_player(int damage) {
         if (damage <= 0) {
             rumble({0.15f, 0.35f, 0.1f});
             player_.make_invulnerable(0.35f);
-            explode(player_.position(), 24.0f, 5);
+            explode(player_.position(), 24.0f, 5, Blast::Fire);
             return false;
         }
     }
@@ -1133,7 +1143,7 @@ bool World::damage_player(int damage) {
             for (auto& b : bullets_) {
                 if (!b.from_player() && !b.dead && circles_overlap(b.pos, b.radius, player_.position(), 90.0f)) {
                     b.dead = true;
-                    sparks_.push_back({b.pos, {0.0f, -40.0f}, 0.0f, 0.3f});
+                    effects_.spark({b.pos, {0.0f, -40.0f}, 0.0f, 0.3f});
                 }
             }
         }
@@ -1180,9 +1190,10 @@ void World::resolve_collisions() {
                     b.dead = true;  // the shield takes it, for the warden and anything behind it
                     w.shield = std::max(w.shield - b.damage, 0.0f);
                     w.shield_flash = kWardenShieldFlashSeconds;
-                    sparks_.push_back({b.pos, {rng_.range(-50.0f, 50.0f), 50.0f}, 0.0f, 0.2f});
+                    effects_.hit(b);
+                    effects_.spark({b.pos, {rng_.range(-50.0f, 50.0f), 50.0f}, 0.0f, 0.2f});
                     if (w.shield <= 0.0f) {
-                        explode(w.pos + w.forward() * 30.0f, 50.0f, 10);  // the shield breaks
+                        explode(w.pos + w.forward() * 30.0f, 50.0f, 10, Blast::Shield);  // the shield breaks
                     }
                     break;
                 }
@@ -1193,6 +1204,7 @@ void World::resolve_collisions() {
             for (auto& e : enemies_) {
                 if (!e.dead && e.targetable() && circles_overlap(b.pos, b.radius, e.pos, e.radius())) {
                     b.dead = true;
+                    effects_.hit(b, b.crit ? 1.6f : 1.0f);
                     if (b.charges_special) {
                         // Only damage actually dealt counts: overkill on a 1-hp drone doesn't.
                         add_charge(std::min(b.damage, e.hp) * kChargePerDamage);
@@ -1217,7 +1229,7 @@ void World::resolve_collisions() {
                     }
                     if (b.crit) {
                         for (int s = 0; s < 3; ++s) {
-                            sparks_.push_back(
+                            effects_.spark(
                                 {b.pos, {rng_.range(-110.0f, 110.0f), rng_.range(-110.0f, 110.0f)}, 0.0f, 0.25f});
                         }
                     }
@@ -1229,24 +1241,26 @@ void World::resolve_collisions() {
             }
             if (boss_ && boss_->targetable() && boss_touches(b.pos, b.radius)) {
                 b.dead = true;
+                effects_.hit(b, b.crit ? 1.6f : 1.0f);
                 if (const float dealt = hit_boss(b.pos, b.radius, b.damage); dealt > 0.0f) {
                     if (b.charges_special) {
                         add_charge(dealt * kChargePerDamage);
                     }
                     if (b.crit) {
                         for (int s = 0; s < 3; ++s) {
-                            sparks_.push_back(
+                            effects_.spark(
                                 {b.pos, {rng_.range(-110.0f, 110.0f), rng_.range(-110.0f, 110.0f)}, 0.0f, 0.25f});
                         }
                     }
                 } else {
-                    sparks_.push_back({b.pos, {rng_.range(-60.0f, 60.0f), 60.0f}, 0.0f, 0.25f});  // armour deflects it
+                    effects_.spark({b.pos, {rng_.range(-60.0f, 60.0f), 60.0f}, 0.0f, 0.25f});  // armour deflects it
                 }
                 continue;
             }
             for (auto& a : asteroids) {
                 if (a.hp > 0.0f && circles_overlap(b.pos, b.radius, a.pos, a.radius())) {
                     b.dead = true;
+                    effects_.hit(b);
                     a.hp -= b.damage;
                     if (a.hp <= 0.0f) {
                         destroy_asteroid(a);
@@ -1260,6 +1274,7 @@ void World::resolve_collisions() {
             if (specials_.dome_timer > 0.0f && player_.alive() &&
                 circles_overlap(b.pos, b.radius, p, specials_.dome_radius)) {
                 const int counter = hull_ == Hull::Aegis ? skill(VanguardSkill::CounterFlak) : 0;
+                effects_.hit(b);
                 b.kind = BulletKind::Flak;
                 // Sent the way the ship points, keeping half of its drift to either side.
                 const Vec2 own = rotated(b.vel, -player_.facing());
@@ -1276,6 +1291,7 @@ void World::resolve_collisions() {
             const int extra_graze = stats_.get(PartStat::GrazeRadius);
             if (player_hittable() && circles_overlap(b.pos, b.radius, p, player_r)) {
                 b.dead = true;
+                effects_.hit(b);
                 if (damage_player(1)) {
                     player_destroyed();
                 }
@@ -1380,6 +1396,7 @@ void World::fire_missiles(float dt) {
         m.damage = 3.0f;
         make_homing(m);
         bullets_.push_back(m);
+        effects_.player_fires(m.kind, {side * 18.0f, -4.0f}, 0.0f);
     }
 }
 
@@ -1448,8 +1465,9 @@ void World::fire_rail_lance() {
             if (!e.dead && e.targetable() && in_lane(e.pos, e.radius())) {
                 if (breaker > 0 && e.kind == EnemyKind::Warden && e.shield > 0.0f) {
                     e.shield = 0.0f;
-                    explode(e.pos + e.forward() * 30.0f, 50.0f, 10);
+                    explode(e.pos + e.forward() * 30.0f, 50.0f, 10, Blast::Shield);
                 }
+                effects_.hit(BulletKind::Laser, e.pos, player_.facing(), 2.2f);
                 damage_enemy(e, dmg);
             }
         }
@@ -1541,6 +1559,7 @@ void World::use_bomb() {
     rumble({0.8f, 0.3f, 0.35f});
     player_.make_invulnerable(1.0f);
     clear_enemy_shots();
+    effects_.explode(player_.position(), 2.0f * kHeight, Blast::Bomb);
     const int ord = hull_ == Hull::Aegis ? skill(VanguardSkill::OrdnanceBay) : 0;
     const float dmg = kBombDamage * (1.0f + 0.10f * static_cast<float>(ord));
     for (auto& e : enemies_) {
@@ -1781,32 +1800,22 @@ void World::update_power_ups(float dt) {
 
 // ---------------------------------------------------------------- effects
 
-void World::explode(Vec2 pos, float size, int sparks) {
-    explosions_.push_back({pos, size, 0.0f, 0.45f + size * 0.002f});
+void World::explode(Vec2 pos, float size, int sparks, Blast kind) {
+    effects_.explode(pos, size, kind);
     for (int i = 0; i < sparks; ++i) {
         const float angle = rng_.range(0.0f, 2.0f * std::numbers::pi_v<float>);
         const float speed = rng_.range(60.0f, 260.0f);
-        sparks_.push_back({pos, from_angle(angle, speed), 0.0f, rng_.range(0.3f, 0.7f)});
+        effects_.spark({pos, from_angle(angle, speed), 0.0f, rng_.range(0.3f, 0.7f), spark_hue(kind)});
     }
 }
 
 void World::update_effects(float dt) {
-    for (auto& x : explosions_) {
-        x.age += dt;
-    }
+    effects_.update(dt);
     for (auto& f : pickup_flashes_) {
         f.age += dt;
     }
-    for (auto& s : sparks_) {
-        s.age += dt;
-        s.pos += s.vel * dt;
-        s.vel *= std::exp(-3.0f * dt);  // drag
-    }
-    std::erase_if(explosions_, [](const Explosion& x) { return x.age >= x.lifetime; });
-    std::erase_if(sparks_, [](const Spark& s) { return s.age >= s.lifetime; });
     std::erase_if(pickup_flashes_, [](const PickupFlash& f) { return f.age >= PickupFlash::kLifetime; });
 }
-
 
 // ---------------------------------------------------------------- waves
 
@@ -2176,7 +2185,8 @@ void World::update_station(Station& s) {
     for (auto& b : bullets_) {
         if (!b.dead && !b.from_player() && Station::touches(b.pos, b.radius)) {
             b.dead = true;
-            sparks_.push_back({b.pos, {rng_.range(-60.0f, 60.0f), -60.0f}, 0.0f, 0.3f});
+            effects_.hit(b);
+            effects_.spark({b.pos, {rng_.range(-60.0f, 60.0f), -60.0f}, 0.0f, 0.3f});
             hurt(1);
         }
     }
@@ -2213,7 +2223,7 @@ void World::update_rings(MissionState& m, float dt) {
             ring.held = need;
             ring.full = true;
             ring.occupied = false;
-            explode(ring.pos, 120.0f, 16);
+            explode(ring.pos, 120.0f, 16, Blast::Refuel);
             rumble({0.3f, 0.5f, 0.2f});
         }
     }
@@ -2277,7 +2287,7 @@ void World::update_parcels(MissionState& m, float dt) {
         t.taken = true;
         if (t.gift) {
             m.caught = std::max(m.caught - 1, 0);  // it burns one you had
-            explode(t.pos, 40.0f, 10);
+            explode(t.pos, 40.0f, 10, Blast::Fire);
             rumble({0.4f, 0.4f, 0.15f});
         } else {
             if (++m.caught > m.most_caught) {
@@ -2285,8 +2295,8 @@ void World::update_parcels(MissionState& m, float dt) {
                 score_ += 50;
                 earn_salvage(1);
             }
-            sparks_.push_back({t.pos, {-40.0f, -70.0f}, 0.0f, 0.35f});
-            sparks_.push_back({t.pos, {40.0f, -70.0f}, 0.0f, 0.35f});
+            effects_.spark({t.pos, {-40.0f, -70.0f}, 0.0f, 0.35f});
+            effects_.spark({t.pos, {40.0f, -70.0f}, 0.0f, 0.35f});
         }
     }
     std::erase_if(m.parcels, [](const Parcel& t) { return t.taken; });

@@ -6,8 +6,8 @@ space backdrop. Concept sheets are in [docs/design/round2](../design/round2).
 ## Rules
 
 - **Everything is made by code.** Ships and stations are 3D models written in Python and rendered with
-  Blender (see 3D models). Backgrounds, icons, power-ups and effects are SVG written by Python in
-  `tools/art/`. No hand-edited bitmaps and no third-party art. The one exception is the squadron's
+  Blender (see 3D models). Shots, beams and explosions are painted and simulated in Python (see Shots and
+  explosions). Backgrounds, icons and power-ups are SVG written by Python in `tools/art/`. No hand-edited bitmaps and no third-party art. The one exception is the squadron's
   portraits, which start from a public-domain head (see Portraits).
 - **Light comes from the upper left.** Hulls get a top-left highlight, a soft terminator and a
   dark lower-right edge. Planets use the same direction for their day and night sides.
@@ -80,8 +80,6 @@ and `kVariants` and rendered at 32 headings, except the mine, which doesn't turn
 
 - `fx_shield`: the warden's arc, as wide as the game's shield (56 units out, 70 degrees either
   side of straight down). It shimmers and flares when it stops a shot.
-- `fx_beam`: a slice of the lancer's beam, stretched down the screen. Thin and flickering
-  while it aims, full width while it fires.
 - Mines blink red, faster and faster, for the last second before they burst.
 
 A variant has a colour and an outline of its own, because its colour alone is hard to see behind shots:
@@ -97,6 +95,40 @@ the smoke of a lost gun.
 
 The flat drawings of the enemies and the boss from `tools/art/gen_enemies.py` and `gen_round2.py` are still
 in the atlas, but nothing draws them any more.
+
+## Shots and explosions
+
+`tools/art/effects/render.py` makes them into `assets/baked/effects/`, and `src/platform/effects.cpp` draws
+them. What there is to draw (flashes, hits, smoke, debris) is kept in `src/game/effects.hpp`: nothing in the
+simulation reads it, and it has a random stream of its own, so effects never change what a seed plays out.
+
+- **The player's shots are long, point where they fly and are added light.** The Lance fires cobalt needles,
+  the Aegis blunt amber slugs that shed fire, and the Wisp violet arrowheads with a ribbon behind them that
+  bends as they home. A missile is a 3D model (`missile.py`) with a flame and a trail of smoke.
+- **The enemies' shots are round, with a white-hot middle and a dark rim**, so they stand out against fire and
+  bright planets too: pink for the small ones, red for the big ones and gold for a boss's firework. They are drawn
+  over everything else on the field.
+- **Every shot flashes at the muzzle and where it strikes**, in its own colour. Sparks are streaks that start
+  white, take on that colour and go out.
+- **Beams** have a white core in a coloured sheath, with threads of plasma that run along it: blue for the Rail
+  Lance, red for the lancer.
+- **Explosions** are frames of a small fluid simulation (`blast.py`): burning gas that bursts out, rolls up, cools
+  and turns into smoke lit from the upper left. There are three small ones and two large, for what is 85 units
+  across or more. The game adds a flash, a shock wave for the large ones and 3D debris (`debris.py`) that tumbles
+  away, more and bigger pieces the bigger the machine. Asteroids break into dust and stones, shields into a cyan
+  ring, phase mines into a violet one, and a smart bomb sends a shock wave across the field.
+- **Fire and smoke lie under the ships and the pickups**, except on a boss, where they lie over its hull. Only what
+  adds light and is gone in a moment is drawn over them.
+
+`shots.png` is at 4 pixels a unit. What is white or grey in it is tinted by the game. `fx_laser`, `fx_orb`,
+`fx_orb_big` and `fx_beam` are still in the atlas, but nothing draws them any more.
+
+To render after a change (the five explosions take about two minutes on four cores):
+
+```
+pip install numpy scipy pillow imagequant
+python3 tools/art/effects/render.py shots   # or the name of an explosion, or nothing for all of them
+```
 
 ## Hangar paints and trails
 

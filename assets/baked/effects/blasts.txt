@@ -1,0 +1,6 @@
+# as models.txt, with a frame of the explosion for each heading
+blast_small_0 96 96 1 6 20 360 1
+blast_small_1 96 96 1 6 20 360 1
+blast_small_2 96 96 1 6 20 360 1
+blast_large_0 144 144 1 6 30 360 1
+blast_large_1 144 144 1 6 30 360 1
