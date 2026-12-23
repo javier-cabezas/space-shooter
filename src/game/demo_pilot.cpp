@@ -66,9 +66,47 @@ std::optional<Vec2> demo_aim(const World& world, Vec2 pos) {
         }
     }
     if (const auto& boss = world.boss(); !best && boss && boss->targetable()) {
-        best = boss->pos + Boss::kEyeOffset;
+        best = boss->weak_point(pos).value_or(boss->pos + Boss::kEyeOffset);
     }
     return best;
+}
+
+/// Which way to go to get clear of what the boss has marked or is doing: a spotlight about to be
+/// fired into, the column of its dive, or the hull itself coming round on a lap.
+std::optional<Vec2> boss_escape(const World& world, Vec2 pos) {
+    const auto& boss = world.boss();
+    if (!boss || !boss->vulnerable()) {
+        return std::nullopt;
+    }
+    const Boss& b = *boss;
+    const float ship = world.player().spec().hitbox_radius;
+    // Away from a wall when there is no room to go on towards it.
+    const auto sideways = [&](float from_x, float room) {
+        const float way = pos.x >= from_x ? 1.0f : -1.0f;
+        const float to = from_x + way * room;
+        return to < 24.0f || to > World::kWidth - 24.0f ? -way : way;
+    };
+    Vec2 push;
+    for (const Spotlight& s : b.spotlights) {
+        const float clear = Spotlight::kRadius + ship + 12.0f;
+        const Vec2 away = pos - s.pos;
+        if (s.locked() && away.length() < clear) {
+            push += {sideways(s.pos.x, clear), away.y >= 0.0f ? 0.4f : -0.4f};
+        }
+    }
+    const float hull = Boss::kHalfWidth + ship + 14.0f;
+    if (b.doing(BossMove::Dive) && std::abs(pos.x - b.dive_x) < hull && pos.y > b.pos.y) {
+        push += {sideways(b.dive_x, hull), 0.0f};
+    }
+    if (b.doing(BossMove::Lap) || (b.doing(BossMove::Dive) && b.leg == 2)) {
+        const Vec2 away = pos - (b.pos + b.vel * 0.45f);
+        if (away.length() < hull + 40.0f) {
+            // Round the inside of the lap, where there is always room.
+            const Vec2 middle = Vec2{World::kWidth * 0.5f, 500.0f} - pos;
+            push += away.normalized() + middle.normalized() * 0.8f;
+        }
+    }
+    return push.length() > 0.05f ? std::optional(push.clamped(1.0f)) : std::nullopt;
 }
 
 }  // namespace
@@ -130,6 +168,11 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
         return in;
     }
 
+    if (const auto away = boss_escape(world, pos)) {
+        in.move = *away;
+        return in;
+    }
+
     // Grab power-ups that are close and reachable.
     for (const auto& pu : world.power_ups()) {
         if (pu.pos.y > pos.y - 220.0f && pu.pos.y < pos.y + 10.0f) {
@@ -179,8 +222,9 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
     }
     float want_x = target != nullptr ? target->pos.x : World::kWidth * 0.5f;
     if (const auto& boss = world.boss(); boss && boss->targetable() && target == nullptr) {
-        // Stay under the boss, but off its centre line where the aimed fans are thickest.
-        want_x = boss->pos.x + (pos.x < boss->pos.x ? -30.0f : 30.0f);
+        // Stay under what can be hurt, but off its centre line where the aimed fans are thickest.
+        const std::optional<Vec2> weak = boss->armoured() ? boss->weak_point(pos) : std::nullopt;
+        want_x = weak ? weak->x : boss->pos.x + (pos.x < boss->pos.x ? -30.0f : 30.0f);
     }
     const float want_y = World::kHeight - 140.0f;
     in.move.x = std::clamp((want_x - pos.x) / 40.0f, -1.0f, 1.0f);

@@ -649,7 +649,7 @@ Villains talk only when a weapon breaks or a phase ends, while the guns are quie
 
 | Region | Boss | Who | How it fights, and what gives them away | Rule that keeps it fair |
 | --- | --- | --- | --- | --- |
-| 1 | The Victory | Viktor Kane | The Dreadnought as it is built today, with a show-off spotlight before each big volley. When a part breaks he backs away to check the paint | The spotlight marks where the volley will land |
+| 1 | The Victory | Viktor Kane | A show-off spotlight before each big volley, a lap of honour once his guns are gone, and a dive straight at you. When a gun breaks he backs away to check the paint (built) | The spotlight marks where the volley will land. The lap and the dive are lit up first |
 | 2 | The Broker | Philippa Grice | A crane lifts a part off your ship and three lights count down while she writes the label. Break the arm first | The part always comes back, win or lose. In stock parts it takes weapon levels instead |
 | 3 | The Gate | Otto Pym | Ten bars light one by one with his shots. On ten the two halves open, every time | There is always a safe lane with a shot at the gap |
 | 4 | The Encore | Celeste Amari | Three calm rings of stage lights, and one warm gold lane with flowers in it. Take the flowers without braking the ring and the curtain closes behind you | Shooting a brake stops a ring where you want it. The flowers are a real power-up if you do |

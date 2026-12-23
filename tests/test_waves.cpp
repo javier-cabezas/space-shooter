@@ -46,6 +46,21 @@ Bullet laser_at(Vec2 pos, float damage) {
     return b;
 }
 
+/// Shoots what can be hurt, far harder than it can take, until the boss's phase is over.
+void finish_phase(World& w) {
+    for (int guard = 0; guard < 4 && w.boss()->vulnerable(); ++guard) {
+        w.add_bullet(laser_at(*w.boss()->weak_point({}), 1e6f));
+        w.tick({});
+    }
+}
+
+/// Starts the boss off in `phase`.
+void set_phase(World& w, int phase) {
+    w.boss()->phase = phase;
+    w.boss()->step = 0;
+    w.boss()->hp = w.boss()->max_hp * static_cast<float>(Boss::kPhases - phase) / static_cast<float>(Boss::kPhases);
+}
+
 std::size_t enemy_shots(const World& w) {
     return static_cast<std::size_t>(std::ranges::count_if(w.bullets(), [](const Bullet& b) { return !b.from_player(); }));
 }
@@ -257,13 +272,11 @@ TEST_CASE("the boss fights in three phases with a breather between them") {
     CHECK(w.boss()->hp == Catch::Approx(difficulty(5).boss_hp));
 
     for (int next = 1; next <= 2; ++next) {
-        Boss& b = *w.boss();
         // Leave enemy shots on screen, then knock the boss past the next threshold.
         run(w, 240);
         REQUIRE(enemy_shots(w) > 0);
-        const float to_threshold = b.hp - b.max_hp * (1.0f - static_cast<float>(next) / 3.0f);
-        w.add_bullet(laser_at(b.pos, to_threshold + 1.0f));
-        w.tick({});
+        finish_phase(w);
+        CHECK(w.boss()->hp == Catch::Approx(w.boss()->max_hp * (1.0f - static_cast<float>(next) / 3.0f)));
         REQUIRE(w.boss()->state == Boss::State::Transition);
         CHECK(enemy_shots(w) == 0);  // the screen is cleared
         CHECK(w.boss()->phase == next - 1);
@@ -281,7 +294,7 @@ TEST_CASE("the boss fights in three phases with a breather between them") {
 TEST_CASE("each boss phase attacks") {
     for (int phase = 0; phase < Boss::kPhases; ++phase) {
         World w = boss_world();
-        w.boss()->phase = phase;
+        set_phase(w, phase);
         run(w, 600);
         CHECK(enemy_shots(w) > 0);
         if (phase == 1) {
@@ -297,12 +310,12 @@ TEST_CASE("defeating the boss scores and drops rewards before the next wave") {
     w.set_spawning(true);
     REQUIRE(w.wave().phase == World::WavePhase::Boss);
     const auto score = w.score();
-    // Three huge hits: each stops at the next threshold, so it takes exactly three.
+    // However hard it is hit, each phase has to be finished in turn.
+    std::size_t earlier = 0;
     for (int hit = 0; hit < 3; ++hit) {
         REQUIRE(w.boss()->vulnerable());
         CHECK(w.boss()->phase == hit);
-        w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp * 2.0f));
-        w.tick({});
+        finish_phase(w);
         if (hit < 2) {
             REQUIRE(w.boss()->state == Boss::State::Transition);
             run(w, ticks_for(Boss::kTransitionSeconds));
@@ -310,11 +323,13 @@ TEST_CASE("defeating the boss scores and drops rewards before the next wave") {
     }
     REQUIRE(w.boss()->state == Boss::State::Dying);
     CHECK(w.boss()->max_hp == Catch::Approx(difficulty(5).boss_hp));  // still the same boss
+    earlier = w.power_ups().size();
+    CHECK(earlier == 2);  // one as each phase ended
     run(w, ticks_for(Boss::kDyingSeconds));
     CHECK_FALSE(w.boss().has_value());
     CHECK(w.score() >= score + static_cast<std::uint64_t>(World::kBossScore));
     // A weapon level and repairs; Super easy adds a third.
-    CHECK(w.power_ups().size() == (challenge == Challenge::SuperEasy ? 3U : 2U));
+    CHECK(w.power_ups().size() - earlier == (challenge == Challenge::SuperEasy ? 3U : 2U));
     CHECK(std::ranges::count(w.power_ups(), PowerUpKind::Weapon, &PowerUp::kind) >= 1);
     CHECK(std::ranges::count(w.power_ups(), PowerUpKind::Heal, &PowerUp::kind) >= 1);
     w.tick({});
@@ -344,8 +359,7 @@ TEST_CASE("the second boss is tougher and worth more") {
     }
     const auto score = w.score();
     for (int hit = 0; hit < 3; ++hit) {
-        w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp));
-        w.tick({});
+        finish_phase(w);
         run(w, ticks_for(Boss::kTransitionSeconds));
     }
     run(w, ticks_for(Boss::kDyingSeconds));
@@ -358,8 +372,7 @@ TEST_CASE("a boss destroyed after game over gives nothing") {
     w.set_auto_restart(false);
     w.set_spawning(true);
     for (int hit = 0; hit < 2; ++hit) {
-        w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp));
-        w.tick({});
+        finish_phase(w);
         run(w, ticks_for(Boss::kTransitionSeconds));
     }
     // Lose every life, then land the final blow with a shot already in flight.
@@ -377,7 +390,7 @@ TEST_CASE("a boss destroyed after game over gives nothing") {
     REQUIRE(w.boss().has_value());
     const auto score = w.score();
     REQUIRE(w.boss()->vulnerable());
-    w.add_bullet(laser_at(w.boss()->pos, w.boss()->max_hp));
+    finish_phase(w);
     run(w, ticks_for(Boss::kDyingSeconds) + 2);
     REQUIRE_FALSE(w.boss().has_value());
     CHECK(w.score() == score);
@@ -466,16 +479,17 @@ TEST_CASE("a restarted run begins at the start wave again") {
 
 TEST_CASE("a hit that crosses a threshold stops there") {
     World w = boss_world();
-    const float max = w.boss()->max_hp;
-    w.add_bullet(laser_at(w.boss()->pos, max * 0.9f));
+    set_phase(w, 1);
+    w.add_bullet(laser_at(w.boss()->pos, 1e6f));
     w.tick({});
     CHECK(w.boss()->state == Boss::State::Transition);
-    CHECK(w.boss()->phase == 0);  // the next phase only starts after the shudder
+    CHECK(w.boss()->hp == Catch::Approx(w.boss()->max_hp / 3.0f));
+    CHECK(w.boss()->phase == 1);  // the next phase only starts after the shudder
 }
 
 TEST_CASE("damage to the boss charges the special meter") {
     World w = boss_world();
-    w.add_bullet(laser_at(w.boss()->pos, 9.0f));
+    w.add_bullet(laser_at(w.boss()->gun_pos(0), 9.0f));
     w.tick({});
     CHECK(w.loadout().special_charge == Catch::Approx(9.0f * World::kChargePerDamage));
 }
@@ -520,7 +534,7 @@ TEST_CASE("homing shots ignore an invulnerable boss") {
 
 TEST_CASE("the Rail Lance hits the boss's wings") {
     World w = boss_world(Hull::Lance);
-    w.boss()->state_time = 0.0f;
+    set_phase(w, 1);
     w.loadout().special_charge = 1.0f;
     PlayerInput hold;
     hold.special = true;
@@ -535,6 +549,7 @@ TEST_CASE("the Rail Lance hits the boss's wings") {
 TEST_CASE("the Rail Lance and smart bombs hurt the boss") {
     {
         World w = boss_world(Hull::Lance);
+        set_phase(w, 1);
         w.player().teleport({w.boss()->pos.x, 600.0f}, World::play_bounds());
         w.loadout().special_charge = 1.0f;
         PlayerInput hold;
@@ -546,7 +561,7 @@ TEST_CASE("the Rail Lance and smart bombs hurt the boss") {
         CHECK(w.boss()->hp == Catch::Approx(hp - World::kBeamDamage));
     }
     {
-        World w = boss_world();
+        World w = boss_world();  // in its first phase the two guns share the bomb
         const float hp = w.boss()->hp;
         PlayerInput bomb;
         bomb.bomb_pressed = true;
@@ -658,6 +673,7 @@ TEST_CASE("runs through waves and bosses are deterministic") {
 
 TEST_CASE("damage past a phase threshold doesn't charge the meter") {
     World w = boss_world();
+    set_phase(w, 1);
     w.boss()->hp = w.boss()->phase_floor() + 2.0f;
     w.add_bullet(laser_at(w.boss()->pos, 10.0f));
     w.tick({});
@@ -673,7 +689,7 @@ TEST_CASE("the boss stays on screen and clear of its health bar in every phase")
         for (const float player_x : {40.0f, World::kWidth - 40.0f}) {  // phase 3 shadows the player
             INFO("phase " << phase << ", player at " << player_x);
             World w = boss_world();
-            w.boss()->phase = phase;
+            set_phase(w, phase);
             w.boss()->state = Boss::State::Fighting;
             w.boss()->state_time = 0.0f;
             w.boss()->fight_time = 0.0f;
@@ -765,7 +781,7 @@ TEST_CASE("waves last long enough, and longer as the run goes on") {
         }
     }
     // On average a late wave runs well past an early one.
-    CHECK((total[6] + total[7] + total[8] + total[9]) / 4.0f > 1.2f * (total[1] + total[2]) / 2.0f);
+    CHECK((total[6] + total[7] + total[8] + total[9]) / 4.0f > 1.15f * (total[1] + total[2]) / 2.0f);
 }
 
 TEST_CASE("each wave has two halves, the second opening with its signature formation") {

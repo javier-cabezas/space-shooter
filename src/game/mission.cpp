@@ -348,7 +348,7 @@ constexpr std::array kMissions{
                 .waves = kLap,
                 .xp = 500,
                 .salvage = 80,
-                .boss_name = "THE VICTORY"},
+                .boss = BossKind::Victory},
 };
 
 }  // namespace
@@ -392,7 +392,7 @@ std::string mission_objective(const MissionSpec& spec) {
             const int seconds = static_cast<int>(spec.clock);
             return std::format("CLEAR {} WAVES IN {}:{:02}", spec.waves.size(), seconds / 60, seconds % 60);
         }
-        case MissionKind::Boss: return std::format("BEAT {}", spec.boss_name);
+        case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
     }
     return {};
 }

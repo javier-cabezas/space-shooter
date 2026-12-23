@@ -8,6 +8,7 @@ add_executable(shooter_tests
     test_combat.cpp
     test_powerups.cpp
     test_waves.cpp
+    test_bosses.cpp
     test_missions.cpp
     test_progress.cpp
     test_story.cpp

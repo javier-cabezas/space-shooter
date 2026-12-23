@@ -34,6 +34,9 @@ std::expected<std::string, std::string> read_text(const std::filesystem::path& p
 constexpr std::array<std::string_view, BackgroundSim::kPlanetCount> kPlanets{"planet_gas", "planet_terran", "planet_ice", "planet_volcanic",
                                                    "planet_moon"};
 
+/// Where a line on the radio goes while a boss is at its station: just below it.
+constexpr float kUnderBoss = (Boss::kStationY + 88.0f) / Renderer::kUiScale;
+
 /// Whether the mission in flight shows how its objective is going, under the counters.
 bool has_objective_bar(const World& world) {
     const auto& mission = world.mission();
@@ -439,8 +442,10 @@ void Renderer::draw_hud(const World& world) {
     const auto& notices = world.found_notices();
     float top = (world.boss() || has_objective_bar(world) ? 120.0f : 94.0f) + (world.level_up_timer() > 0.0f ? 34.0f : 0.0f);
     if (mission && mission->radio != nullptr) {
-        draw_radio(*mission, top);
-        top += 56.0f;
+        // While a boss is there it goes under him, not over him.
+        const bool under = world.boss() && world.boss()->state != Boss::State::Entering;
+        draw_radio(*mission, under ? kUnderBoss : top);
+        top += under ? 0.0f : 56.0f;
     }
     float ny = top;
     for (auto it = notices.rbegin(); it != notices.rend() && ny < top + 76.0f; ++it) {
@@ -473,7 +478,7 @@ void Renderer::draw_hud(const World& world) {
 
 void Renderer::draw_radio(const MissionState& m, float top) {
     const Speech& call = *m.radio;
-    const float a = std::clamp(std::min(m.radio_age / 0.2f, (MissionState::kRadioSeconds - m.radio_age) / 0.4f), 0.0f, 1.0f);
+    const float a = std::clamp(std::min(m.radio_age / 0.2f, (m.radio_seconds - m.radio_age) / 0.4f), 0.0f, 1.0f);
     constexpr float kPixel = 1.5f;
     constexpr float kFace = 38.0f;
     constexpr float kTextWidth = static_cast<float>(kRadioRow) * 6.0f * kPixel;
@@ -573,8 +578,149 @@ void Renderer::draw_boss_bar(const World& world) {
         const SDL_FRect notch{kBarX + kBarW * f - 1.0f, 104.0f, 2.0f, 8.0f};
         SDL_RenderFillRect(sdl_, &notch);
     }
-    draw_text(world.mission() ? world.mission()->spec->boss_name : "DREADNOUGHT", {kBarX, 92.0f}, 1.5f,
+    draw_text(boss->spec().name, {kBarX, 92.0f}, 1.5f,
               {230, 160, 150, 230});
+    if (boss->guns_working() > 0 && boss->state != Boss::State::Entering) {
+        // Only the guns can be hurt, so say so.
+        constexpr std::string_view kHint = "SHOOT THE GUNS OFF";
+        draw_text(kHint, {kBarX + kBarW - static_cast<float>(kHint.size()) * 9.0f + 1.5f, 92.0f}, 1.5f,
+                  {255, 214, 160, 230});
+    }
+}
+
+void Renderer::draw_ring(Vec2 c, float r, float width, SDL_FColor color) {
+    constexpr int kSides = 40;
+    const auto at = [&](int i) {
+        return c + from_angle(2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / kSides, r);
+    };
+    for (int i = 0; i < kSides; ++i) {
+        thick_line(at(i), at(i + 1), width, color);
+    }
+}
+
+void Renderer::draw_boss_marks(const Boss& boss, float time_seconds) {
+    constexpr SDL_FColor kGold{1.0f, 0.82f, 0.4f, 1.0f};
+    constexpr SDL_FColor kRed{1.0f, 0.3f, 0.2f, 1.0f};
+    const auto faded = [](SDL_FColor c, float a) { return SDL_FColor{c.r, c.g, c.b, a}; };
+    const auto fill = [&](const SDL_FRect& r, SDL_FColor c) {
+        SDL_SetRenderDrawColorFloat(sdl_, c.r, c.g, c.b, c.a);
+        SDL_RenderFillRect(sdl_, &r);
+    };
+    if (boss.doing(BossMove::Lap)) {
+        // The band its hull will sweep, and lamps running the way it is going to go.
+        const float fade = boss.leg == 0 ? std::clamp(boss.step_time / 0.3f, 0.0f, 1.0f) : 0.5f;
+        constexpr float kHalf = Boss::kHalfWidth;
+        constexpr float kLeft = Boss::kLapMargin - kHalf;
+        constexpr float kTop = Boss::kStationY - 72.0f;
+        constexpr float kWide = World::kWidth - 2.0f * kLeft;
+        constexpr float kTall = Boss::kLapBottom + 72.0f - kTop;
+        const SDL_FColor band = faded(kGold, 0.09f * fade);
+        fill({kLeft, kTop, kWide, 144.0f}, band);
+        fill({kLeft, kTop + kTall - 144.0f, kWide, 144.0f}, band);
+        fill({kLeft, kTop + 144.0f, 2.0f * kHalf, kTall - 288.0f}, band);
+        fill({kLeft + kWide - 2.0f * kHalf, kTop + 144.0f, 2.0f * kHalf, kTall - 288.0f}, band);
+        Vec2 from = boss.lap_point(Boss::kLapPoints);
+        int lamp = 0;
+        for (int leg = 1; leg <= Boss::kLapPoints; ++leg) {
+            const Vec2 to = boss.lap_point(leg);
+            const float length = (to - from).length();
+            const Vec2 way = (to - from).normalized();
+            for (float d = 0.0f; d < length; d += 36.0f, ++lamp) {
+                if (leg < boss.leg) {
+                    continue;  // already flown
+                }
+                const float run = wrap(static_cast<float>(lamp) * 0.125f - time_seconds * 1.6f, 1.0f);
+                draw_tinted("fx_glow", from + way * d, 0.55f + 0.75f * run, {1.0f, 0.8f, 0.35f},
+                            (0.25f + 0.75f * run) * fade);
+            }
+            from = to;
+        }
+    }
+    if (boss.dive_warning()) {
+        const bool still = boss.step_time >= Boss::kDiveTrackSeconds;
+        const SDL_FColor c = still ? kRed : kGold;
+        const float blink = still && std::fmod(boss.step_time, 0.16f) > 0.08f ? 0.6f : 1.0f;
+        const float left = boss.dive_x - Boss::kHalfWidth;
+        const float right = boss.dive_x + Boss::kHalfWidth;
+        const float top = Boss::kStationY;
+        fill({left, top, right - left, World::kHeight - top}, faded(c, (still ? 0.2f : 0.1f) * blink));
+        for (const float x : {left, right}) {
+            thick_line({x, top}, {x, World::kHeight}, 2.5f, faded(c, 0.8f * blink));
+        }
+        // Arrows running down it.
+        for (float y = top + 90.0f + wrap(time_seconds * 260.0f, 130.0f); y < World::kHeight; y += 130.0f) {
+            thick_line({boss.dive_x - 34.0f, y - 22.0f}, {boss.dive_x, y}, 6.0f, faded(c, 0.6f * blink));
+            thick_line({boss.dive_x + 34.0f, y - 22.0f}, {boss.dive_x, y}, 6.0f, faded(c, 0.6f * blink));
+        }
+    }
+    for (const Spotlight& s : boss.spotlights) {
+        if (!s.lit()) {
+            continue;
+        }
+        const float fade = std::clamp(s.age / 0.2f, 0.0f, 1.0f);
+        const SDL_FColor c = s.locked() ? kRed : kGold;
+        // The beam, from under the ship to both sides of the pool of light.
+        const Vec2 lamp = boss.pos + Vec2{0.0f, 40.0f};
+        const Vec2 along = (s.pos - lamp).normalized();
+        const Vec2 across = Vec2{-along.y, along.x} * (Spotlight::kRadius * 0.94f);
+        if ((s.pos - lamp).length() > Spotlight::kRadius) {
+            const SDL_FColor at_lamp = faded(c, 0.34f * fade);
+            const SDL_FColor at_pool = faded(c, 0.05f * fade);
+            const std::array<SDL_Vertex, 3> cone{{{{lamp.x, lamp.y}, at_lamp, {}},
+                                                  {{s.pos.x + across.x, s.pos.y + across.y}, at_pool, {}},
+                                                  {{s.pos.x - across.x, s.pos.y - across.y}, at_pool, {}}}};
+            SDL_RenderGeometry(sdl_, nullptr, cone.data(), static_cast<int>(cone.size()), nullptr, 0);
+        }
+        fill_circle(s.pos, Spotlight::kRadius, faded(c, (s.locked() ? 0.26f : 0.16f) * fade));
+        draw_ring(s.pos, Spotlight::kRadius, 3.0f, faded(c, 0.9f * fade));
+        if (s.locked()) {
+            // A second ring closes in on the middle: the volley lands as it gets there.
+            const float k = (Spotlight::kStrikeSeconds - s.age) / (Spotlight::kStrikeSeconds - Spotlight::kFollowSeconds);
+            draw_ring(s.pos, Spotlight::kRadius * std::clamp(k, 0.02f, 1.0f), 2.5f, {1.0f, 0.9f, 0.8f, 0.95f});
+        }
+    }
+}
+
+void Renderer::draw_boss_guns(const Boss& boss, Vec2 at, float alpha, float time_seconds) {
+    for (int i = 0; i < Boss::kGuns; ++i) {
+        const auto& box = Boss::kGunBoxes[static_cast<std::size_t>(i)];
+        const Vec2 gun = at + box.offset;
+        if (!boss.gun_working(i)) {
+            // Shot off: a scorched stump with a fire in it, and smoke trailing up from it.
+            fill_circle(gun, box.radius * 0.8f, {0.03f, 0.03f, 0.05f, 0.85f * alpha});
+            for (int puff = 0; puff < 4; ++puff) {
+                const float k = wrap(time_seconds * 0.7f + static_cast<float>(puff) * 0.25f + static_cast<float>(i) * 0.4f, 1.0f);
+                const float sway = std::sin(time_seconds * 2.0f + static_cast<float>(puff) * 1.7f) * 7.0f * k;
+                fill_circle(gun + Vec2{sway, -58.0f * k}, 7.0f + 13.0f * k, {0.13f, 0.12f, 0.14f, 0.5f * (1.0f - k) * alpha});
+            }
+            const float flicker = 0.7f + 0.3f * std::sin(time_seconds * 23.0f + static_cast<float>(i) * 2.0f);
+            draw_tinted("fx_glow", gun, 1.3f * flicker, {1.0f, 0.42f, 0.12f}, 0.85f * alpha);
+            continue;
+        }
+        if (boss.gun_flash[static_cast<std::size_t>(i)] > 0.0f) {
+            draw_tinted("fx_glow", gun, 2.4f, {1.0f, 0.9f, 0.75f}, 0.8f);
+        }
+        if (!boss.vulnerable()) {
+            continue;
+        }
+        // Still working: brackets round it, and what is left of it as a small bar underneath.
+        const float reach = box.radius + 5.0f + 2.0f * std::sin(time_seconds * 5.0f);
+        const SDL_FColor c{1.0f, 0.62f, 0.3f, 0.9f};
+        for (const float sx : {-1.0f, 1.0f}) {
+            for (const float sy : {-1.0f, 1.0f}) {
+                const Vec2 corner = gun + Vec2{sx * reach, sy * reach};
+                thick_line(corner, corner - Vec2{sx * 10.0f, 0.0f}, 2.5f, c);
+                thick_line(corner, corner - Vec2{0.0f, sy * 10.0f}, 2.5f, c);
+            }
+        }
+        const float left = boss.gun_hp[static_cast<std::size_t>(i)] / boss.gun_max_hp();
+        const SDL_FRect bg{gun.x - 22.0f, gun.y + box.radius + 13.0f, 44.0f, 5.0f};
+        const SDL_FRect bar{bg.x, bg.y, bg.w * left, bg.h};
+        SDL_SetRenderDrawColor(sdl_, 20, 14, 20, 220);
+        SDL_RenderFillRect(sdl_, &bg);
+        SDL_SetRenderDrawColor(sdl_, 255, 150, 80, 240);
+        SDL_RenderFillRect(sdl_, &bar);
+    }
 }
 
 void Renderer::draw_banners(const World& world) {
@@ -614,7 +760,7 @@ void Renderer::draw_banners(const World& world) {
     } else if (w.phase == World::WavePhase::BossWarning) {
         const float blink = std::fmod(w.timer, 0.5f) > 0.2f ? 1.0f : 0.35f;
         draw_text_centered("WARNING", kUiHeight * 0.36f, 7.0f, {255, 70, 60, to_byte(blink)});
-        draw_text_centered(std::format("{} APPROACHING", mission ? mission->spec->boss_name : "DREADNOUGHT"),
+        draw_text_centered(std::format("{} APPROACHING", boss_spec(mission ? mission->spec->boss : BossKind::Dreadnought).name),
                            kUiHeight * 0.36f + 62.0f, 2.5f, {255, 170, 150, 230});
         SDL_SetRenderDrawColor(sdl_, 255, 40, 30, to_byte(0.35f * blink));
         const SDL_FRect top{0.0f, 0.0f, kUiWidth, 6.0f};
@@ -662,6 +808,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     draw_power_ups(world);
     draw_crates(world);
 
+    if (world.boss() && !world.game_over()) {
+        draw_boss_marks(*world.boss(), time_seconds);
+    }
     draw_enemies(world, time_seconds);
     draw_life_bars(world);
 
@@ -681,6 +830,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         if (b.hit_flash > 0.0f) {
             draw_sprite("boss", at, 1.0f, 0.0f, 0.35f * alpha, SDL_BLENDMODE_ADD);
         }
+        draw_boss_guns(b, at, alpha, time_seconds);
         if (b.phase == 2 && b.state != Boss::State::Dying) {
             // Enraged: the eye throbs red.
             const float throb = 0.6f + 0.4f * std::sin(time_seconds * 9.0f);
@@ -772,6 +922,15 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                 draw_sprite("fx_orb", b.pos, 0.5f, 0.0f, 1.0f, SDL_BLENDMODE_ADD);
                 break;
             case BulletKind::EnemyOrbBig:
+                if (b.fuse > 0.0f) {
+                    // A firework: gold, and brighter and quicker to flicker as it is about to burst.
+                    const float k = 1.0f - b.fuse / World::kShellFuse;
+                    const float flicker = 0.75f + 0.25f * std::sin(b.age * (20.0f + 30.0f * k));
+                    draw_tinted("fx_glow", b.pos, (1.1f + 0.8f * k) * flicker, {1.0f, 0.75f, 0.25f}, 0.9f);
+                    draw_tinted("fx_glow", b.pos - b.vel.normalized() * 11.0f, 0.6f, {1.0f, 0.5f, 0.2f}, 0.6f);
+                    draw_tinted("fx_glow", b.pos, 0.5f, {1.0f, 1.0f, 0.9f});
+                    break;
+                }
                 draw_sprite("fx_orb_big", b.pos, 0.55f, 0.0f, 1.0f, SDL_BLENDMODE_ADD);
                 break;
         }

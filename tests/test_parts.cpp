@@ -593,8 +593,8 @@ TEST_CASE("a trader sometimes stops by after an ordinary wave") {
 }
 
 TEST_CASE("crates and traders draw from their own dice, so a run plays out the same with or without them") {
-    World with(Hull::Lance, 11, 1);
-    World without(Hull::Lance, 11, 1);
+    World with(Hull::Lance, 4, 1);  // a seed that meets both a crate and a trader in time
+    World without(Hull::Lance, 4, 1);
     with.set_loot(true);
     with.set_cargo_room(kMaxSpares);
     PlayerInput hold;
