@@ -163,9 +163,9 @@ the background is the most work for what is furthest from the action.
   of its own that goes with the 3D ships: muzzle flashes, trails, hits, and explosions with fire, smoke and
   debris in the size of what blew up. The player's shots and the enemies' stay easy to tell apart, and
   nothing hides a shot.
-- [ ] **3. The ship flies off when a mission is completed.** A short animation in place of the cut to the
-  debrief, which a button skips. It changes how a mission ends, so it waits if the missions are being
-  rebuilt at the time.
+- [ ] **3. The ship flies off when a mission is completed.** Today it stays under the player's control for
+  3.5 seconds and then the screen changes. A short animation takes those seconds instead, and a button skips
+  it. It changes how a mission ends, so it waits if the missions are being rebuilt at the time.
 - [ ] **4. 3D renders for the background.** The planets, asteroids, comet and supernova get the look of the
   ships, and the asteroids and planets turn. They stay darker and calmer than what can hit the ship.
 
