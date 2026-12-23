@@ -549,7 +549,7 @@ void World::defeat_boss() {
     for (auto& e : enemies_) {
         if (e.minion && !e.dead) {
             e.dead = true;  // its escorts go down with it
-            explode(e.pos, e.spec().radius * 3.0f, 8);
+            explode(e.pos, e.radius() * 3.0f, 8);
         }
     }
     if (game_over_timer_ <= 0.0f) {

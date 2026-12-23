@@ -811,28 +811,8 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     if (world.boss() && !world.game_over()) {
         draw_boss_marks(*world.boss(), time_seconds);
     }
-    for (const auto& e : world.enemies()) {
-        draw_sprite(e.spec().sprite, e.pos);
-        if (e.hit_flash > 0.0f) {
-            draw_sprite(e.spec().sprite, e.pos, 1.0f, 0.0f, 0.6f, SDL_BLENDMODE_ADD);
-        }
-        if (e.kind == EnemyKind::Mine && e.age >= World::kMineArmSeconds) {
-            // Armed: a red blink that quickens until it bursts.
-            // The blink rate climbs from 4 to 14 Hz: the phase is the integral of that rate.
-            const float u = e.age - World::kMineArmSeconds;
-            const float k = u / (World::kMineFuseSeconds - World::kMineArmSeconds);
-            if (std::fmod(u * (4.0f + 5.0f * k), 1.0f) < 0.5f) {
-                draw_tinted("fx_glow", e.pos, 1.4f + 0.8f * k, {1.0f, 0.25f, 0.15f}, 0.9f);
-            }
-        } else if (e.kind == EnemyKind::Warden && e.shield > 0.0f) {
-            // fx_shield's ends sit 3 below its top edge, and it is 44 tall: line its ends up
-            // with the game's arc, which ends 19 below the warden.
-            const float flash = e.shield_flash / World::kWardenShieldFlashSeconds;
-            const float shimmer = 0.85f + 0.15f * std::sin(time_seconds * 6.0f + e.anchor_x);
-            draw_sprite("fx_shield", e.pos + Vec2{0.0f, 19.0f - 3.0f + 22.0f}, 1.0f, 0.0f,
-                        std::min(0.7f * shimmer + 0.5f * flash, 1.0f), SDL_BLENDMODE_ADD);
-        }
-    }
+    draw_enemies(world, time_seconds);
+    draw_life_bars(world);
 
     if (world.mission()) {
         draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a parcel or a gift
@@ -1022,6 +1002,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
             draw_beam(World::kTwinBeamOffset, width_scale * 0.65f, 0.85f);
         }
     }
+    draw_inbound_warnings(world, time_seconds);
     draw_aim_mark(world, time_seconds);
     if (world.bomb_flash() > 0.0f) {
         const float a = std::clamp(world.bomb_flash() / World::kBombFlashSeconds, 0.0f, 1.0f);

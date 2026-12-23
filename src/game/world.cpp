@@ -4,6 +4,7 @@
 #include <optional>
 #include <cmath>
 #include <numbers>
+#include <span>
 #include <utility>
 
 #include "game/story.hpp"
@@ -13,7 +14,10 @@ namespace shooter {
 namespace {
 
 constexpr float kOffscreenMargin = 60.0f;
-constexpr float kDroneWeave = 46.0f;  // drones swing this far either side of their lane
+constexpr float kDroneWeave = 46.0f;   // drones swing this far either side of their lane
+constexpr float kWeaverWeave = 110.0f;  // and weavers this far, where there is room
+constexpr float kInboundStart = 140.0f;  // what comes from a side starts this far out, so the edge can warn of it
+constexpr float kPointBlank = 110.0f;   // drones and extra guns hold fire this close to what they aim at
 constexpr float kStrafe = 120.0f;     // fighters and wardens strafe this far either side of their spawn x
 
 constexpr float kMuzzle = 22.0f;  // the main guns fire from this far ahead of the ship's centre
@@ -85,10 +89,14 @@ float World::lance_charge_seconds() const {
 int World::max_bombs() const { return kMaxBombs + stats_.get(PartStat::Bombs); }
 
 void World::earn_salvage(std::int64_t amount) {
+    earn_salvage_hundredths(amount * 100);
+}
+
+void World::earn_salvage_hundredths(std::int64_t amount) {
     // Salvage find adds its percentage; the hundredths carry over so small kills still count.
-    const std::int64_t hundredths = salvage_carry_ + amount * stats_.get(PartStat::SalvageFind);
+    const std::int64_t hundredths = salvage_carry_ + amount * (100 + stats_.get(PartStat::SalvageFind)) / 100;
     salvage_carry_ = hundredths % 100;
-    add_salvage(salvage_, amount + hundredths / 100);
+    add_salvage(salvage_, hundredths / 100);
 }
 
 void World::earn_xp(std::int64_t amount) {
@@ -253,7 +261,7 @@ void World::update_skill_effects(const PlayerInput& input, float dt) {
         if (mine.timer <= 0.0f) {
             explode(mine.pos, mine.radius * 1.4f, 14);
             for (auto& e : enemies_) {
-                if (!e.dead && e.targetable() && circles_overlap(mine.pos, mine.radius, e.pos, e.spec().radius)) {
+                if (!e.dead && e.targetable() && circles_overlap(mine.pos, mine.radius, e.pos, e.radius())) {
                     damage_enemy(e, mine.damage);
                 }
             }
@@ -546,6 +554,7 @@ Enemy World::make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
     e.shot_speed = wave_.difficulty.shot_speed;
     e.anchor_x = pos.x;
     e.anchor_y = pos.y;
+    e.swing = kDroneWeave;
     e.phase = weave_phase ? *weave_phase : random_weave_phase();
     switch (kind) {
         case EnemyKind::Drone:
@@ -590,7 +599,56 @@ Enemy World::make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
             e.fire_timer = kLancerTrackSeconds * e.fire_scale;
             break;
     }
+    e.max_hp = e.hp;
+    e.max_shield = e.shield;
     return e;
+}
+
+void World::fit_variant(Enemy& e, EnemyVariant variant) {
+    const VariantSpec* v = variant_spec(variant);
+    if (v == nullptr || v->kind != e.kind) {
+        return;
+    }
+    e.variant = variant;
+    e.hp *= v->hp;
+    e.max_hp *= v->hp;
+    switch (variant) {
+        case EnemyVariant::Gunner:
+            e.fire_timer = rng_.range(0.5f, 2.2f) * e.fire_scale;  // so a group doesn't fire as one
+            break;
+        case EnemyVariant::Weaver:
+            // As wide as the lane leaves room for, so none of the swing is lost against the edge.
+            e.swing = std::clamp(std::min(e.anchor_x, kWidth - e.anchor_x) - 20.0f, kDroneWeave, kWeaverWeave);
+            e.vel.y *= 1.3f;
+            break;
+        case EnemyVariant::Returner:
+            e.passes = 1;
+            break;
+        case EnemyVariant::Flanker:
+            if (e.vel.x == 0.0f) {  // one that didn't come in from a side heads for the nearer one
+                e.vel = {e.anchor_x < kWidth * 0.5f ? -140.0f : 140.0f, 0.0f};
+            }
+            break;
+        default:
+            break;  // the rest differ in how they fight: see update_enemies and enemy_fire
+    }
+}
+
+void World::make_elite(Enemy& e) {
+    e.elite = true;
+    e.max_hp = e.max_hp * kEliteHp + kEliteHpBonus * wave_.difficulty.enemy_hp;
+    e.hp = e.max_hp;
+    e.shield *= 2.0f;
+    e.max_shield *= 2.0f;
+    e.gun_timer = rng_.range(1.0f, 2.0f) * e.fire_scale;
+    if (e.kind != EnemyKind::Lancer) {  // a pair of lancers keeps taking turns
+        e.fire_scale *= kEliteFire;
+    }
+    if (e.kind == EnemyKind::Drone && e.vel.x == 0.0f) {
+        e.vel.y *= 0.7f;  // time to deal with it
+    } else if (e.kind == EnemyKind::Dart) {
+        e.passes = std::max(e.passes, 3);
+    }
 }
 
 void World::spawn_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_phase) {
@@ -606,9 +664,10 @@ bool World::shield_covers(const Enemy& warden, Vec2 pos) {
     if (dist > kWardenShieldRadius || dist <= 0.0f) {
         return false;
     }
-    // Inside the arc in front of it: within the half angle of straight down.
+    // Inside the arc in front of it: within the half angle of the way it faces.
     static const float kCos = std::cos(kWardenShieldHalfAngleDeg * kDegToRad);
-    return d.y / dist >= kCos;
+    const Vec2 ahead = warden.forward();
+    return (d.x * ahead.x + d.y * ahead.y) / dist >= kCos;
 }
 
 bool World::player_hittable() const {
@@ -634,10 +693,14 @@ void World::enemy_fire(Enemy& e) {
     if (e.kind == EnemyKind::Fighter || e.kind == EnemyKind::Warden) {
         Bullet b;
         b.kind = BulletKind::EnemyOrb;
-        b.pos = e.pos + Vec2{0.0f, 18.0f};
+        b.pos = e.pos + e.forward() * 18.0f;
         b.vel = aim * (210.0f * e.shot_speed);
         b.radius = 5.0f;
         bullets_.push_back(b);
+    } else if (e.kind == EnemyKind::Drone) {
+        fire_orb(e.pos + e.forward() * 14.0f, aim * (170.0f * e.shot_speed), false);
+    } else if (e.kind == EnemyKind::Tank && e.variant == EnemyVariant::Siege && e.volley++ % 2 == 1) {
+        fire_ring(e.pos, kSiegeShells, rng_.range(0.0f, 0.5f), 115.0f * e.shot_speed, true);
     } else if (e.kind == EnemyKind::Tank) {
         const float base = std::atan2(aim.x, -aim.y);
         for (int i = -2; i <= 2; ++i) {
@@ -648,6 +711,116 @@ void World::enemy_fire(Enemy& e) {
             b.radius = 7.0f;
             bullets_.push_back(b);
         }
+    }
+}
+
+void World::update_guns(Enemy& e, float dt) {
+    if (e.pos.y <= 0.0f || e.pos.y >= kHeight || e.pos.x <= 0.0f || e.pos.x >= kWidth || e.age >= kClearTimeout) {
+        return;
+    }
+    const auto target = enemy_target();
+    const bool room = !target || (*target - e.pos).length() > kPointBlank;
+    if (e.elite && (e.gun_timer -= dt) <= 0.0f && room) {
+        fire_fan(e.pos + e.forward() * e.radius(), 3, 16.0f, 180.0f * e.shot_speed, false);
+        e.gun_timer = kEliteFireSeconds * e.fire_scale;
+    }
+    float interval = 0.0f;  // between shots, before the wave's fire scale
+    switch (e.kind) {
+        case EnemyKind::Fighter: interval = e.variant == EnemyVariant::Flanker ? kFlankerFireSeconds : 1.6f; break;
+        case EnemyKind::Tank: interval = 2.4f; break;
+        case EnemyKind::Warden: interval = kWardenFireSeconds; break;
+        case EnemyKind::Drone:
+            if (e.variant != EnemyVariant::Gunner || !room) {
+                return;
+            }
+            interval = kGunnerFireSeconds;
+            break;
+        default: return;  // their timer is for something else
+    }
+    if ((e.fire_timer -= dt) > 0.0f) {
+        return;
+    }
+    enemy_fire(e);
+    e.fire_timer = interval * e.fire_scale;
+    if (e.variant == EnemyVariant::Burst) {
+        e.volley = e.volley > 0 ? e.volley - 1 : kBurstShots - 1;
+        e.fire_timer = e.volley > 0 ? kBurstGapSeconds : kBurstFireSeconds * e.fire_scale;
+    }
+}
+
+void World::update_dart(Enemy& e, float dt) {
+    // The dive countdown only runs once the dart is visible, or its warning is, so it never dives
+    // in unseen.
+    if (e.fire_timer > 0.0f && (e.pos.y > 0.0f || e.inbound) && (e.fire_timer -= dt) <= 0.0f) {
+        const Vec2 target = enemy_target().value_or(e.rising ? Vec2{kWidth * 0.5f, kHeight * 0.5f} : Vec2{e.pos.x, kHeight});
+        e.vel = aim_direction(e.pos, target) * 290.0f;
+        if (!e.rising && e.vel.y < 80.0f) {
+            e.vel.y = 80.0f;  // from above it always keeps diving downward
+        }
+    }
+    e.pos += e.vel * dt;
+    if (e.fire_timer > 0.0f && !e.inbound) {
+        // One thrown from a splitter by the side waits on the screen for its dive.
+        e.pos.x = std::clamp(e.pos.x, e.radius(), kWidth - e.radius());
+    }
+    if (e.vel.length() > 100.0f) {
+        e.facing = turn_towards(e.facing, heading_of(e.vel), 9.0f * dt);
+    }
+    constexpr float kOut = 30.0f;  // this far off the screen it turns round, or is gone
+    const bool below = e.pos.y > kHeight + kOut;
+    const bool beside = (e.pos.x < -kOut && e.vel.x < 0.0f) || (e.pos.x > kWidth + kOut && e.vel.x > 0.0f);
+    const bool above = e.pos.y < -kOut && e.vel.y < 0.0f;
+    if (e.passes <= 0 || !(below || beside || above)) {
+        return;
+    }
+    --e.passes;
+    if (above) {
+        e.rising = false;
+        e.pos = {std::clamp(e.pos.x, 40.0f, kWidth - 40.0f), -kOut};
+        e.vel = {0.0f, 60.0f};
+        e.facing = Enemy::kDown;
+        e.fire_timer = 0.6f;
+        return;
+    }
+    e.rising = e.inbound = true;
+    e.vel = {};
+    e.fire_timer = kAmbushWarnSeconds;
+    if (below && !(mission_ && mission_->spec->kind == MissionKind::Defend)) {
+        e.pos = {std::clamp(e.pos.x, 40.0f, kWidth - 40.0f), kHeight + kOut};
+        e.facing = 0.0f;
+    } else {  // from the side, which also keeps it off a station along the bottom
+        const bool left = e.pos.x < kWidth * 0.5f;
+        e.pos = {left ? -kOut : kWidth + kOut, std::clamp(e.pos.y, 200.0f, kHeight - 170.0f)};
+        e.facing = heading_of({left ? 1.0f : -1.0f, 0.0f});
+    }
+}
+
+void World::update_fighter(Enemy& e, float dt) {
+    if (e.variant == EnemyVariant::Flanker) {
+        const bool left = e.anchor_x < kWidth * 0.5f;
+        if (e.age >= kFlankerStaySeconds) {
+            e.vel.x = left ? -170.0f : 170.0f;  // leaves the way it came
+            e.pos.x += e.vel.x * dt;
+            e.facing = turn_towards(e.facing, heading_of(e.vel), 4.0f * dt);
+            return;
+        }
+        const Vec2 target = enemy_target().value_or(Vec2{kWidth * 0.5f, e.pos.y});
+        const float hold_x = left ? kFlankerInset : kWidth - kFlankerInset;
+        const float hold_y = std::clamp(target.y, 180.0f, kHeight - 170.0f);
+        e.pos.x += std::clamp(hold_x - e.pos.x, -std::abs(e.vel.x) * dt, std::abs(e.vel.x) * dt);
+        e.pos.y += std::clamp(hold_y - e.pos.y, -60.0f * dt, 60.0f * dt);
+        e.facing = turn_towards(e.facing, heading_of(aim_direction(e.pos, target)), 3.0f * dt);
+        return;
+    }
+    if (e.age < 9.0f) {
+        // Drop in to the patrol line, then strafe side to side.
+        if (e.pos.y < e.target_y) {
+            e.pos.y = std::min(e.pos.y + e.vel.y * dt, e.target_y);
+        }
+        e.pos.x = std::clamp(e.anchor_x + (std::sin(e.age * 0.9f + e.phase) - std::sin(e.phase)) * kStrafe, 30.0f,
+                             kWidth - 30.0f);
+    } else {
+        e.pos.y += 170.0f * dt;  // leave downward
     }
 }
 
@@ -662,14 +835,16 @@ void World::update_lancer(Enemy& e, float dt) {
         e.pos.y = std::min(e.pos.y + e.vel.y * dt, e.target_y);
         return;  // nothing happens until it is parked
     }
+    // Sideways towards `want`, never far from where it came in.
+    const auto drift = [&](float want, float speed) {
+        const float lo = std::max(e.anchor_x - kLancerRange, 30.0f);
+        const float hi = std::min(e.anchor_x + kLancerRange, kWidth - 30.0f);
+        e.pos.x = std::clamp(e.pos.x + std::clamp(want - e.pos.x, -speed * dt, speed * dt), lo, hi);
+    };
     e.fire_timer -= dt;
     switch (e.lance) {
         case Lance::Tracking: {
-            const float want = enemy_target().value_or(Vec2{e.anchor_x, 0.0f}).x;
-            const float lo = std::max(e.anchor_x - kLancerRange, 30.0f);
-            const float hi = std::min(e.anchor_x + kLancerRange, kWidth - 30.0f);
-            const float step = kLancerTrackSpeed * dt;
-            e.pos.x = std::clamp(e.pos.x + std::clamp(want - e.pos.x, -step, step), lo, hi);
+            drift(enemy_target().value_or(Vec2{e.anchor_x, 0.0f}).x, kLancerTrackSpeed);
             if (e.fire_timer <= 0.0f) {
                 e.lance = Lance::Aiming;
                 e.fire_timer = kLancerAimSeconds;  // the warning never gets shorter
@@ -679,10 +854,13 @@ void World::update_lancer(Enemy& e, float dt) {
         case Lance::Aiming:
             if (e.fire_timer <= 0.0f) {
                 e.lance = Lance::Firing;
-                e.fire_timer = kLancerBeamSeconds;
+                e.fire_timer = lancer_beam_seconds(e);
             }
             break;
         case Lance::Firing: {
+            if (e.variant == EnemyVariant::Sweeper) {
+                drift(enemy_target().value_or(e.pos).x, kSweepSpeed);
+            }
             const Vec2 p = player_.position();
             if (player_hittable() && p.y > e.pos.y + kLancerMuzzle && p.y < lancer_beam_end(e) &&
                 std::abs(p.x - e.pos.x) < kLancerBeamHalfWidth + player_.spec().hitbox_radius) {
@@ -727,35 +905,23 @@ void World::update_enemies(float dt) {
         e.age += dt;
         e.hit_flash = std::max(e.hit_flash - dt, 0.0f);
         switch (e.kind) {
-            case EnemyKind::Drone:
-                e.pos.y += e.vel.y * dt;
+            case EnemyKind::Drone: {
                 // Offset by sin(phase) so the weave starts exactly at the spawn point.
-                e.pos.x = std::clamp(e.anchor_x + (std::sin(e.age * 2.2f + e.phase) - std::sin(e.phase)) * kDroneWeave,
-                                     20.0f, kWidth - 20.0f);
-                break;
-            case EnemyKind::Dart:
-                // The dive countdown only runs once the dart is visible, so it never dives in unseen.
-                if (e.fire_timer > 0.0f && e.pos.y > 0.0f && (e.fire_timer -= dt) <= 0.0f) {
-                    const Vec2 target = enemy_target().value_or(Vec2{e.pos.x, kHeight});
-                    e.vel = (target - e.pos).normalized() * 290.0f;
-                    if (e.vel.y < 80.0f) {
-                        e.vel.y = 80.0f;  // always keep diving downward
-                    }
+                const float weave = (std::sin(e.age * 2.2f + e.phase) - std::sin(e.phase)) * e.swing;
+                if (e.vel.x != 0.0f) {  // crossing from one side to the other
+                    e.pos.x += e.vel.x * dt;
+                    e.pos.y = e.anchor_y + weave * 0.6f;
+                } else {
+                    e.pos.y += e.vel.y * dt;
+                    e.pos.x = std::clamp(e.anchor_x + weave, 20.0f, kWidth - 20.0f);
                 }
-                e.pos += e.vel * dt;
+                break;
+            }
+            case EnemyKind::Dart:
+                update_dart(e, dt);
                 break;
             case EnemyKind::Fighter:
-                if (e.age < 9.0f) {
-                    // Drop in to the patrol line, then strafe side to side.
-                    if (e.pos.y < e.target_y) {
-                        e.pos.y = std::min(e.pos.y + e.vel.y * dt, e.target_y);
-                    }
-                    e.pos.x = std::clamp(
-                        e.anchor_x + (std::sin(e.age * 0.9f + e.phase) - std::sin(e.phase)) * kStrafe, 30.0f,
-                        kWidth - 30.0f);
-                } else {
-                    e.pos.y += 170.0f * dt;  // leave downward
-                }
+                update_fighter(e, dt);
                 break;
             case EnemyKind::Tank:
             case EnemyKind::Splitter:
@@ -765,20 +931,30 @@ void World::update_enemies(float dt) {
                 e.pos.x += e.vel.x * dt;
                 e.pos.y = e.anchor_y + (std::sin(e.age * 1.7f + e.phase) - std::sin(e.phase)) * 10.0f;
                 // Mines only while it is fully on screen, so none drop where they can't be seen.
-                if (e.pos.x > e.spec().radius && e.pos.x < kWidth - e.spec().radius && e.age < kClearTimeout &&
+                if (e.pos.x > e.radius() && e.pos.x < kWidth - e.radius() && e.age < kClearTimeout &&
                     (e.fire_timer -= dt) <= 0.0f) {
                     e.fire_timer = kSowerMineInterval * e.fire_scale;
                     births_.push_back(make_enemy(EnemyKind::Mine, e.pos + Vec2{0.0f, 14.0f}));
+                    births_.back().variant = e.variant;  // a seeker's mines seek
                 }
                 break;
             case EnemyKind::Mine:
                 e.pos.y += e.vel.y * dt;
+                if (e.variant == EnemyVariant::Seeker) {
+                    const float step = kSeekerMineSpeed * dt;
+                    e.pos.x += std::clamp(enemy_target().value_or(e.pos).x - e.pos.x, -step, step);
+                }
                 if (e.age >= kMineFuseSeconds) {
                     burst_mine(e);
                 }
                 break;
             case EnemyKind::Warden:
                 e.shield_flash = std::max(e.shield_flash - dt, 0.0f);
+                if (e.variant == EnemyVariant::Turret && e.pos.y > 0.0f) {
+                    if (const auto target = enemy_target()) {
+                        e.facing = turn_towards(e.facing, heading_of(aim_direction(e.pos, *target)), kTurretTurnRate * dt);
+                    }
+                }
                 if (e.age < kWardenLeaveSeconds) {
                     // Drops in to its station, then strafes like a fighter (in step with any escort).
                     if (e.pos.y < e.target_y) {
@@ -795,21 +971,13 @@ void World::update_enemies(float dt) {
                 update_lancer(e, dt);
                 break;
         }
-        if ((e.kind == EnemyKind::Fighter || e.kind == EnemyKind::Tank || e.kind == EnemyKind::Warden) &&
-            e.pos.y > 0.0f && e.pos.y < kHeight && e.age < kClearTimeout) {
-            if ((e.fire_timer -= dt) <= 0.0f) {
-                enemy_fire(e);
-                float interval = 2.4f;  // tank
-                if (e.kind == EnemyKind::Fighter) {
-                    interval = 1.6f;
-                } else if (e.kind == EnemyKind::Warden) {
-                    interval = kWardenFireSeconds;
-                }
-                e.fire_timer = interval * e.fire_scale;
-            }
+        update_guns(e, dt);
+        if (e.inbound && e.pos.x > 0.0f && e.pos.x < kWidth && e.pos.y < kHeight) {
+            e.inbound = false;
         }
-        if (e.pos.y > kHeight + kOffscreenMargin || e.pos.x < -kOffscreenMargin * 2 ||
-            e.pos.x > kWidth + kOffscreenMargin * 2) {
+        constexpr float kGone = kOffscreenMargin * 2.0f;
+        if (e.pos.y > kHeight + kOffscreenMargin || (e.pos.y < -kOffscreenMargin && e.vel.y < 0.0f) ||
+            (e.pos.x < -kGone && e.vel.x <= 0.0f) || (e.pos.x > kWidth + kGone && e.vel.x >= 0.0f)) {
             e.dead = true;  // escaped: no score
         }
     }
@@ -819,7 +987,7 @@ void World::update_enemies(float dt) {
 
 void World::kill_enemy(Enemy& e) {
     e.dead = true;
-    explode(e.pos, e.spec().radius * 3.0f, e.kind == EnemyKind::Tank ? 24 : 12);
+    explode(e.pos, e.radius() * 3.0f, e.elite ? 36 : e.kind == EnemyKind::Tank ? 24 : 12);
     if (e.minion) {
         return;  // the boss's escorts can't be farmed for score or power-ups
     }
@@ -830,18 +998,26 @@ void World::kill_enemy(Enemy& e) {
             dart.vel = {side * 110.0f, 40.0f};
             dart.fire_timer = 0.45f;
             births_.push_back(dart);
+            if (e.variant == EnemyVariant::Cluster) {  // and two more behind them, that dive a little later
+                dart.pos.y -= 14.0f;
+                // Up and out, or on into the screen if it broke up right at the top.
+                dart.vel = {side * 150.0f, e.pos.y > 80.0f ? -30.0f : 30.0f};
+                dart.fire_timer = 0.9f;
+                births_.push_back(dart);
+            }
         }
     }
     if (game_over_timer_ <= 0.0f) {  // shots still in flight after game over don't score
-        score_ += static_cast<std::uint64_t>(e.spec().score);
-        earn_salvage(e.spec().score / kScorePerSalvage);
-        earn_xp(std::max<int>(1, e.spec().score / 10));
+        score_ += static_cast<std::uint64_t>(e.score());
+        earn_salvage_hundredths(static_cast<std::int64_t>(e.score()) * 100 / kScorePerSalvage);
+        earn_xp(std::max<int>(1, e.score() / kScorePerXp));
         if (hull_ == Hull::Lance && skill(StrikerSkill::KillSurge) > 0) {
             specials_.kill_surge_timer = 2.5f;
         }
     }
-    maybe_drop(e.pos, drop_chance(e.kind));
-    maybe_drop_part(e.pos, part_drop_chance(e.kind));
+    // An elite's chances don't depend on the difficulty or on what kind it is.
+    maybe_drop(e.pos, e.elite ? kElitePowerUpChance / drop_scale(challenge_) : drop_chance(e.kind));
+    maybe_drop_part(e.pos, e.elite ? kEliteCrateChance : part_drop_chance(e.kind));
 }
 
 void World::damage_enemy(Enemy& e, float damage) {
@@ -1006,7 +1182,7 @@ void World::resolve_collisions() {
                     w.shield_flash = kWardenShieldFlashSeconds;
                     sparks_.push_back({b.pos, {rng_.range(-50.0f, 50.0f), 50.0f}, 0.0f, 0.2f});
                     if (w.shield <= 0.0f) {
-                        explode(w.pos + Vec2{0.0f, 30.0f}, 50.0f, 10);  // the shield breaks
+                        explode(w.pos + w.forward() * 30.0f, 50.0f, 10);  // the shield breaks
                     }
                     break;
                 }
@@ -1015,7 +1191,7 @@ void World::resolve_collisions() {
                 continue;
             }
             for (auto& e : enemies_) {
-                if (!e.dead && e.targetable() && circles_overlap(b.pos, b.radius, e.pos, e.spec().radius)) {
+                if (!e.dead && e.targetable() && circles_overlap(b.pos, b.radius, e.pos, e.radius())) {
                     b.dead = true;
                     if (b.charges_special) {
                         // Only damage actually dealt counts: overkill on a 1-hp drone doesn't.
@@ -1150,7 +1326,7 @@ void World::resolve_collisions() {
     }
     // Ramming: the enemy takes heavy damage, the player two hull points (reduced by Ramming Prow).
     for (auto& e : enemies_) {
-        if (!e.dead && circles_overlap(e.pos, e.spec().radius, player_.position(), player_r)) {
+        if (!e.dead && circles_overlap(e.pos, e.radius(), player_.position(), player_r)) {
             const int prow = hull_ == Hull::Aegis ? skill(VanguardSkill::RammingProw) : 0;
             damage_enemy(e, 10.0f + 6.0f * static_cast<float>(prow));
             if (damage_player(prow >= 3 ? 1 : 2)) {
@@ -1269,10 +1445,10 @@ void World::fire_rail_lance() {
             return own.y < 0.0f && std::abs(own.x - side) < lane_hw + radius * 0.6f;
         };
         for (auto& e : enemies_) {
-            if (!e.dead && e.targetable() && in_lane(e.pos, e.spec().radius)) {
+            if (!e.dead && e.targetable() && in_lane(e.pos, e.radius())) {
                 if (breaker > 0 && e.kind == EnemyKind::Warden && e.shield > 0.0f) {
                     e.shield = 0.0f;
-                    explode(e.pos + Vec2{0.0f, 30.0f}, 50.0f, 10);
+                    explode(e.pos + e.forward() * 30.0f, 50.0f, 10);
                 }
                 damage_enemy(e, dmg);
             }
@@ -1653,6 +1829,7 @@ void World::start_wave(int n) {
         wave_.threat = wave_.number;
         wave_.plan = make_wave(wave_.number, rng_);
     }
+    fit_out_wave(wave_.plan, wave_.threat, rng_);
     wave_.difficulty = difficulty(wave_.threat);
     wave_.next_group = 0;
     wave_.calm = false;
@@ -1691,7 +1868,8 @@ void World::update_waves(float dt) {
                     w.calm = false;
                     return;
                 }
-                spawn_formation(groups[w.next_group].formation, groups[w.next_group].x);
+                const WaveGroup& g = groups[w.next_group];
+                spawn_formation(g.formation, g.x, g.variant, g.elite);
                 ++w.next_group;
                 if (w.next_group < groups.size()) {
                     w.timer += groups[w.next_group].delay;
@@ -1749,18 +1927,44 @@ void World::update_waves(float dt) {
     }
 }
 
-void World::spawn_formation(Formation formation, float x) {
+void World::spawn_formation(Formation formation, float x, EnemyVariant variant, bool elite) {
+    const std::size_t first = enemies_.size();
+    lay_out(formation, x);
+    const std::span<Enemy> group = std::span(enemies_).subspan(first);
+    if (const VariantSpec* v = variant_spec(variant)) {
+        // Every other drone gets a gun; any other variant goes to all of its kind.
+        int seen = 0;
+        for (Enemy& e : group) {
+            if (e.kind == v->kind && e.variant == EnemyVariant::Standard && (variant != EnemyVariant::Gunner || seen++ % 2 == 0)) {
+                fit_variant(e, variant);
+            }
+        }
+    }
+    if (formation == Formation::LancerPair) {
+        // Now that it is known how long their beams burn: they take turns at every difficulty.
+        group.back().fire_timer += 0.5f * lancer_cycle(group.back());
+    }
+    if (elite && !group.empty()) {
+        // The toughest of them leads, and of equals the one nearest the middle.
+        const auto leads = [x](const Enemy& a, const Enemy& b) {
+            return a.spec().hp != b.spec().hp ? a.spec().hp > b.spec().hp : std::abs(a.pos.x - x) < std::abs(b.pos.x - x);
+        };
+        make_elite(*std::ranges::min_element(group, leads));
+    }
+}
+
+void World::lay_out(Formation formation, float x) {
     switch (formation) {
         case Formation::DroneColumn: {
             const float phase = random_weave_phase();  // shared, so the column weaves in step
-            for (int i = 0; i < 5; ++i) {
+            for (int i = 0; i < 6; ++i) {
                 spawn_enemy(EnemyKind::Drone, {x, -30.0f - 44.0f * static_cast<float>(i)}, phase);
             }
             break;
         }
         case Formation::DroneVee: {
             const float phase = random_weave_phase();
-            for (int i = -3; i <= 3; ++i) {
+            for (int i = -4; i <= 4; ++i) {
                 const auto k = static_cast<float>(i);
                 spawn_enemy(EnemyKind::Drone, {x + 32.0f * k, -30.0f - 30.0f * std::abs(k)}, phase);
             }
@@ -1771,6 +1975,9 @@ void World::spawn_formation(Formation formation, float x) {
             for (int i = -3; i <= 3; ++i) {
                 spawn_enemy(EnemyKind::Drone, {x + 48.0f * static_cast<float>(i), -30.0f}, phase);
             }
+            for (int i = -3; i <= 2; ++i) {  // the second row covers the gaps in the first
+                spawn_enemy(EnemyKind::Drone, {x + 48.0f * static_cast<float>(i) + 24.0f, -86.0f}, phase);
+            }
             break;
         }
         case Formation::DartPair:
@@ -1780,9 +1987,9 @@ void World::spawn_formation(Formation formation, float x) {
         case Formation::DartSweep: {
             // Staggered upward, so they enter and dive one after another across the screen.
             const bool left_first = rng_.unit() < 0.5f;
-            for (int i = 0; i < 6; ++i) {
-                const float k = static_cast<float>(left_first ? i : 5 - i) - 2.5f;
-                spawn_enemy(EnemyKind::Dart, {x + 64.0f * k, -30.0f - 45.0f * static_cast<float>(i)});
+            for (int i = 0; i < 8; ++i) {
+                const float k = static_cast<float>(left_first ? i : 7 - i) - 3.5f;
+                spawn_enemy(EnemyKind::Dart, {x + 56.0f * k, -30.0f - 45.0f * static_cast<float>(i)});
             }
             break;
         }
@@ -1805,6 +2012,7 @@ void World::spawn_formation(Formation formation, float x) {
             for (const float side : {-70.0f, 70.0f}) {
                 spawn_enemy(EnemyKind::Drone, {x + side, -30.0f}, phase);
                 spawn_enemy(EnemyKind::Drone, {x + side, -74.0f}, phase);
+                spawn_enemy(EnemyKind::Drone, {x + side, -118.0f}, phase);
             }
             break;
         }
@@ -1839,15 +2047,77 @@ void World::spawn_formation(Formation formation, float x) {
             break;
         }
         case Formation::LancerPair: {
-            // They park on one line, so they start their cycles together, and the second runs
-            // half a cycle behind: they take turns at every difficulty.
+            // They park on one line, so they start their cycles together. spawn_formation then has
+            // the second run half a cycle behind.
             const float station = rng_.range(120.0f, 190.0f);
             spawn_enemy(EnemyKind::Lancer, {x - 110.0f, -40.0f});
             enemies_.back().target_y = station;
             spawn_enemy(EnemyKind::Lancer, {x + 110.0f, -40.0f});
-            Enemy& second = enemies_.back();
-            second.target_y = station;
-            second.fire_timer += 0.5f * lancer_cycle(second);
+            enemies_.back().target_y = station;
+            break;
+        }
+        case Formation::DroneSwarm: {
+            const float phase = random_weave_phase();
+            for (int i = 0; i < 5; ++i) {
+                for (const float side : {-72.0f, 0.0f, 72.0f}) {
+                    // The middle column swings against the other two.
+                    const float own = side == 0.0f ? std::numbers::pi_v<float> - phase : phase;
+                    spawn_enemy(EnemyKind::Drone, {x + side, -30.0f - 44.0f * static_cast<float>(i)}, own);
+                }
+            }
+            break;
+        }
+        case Formation::DroneCross: {
+            // At different heights, so the two lines pass each other. They ignore x.
+            const float left_y = rng_.unit() < 0.5f ? 230.0f : 380.0f;
+            for (const float side : {-1.0f, 1.0f}) {
+                const float phase = random_weave_phase();
+                for (int i = 0; i < 5; ++i) {
+                    const float out = kInboundStart + 48.0f * static_cast<float>(i);
+                    spawn_enemy(EnemyKind::Drone,
+                                {side < 0.0f ? -out : kWidth + out, side < 0.0f ? left_y : 610.0f - left_y}, phase);
+                    Enemy& e = enemies_.back();
+                    e.vel = {-side * 100.0f, 0.0f};
+                    e.facing = heading_of(e.vel);
+                    e.inbound = i == 0;  // one warning for the line
+                }
+            }
+            break;
+        }
+        case Formation::DartAmbush:
+            // Two from each side, low down: behind a ship that is anywhere but at the bottom.
+            for (const float side : {-1.0f, 1.0f}) {
+                for (int i = 0; i < 2; ++i) {
+                    const auto k = static_cast<float>(i);
+                    spawn_enemy(EnemyKind::Dart, {side < 0.0f ? -30.0f : kWidth + 30.0f, kHeight - 170.0f - 90.0f * k});
+                    Enemy& e = enemies_.back();
+                    e.vel = {};
+                    e.facing = heading_of({-side, 0.0f});
+                    e.fire_timer = kAmbushWarnSeconds + 0.6f * k;
+                    e.rising = e.inbound = true;
+                }
+            }
+            break;
+        case Formation::FighterFlank:
+            for (const float side : {-1.0f, 1.0f}) {
+                spawn_enemy(EnemyKind::Fighter, {side < 0.0f ? -kInboundStart : kWidth + kInboundStart, kHeight * 0.4f});
+                Enemy& e = enemies_.back();
+                e.vel = {-side * 140.0f, 0.0f};
+                e.facing = heading_of(e.vel);
+                e.inbound = true;
+                fit_variant(e, EnemyVariant::Flanker);
+            }
+            break;
+        case Formation::StrikeGroup: {
+            const float phase = random_weave_phase();
+            for (int i = -2; i <= 2; ++i) {
+                const auto k = static_cast<float>(i);
+                spawn_enemy(EnemyKind::Drone, {x + 32.0f * k, -30.0f - 30.0f * std::abs(k)}, phase);
+            }
+            spawn_enemy(EnemyKind::Tank, {x, -160.0f});
+            for (const float side : {-110.0f, 110.0f}) {
+                spawn_enemy(EnemyKind::Fighter, {x + side, -120.0f}, phase);
+            }
             break;
         }
     }
@@ -1911,11 +2181,11 @@ void World::update_station(Station& s) {
         }
     }
     for (auto& e : enemies_) {
-        if (!e.dead && Station::touches(e.pos, e.spec().radius)) {
+        if (!e.dead && Station::touches(e.pos, e.radius())) {
             e.dead = true;  // it crashes into the station: no score, no drops
-            explode(e.pos, e.spec().radius * 3.0f, 12);
+            explode(e.pos, e.radius() * 3.0f, 12);
             // The bigger it is, the worse: 1 for a mine or dart, 5 for a tank, 3 for the rest.
-            hurt(1 + static_cast<int>(e.spec().radius) / 16 * 2);
+            hurt(1 + static_cast<int>(e.radius()) / 16 * 2);
         }
     }
     if (s.hp <= 0) {
@@ -2043,7 +2313,7 @@ void World::win_mission() {
         for (Enemy& e : *list) {
             if (!e.dead) {
                 e.dead = true;
-                explode(e.pos, e.spec().radius * 3.0f, 8);
+                explode(e.pos, e.radius() * 3.0f, 8);
             }
         }
     }

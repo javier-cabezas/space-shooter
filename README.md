@@ -28,7 +28,7 @@ opens their hangar, where you fit out the ship and choose between a mission and 
 - Cargo hold: an 8 x 3 cargo grid (24 cells) showing every spare part with its icon, rarity
   border and item level. Install or dismantle parts directly from the grid, or use the
   bulk-dismantle bar to dismantle all Scrap, Standard or Tuned parts at once.
-- Skills: kills grant experience (10% of enemy score) alongside mission bonuses for defeating
+- Skills: kills grant experience (5% of enemy score) alongside mission bonuses for defeating
   bosses and extracting, raising pilots from level 1 to 30 with 1 skill point per level-up.
   Each class has a 3-branch x 6-tier skill tree (ranks 1–5) mixing passive stat bonuses with
   active combat abilities (such as Twin Lance, Shrapnel Kill, Aegis Nova, Side Cannons, Phase
@@ -94,7 +94,7 @@ Enemies come in waves built from a formation table (`src/game/waves.hpp`): each 
 growing budget on the formations unlocked by then, and enemies get tougher, shoot faster and
 fire quicker shots as the waves go on. A wave comes in two halves: once the first half is
 cleared there is a short breather with a free pickup, then the second half opens with the
-wave's signature formation. From wave 4 two formations can enter side by side.
+wave's signature formation. From wave 3 two formations can enter side by side.
 
 Drones, darts, fighters and tanks are joined by four enemies that each ask for a different
 answer:
@@ -107,6 +107,13 @@ answer:
   from behind get through.
 - Lancer (from wave 11): parks, drifts over your ship, shows a thin aiming line, then fires a
   beam straight down. Step out of the line. The Bulwark dome stops the beam.
+
+From the second wave on, some of them come as variants: drones with guns, darts that turn round and
+dive again, fighters that hold level with you at the side of the screen, tanks that fire rings of
+shells and more, ten in all. Elites lead some formations. They are larger, with a gold halo and a gold
+frame round their life bar, and they take far more shots, have an extra gun and drop more. Every enemy
+but the mines shows a life bar. Some attack from the sides and from below, and the edge of the screen blinks where
+they are about to come in. [docs/design/STORY.md](docs/design/STORY.md#enemies) lists them all.
 
 Every fifth wave the Dreadnought arrives and fights in three phases, one per third of its hull,
 with a breather between them. Shoot its two wing guns off first: nothing else can be hurt until they

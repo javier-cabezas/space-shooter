@@ -67,7 +67,7 @@ Each phase ends with a downloadable Windows and Linux build and a review.
 
 ## Urgent
 
-Asked for by Javier on 2026-12-22, after playing the first missions. These four come before everything
+Asked for by Javier on 2026-12-22, after playing the first missions. The first four come before everything
 else on this page except the six rewritten missions already under way in campaign step 5. The order
 below is a proposal: the two pacing fixes are small, and aiming decides which angles the 3D ships have
 to be drawn from. The numbers marked as targets are first guesses to play and adjust.
@@ -107,7 +107,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [x] Enemies and bosses are checked against a player who can shoot in any direction. Flights take as
     long as before with a few less hits taken, and a ship that sits at the top or in a corner is
     soon lost, so no enemy needed a change yet.
-  - [ ] Proposed: some enemies attack from the sides and from behind, now that the player can answer.
+  - [x] Some enemies attack from the sides and from behind, now that the player can answer (step 5 below).
   - Turning the whole flight, with a map of the area, stays a later item in the roadmap notes.
 - [ ] **4. 3D-rendered ships, in flight and in the hangar.** The ships get the same 3D treatment as
   the squadron's new portraits (in progress, campaign step 5), in place of today's flat drawings. This
@@ -129,15 +129,31 @@ each of the six missions, per class. The old ones are from the build of PR 23.
   - [ ] Update `docs/art/STYLE.md`, `AGENTS.md` and `docs/design/STORY.md`, which say the ships are vector
     art or that the sprites stay.
 
+- [x] **5. Tougher and more varied enemies** (PR 29). Asked for later the same day. Javier found the game
+  easy, the waves monotone and small, and the ships repetitive.
+  - [x] About twice as many enemies: larger formations, five new ones, shorter gaps, and more formations in
+    almost every mission wave. Two formations can enter side by side from wave 3. The wave budget is
+    28 + 11 per wave, capped at 180.
+  - [x] Ten variants with their own behaviour, and gold elites that lead some formations
+    ([STORY.md](design/STORY.md#enemies)).
+  - [x] A life bar over every enemy but the mines.
+  - [x] Each kill pays half the experience, salvage and drops it did, so a mission pays about the same.
+  - [x] Checked with demo pilots on Normal, 20 flights a mission. The one that aims freely still wins them
+    all, except about half in the Vanguard's Home Field, as before, but the Striker and the Vanguard lose
+    several times as much hull. The Phantom is still nearly untouched, because its shots seek: that is for the balance
+    pass. A Striker that only fires straight up wins 8 of 20 in Fill Her Up and in Late for Dinner.
+  - [ ] Art of their own for the variants, with the 3D models of step 4. Until then they are the standard
+    machines with guns and fins bolted on.
+
 ## Roadmap notes
 
 Ideas from play-testing Phase 4. Each one gets a short design pass before it is built; the
 design pass for all five, with the order they are built in, is the "Space Shooter roadmap:
 design pass" doc.
 
-- [x] **Longer waves.** The budget rose to 22 + 8 per wave (capped at 130), each wave comes in
-  two halves with a breather, a guaranteed pickup and a signature formation between them, and
-  from wave 4 two formations can enter side by side. A test flies the demo pilot through waves
+- [x] **Longer waves.** The budget rose to 22 + 8 per wave (capped at 130; more since, see the
+  [urgent items](#urgent)), each wave comes in two halves with a breather, a guaranteed pickup and a signature formation between them, and
+  from wave 4 (now 3) two formations can enter side by side. A test flies the demo pilot through waves
   1 to 9 and keeps each wave inside its length band.
 - [x] **More enemy types.** Four new enemies in the locked painted style
   (`tools/art/gen_enemies.py`), each with its own formation in the wave table: the splitter
@@ -182,7 +198,7 @@ design pass" doc.
     (including crit chance/damage, graze radius, dodge, armour mitigation and item find),
     item levels (1–30), an 8 x 3 cargo grid (24 cells) with bulk dismantling by rarity,
     guaranteed Prototype boss drops, boss mission extraction and the mission result screen.
-  - [x] Pilot experience, levels and a skill tree per class: levels 1–30 from kill XP (10% of
+  - [x] Pilot experience, levels and a skill tree per class: levels 1–30 from kill XP (5% of
     enemy score) and boss/extraction bonuses, 1 skill point per level, three 3 x 6 class skill
     trees (ranks 1–5) with passive stats and active combat mechanics, salvage-funded respec,
     HUD XP bar and level-up toast, and v4 pilot saves (`src/game/skills.hpp`).

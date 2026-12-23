@@ -312,7 +312,7 @@ TEST_CASE("passive skill bonuses combine with parts and obey ship stat caps") {
 
 // ---------------------------------------------------------------- combat mechanics in World
 
-TEST_CASE("kills and boss defeats grant 10% score XP and trigger live level-up banner") {
+TEST_CASE("kills and boss defeats grant XP from their score and trigger live level-up banner") {
     const std::int64_t near_lv2 = xp_for_level(2) - 5;
     World w(Hull::Lance, 1, 1, stock_outfit(Hull::Lance), {}, near_lv2);
     w.set_loot(true);  // pilot run
@@ -322,7 +322,7 @@ TEST_CASE("kills and boss defeats grant 10% score XP and trigger live level-up b
     CHECK(w.level_up_timer() == 0.0f);
 
     kill_enemy_at(w, EnemyKind::Tank, {300.0f, 300.0f});
-    const std::int64_t tank_xp = enemy_spec(EnemyKind::Tank).score / 10;
+    const std::int64_t tank_xp = enemy_spec(EnemyKind::Tank).score / World::kScorePerXp;
     CHECK(w.xp() == tank_xp);
     CHECK(w.current_pilot_level() == 2);
     CHECK(w.level_up_level() == 2);
@@ -773,7 +773,7 @@ TEST_CASE("ending a run banks XP into the pilot and records level-ups in RunResu
     REQUIRE(game.screen() == Screen::Playing);
     game.world().set_spawning(false);
     kill_enemy_at(game.world(), EnemyKind::Tank, {300.0f, 300.0f});
-    const std::int64_t expected_xp = enemy_spec(EnemyKind::Tank).score / 10;
+    const std::int64_t expected_xp = enemy_spec(EnemyKind::Tank).score / World::kScorePerXp;
     REQUIRE(game.world().xp() == expected_xp);
 
     lose_run(game);

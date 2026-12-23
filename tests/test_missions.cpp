@@ -886,7 +886,7 @@ TEST_CASE("a script with no breathers gets its pickups between waves, on Normal 
         int pickups = 0;
         for (int guard = 0; guard < 120 * 900 && !w.run_finished(); ++guard) {
             w.player().make_invulnerable(1.0f);
-            w.tick(demo_input(w));
+            w.tick(demo_input(w, DemoAim::Free));
             if (w.wave().number != wave) {
                 wave = w.wave().number;
                 const bool pickup = std::ranges::any_of(w.power_ups(), [](const PowerUp& p) {
