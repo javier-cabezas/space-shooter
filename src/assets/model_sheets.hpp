@@ -49,11 +49,11 @@ struct TurntableCamera {
     float tilt = 0.0f;
     float distance = 1.0f;
 
-    /// Where a point level with the middle of the ship shows once it is turned to `heading`. `on_ship` is as
-    /// in `model_point`.
-    [[nodiscard]] Vec2 show(Vec2 on_ship, float heading) const;
-    /// The point of the ship that shows at `at` in its picture at `heading`: the opposite of `show`.
-    [[nodiscard]] Vec2 find(Vec2 at, float heading) const;
+    /// Where a point `height` above the middle of the ship shows once it is turned to `heading`. `on_ship` is
+    /// as in `model_point`.
+    [[nodiscard]] Vec2 show(Vec2 on_ship, float height, float heading) const;
+    /// The point of the ship at `height` that shows at `at` in its picture at `heading`: the opposite of `show`.
+    [[nodiscard]] Vec2 find(Vec2 at, float height, float heading) const;
 };
 
 /// Reads models.txt, written by tools/art/models/render.py: a line for each sheet,

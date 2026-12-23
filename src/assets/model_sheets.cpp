@@ -34,15 +34,19 @@ Vec2 model_point(Vec2 on_ship, float heading, float bank, float tilt) {
     return {ground.x, ground.y * std::cos(tilt) - up * std::sin(tilt)};
 }
 
-Vec2 TurntableCamera::show(Vec2 on_ship, float heading) const {
+Vec2 TurntableCamera::show(Vec2 on_ship, float height, float heading) const {
+    const float c = std::cos(tilt);
+    const float s = std::sin(tilt);
     const Vec2 ground = rotated(on_ship, heading);
-    const float nearer = distance / (distance - ground.y * std::sin(tilt));  // down the screen is towards the camera
-    return Vec2{ground.x, ground.y * std::cos(tilt)} * nearer;
+    const float away = distance - ground.y * s - height * c;  // down the screen, and up from the ship, is nearer
+    return Vec2{ground.x, ground.y * c - height * s} * (distance / away);
 }
 
-Vec2 TurntableCamera::find(Vec2 at, float heading) const {
-    const float y = at.y * distance / (distance * std::cos(tilt) + at.y * std::sin(tilt));
-    const float x = at.x * (distance - y * std::sin(tilt)) / distance;
+Vec2 TurntableCamera::find(Vec2 at, float height, float heading) const {
+    const float c = std::cos(tilt);
+    const float s = std::sin(tilt);
+    const float y = (at.y * (distance - height * c) + distance * height * s) / (distance * c + at.y * s);
+    const float x = at.x * (distance - y * s - height * c) / distance;
     return rotated({x, y}, -heading);
 }
 

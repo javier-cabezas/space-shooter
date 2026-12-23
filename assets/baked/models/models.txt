@@ -67,6 +67,9 @@ top_wisp_p2 384 408 6 1 1 360 1
 player_wisp_p3 144 144 2 16 32 360 5
 show_wisp_p3 380 240 5 8 72 360 1
 top_wisp_p3 384 408 6 1 1 360 1
+relief_lance 61 39 5 8 72 360 1
+relief_aegis 61 39 5 8 72 360 1
+relief_wisp 61 39 5 8 72 360 1
 planet_gas 2048 1024 1 1 1 360 1
 planet_terran 2048 1024 1 1 1 360 1
 planet_ice 2048 1024 1 1 1 360 1

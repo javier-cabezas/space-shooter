@@ -692,33 +692,36 @@ TurntableCamera turntable_camera(const ModelSheet& sheet) {
 
 }  // namespace
 
-void Renderer::draw_turntable(const Model& model, float heading, Vec2 centre, float scale) {
+void Renderer::draw_turntable(const Model& model, const Model& relief, float heading, Vec2 centre, float scale) {
     const ModelSheet& s = model.sheet;
+    const ModelSheet& grid = relief.sheet;
     const TurntableCamera camera = turntable_camera(s);
     const float step = s.sweep * kDegToRad / static_cast<float>(s.headings);
     const float at = wrap(heading / step, static_cast<float>(s.headings));
     const int first = static_cast<int>(at) % s.headings;
     const float t = at - std::floor(at);
 
-    // Both pictures next to the heading are turned to it, by moving each point of them to where that point of a
-    // flat ship would be: they lie on each other but for the little that stands up from the ship, and one
-    // fades into the other without a double edge.
+    // Both pictures next to the heading are turned to it: each point of them moves to where that point of the
+    // ship goes, as high as it stands. So they lie on each other, and as one gives way to the other only the
+    // light changes. Without the heights, whatever stands up lags behind and jumps forward every five degrees.
     const auto draw = [&](int frame, float turn, float alpha) {
         const float from = static_cast<float>(frame) * step;
-        const Vec2 size{static_cast<float>(s.frame_w), static_cast<float>(s.frame_h)};
-        draw_warped(model, {static_cast<float>(frame % s.columns) * size.x, static_cast<float>(frame / s.columns) * size.y}, alpha, [&](Vec2 pixel) {
-            const Vec2 in_picture = (pixel - size * 0.5f) * (1.0f / s.scale);
-            return centre + camera.show(camera.find(in_picture, from), from + turn) * scale;
+        const Vec2 middle = Vec2{static_cast<float>(s.frame_w), static_cast<float>(s.frame_h)} * 0.5f;
+        const auto heights = std::span(relief.heights).subspan(static_cast<std::size_t>(frame * grid.frame_w * grid.frame_h));
+        draw_warped(model, frame, grid.frame_w - 1, grid.frame_h - 1, alpha, [&](Vec2 pixel, std::size_t n) {
+            const Vec2 on_ship = camera.find((pixel - middle) * (1.0f / s.scale), heights[n], from);
+            return centre + camera.show(on_ship, heights[n], from + turn) * scale;
         });
     };
-    // The nearer picture shows, and the change is halfway: only fins, which stand up, are ever seen double.
-    // As in draw_model_between, one of the two is always solid.
-    const float next = std::clamp((t - 0.25f) * 2.0f, 0.0f, 1.0f);
-    if (next < 1.0f) {
-        draw(first, t * step, std::min(2.0f * (1.0f - next), 1.0f));
-    }
-    if (next > 0.0f) {
-        draw((first + 1) % s.headings, (t - 1.0f) * step, std::min(2.0f * next, 1.0f));
+    // The nearer one is solid, and the other lies over it as faint as it is far: nothing ever shows through,
+    // and halfway, where they change places, each has half.
+    const int next = (first + 1) % s.headings;
+    if (t < 0.5f) {
+        draw(first, t * step, 1.0f);
+        draw(next, (t - 1.0f) * step, t);
+    } else {
+        draw(next, (t - 1.0f) * step, 1.0f);
+        draw(first, t * step, 1.0f - t);
     }
 }
 
@@ -737,7 +740,8 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
     const Vec2 ship = at + Vec2{0.0f, std::sin(time_seconds * 1.6f) * 3.0f};
     draw_tinted("fx_glow", ship + Vec2{0.0f, 6.0f}, 7.0f * scale / 1.9f, hull_accent(hull), 0.28f);
     const Model* model = find_model(std::format("show_{}", look));
-    if (model == nullptr) {
+    const Model* relief = find_model(std::format("relief_{}", std::string_view(hull_spec(hull).sprite).substr(std::string_view("player_").size())));
+    if (model == nullptr || relief == nullptr || relief->sheet.headings != model->sheet.headings) {
         draw_flames(hull, outfit, ship, 0.0f, {.scale = scale, .alpha = 0.95f}, flicker);
         draw_model(name, ship, 0.0f, {.scale = scale});
         return;
@@ -746,14 +750,15 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
     constexpr float kFullTurn = 2.0f * std::numbers::pi_v<float>;
     const float heading = kFullTurn * std::fmod(time_seconds / kTurnSeconds, 1.0f);
     const TurntableCamera camera = turntable_camera(model->sheet);
+    const float burn = 0.97f + 0.03f * std::sin(time_seconds * 23.0f);  // steadier than in flight: nothing here should twitch
     const float size = scale * 1.6f;  // foreshortened, it has room to be bigger than the ship from above
     // The flames are behind the ship while its nose is this way, and in front of it once its tail is.
     const float in_front = std::clamp(0.5f + 1.5f * std::cos(heading), 0.0f, 1.0f);
     const auto flames = [&](float alpha) {
         for (const Vec2 engine : engines(hull)) {
-            const Vec2 from = ship + camera.show(engine + Vec2{0.0f, -6.0f}, heading) * size;
-            const Vec2 to = ship + camera.show(engine + Vec2{0.0f, 15.0f * flicker}, heading) * size;
-            const float width = 10.0f * size * flicker;
+            const Vec2 from = ship + camera.show(engine + Vec2{0.0f, -6.0f}, 0.0f, heading) * size;
+            const Vec2 to = ship + camera.show(engine + Vec2{0.0f, 15.0f * burn}, 0.0f, heading) * size;
+            const float width = 10.0f * size * burn;
             const float length = (to - from).length();
             const float angle = std::atan2(from.x - to.x, to.y - from.y);
             const Vec2 mid = (from + to) * 0.5f + rotated({kFlameAxis / 12.0f * width, 0.0f}, angle);  // the sprite is 12 wide
@@ -762,7 +767,7 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
         }
     };
     flames(0.95f * (1.0f - in_front));
-    draw_turntable(*model, heading, ship, size);
+    draw_turntable(*model, *relief, heading, ship, size);
     flames(0.95f * in_front);
 }
 

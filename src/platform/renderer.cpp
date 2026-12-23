@@ -101,6 +101,8 @@ namespace {
 constexpr std::string_view kFlightView = "player_";
 constexpr std::string_view kHangarView = "show_";
 constexpr std::string_view kLoadoutView = "top_";
+/// And of the heights of a hull in the hangar.
+constexpr std::string_view kRelief = "relief_";
 
 /// A boss with the guns it has left: "_0" in its name stands for the one on the left shot off, "_1" for the
 /// right one and "_01" for both.
@@ -126,8 +128,12 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     }
     model_dir_ = dir;
     for (ModelSheet& sheet : *sheets) {
-        Model model{.sheet = std::move(sheet), .texture = {}};
-        if (!is_ship(model.sheet.name)) {
+        Model model{.sheet = std::move(sheet), .texture = {}, .heights = {}};
+        if (model.sheet.name.starts_with(kRelief)) {
+            if (auto ok = load_relief(model); !ok) {
+                return ok;
+            }
+        } else if (!is_ship(model.sheet.name)) {
             // What missions put on the field is part of the game's art like the atlas: it has to be there.
             auto texture = load_texture(sdl_, dir / std::format("{}.png", model.sheet.name));
             if (!texture) {
@@ -158,6 +164,33 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     return {};
 }
 
+std::expected<void, std::string> Renderer::load_relief(Model& model) const {
+    const ModelSheet& s = model.sheet;
+    auto loaded = load_surface(model_dir_ / std::format("{}.png", s.name));
+    if (!loaded) {
+        return std::unexpected(loaded.error());
+    }
+    const SDL_Surface& grey = **loaded;
+    if (grey.w < s.frame_w * s.columns || grey.h < s.frame_h * s.rows()) {
+        return std::unexpected(std::format("{}.png is smaller than models.txt says", s.name));
+    }
+    // HEIGHT_STEP and HEIGHT_MIDDLE of tools/art/models/render.py.
+    constexpr float kHeightStep = 0.25f;
+    constexpr float kHeightMiddle = 128.0f;
+    const auto* bytes = static_cast<const std::uint8_t*>(grey.pixels);
+    for (int frame = 0; frame < s.frames(); ++frame) {
+        for (int y = 0; y < s.frame_h; ++y) {
+            for (int x = 0; x < s.frame_w; ++x) {
+                const int column = frame % s.columns * s.frame_w + x;
+                const int row = frame / s.columns * s.frame_h + y;
+                const std::uint8_t level = bytes[static_cast<std::ptrdiff_t>(row) * grey.pitch + static_cast<std::ptrdiff_t>(column) * 4];
+                model.heights.push_back((static_cast<float>(level) - kHeightMiddle) * kHeightStep);
+            }
+        }
+    }
+    return {};
+}
+
 bool Renderer::has_model(std::string_view name) const {
     const auto it = std::ranges::find(models_, name, [](const Model& m) -> std::string_view { return m.sheet.name; });
     return it != models_.end() && !it->broken;
@@ -167,6 +200,9 @@ const Renderer::Model* Renderer::find_model(std::string_view name) {
     const auto it = std::ranges::find(models_, name, [](const Model& m) -> std::string_view { return m.sheet.name; });
     if (it == models_.end()) {
         return nullptr;
+    }
+    if (!it->heights.empty()) {
+        return &*it;
     }
     if (!it->texture && !it->broken) {
         if (auto texture = load_texture(sdl_, model_dir_ / std::format("{}.png", name)); texture) {

@@ -154,8 +154,8 @@ each of the six missions, per class. The old ones are from the build of PR 23.
 Asked for by Javier on 2026-12-22, after the 3D ships, and started the same evening.
 
 - [x] **1. The ship spins all the way round in the hangar, more smoothly.** Built: a full turn takes 14
-  seconds. It is 72 pictures, five degrees apart, and the game turns the nearest ones to the exact heading, so
-  the ship moves on every frame. That is 26 to 32 MB of texture for the one ship on show. The new-pilot screen
+  seconds. It is 72 pictures, five degrees apart, and the game turns the two nearest to the exact heading,
+  each point as high as it stands on the ship, so the ship moves evenly on every frame. That is 26 to 32 MB of texture for the one ship on show. The new-pilot screen
   shows the same turning ship.
 - [ ] **2. New effects for guns, beams, blasters, missiles and explosions.** Each kind of shot gets a look
   of its own that goes with the 3D ships: muzzle flashes, trails, hits, and explosions with fire, smoke and

@@ -44,6 +44,7 @@ class Sheet:
     ages: int = 0          # frames that show it getting older, each built anew, instead of headings
     world: bool = False    # a map of a planet, for the game to wrap round a sphere
     veil: bool = False     # white, as solid as it was rendered bright
+    heights: tuple = None  # not a picture, but how high the model is on a grid of this many cells over the one that is
 
 
 SHEETS = {
@@ -100,6 +101,11 @@ for ship, tall, room in (("lance", 68, 1.0), ("aegis", 72, 1.1), ("wisp", 68, 1.
         # On the loadout screen: as in flight, but close up.
         SHEETS["top_" + name] = Sheet(ship, (64, tall), build=look, scale=6, samples=128)
 
+
+# How high the ships in the hangar stand, whatever their paint: draw_turntable needs it to turn them in between.
+for ship, room in (("lance", 1.0), ("aegis", 1.1), ("wisp", 1.0)):
+    SHEETS["relief_" + ship] = Sheet(ship, (round(76 * room), round(48 * room)), headings=72, tilt=58, lens=138, scale=5, columns=8,
+                                     exact=False, bloom=0, samples=1, heights=(60, 38))
 
 # The background (space.py). A planet has the map of its ground and perhaps one of what glows on it.
 for planet in ("gas", "terran", "ice", "volcanic", "moon"):
@@ -168,6 +174,25 @@ def render_world(name, spec):
     pack(done.convert("RGBA")).save(os.path.join(OUT, name + ".png"), optimize=True)
 
 
+HEIGHT_STEP = 0.25   # game units in one level of a sheet of heights (kHeightStep in the renderer)
+HEIGHT_MIDDLE = 128  # the level of the middle of the ship
+
+
+def sample_heights(img, cells):
+    """The height at each corner of a grid of cells, or where nothing is there, that of the nearest thing."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(img.convert("RGBA"))
+    ys, xs = np.nonzero(a[..., 3] > 127)
+    grey = a[ys, xs, 0]
+    out = np.zeros((cells[1] + 1, cells[0] + 1), np.uint8)
+    for j in range(cells[1] + 1):
+        for i in range(cells[0] + 1):
+            x, y = i * img.width / cells[0] - 0.5, j * img.height / cells[1] - 0.5
+            out[j, i] = grey[np.argmin((xs - x) ** 2 + (ys - y) ** 2)]
+    return Image.fromarray(out)
+
+
 def render_sheet(name, spec):
     import kit
     from PIL import Image
@@ -185,9 +210,12 @@ def render_sheet(name, spec):
 
     model = None if spec.ages else set_up()
     w, h = round(spec.size[0] * spec.scale), round(spec.size[1] * spec.scale)
+    if spec.heights:
+        kit.show_heights(HEIGHT_STEP, HEIGHT_MIDDLE)
+        w, h = spec.heights[0] + 1, spec.heights[1] + 1
     count = spec.ages or spec.headings * spec.banks
     columns = min(spec.columns, count)
-    sheet = Image.new("RGBA", (w * columns, h * -(-count // columns)))
+    sheet = Image.new("L" if spec.heights else "RGBA", (w * columns, h * -(-count // columns)))
     with tempfile.TemporaryDirectory() as tmp:
         frame = os.path.join(tmp, "frame.png")
         for i in range(count):
@@ -202,10 +230,10 @@ def render_sheet(name, spec):
                 kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
             kit.render(frame, spec.samples)
             with Image.open(frame) as img:
-                done = bloom(img.convert("RGBA"), spec.bloom, 1.6 * spec.scale)
+                done = sample_heights(img, spec.heights) if spec.heights else bloom(img.convert("RGBA"), spec.bloom, 1.6 * spec.scale)
             sheet.paste(done, (i % columns * w, i // columns * h))
     os.makedirs(OUT, exist_ok=True)
-    pack(sheet).save(os.path.join(OUT, name + ".png"), optimize=True)
+    (sheet if spec.heights else pack(sheet)).save(os.path.join(OUT, name + ".png"), optimize=True)
 
 
 def write_manifest():
@@ -214,7 +242,8 @@ def write_manifest():
         for name, s in SHEETS.items():
             turns = s.ages or s.headings
             count = turns * s.banks
-            f.write("%s %d %d %g %d %d %g %d\n" % (name, round(s.size[0] * s.scale), round(s.size[1] * s.scale), s.scale,
+            w, h = (c + 1 for c in s.heights) if s.heights else (round(c * s.scale) for c in s.size)
+            f.write("%s %d %d %g %d %d %g %d\n" % (name, w, h, s.scale,
                                                   min(s.columns, count), turns, s.sweep, s.banks))
 
 

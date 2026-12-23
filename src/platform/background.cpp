@@ -207,8 +207,8 @@ void Renderer::draw_tumbling(const Model& model, float angle, Vec2 centre, float
 
     // As in draw_turntable, both pictures next to the angle are turned to it, here as if painted on a ball.
     const auto draw = [&](int frame, float turn, float alpha) {
-        const Vec2 corner{static_cast<float>(frame % s.columns) * w, static_cast<float>(frame / s.columns) * h};
-        draw_warped(model, corner, alpha, [&](Vec2 pixel) {
+        constexpr int kCells = 12;
+        draw_warped(model, frame, kCells, kCells, alpha, [&](Vec2 pixel, std::size_t) {
             const Vec2 p = pixel - Vec2{w, h} * 0.5f;
             const float z = std::sqrt(std::max(ball * ball - p.x * p.x - p.y * p.y, 0.0f));
             return centre + rotated({p.x * std::cos(turn) + z * std::sin(turn), p.y}, roll) * (scale / s.scale);

@@ -37,7 +37,8 @@ bare steel, tinted glass and lamps. `render.py` renders them into sheets of fram
 - **The camera leans back 28 degrees**, so a ship seen from above still shows its sides. It squeezes the
   picture from top to bottom a little, and `heading_for` corrects the headings for that. The hangar's view
   looks from much lower, and goes all the way round in 72 headings. The game turns the two nearest pictures
-  the last few degrees itself (`Renderer::draw_turntable`), so the ship turns smoothly.
+  the last few degrees itself (`Renderer::draw_turntable`), so the ship turns smoothly. For that it needs to know
+  how high each point of the ship stands, which is in the `relief_` sheets: render them again when a hull changes.
 - **One model unit is 10 game units**, nose along +Y, up along +Z. Frames are rendered at 2 pixels a game
   unit, 5 in the hangar and 6 on the loadout screen.
 - **Lamps are saturated and dim** (a strength of about 1.5 to 2.5). Brighter ones wash out to white, which

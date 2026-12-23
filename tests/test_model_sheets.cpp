@@ -109,13 +109,16 @@ TEST_CASE("the turntable's camera shows a point where it finds it") {
     const TurntableCamera camera{.tilt = 1.0f, .distance = 290.0f};
     for (const float heading : {0.0f, 0.7f, 2.5f, 4.0f}) {
         const Vec2 wing{22.0f, 9.0f};
-        const Vec2 back = camera.find(camera.show(wing, heading), heading);
-        CHECK_THAT(back.x, WithinAbs(wing.x, 1e-3));
-        CHECK_THAT(back.y, WithinAbs(wing.y, 1e-3));
+        for (const float height : {0.0f, 8.0f, -3.0f}) {
+            const Vec2 back = camera.find(camera.show(wing, height, heading), height, heading);
+            CHECK_THAT(back.x, WithinAbs(wing.x, 1e-3));
+            CHECK_THAT(back.y, WithinAbs(wing.y, 1e-3));
+        }
     }
+    CHECK(camera.show({}, 8.0f, 0.0f).y < camera.show({}, 0.0f, 0.0f).y);  // what stands up shows further up
     // What is nearer the camera, down the screen, looks bigger.
     const Vec2 nose{0.0f, -30.0f};
-    CHECK(camera.show(nose, 3.14159265f).y > -camera.show(nose, 0.0f).y);
+    CHECK(camera.show(nose, 0.0f, 3.14159265f).y > -camera.show(nose, 0.0f, 0.0f).y);
 }
 
 TEST_CASE("the baked models have every ship in every paint, every enemy and every boss, and their sheets are the size they say") {
@@ -151,6 +154,12 @@ TEST_CASE("the baked models have every ship in every paint, every enemy and ever
         REQUIRE(has(e.sprite));
         CHECK(sheet(e.sprite).sweep == 360.0f);
         CHECK((e.kind == EnemyKind::Mine || sheet(e.sprite).headings == 32));  // a mine doesn't turn
+    }
+    for (const std::string_view hull : {"lance", "aegis", "wisp"}) {
+        INFO(hull);
+        const std::string relief = std::format("relief_{}", hull);
+        REQUIRE(has(relief));
+        CHECK(sheet(relief).headings == sheet(std::format("show_{}", hull)).headings);  // a grid of heights for each picture
     }
     for (const std::string_view rock : {"asteroid_a", "asteroid_b"}) {
         INFO(rock);

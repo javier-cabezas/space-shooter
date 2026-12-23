@@ -89,6 +89,7 @@ private:
     struct Model {
         ModelSheet sheet;
         TexturePtr texture;
+        std::vector<float> heights;  // instead, of a relief_ sheet: one for each of its pixels, in game units
         bool broken = false;  // it could not be loaded
     };
     [[nodiscard]] bool has_model(std::string_view name) const;
@@ -97,16 +98,18 @@ private:
     void draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look);
     /// A model between two of its frames, `at` counted along a row of `frames` that starts at `first`.
     void draw_model_between(const Model& model, int first, int frames, float at, Vec2 centre, const ModelLook& look);
+    /// A sheet of heights: how high a hull stands at each corner of a grid over each picture of its turntable.
+    std::expected<void, std::string> load_relief(Model& model) const;
     /// A ship on the hangar's turntable, its nose `heading` radians clockwise from away from the camera, from
-    /// a sheet that goes all the way round. `scale` is as in ModelLook.
-    void draw_turntable(const Model& model, float heading, Vec2 centre, float scale);
+    /// a sheet that goes all the way round, with the heights of `relief`. `scale` is as in ModelLook.
+    void draw_turntable(const Model& model, const Model& relief, float heading, Vec2 centre, float scale);
     /// A rock from a sheet that goes all the way round, turned `angle` radians about its own axis, which leans
     /// `roll` from the top of the screen.
     void draw_tumbling(const Model& model, float angle, Vec2 centre, float scale, float roll);
-    /// The frame of a sheet whose top left pixel is `corner`, pulled out of shape: `place` says where on the
-    /// screen each of its pixels goes, and is asked about a grid of them.
+    /// A frame of a sheet, pulled out of shape: it is cut into `across` x `down` cells, and `place` says where on
+    /// the screen each corner of them goes, from the pixel of the frame it is at and its number.
     template <typename Place>
-    void draw_warped(const Model& model, Vec2 corner, float alpha, Place place);
+    void draw_warped(const Model& model, int frame, int across, int down, float alpha, Place place);
     std::expected<void, std::string> load_models(const std::filesystem::path& dir);
     /// Fill Her Up's fuel ring: `filled` of its gauge from 0 to 1.
     void draw_fuel_ring(const HoldRing& ring, float filled, float time_seconds);
@@ -225,6 +228,8 @@ private:
         return none;
     }();
     std::vector<Model> models_;
+    std::vector<SDL_Vertex> warp_points_;  // draw_warped's, kept from one frame to the next
+    std::vector<int> warp_corners_;
     std::filesystem::path model_dir_;
     bool ships_for_world_ = false;
     TexturePtr atlas_;
@@ -235,36 +240,37 @@ private:
 };
 
 template <typename Place>
-void Renderer::draw_warped(const Model& model, Vec2 corner, float alpha, Place place) {
-    constexpr int kCells = 12;
-    std::array<SDL_Vertex, static_cast<std::size_t>((kCells + 1) * (kCells + 1))> points{};
-    std::array<int, static_cast<std::size_t>(kCells * kCells * 6)> corners{};
+void Renderer::draw_warped(const Model& model, int frame, int across, int down, float alpha, Place place) {
+    const ModelSheet& s = model.sheet;
     SDL_Texture* texture = model.texture.get();
     float sheet_w = 1.0f;
     float sheet_h = 1.0f;
     SDL_GetTextureSize(texture, &sheet_w, &sheet_h);
-    std::size_t n = 0;
-    for (int y = 0; y <= kCells; ++y) {
-        for (int x = 0; x <= kCells; ++x) {
-            const Vec2 pixel{static_cast<float>(x * model.sheet.frame_w) / kCells, static_cast<float>(y * model.sheet.frame_h) / kCells};
-            const Vec2 to = place(pixel);
-            points[n++] = {.position = {to.x, to.y},
-                           .color = {1.0f, 1.0f, 1.0f, alpha},
-                           .tex_coord = {(corner.x + pixel.x) / sheet_w, (corner.y + pixel.y) / sheet_h}};
+    const Vec2 corner{static_cast<float>(frame % s.columns * s.frame_w), static_cast<float>(frame / s.columns * s.frame_h)};
+    warp_points_.clear();
+    warp_corners_.clear();
+    for (int y = 0; y <= down; ++y) {
+        for (int x = 0; x <= across; ++x) {
+            const Vec2 pixel{static_cast<float>(x * s.frame_w) / static_cast<float>(across),
+                             static_cast<float>(y * s.frame_h) / static_cast<float>(down)};
+            const Vec2 to = place(pixel, warp_points_.size());
+            warp_points_.push_back({.position = {to.x, to.y},
+                                    .color = {1.0f, 1.0f, 1.0f, alpha},
+                                    .tex_coord = {(corner.x + pixel.x) / sheet_w, (corner.y + pixel.y) / sheet_h}});
         }
     }
-    n = 0;
-    for (int y = 0; y < kCells; ++y) {
-        for (int x = 0; x < kCells; ++x) {
-            const int a = y * (kCells + 1) + x;
-            const int b = a + kCells + 1;
+    for (int y = 0; y < down; ++y) {
+        for (int x = 0; x < across; ++x) {
+            const int a = y * (across + 1) + x;
+            const int b = a + across + 1;
             for (const int c : {a, a + 1, b, a + 1, b + 1, b}) {
-                corners[n++] = c;
+                warp_corners_.push_back(c);
             }
         }
     }
     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-    SDL_RenderGeometry(sdl_, texture, points.data(), static_cast<int>(points.size()), corners.data(), static_cast<int>(corners.size()));
+    SDL_RenderGeometry(sdl_, texture, warp_points_.data(), static_cast<int>(warp_points_.size()), warp_corners_.data(),
+                       static_cast<int>(warp_corners_.size()));
 }
 
 }  // namespace shooter
