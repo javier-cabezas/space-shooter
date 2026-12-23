@@ -149,6 +149,26 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     hull points.
   - [x] Art of their own for the variants, with the 3D models of step 4.
 
+## Short term
+
+Asked for by Javier on 2026-12-22, after the 3D ships. None is built yet. The order is a proposal: the
+hangar is the smallest, the effects are on screen all the time, the flight home can use the new effects, and
+the background is the most work for what is furthest from the action.
+
+- [ ] **1. The ship spins all the way round in the hangar, more smoothly.** Today it sways through 76
+  degrees in 25 pictures, three degrees apart, that fade into each other. A full turn at the same step is
+  about 120 pictures and 45 MB of texture for the one ship on show. To decide by trying: a finer step, or a
+  better blend between two pictures.
+- [ ] **2. New effects for guns, beams, blasters, missiles and explosions.** Each kind of shot gets a look
+  of its own that goes with the 3D ships: muzzle flashes, trails, hits, and explosions with fire, smoke and
+  debris in the size of what blew up. The player's shots and the enemies' stay easy to tell apart, and
+  nothing hides a shot.
+- [ ] **3. The ship flies off when a mission is completed.** A short animation in place of the cut to the
+  debrief, which a button skips. It changes how a mission ends, so it waits if the missions are being
+  rebuilt at the time.
+- [ ] **4. 3D renders for the background.** The planets, asteroids, comet and supernova get the look of the
+  ships, and the asteroids and planets turn. They stay darker and calmer than what can hit the ship.
+
 ## Roadmap notes
 
 Ideas from play-testing Phase 4. Each one gets a short design pass before it is built; the
