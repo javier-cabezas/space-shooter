@@ -26,6 +26,13 @@ Every PR first goes through a local review loop with agy Neon in the clone on Ja
 the branch, have Neon review the diff against `main` (read-only), fix what is real, and repeat
 until nothing critical or major is left. Then open the PR.
 
+## Show changes with screenshots
+
+A PR that changes what the player sees shows it with screenshots in its description, next to what they
+illustrate, with the old look beside the new one where that helps. Save them as small JPGs in
+`docs/screenshots/`, named `<PR number>-<what it shows>.jpg`, and link them by commit, so that they stay when
+the branch is gone: `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/docs/screenshots/...`.
+
 ## Build, tests, and code style
 
 - Language is C++26 across GCC 14+, Clang 20+, MSVC, and `clang-cl` (see `CMakePresets.json`
