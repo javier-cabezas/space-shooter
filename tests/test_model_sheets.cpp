@@ -38,6 +38,8 @@ TEST_CASE("model sheets reject bad input") {
     CHECK_FALSE(parse_model_sheets("a 10 0 2 1 1 360 1\n"));                        // empty frame
     CHECK_FALSE(parse_model_sheets("a 10 10 inf 1 1 360 1\n"));                     // not a number a scale can be
     CHECK_FALSE(parse_model_sheets("a 10 10 2 0 1 360 1\n"));                       // no columns
+    CHECK_FALSE(parse_model_sheets("a 10 10 2 1 65536 360 65536\n"));               // more frames than can be counted
+    CHECK(parse_model_sheets("a 10 10 2 2 2147483647 360 1\n")->front().rows() == 1073741824);
     CHECK_FALSE(parse_model_sheets("a 9 9 2 1 1 360 1\na 9 9 2 1 1 360 1\n"));      // duplicate
 }
 

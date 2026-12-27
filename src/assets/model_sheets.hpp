@@ -32,7 +32,7 @@ struct ModelSheet {
     /// heading, `bank` from -1 (all the way to its left) to 1.
     [[nodiscard]] Frame frame(float turn_deg, float bank = 0.0f) const;
     [[nodiscard]] int frames() const { return headings * banks; }
-    [[nodiscard]] int rows() const { return (frames() + columns - 1) / columns; }
+    [[nodiscard]] int rows() const { return (frames() - 1) / columns + 1; }
 };
 
 /// How far the camera that renders the models leans back (CAMERA_TILT in tools/art/models/kit.py), in radians.

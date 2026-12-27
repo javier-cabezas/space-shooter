@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <locale>
 #include <ranges>
 #include <sstream>
@@ -67,7 +68,7 @@ std::expected<std::vector<ModelSheet>, std::string> parse_model_sheets(std::stri
                 "line {}: expected '<name> <width> <height> <scale> <columns> <headings> <sweep> <banks>'", line_no));
         }
         if (s.frame_w <= 0 || s.frame_h <= 0 || !(s.scale > 0.0f) || !std::isfinite(s.scale) || s.columns <= 0 || s.headings <= 0 ||
-            !(s.sweep > 0.0f) || !std::isfinite(s.sweep) || s.banks <= 0) {
+            !(s.sweep > 0.0f) || !std::isfinite(s.sweep) || s.banks <= 0 || s.headings > std::numeric_limits<int>::max() / s.banks) {
             return std::unexpected(std::format("line {}: sheet '{}' has an invalid size", line_no, s.name));
         }
         if (std::ranges::contains(sheets, s.name, &ModelSheet::name)) {

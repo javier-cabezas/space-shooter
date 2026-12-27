@@ -563,6 +563,8 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
     ranks[static_cast<std::size_t>(VanguardSkill::AegisNova)] = 3;
     World w(Hull::Aegis, 11, 1, stock_outfit(Hull::Aegis), ranks);
     w.set_auto_restart(false);
+    w.set_loot(true);
+    w.set_cargo_room(24);
     w.begin_mission(mission_of(MissionKind::Hold));
     w.set_spawning(false);
     w.background().asteroids().clear();
@@ -579,12 +581,16 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
     const auto score = w.score();
     const auto xp = w.xp();
     const auto salvage = w.salvage();
+    const auto found = w.found().size();
     const int bombs = w.loadout().bombs;
+    std::size_t added = 0;
     bool dome_ended = false;
     for (int guard = 0; guard < 120 * 10 && !w.run_finished(); ++guard) {
         if (guard % 30 == 0) {
             const Vec2 at = w.player().position();
             w.add_power_up(PowerUpKind::Bomb, at);
+            w.add_crate(standard_part(PartKind::Core, 0, 1), at);
+            ++added;
             BackgroundSim::Asteroid rock;
             rock.pos = {100.0f, 100.0f};
             rock.hp = 1.0f;
@@ -595,10 +601,13 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
             shot.damage = 100.0f;
             w.add_bullet(shot);
             const Vec2 enemy{500.0f, 100.0f};
-            w.spawn_enemy(EnemyKind::Dart, enemy);
             shot.pos = enemy;
             shot.radius = 60.0f;
-            w.add_bullet(shot);
+            for (int i = 0; i < 20; ++i) {  // elites, which often leave something
+                w.spawn_enemy(EnemyKind::Dart, enemy);
+                w.make_elite(w.enemies().back());
+                w.add_bullet(shot);
+            }
         }
         const bool dome_up = w.specials().dome_timer > 0.0f;
         w.tick({});
@@ -607,6 +616,8 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
             dome_ended = true;
         }
         CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Flak; }));
+        CHECK(w.power_ups().size() <= added);
+        CHECK(w.crates().size() <= added);
     }
     CHECK(w.run_finished());
     CHECK(dome_ended);
@@ -614,6 +625,20 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
     CHECK(w.xp() == xp);
     CHECK(w.salvage() == salvage);
     CHECK(w.loadout().bombs == bombs);
+    CHECK(w.found().size() == found);
+}
+
+TEST_CASE("no more waves come once a mission is won") {
+    World w = quiet(MissionKind::Hold);
+    w.set_spawning(true);
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission_won());
+    const float timer = w.wave().timer;
+    run(w, MissionState::kWonSeconds + 0.1f);
+    CHECK(w.run_finished());
+    CHECK(w.wave().timer == timer);
+    CHECK(w.enemies().empty());
 }
 
 TEST_CASE("what a Phantom leaves behind stays quiet once a mission is won") {
@@ -641,6 +666,7 @@ TEST_CASE("what a Phantom leaves behind stays quiet once a mission is won") {
         w.tick({});
         REQUIRE(w.mission_won() == won);
         bool echoed = false;
+        bool decoy_gone = false;
         bool swarmed = false;
         for (int guard = 0; guard < 120 * 10 && !w.run_finished() && !swarmed; ++guard) {
             w.background().asteroids().clear();
@@ -648,11 +674,14 @@ TEST_CASE("what a Phantom leaves behind stays quiet once a mission is won") {
             const std::size_t before = w.bullets().size();
             w.tick({});
             const bool more = w.bullets().size() > before;
+            decoy_gone = decoy_gone || !w.specials().decoy;
             swarmed = more && decoy && !w.specials().decoy;
             echoed = echoed || (more && !swarmed);
         }
         CHECK(swarmed != won);
         CHECK(echoed != won);
+        CHECK(decoy_gone);
+        CHECK(w.specials().afterimages.empty());
     }
 }
 
@@ -1191,8 +1220,12 @@ TEST_CASE("a win counts once when the flight out is skipped or cut short") {
     in.fire = in.fire_pressed = true;
     skipped.tick(in);
     in.fire_pressed = false;
-    skipped.tick(in);  // still held, which doesn't skip what comes next
+    for (int i = 0; i < 60; ++i) {
+        skipped.tick(in);  // still held, which doesn't hurry what comes next
+    }
     CHECK(skipped.screen() == Screen::Scene);
+    CHECK(skipped.scene_progress().first == 0);
+    CHECK(skipped.scene_said() < skipped.scene_line()->text.size());
     skip_scene(skipped);
     REQUIRE(skipped.screen() == Screen::GameOver);
 
