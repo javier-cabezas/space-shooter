@@ -95,6 +95,8 @@ private:
     [[nodiscard]] bool has_model(std::string_view name) const;
     /// The model, ready to draw, or nullptr if there is none.
     [[nodiscard]] const Model* find_model(std::string_view name);
+    /// The heights of a hull, or nullptr if there are none.
+    [[nodiscard]] const Model* find_relief(std::string_view name) const;
     void draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look);
     /// A model between two of its frames, `at` counted along a row of `frames` that starts at `first`.
     void draw_model_between(const Model& model, int first, int frames, float at, Vec2 centre, const ModelLook& look);

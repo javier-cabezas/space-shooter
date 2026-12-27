@@ -373,7 +373,8 @@ that one is beaten too.
   and at most three.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as
-  `FULL` on the result screen. The ship cannot be hurt after that, and flies by itself: it
+  `FULL` on the result screen. The ship cannot be hurt after that, and its score stands: pickups drift
+  past, and shots still in the air earn nothing. It flies by itself: it
   waggles its wings, lights its engines and leaves by the top of the screen while the stars rush by. The result
   screen follows 3.3 seconds after the win, or as soon as the fire, special, bomb, start or back button is
   pressed, once 0.8 seconds have passed. Losing keeps what the flight earned, without the bonus.

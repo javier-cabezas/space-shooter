@@ -119,9 +119,9 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     turns with real depth while the light stays where it is. The game keeps its renderer and works on any
     PC. 32 headings and 5 angles of bank are enough: the few degrees between two headings are made up by
     turning the picture. A paint is loaded the first time it is shown: about 13 MB of texture for flying and
-    about 10 MB for the hangar, which is freed when a flight starts. A Catch mission loads all twelve ships
+    26 to 32 MB for the hangar, which is freed when a flight starts. A Catch mission loads all twelve ships
     as it starts, about 170 MB, because its couriers come in every paint.
-  - [x] The hangar and the create-pilot screen show a large ship turning from side to side, in the pilot's
+  - [x] The hangar and the create-pilot screen show a large ship that turns all the way round, in the pilot's
     paint and engine colour. The loadout shows it still, because its slot markers point at fixed places on
     the ship.
   - [x] All three player ships in every paint scheme, The Perch, and the rings of Fill Her Up as fuel hoops

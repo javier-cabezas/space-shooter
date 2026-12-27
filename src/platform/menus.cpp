@@ -687,7 +687,7 @@ namespace {
 TurntableCamera turntable_camera(const ModelSheet& sheet) {
     constexpr float kTilt = 58.0f * kDegToRad;
     constexpr float kLens = 138.0f / 36.0f;  // its focal length over its width
-    return {.tilt = kTilt, .distance = kLens * static_cast<float>(sheet.frame_w) / sheet.scale};
+    return {.tilt = kTilt, .distance = kLens * static_cast<float>(std::max(sheet.frame_w, sheet.frame_h)) / sheet.scale};
 }
 
 }  // namespace
@@ -707,7 +707,8 @@ void Renderer::draw_turntable(const Model& model, const Model& relief, float hea
     const auto draw = [&](int frame, float turn, float alpha) {
         const float from = static_cast<float>(frame) * step;
         const Vec2 middle = Vec2{static_cast<float>(s.frame_w), static_cast<float>(s.frame_h)} * 0.5f;
-        const auto heights = std::span(relief.heights).subspan(static_cast<std::size_t>(frame * grid.frame_w * grid.frame_h));
+        const auto heights = std::span(relief.heights).subspan(
+            static_cast<std::size_t>(frame) * static_cast<std::size_t>(grid.frame_w) * static_cast<std::size_t>(grid.frame_h));
         draw_warped(model, frame, grid.frame_w - 1, grid.frame_h - 1, alpha, [&](Vec2 pixel, std::size_t n) {
             const Vec2 on_ship = camera.find((pixel - middle) * (1.0f / s.scale), heights[n], from);
             return centre + camera.show(on_ship, heights[n], from + turn) * scale;
@@ -740,7 +741,7 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
     const Vec2 ship = at + Vec2{0.0f, std::sin(time_seconds * 1.6f) * 3.0f};
     draw_tinted("fx_glow", ship + Vec2{0.0f, 6.0f}, 7.0f * scale / 1.9f, hull_accent(hull), 0.28f);
     const Model* model = find_model(std::format("show_{}", look));
-    const Model* relief = find_model(std::format("relief_{}", std::string_view(hull_spec(hull).sprite).substr(std::string_view("player_").size())));
+    const Model* relief = find_relief(std::format("relief_{}", std::string_view(hull_spec(hull).sprite).substr(std::string_view("player_").size())));
     if (model == nullptr || relief == nullptr || relief->sheet.headings != model->sheet.headings) {
         draw_flames(hull, outfit, ship, 0.0f, {.scale = scale, .alpha = 0.95f}, flicker);
         draw_model(name, ship, 0.0f, {.scale = scale});
@@ -748,13 +749,16 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
     }
     constexpr float kTurnSeconds = 14.0f;
     constexpr float kFullTurn = 2.0f * std::numbers::pi_v<float>;
-    const float heading = kFullTurn * std::fmod(time_seconds / kTurnSeconds, 1.0f);
+    const float heading = kFullTurn * wrap(time_seconds / kTurnSeconds, 1.0f);
     const TurntableCamera camera = turntable_camera(model->sheet);
     const float burn = 0.97f + 0.03f * std::sin(time_seconds * 23.0f);  // steadier than in flight: nothing here should twitch
     const float size = scale * 1.6f;  // foreshortened, it has room to be bigger than the ship from above
     // The flames are behind the ship while its nose is this way, and in front of it once its tail is.
     const float in_front = std::clamp(0.5f + 1.5f * std::cos(heading), 0.0f, 1.0f);
     const auto flames = [&](float alpha) {
+        if (alpha <= 0.0f) {
+            return;
+        }
         for (const Vec2 engine : engines(hull)) {
             const Vec2 from = ship + camera.show(engine + Vec2{0.0f, -6.0f}, 0.0f, heading) * size;
             const Vec2 to = ship + camera.show(engine + Vec2{0.0f, 15.0f * burn}, 0.0f, heading) * size;

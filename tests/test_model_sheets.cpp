@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -160,6 +161,9 @@ TEST_CASE("the baked models have every ship in every paint, every enemy and ever
         const std::string relief = std::format("relief_{}", hull);
         REQUIRE(has(relief));
         CHECK(sheet(relief).headings == sheet(std::format("show_{}", hull)).headings);  // a grid of heights for each picture
+        CHECK(sheet(relief).sweep == 360.0f);
+        CHECK(sheet(relief).banks == 1);
+        CHECK(std::min(sheet(relief).frame_w, sheet(relief).frame_h) >= 2);
     }
     for (const std::string_view rock : {"asteroid_a", "asteroid_b"}) {
         INFO(rock);

@@ -57,8 +57,8 @@ bare steel, tinted glass and lamps. `render.py` renders them into sheets of fram
 To render after a change, with a Python that matches the version `bpy` is built for:
 
 ```
-pip install bpy pillow imagequant
-python3 tools/art/models/render.py player_lance show_lance top_lance   # or nothing, for all of them
+pip install bpy numpy pillow imagequant
+python3 tools/art/models/render.py player_lance show_lance relief_lance top_lance   # or nothing, for all of them
 ```
 
 ## Sizes
@@ -103,8 +103,8 @@ one on the left of the screen, `_1` without the right one and `_01` without eith
 `Boss::kHitboxes` lie over the model, so a change of shape has to keep to them. The game adds the fire and
 the smoke of a lost gun.
 
-The flat drawings of the enemies and the boss from `tools/art/gen_enemies.py` and `gen_round2.py` are still
-in the atlas, but nothing draws them any more.
+The flat drawings of the enemies, the boss and the asteroids from `tools/art/gen_enemies.py` and `gen_round2.py`
+are still in the atlas, but nothing draws them any more.
 
 ## Shots and explosions
 
@@ -130,8 +130,9 @@ simulation reads it, and it has a random stream of its own, so effects never cha
 - **Fire and smoke lie under the ships and the pickups**, except on a boss, where they lie over its hull. Only what
   adds light and is gone in a moment is drawn over them.
 
-`shots.png` is at 4 pixels a unit. What is white or grey in it is tinted by the game. `fx_laser`, `fx_orb`,
-`fx_orb_big` and `fx_beam` are still in the atlas, but nothing draws them any more.
+`shots.png` is at 4 pixels a unit. What is white or grey in it is tinted by the game. `fx_orb`, `fx_orb_big`
+and `fx_beam` are still in the atlas, but nothing draws them any more, and `fx_laser` is only drawn as the ship
+flies off after a win.
 
 To render after a change (the five explosions take about two minutes on four cores):
 

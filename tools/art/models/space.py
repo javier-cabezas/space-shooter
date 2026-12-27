@@ -230,7 +230,7 @@ def moon():
     g.ground(colour, height, 0.42)
 
 
-def draw_map(kind, width, height, samples):
+def draw_map(kind, width, height):
     """Sets up the map `kind`, a function of this file, seen from straight above."""
     scene = bpy.context.scene
     scene.view_settings.view_transform = "Standard"

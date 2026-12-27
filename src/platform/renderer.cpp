@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <numbers>
@@ -172,6 +173,9 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
 
 std::expected<void, std::string> Renderer::load_relief(Model& model) const {
     const ModelSheet& s = model.sheet;
+    if (s.frame_w < 2 || s.frame_h < 2) {
+        return std::unexpected(std::format("models.txt: '{}' is no grid of heights", s.name));
+    }
     auto loaded = load_surface(model_dir_ / std::format("{}.png", s.name));
     if (!loaded) {
         return std::unexpected(loaded.error());
@@ -184,6 +188,7 @@ std::expected<void, std::string> Renderer::load_relief(Model& model) const {
     constexpr float kHeightStep = 0.25f;
     constexpr float kHeightMiddle = 128.0f;
     const auto* bytes = static_cast<const std::uint8_t*>(grey.pixels);
+    model.heights.reserve(static_cast<std::size_t>(s.frames()) * static_cast<std::size_t>(s.frame_w) * static_cast<std::size_t>(s.frame_h));
     for (int frame = 0; frame < s.frames(); ++frame) {
         for (int y = 0; y < s.frame_h; ++y) {
             for (int x = 0; x < s.frame_w; ++x) {
@@ -204,11 +209,8 @@ bool Renderer::has_model(std::string_view name) const {
 
 const Renderer::Model* Renderer::find_model(std::string_view name) {
     const auto it = std::ranges::find(models_, name, [](const Model& m) -> std::string_view { return m.sheet.name; });
-    if (it == models_.end()) {
+    if (it == models_.end() || !it->heights.empty()) {
         return nullptr;
-    }
-    if (!it->heights.empty()) {
-        return &*it;
     }
     if (!it->texture && !it->broken) {
         if (auto texture = load_texture(sdl_, model_dir_ / std::format("{}.png", name)); texture) {
@@ -219,6 +221,11 @@ const Renderer::Model* Renderer::find_model(std::string_view name) {
         }
     }
     return it->texture ? &*it : nullptr;
+}
+
+const Renderer::Model* Renderer::find_relief(std::string_view name) const {
+    const auto it = std::ranges::find(models_, name, [](const Model& m) -> std::string_view { return m.sheet.name; });
+    return it != models_.end() && !it->heights.empty() ? &*it : nullptr;
 }
 
 void Renderer::manage_ships(const Game& game) {
@@ -1016,7 +1023,8 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     SDL_RenderClear(sdl_);
     draw_background(world.background(), time_seconds);
     const World::Specials& sp = world.specials();
-    const float burn = world.mission_won() ? world.mission()->won_age() - MissionState::kBurnAt : -1.0f;
+    // Not on the result screen: a player who skips the flight leaves the ship where it was.
+    const float burn = world.mission_won() && !world.run_finished() ? world.mission()->won_age() - MissionState::kBurnAt : -1.0f;
     if (burn > 0.0f) {
         draw_star_rush(burn);
     }

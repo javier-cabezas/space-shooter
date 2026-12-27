@@ -147,13 +147,13 @@ void Renderer::draw_planet(int kind, Vec2 centre, float time_seconds, float scal
     draw("", SDL_BLENDMODE_BLEND, look.radius, centre, turn, lit);
     draw("_glow", SDL_BLENDMODE_ADD, look.radius, centre, turn, [&](Dir way) {
         const float k = look.night_glow ? std::clamp(1.0f - daylight(way) * 4.0f, 0.0f, 1.0f) : 0.75f - 0.25f * daylight(way);
-        return SDL_FColor{k, k, k, 1.0f};
+        return SDL_FColor{k, k, k, alpha};
     });
     if (has_model(std::format("planet_{}_clouds", look.name))) {
         // The clouds go round a little faster than the ground, and their shadow falls away from the sun.
         const float drift = wrap(time_seconds / look.day_seconds * 1.35f, 1.0f);
-        draw("_clouds", SDL_BLENDMODE_BLEND, look.radius, centre + Vec2{-kSun.x, kSun.y} * 2.2f, drift, [](Dir way) {
-            return SDL_FColor{0.0f, 0.0f, 0.0f, 0.45f * std::min(way.z * 4.0f, 1.0f)};
+        draw("_clouds", SDL_BLENDMODE_BLEND, look.radius, centre + Vec2{-kSun.x, kSun.y} * (2.2f * scale), drift, [&](Dir way) {
+            return SDL_FColor{0.0f, 0.0f, 0.0f, 0.45f * alpha * std::min(way.z * 4.0f, 1.0f)};
         });
         draw("_clouds", SDL_BLENDMODE_BLEND, look.radius + 0.5f, centre, drift, [&](Dir way) {
             SDL_FColor f = lit(way);
@@ -163,10 +163,10 @@ void Renderer::draw_planet(int kind, Vec2 centre, float time_seconds, float scal
     }
 
     // The air: it shines along the edge that is in the sun, and a little beyond it.
-    if (look.air[0] > 0.0f) {
+    if (std::ranges::max(look.air) > 0.0f) {
         const auto shine = [&](Dir way, float strength) {
             const float k = std::clamp((sunlight(way) + 0.25f) / 1.05f, 0.0f, 1.0f) * strength * kPlanetLight;
-            return SDL_FColor{look.air[0] * k, look.air[1] * k, look.air[2] * k, 1.0f};
+            return SDL_FColor{look.air[0] * k, look.air[1] * k, look.air[2] * k, alpha};
         };
         const DiscVertices rim = sphere(centre, look.radius, [&](Dir way, SDL_Vertex& v) {
             const float edge = 1.0f - way.z;
@@ -208,10 +208,12 @@ void Renderer::draw_tumbling(const Model& model, float angle, Vec2 centre, float
     // As in draw_turntable, both pictures next to the angle are turned to it, here as if painted on a ball.
     const auto draw = [&](int frame, float turn, float alpha) {
         constexpr int kCells = 12;
+        const float c = std::cos(turn);
+        const float sn = std::sin(turn);
         draw_warped(model, frame, kCells, kCells, alpha, [&](Vec2 pixel, std::size_t) {
             const Vec2 p = pixel - Vec2{w, h} * 0.5f;
             const float z = std::sqrt(std::max(ball * ball - p.x * p.x - p.y * p.y, 0.0f));
-            return centre + rotated({p.x * std::cos(turn) + z * std::sin(turn), p.y}, roll) * (scale / s.scale);
+            return centre + rotated({p.x * c + z * sn, p.y}, roll) * (scale / s.scale);
         });
     };
     const float next = std::clamp((t - 0.25f) * 2.0f, 0.0f, 1.0f);

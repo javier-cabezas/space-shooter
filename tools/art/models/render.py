@@ -2,7 +2,7 @@
 """Renders the game's 3D models into sheets of frames, assets/baked/models/<name>.png, and writes
 models.txt, which tells the game how each sheet is laid out.
 
-    pip install bpy pillow imagequant          (Blender as a Python module; Python must match its version)
+    pip install bpy numpy pillow imagequant    (Blender as a Python module; Python must match its version)
     python3 tools/art/models/render.py [name ...]
 
 With no names it renders everything. The sheets are committed, so a normal build needs none of this.
@@ -166,7 +166,7 @@ def render_world(name, spec):
     import space
     from PIL import Image
     kit.reset()
-    space.draw_map(spec.build["kind"], *spec.size, spec.samples)
+    space.draw_map(spec.build["kind"], *spec.size)
     with tempfile.TemporaryDirectory() as tmp:
         frame = os.path.join(tmp, "frame.png")
         kit.render(frame, spec.samples)
@@ -191,7 +191,9 @@ def sample_heights(img, cells):
     a = np.asarray(img.convert("RGBA"))
     ys, xs = np.nonzero(a[..., 3] > 127)
     grey = a[ys, xs, 0]
-    out = np.zeros((cells[1] + 1, cells[0] + 1), np.uint8)
+    out = np.full((cells[1] + 1, cells[0] + 1), HEIGHT_MIDDLE, np.uint8)
+    if not len(grey):
+        return Image.fromarray(out)
     for j in range(cells[1] + 1):
         for i in range(cells[0] + 1):
             x, y = i * img.width / cells[0] - 0.5, j * img.height / cells[1] - 0.5
@@ -229,7 +231,7 @@ def render_sheet(name, spec):
             heading = spec.facing + spec.sweep * k / (spec.headings if spec.loops else max(spec.headings - 1, 1))
             bank = 0.0 if spec.banks == 1 else spec.max_bank * (2.0 * b / (spec.banks - 1) - 1.0)
             if spec.ages:
-                set_up(age=i / (spec.ages - 1))
+                set_up(age=i / max(spec.ages - 1, 1))
             elif spec.tumble is not None:
                 kit.pose(model, spec.tumble, spec.tumble, pitch=heading)
             elif spec.roll:
