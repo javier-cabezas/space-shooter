@@ -44,6 +44,8 @@ float formation_half_width(Formation f) {
         case Formation::DartAmbush:
         case Formation::FighterFlank: return kFieldWidth * 0.5f - 20.0f;
         case Formation::StrikeGroup: return 130.0f + 20.0f;
+        case Formation::RaidPair: return 34.0f + 20.0f;
+        case Formation::BreakerDrop: return 44.0f;
     }
     return 60.0f;
 }
@@ -55,6 +57,7 @@ bool is_heavy(Formation f) {
         case Formation::WardenScreen:
         case Formation::LancerPair:
         case Formation::StrikeGroup:
+        case Formation::BreakerDrop:
             return true;
         default:
             return false;
@@ -82,6 +85,8 @@ bool formation_has(Formation f, EnemyKind kind) {
         case Formation::LancerPair: return kind == EnemyKind::Lancer;
         case Formation::StrikeGroup:
             return kind == EnemyKind::Tank || kind == EnemyKind::Fighter || kind == EnemyKind::Drone;
+        case Formation::RaidPair: return kind == EnemyKind::Raider;
+        case Formation::BreakerDrop: return kind == EnemyKind::Breaker;
     }
     return false;
 }
@@ -231,7 +236,7 @@ void fit_out_wave(WavePlan& plan, int threat, Rng& rng) {
         const std::size_t start = std::min(static_cast<std::size_t>(rng.unit() * static_cast<float>(span)), span - 1);
         for (std::size_t k = 0; k < span; ++k) {
             WaveGroup& g = plan.groups[first + (start + k) % span];
-            if (g.formation != Formation::DartAmbush) {
+            if (g.formation != Formation::DartAmbush && !scripted_only(g.formation)) {
                 g.elite = true;
                 break;
             }

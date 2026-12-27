@@ -301,6 +301,7 @@ class Model:
         self.root = bpy.data.objects.new(name, None)
         bpy.context.collection.objects.link(self.root)
         self.root.rotation_mode = "XYZ"
+        self.size = 1.0  # what pose() multiplies it by
 
     # -- basics
 
@@ -504,4 +505,4 @@ def pose(model, heading=0.0, bank=0.0, pitch=0.0):
     h = Matrix.Rotation(math.radians(-heading), 4, "Z")
     p = Matrix.Rotation(math.radians(pitch), 4, "X")
     b = Matrix.Rotation(math.radians(bank), 4, "Y")
-    model.root.matrix_world = h @ p @ b
+    model.root.matrix_world = h @ p @ b @ Matrix.Scale(model.size, 4)

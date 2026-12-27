@@ -59,6 +59,7 @@ struct MissionStory {
     std::string_view charge;  // what the first win is wanted for
     std::int64_t amount = 0;
     std::span<const Speech> boss{};  // one line for each BossCue, or none
+    std::span<const Speech> guns{};  // one as each of the station's guns comes back on, or none
 };
 
 // What fits on the screens these are drawn on, in characters (see draw_scene and draw_radio).
@@ -79,6 +80,9 @@ inline constexpr std::int64_t kMaxBounty = 999'999'999;
 
 /// What the boss of a mission says at `cue`, or nullptr.
 [[nodiscard]] const Speech* boss_call(std::string_view mission_id, BossCue cue);
+
+/// What is said as gun `gun` (from 0) of the station is mended, or nullptr.
+[[nodiscard]] const Speech* gun_call(std::string_view mission_id, int gun);
 
 /// How a mission was flown, as far as the Board cares.
 struct FlightReport {

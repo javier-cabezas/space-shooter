@@ -1,5 +1,7 @@
 # name, frame width and height in pixels, pixels a unit, columns, headings, sweep, banks
 station_perch 744 184 2 1 1 360 1
+perch_gun 112 112 2 16 32 360 1
+perch_gun_wreck 112 112 2 1 1 360 1
 ring 336 336 2 1 1 360 1
 ring_amber 336 336 2 1 1 360 1
 ring_green 336 336 2 1 1 360 1
@@ -20,6 +22,8 @@ sower 160 160 2 16 32 360 1
 sower_seeker 160 160 2 16 32 360 1
 warden 144 144 2 16 32 360 1
 warden_turret 144 144 2 16 32 360 1
+raider 112 112 2 16 32 360 1
+breaker 260 260 2 16 32 360 1
 lancer 148 148 2 16 32 360 1
 lancer_sweeper 148 148 2 16 32 360 1
 mine 64 64 2 1 1 360 1

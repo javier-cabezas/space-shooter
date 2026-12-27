@@ -110,7 +110,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
 - **Stock parts:** a new ship has a stock part in each slot that adds nothing (level 0), no
   shield emitter and two empty module bays.
-- **Line key & saves:** pilot saves are version 7 (`Pilot::kVersion = 7`). Every non-stock part
+- **Line key & saves:** pilot saves are version 8 (`Pilot::kVersion = 8`). Every non-stock part
   saves its canonical `line` key (`plasma_core`, etc.) alongside its `rarity`, item `level`,
   `name` and stats; pilot `xp`, the pilot's bounty (`owed`), non-zero `skill.<key>=<rank>` entries and `mission.<id>.*`
   records are saved alongside them. Loading a version 2 save maps old mark levels (1, 2, 3) to item levels (1, 6, 13) and
@@ -163,9 +163,10 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
   | Enemy | Base crate chance (scaled by Item Find) |
   | --- | --- |
+  | Breaker | 15% |
   | Any elite | 10% |
   | Tank, warden, lancer | 2% |
-  | Fighter, splitter, sower | 0.75% |
+  | Fighter, splitter, sower, raider | 0.75% |
   | Drone, dart, mine | 0.2% |
 
   Every boss drops 2 crates rolled 2 waves deeper (`min_level = 6`), guaranteeing **at least one
@@ -179,8 +180,10 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   | --- | --- | --- |
   | Kills | 2.5% (drone) to 30% (tank, warden) | A fifth of that |
   | Elites | 35% | 35% |
+  | Breaker | 100% | 20% |
   | Asteroids | 8% | 1.6% |
   | The middle of a wave | 1, of any kind | 1, a weapon until the guns are at level 3 |
+  | The start of an act | 1, likewise | 1, likewise |
   | Every other mission wave with no middle | None | 1, likewise |
   | Boss | Weapon, repair and 1 of any kind | Weapon and repair |
   | Each boss phase that ends, but the last | 1 weapon or repair | 1 weapon or repair |
@@ -201,7 +204,8 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   score and time of a win, says what it opened on the map and the pilot's new rank (or that it set a new best), shows what the pilot is
   `WANTED FOR` and what it adds to the bounty, and leads
   to Missions, Fly Again, Hangar or Title after a win and Retry, Missions, Hangar or Title after
-  a loss.
+  a loss. A mission lost past its first act leads to Retry This Act, Restart, Missions, Hangar or Title.
+  A bonus that was done has a line of its own, in gold between two stars.
 - **Salvage** is the currency, shown live under the wave counter in the gameplay HUD. Kills
   pay one salvage per 200 points of enemy score, with what is left over carried to the next kill, and a boss pays 60 x (loop + 1):
   60 for the first boss, 120 for the second, and so on. A salvage scanner adds its percentage, also to
@@ -287,7 +291,7 @@ region's story or a contract on the side, which decides what it opens.
 | Mission | Part | Kind | Objective | XP | Salvage |
 | --- | --- | --- | --- | --- | --- |
 | Tryouts | Story | Waves | Survive 10 waves | 250 | 40 |
-| Home Field | Story | Defend | Survive 8 waves with the Perch (280 hull) still standing | 300 | 50 |
+| Home Field | Story | Defend | Survive 13 waves, in three acts, with the Perch (340 hull) still standing. Bonus: keep it above a third | 300 | 50, and 30 for the bonus |
 | Special Delivery | Story | Catch | Catch 75 parcels out of the 120 that 24 couriers throw | 300 | 1 a parcel |
 | Fill Her Up | Contract | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
 | Late for Dinner | Contract | Race | Clear 8 waves in 3:00 | 350 | 60 |
@@ -297,7 +301,7 @@ region's story or a contract on the side, which decides what it opens.
 missions are beaten, the pilot's rank and their bounty. Each mission is a marker with a glyph for its kind: amber when it is open,
 green with a tick when it is beaten, grey with a padlock when it is locked. The stick or arrows
 step to the nearest marker that way. A panel below shows the highlighted mission's briefing,
-objective and reward, and then the pilot's best score, fastest win and number of wins, `NOT BEATEN
+objective, bonus and reward, and then the pilot's best score, fastest win and number of wins, `NOT BEATEN
 YET`, or what has to be beaten first. A route is grey until the mission it comes from is beaten, dim
 amber while the one it leads to is still locked, and bright once that is open. Its dashes move until
 that one is beaten too.
@@ -313,18 +317,27 @@ that one is beaten too.
   saved.
 - **Replay.** A beaten mission can be flown again at any time for the same pay, and it stays open
   even if the routes change in a later version.
+- **Acts.** A rebuilt mission has acts, each with a name, an objective of its own and a power-up as it
+  begins. A mission lost past its first act can be tried again from the act it had reached, with the weapon
+  level, bombs and thrust the ship had then and the station as it was, but with at least half its hull.
+  That can be done as often as needed. A win counts for the map, the rank, the reward and the number of
+  wins, but sets no best score or time. Leaving for the map, or starting over, gives the act up.
+- **Bonus.** A rebuilt mission has one thing more to do. It pays salvage every time, only in a flight from
+  the start, and puts a gold star on the mission's marker for good. For Home Field a mark on the Perch's bar
+  shows how far it may fall, and goes once it has.
 - **Where the marker starts.** On the first mission the last win opened, else the mission just
   flown, else the first open one not beaten yet.
 - **Saves.** Each beaten mission is stored in the pilot's file as `mission.<id>.wins`, `.score` and
-  `.seconds`, from version 5 on. The score and the time are each the best of any win. Older saves
+  `.seconds`, from version 5 on, and `.bonus` once its bonus is done, from version 8 on. The score and the
+  time are each the best of any win from the start, and 0 if there is none. Older saves
   load with nothing beaten, because wins were not recorded before. Records of missions this build
   doesn't know are kept. Missions beaten under their names in the first story count under the ones
   they have now. A file with both names of one mission keeps the best of the two and all the wins. The
   boss now waits for every story mission, so a pilot who had it open without Special Delivery has to
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
-  to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight and
-  the last wave. The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time` or
+  to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -361,6 +374,17 @@ that one is beaten too.
 - **Defend.** Shots that reach the station cost it 1 hull. Ships that reach it cost 1, 3 or 5 by
   size and are lost without paying. At zero the mission is lost, whatever ships are left. Nothing comes in
   from below here.
+- **The Perch's guns** (Home Field, `Station::Gun`). Four, and none works in the first act. From the second
+  on Wren mends them one after another, 24 seconds each, and patches up 30 hull as each comes on. A gun that
+  works shoots by itself at what comes within 420 units and 40 degrees of straight up, twice every 0.6
+  seconds for 3 hit points times the wave's scale. **Raiders** go for the gun she is mending: while one cuts, the
+  mending stops and goes back, and the hull loses 1 every 0.8 seconds. The guns can't reach them there.
+  **Breakers** take 35% of the damage of the ship's own weapons and all of a gun's. They follow the ship, so
+  the way to beat one is to lead it to within 78 units of the line above a gun, which green arrows mark.
+- **Pauses.** A wave's first formation comes in under its banner, half a second after the last wave is
+  cleared. The calm in the middle of a wave lasts 0.8 seconds, and once two enemies or fewer are left the
+  next formation comes 0.4 seconds later. The start of an act has 4 seconds of quiet. The way to a boss and
+  the endless run keep their longer pauses.
 - **Catch.** Each courier throws five parcels and one red gift from Kane. A parcel pays 1 salvage. A
   gift takes one parcel back and does no damage, and the parcel that replaces it pays nothing. The
   mission is lost once too few parcels are left to come.
@@ -386,7 +410,8 @@ that one is beaten too.
   step 5 of the campaign in [`docs/PLAN.md`](../PLAN.md)).
 - The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
   panel for each region's turning point.
-- Longer missions. The six above take 2 to 5 minutes, and the plan counts on 10 to 15.
+- The other five rebuilt as Home Field has been, each 6 to 8 minutes long, with acts, a bonus, something in
+  it that no other mission has, and a backdrop of its own.
 
 ## Bosses
 
@@ -536,7 +561,7 @@ flowchart LR
     Docked -- back --> Trader
     Docked -- Start --> Flight
     Flight -- game over, mission lost or won again --> GameOver["Result screen<br/>salvage, XP, level-up and loot"]
-    GameOver -- retry or fly again --> Flight
+    GameOver -- retry the act, restart or fly again --> Flight
     Flight -- first win of a mission --> Debrief["Scene<br/>debrief"]
     Debrief -- said or skipped --> GameOver
     GameOver -- missions, after a mission --> Missions

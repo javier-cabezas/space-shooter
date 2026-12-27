@@ -59,6 +59,15 @@ void Renderer::draw_enemies(const World& world, float time_seconds) {
             if (std::fmod(u * (4.0f + 5.0f * k), 1.0f) < 0.5f) {
                 draw_tinted("fx_glow", e.pos, 1.4f + 0.8f * k, {1.0f, 0.25f, 0.15f}, 0.9f);
             }
+        } else if (e.kind == EnemyKind::Raider && e.cutting) {
+            // The torch, from between its claws down to what it is cutting.
+            const float flicker = 0.75f + 0.25f * std::sin(time_seconds * 71.0f + e.phase);
+            const Vec2 from = e.pos + e.forward() * 18.0f;
+            const Vec2 to = e.pos + e.forward() * (World::kRaiderHeight + 4.0f);
+            thick_line(from, to, 7.0f * flicker, {0.25f, 0.6f, 1.0f, 0.35f});
+            thick_line(from, to, 2.4f, {0.85f, 0.95f, 1.0f, 0.95f});
+            draw_tinted("fx_glow", from, 0.9f, {0.5f, 0.8f, 1.0f}, 0.8f);
+            draw_tinted("fx_glow", to, 1.7f * flicker, {1.0f, 0.75f, 0.4f}, 0.95f);
         } else if (e.kind == EnemyKind::Warden && e.shield > 0.0f) {
             // fx_shield's ends sit 3 below its top edge, and it is 44 tall: line its ends up
             // with the game's arc, which ends 19 ahead of the warden.

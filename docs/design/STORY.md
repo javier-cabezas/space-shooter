@@ -327,7 +327,7 @@ first lane.
 | Mission | Kind | What happens |
 | --- | --- | --- |
 | **Story:** Tryouts | Waves | Ten waves of Kane's raiders. You are in, and there is a price on you |
-| **Story:** Home Field | Defend | Kane goes for the Perch while Wren has half of it in pieces on the floor |
+| **Story:** Home Field | Defend | Kane goes for the Perch while Wren has its guns in pieces on the floor. You hold them off alone, then cover her while she puts four guns back one by one, then lead three heavy ships in front of them |
 | **Story:** Special Delivery | Catch | Dov drops supplies on the move. The red ones are from Kane, with his compliments. Do not catch those |
 | **Story:** Bring It Back | Tow | Tow Bear home, for once. He gives directions |
 | **Story:** Name in Lights | Crack | Take down the forty-metre sign that powers Kane's defences, letter by letter |
@@ -613,6 +613,14 @@ never elites.
 **Attacks from the sides and from behind.** Drones cross the field in a line from each side, darts dive
 from the lower corners, and flankers come in level with the ship. The edge blinks for about a second where
 any of them is about to come in, once for a line of drones. Nothing comes from below in Home Field, where the station is.
+
+**Two that come only where a mission's script calls them** (Home Field so far). They have no variants and no
+elites.
+
+| Machine | What it does | Answer | How you see it |
+| --- | --- | --- | --- |
+| Raider | Comes in low from a side, stops above the gun Wren is mending and cuts at it with a torch | Turn round and shoot it, it is weak | A yellow wrecking tug with two claws and a blue torch |
+| Breaker | Comes down to a third of the field, throws shells at the Perch and fans at you, and shrugs off two thirds of what you hit it with | It follows you, so lead it in front of the Perch's guns | A broad dark hull behind a red ram, and green arrows above each gun that works |
 
 **Life bars.** Every enemy but the mines has a small bar over it that goes from green to amber to red. A
 warden's shield has a second one. Bosses keep their own bar.

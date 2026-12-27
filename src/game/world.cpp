@@ -201,9 +201,40 @@ void World::start_run() {
 }
 
 void World::begin_mission(const MissionSpec& spec) {
+    prepare_mission(spec);
+    start_wave(1);
+}
+
+void World::resume_mission(const MissionSpec& spec, const Checkpoint& from) {
+    prepare_mission(spec);
+    mission_->retried = true;
+    mission_->first_act = from.act;
+    // As it stood then, but never so far gone that there is no point.
+    mission_->station = from.station;
+    mission_->station.hp = std::max(from.station.hp, from.station.max_hp / 2);
+    loadout_.weapon_level = std::max(loadout_.weapon_level, from.weapon_level);
+    loadout_.bombs = std::max(loadout_.bombs, from.bombs);
+    while (player_.thrust_level() < from.thrust_level) {
+        player_.add_thrust_level();
+    }
+    start_wave(spec.acts[static_cast<std::size_t>(from.act)].first_wave);
+}
+
+void World::prepare_mission(const MissionSpec& spec) {
+    checkpoint_.reset();
+    if (spec.place.planet >= 0) {
+        background_.set_place(spec.place.planet, spec.place.planet_scale, spec.place.planet_at, spec.place.sky);
+    }
     MissionState m;
     m.spec = &spec;
     m.station.hp = m.station.max_hp = spec.station_hp;
+    if (spec.gun_seconds > 0.0f) {
+        for (const float x : Station::kGunX) {
+            Station::Gun gun;
+            gun.pos = {kWidth * 0.5f + x, kHeight - Station::kGunY};
+            m.station.guns.push_back(gun);
+        }
+    }
     m.clock = spec.clock;
     m.couriers_left = spec.couriers;
     m.courier_timer = MissionState::kFirstCourier;
@@ -216,7 +247,6 @@ void World::begin_mission(const MissionSpec& spec) {
         }
     }
     mission_ = std::move(m);
-    start_wave(1);
 }
 
 void World::update_skill_effects(const PlayerInput& input, float dt) {
@@ -610,6 +640,17 @@ Enemy World::make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
             e.target_y = rng_.range(120.0f, 190.0f);
             e.fire_timer = kLancerTrackSeconds * e.fire_scale;
             break;
+        case EnemyKind::Raider:
+            e.vel = {0.0f, kRaiderSpeed};
+            e.facing = pos.x < kWidth * 0.5f ? 0.5f * std::numbers::pi_v<float> : 1.5f * std::numbers::pi_v<float>;
+            e.inbound = pos.x < 0.0f || pos.x > kWidth;
+            e.fire_timer = kRaiderCutSeconds;
+            break;
+        case EnemyKind::Breaker:
+            e.vel = {0.0f, 55.0f};
+            e.target_y = kBreakerLine;
+            e.fire_timer = kBreakerFireSeconds;
+            break;
     }
     e.max_hp = e.hp;
     e.max_shield = e.shield;
@@ -725,11 +766,22 @@ void World::enemy_fire(Enemy& e) {
             bullets_.push_back(b);
             effects_.enemy_fires(b.kind, b.pos);
         }
+    } else if (e.kind == EnemyKind::Breaker) {
+        if (e.volley++ % 2 == 0) {  // three heavy shells for the station, then a fan for the ship
+            const Vec2 kitchen{kWidth * 0.5f, kHeight - Station::kHeight};
+            for (const float side : {-30.0f, 0.0f, 30.0f}) {
+                const Vec2 muzzle = e.pos + Vec2{side, 34.0f};
+                fire_orb(muzzle, aim_direction(muzzle, kitchen + Vec2{side * 3.0f, 0.0f}) * (165.0f * e.shot_speed), true);
+            }
+        } else {
+            fire_fan(e.pos + Vec2{0.0f, 34.0f}, 3, 16.0f, 200.0f * e.shot_speed, false);
+        }
     }
 }
 
 void World::update_guns(Enemy& e, float dt) {
-    if (e.pos.y <= 0.0f || e.pos.y >= kHeight || e.pos.x <= 0.0f || e.pos.x >= kWidth || e.age >= kClearTimeout) {
+    if (e.pos.y <= 0.0f || e.pos.y >= kHeight || e.pos.x <= 0.0f || e.pos.x >= kWidth ||
+        (e.age >= kClearTimeout && e.kind != EnemyKind::Breaker)) {
         return;
     }
     const auto target = enemy_target();
@@ -742,6 +794,7 @@ void World::update_guns(Enemy& e, float dt) {
     switch (e.kind) {
         case EnemyKind::Fighter: interval = e.variant == EnemyVariant::Flanker ? kFlankerFireSeconds : 1.6f; break;
         case EnemyKind::Tank: interval = 2.4f; break;
+        case EnemyKind::Breaker: interval = kBreakerFireSeconds; break;
         case EnemyKind::Warden: interval = kWardenFireSeconds; break;
         case EnemyKind::Drone:
             if (e.variant != EnemyVariant::Gunner || !room) {
@@ -835,6 +888,57 @@ void World::update_fighter(Enemy& e, float dt) {
                              kWidth - 30.0f);
     } else {
         e.pos.y += 170.0f * dt;  // leave downward
+    }
+}
+
+void World::update_raider(Enemy& e, float dt) {
+    if (e.inbound && e.age < kRaiderWarnSeconds) {
+        return;
+    }
+    // Whoever is being mended is what it comes for, and after that the nearest gun that works.
+    Station::Gun* gun = nullptr;
+    if (mission_ && mission_->outcome == MissionState::Outcome::Flying) {
+        for (Station::Gun& g : mission_->station.guns) {
+            if (!g.on()) {
+                gun = &g;
+                break;
+            }
+            if (gun == nullptr || std::abs(g.pos.x - e.pos.x) < std::abs(gun->pos.x - e.pos.x)) {
+                gun = &g;
+            }
+        }
+    }
+    e.cutting = false;
+    if (gun == nullptr) {
+        e.pos.y += kRaiderSpeed * dt;  // nothing here for it: it leaves downward
+        return;
+    }
+    // One of a pair to each side of the gun, so both can be seen and shot at.
+    const Vec2 post = gun->pos + Vec2{e.phase < 0.0f ? -24.0f : 24.0f, -kRaiderHeight};
+    const Vec2 way = post - e.pos;
+    const float step = kRaiderSpeed * dt;
+    e.pos = way.length() <= step ? post : e.pos + way.normalized() * step;
+    e.facing = turn_towards(e.facing, heading_of(aim_direction(e.pos, gun->pos)), 4.0f * dt);
+    if (way.length() > 6.0f) {
+        return;
+    }
+    e.cutting = gun->held = true;
+    if ((e.fire_timer -= dt) <= 0.0f) {
+        e.fire_timer = kRaiderCutSeconds;
+        hurt_station(mission_->station, 1);
+        if (!gun->on()) {
+            gun->mended = std::max(gun->mended - kRaiderSetback, 0.0f);
+        }
+        effects_.spark({gun->pos, {rng_.range(-90.0f, 90.0f), rng_.range(-120.0f, -40.0f)}, 0.0f, 0.35f});
+    }
+}
+
+void World::update_breaker(Enemy& e, float dt) {
+    e.pos.y = std::min(e.pos.y + e.vel.y * dt, e.target_y);
+    if (e.pos.y > 60.0f) {
+        // It hunts the ship, so the ship can lead it.
+        const float want = std::clamp(enemy_target().value_or(e.pos).x, 60.0f, kWidth - 60.0f);
+        e.pos.x += std::clamp(want - e.pos.x, -kBreakerDrift * dt, kBreakerDrift * dt);
     }
 }
 
@@ -984,6 +1088,12 @@ void World::update_enemies(float dt) {
             case EnemyKind::Lancer:
                 update_lancer(e, dt);
                 break;
+            case EnemyKind::Raider:
+                update_raider(e, dt);
+                break;
+            case EnemyKind::Breaker:
+                update_breaker(e, dt);
+                break;
         }
         update_guns(e, dt);
         if (e.inbound && e.pos.x > 0.0f && e.pos.x < kWidth && e.pos.y < kHeight) {
@@ -1034,11 +1144,11 @@ void World::kill_enemy(Enemy& e) {
     maybe_drop_part(e.pos, e.elite ? kEliteCrateChance : part_drop_chance(e.kind));
 }
 
-void World::damage_enemy(Enemy& e, float damage) {
+void World::damage_enemy(Enemy& e, float damage, bool armed_for_it) {
     if (e.dead) {
         return;
     }
-    e.hp -= damage;
+    e.hp -= e.kind == EnemyKind::Breaker && !armed_for_it ? damage * kBreakerArmour : damage;
     e.hit_flash = 0.06f;
     if (e.hp <= 0.0f) {
         kill_enemy(e);
@@ -1211,10 +1321,15 @@ void World::resolve_collisions() {
                     effects_.hit(b, b.crit ? 1.6f : 1.0f);
                     if (b.charges_special) {
                         // Only damage actually dealt counts: overkill on a 1-hp drone doesn't.
-                        add_charge(std::min(b.damage, e.hp) * kChargePerDamage);
+                        const float through = e.kind == EnemyKind::Breaker ? kBreakerArmour : 1.0f;
+                        add_charge(std::min(b.damage * through, e.hp) * kChargePerDamage);
+                    }
+                    if (e.kind == EnemyKind::Breaker && !b.station) {
+                        // It glances off.
+                        effects_.spark({b.pos, {(b.pos.x - e.pos.x) * 4.0f, 130.0f}, 0.0f, 0.25f});
                     }
                     const Vec2 hit_pos = e.pos;
-                    damage_enemy(e, b.damage);
+                    damage_enemy(e, b.damage, b.station);
                     if (e.dead && hull_ == Hull::Lance && b.charges_special) {
                         if (const int shrap = skill(StrikerSkill::ShrapnelKill); shrap > 0) {
                             const float dmg = (0.6f + 0.3f * static_cast<float>(shrap)) * stats_.scale(PartStat::Damage);
@@ -1855,8 +1970,17 @@ void World::start_wave(int n) {
     wave_.calm = false;
     wave_.breather_done = false;
     wave_.phase = wave_.plan.boss ? WavePhase::BossWarning : WavePhase::Intro;
-    wave_.intro = mission_ && wave_.number == 1 ? kMissionIntroSeconds : kWaveIntroSeconds;
-    wave_.timer = wave_.plan.boss ? kBossWarningSeconds : wave_.intro;
+    const int act = mission_ ? act_starting(*mission_->spec, wave_.number) : -1;
+    wave_.act_start = act > 0;
+    wave_.intro = act >= 0 || (mission_ && wave_.number == 1) ? kMissionIntroSeconds : kWaveIntroSeconds;
+    wave_.banner = wave_.plan.boss ? 0.0f : wave_.intro;
+    const bool under_way = brisk() && wave_.intro == kWaveIntroSeconds;
+    wave_.timer = wave_.plan.boss ? kBossWarningSeconds : under_way ? kMissionWaveSeconds : wave_.intro;
+    if (act > 0) {
+        mission_->act = act;
+        checkpoint_ = Checkpoint{act, loadout_.weapon_level, loadout_.bombs, player_.thrust_level(), mission_->station};
+        drift_in_power_up();
+    }
 }
 
 void World::next_wave() {
@@ -1871,6 +1995,8 @@ void World::next_wave() {
 void World::update_waves(float dt) {
     WaveState& w = wave_;
     w.timer -= dt;
+    w.banner = std::max(w.banner - dt, 0.0f);
+    const auto left = std::ranges::count_if(enemies_, [](const Enemy& e) { return !e.dead; });
     switch (w.phase) {
         case WavePhase::Intro:
             if (w.timer <= 0.0f) {
@@ -1881,6 +2007,9 @@ void World::update_waves(float dt) {
             break;
         case WavePhase::Spawning: {
             const auto& groups = w.plan.groups;
+            if (brisk() && w.next_group > 0 && left <= kFewEnemies) {
+                w.timer = std::min(w.timer, kFewWait);
+            }
             while (w.timer <= 0.0f && w.next_group < groups.size()) {
                 if (groups[w.next_group].breather && !w.breather_done) {
                     w.phase = WavePhase::Breather;
@@ -1903,11 +2032,10 @@ void World::update_waves(float dt) {
         }
         case WavePhase::Breather:
             if (!w.calm) {
-                const bool clear = std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead; });
-                if (clear || w.timer <= 0.0f) {
+                if (left == 0 || w.timer <= 0.0f) {
                     // A guaranteed pickup drifts in while the second half lines up.
                     w.calm = true;
-                    w.timer = kBreatherSeconds;
+                    w.timer = brisk() ? kMissionBreatherSeconds : kBreatherSeconds;
                     drift_in_power_up();
                 }
             } else if (w.timer <= 0.0f) {
@@ -1917,8 +2045,10 @@ void World::update_waves(float dt) {
             }
             break;
         case WavePhase::Clearing: {
-            const bool clear = std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead; });
-            if (clear || w.timer <= 0.0f) {
+            // A breaker holds the wave up until it is beaten: it neither leaves nor runs out of shells.
+            const bool breaker = std::ranges::any_of(
+                enemies_, [](const Enemy& e) { return !e.dead && e.kind == EnemyKind::Breaker; });
+            if (left == 0 || (w.timer <= 0.0f && !breaker)) {
                 wave_ended(false);
                 next_wave();
                 // Some scripts have no breathers. On Normal, where kills drop little, a pickup
@@ -2128,6 +2258,14 @@ void World::lay_out(Formation formation, float x) {
                 fit_variant(e, EnemyVariant::Flanker);
             }
             break;
+        case Formation::RaidPair:
+            for (const float side : {-1.0f, 1.0f}) {  // which is also the side of the gun it works from
+                const bool left = x < kWidth * 0.5f;
+                const float far = 30.0f + (left ? 1.0f - side : 1.0f + side) * 22.0f;  // one behind the other
+                spawn_enemy(EnemyKind::Raider, {left ? -far : kWidth + far, kRaiderEntryY + side * 26.0f}, side);
+            }
+            break;
+        case Formation::BreakerDrop: spawn_enemy(EnemyKind::Breaker, {x, -60.0f}); break;
         case Formation::StrikeGroup: {
             const float phase = random_weave_phase();
             for (int i = -2; i <= 2; ++i) {
@@ -2178,7 +2316,7 @@ void World::update_mission(float dt, bool skip) {
     switch (m.spec->kind) {
         case MissionKind::Waves:
         case MissionKind::Boss: break;  // the end of the script wins these
-        case MissionKind::Defend: update_station(m.station); break;
+        case MissionKind::Defend: update_station(m, dt); break;
         case MissionKind::Hold: update_rings(m, dt); break;
         case MissionKind::Catch: update_parcels(m, dt); break;
         case MissionKind::Race:
@@ -2192,11 +2330,91 @@ void World::update_mission(float dt, bool skip) {
     }
 }
 
-void World::update_station(Station& s) {
-    const auto hurt = [&](int damage) {
-        s.hp = std::max(s.hp - damage, 0);
-        s.flash = Station::kFlashSeconds;
-    };
+void World::hurt_station(Station& s, int damage) {
+    s.hp = std::max(s.hp - damage, 0);
+    s.flash = Station::kFlashSeconds;
+}
+
+const Enemy* World::gun_target(const Station::Gun& gun) const {
+    const Enemy* best = nullptr;
+    float best_rank = 0.0f;
+    for (const Enemy& e : enemies_) {
+        if (e.dead || !e.targetable() || e.kind == EnemyKind::Raider) {
+            continue;  // raiders keep under its barrels: those are the ship's to deal with
+        }
+        const Vec2 to = e.pos - gun.pos;
+        const bool breaker = e.kind == EnemyKind::Breaker;
+        const bool in_reach = breaker ? std::abs(to.x) < Station::Gun::kBreakerLane
+                                      : to.length() < Station::Gun::kReach && to.y < 0.0f &&
+                                            std::abs(to.x) < -to.y * std::tan(Station::Gun::kArcDeg * kDegToRad);
+        if (!in_reach) {
+            continue;
+        }
+        // A breaker first, since little else can stop it, then whatever is closest.
+        const float rank = (breaker ? 10'000.0f : 5'000.0f) - to.length();
+        if (best == nullptr || rank > best_rank) {
+            best = &e;
+            best_rank = rank;
+        }
+    }
+    return best;
+}
+
+void World::update_station_guns(MissionState& m, float dt) {
+    Station& s = m.station;
+    bool at_work = m.act > 0;  // she starts on the first one with the second act
+    for (std::size_t i = 0; i < s.guns.size(); ++i) {
+        Station::Gun& gun = s.guns[i];
+        gun.flash = std::max(gun.flash - dt, 0.0f);
+        const bool held = std::exchange(gun.held, false);  // raiders say so again every tick
+        if (!gun.on()) {
+            if (at_work && !held) {
+                gun.mended = std::min(gun.mended + dt / m.spec->gun_seconds, 1.0f);
+                if (gun.on()) {
+                    gun.flash = 0.6f;
+                    s.hp = std::min(s.hp + Station::Gun::kRepair, s.max_hp);
+                    rumble({0.2f, 0.5f, 0.2f});
+                    for (int k = 0; k < 10; ++k) {
+                        effects_.spark({gun.pos, {rng_.range(-120.0f, 120.0f), rng_.range(-160.0f, -30.0f)}, 0.0f, 0.5f});
+                    }
+                    if (const Speech* line = gun_call(m.spec->id, static_cast<int>(i))) {
+                        m.radio = line;
+                        m.radio_age = 0.0f;
+                        m.radio_seconds = MissionState::kRadioSeconds;
+                    }
+                }
+            }
+            at_work = false;  // one at a time
+            continue;
+        }
+        const Enemy* target = gun_target(gun);
+        const Vec2 aim = target != nullptr ? (target->pos + target->vel * 0.25f - gun.pos).normalized() : Vec2{0.0f, -1.0f};
+        gun.facing = turn_towards(gun.facing, heading_of(aim), Station::Gun::kTurnRate * dt);
+        gun.cooldown = std::max(gun.cooldown - dt, 0.0f);
+        const Vec2 ahead{std::sin(gun.facing), -std::cos(gun.facing)};
+        if (target == nullptr || held || gun.cooldown > 0.0f || ahead.x * aim.x + ahead.y * aim.y < 0.99f) {
+            continue;
+        }
+        gun.cooldown = Station::Gun::kFireSeconds;
+        gun.flash = 0.1f;
+        for (const float side : {-5.0f, 5.0f}) {
+            Bullet b;
+            b.kind = BulletKind::Flak;
+            b.pos = gun.pos + ahead * 24.0f + Vec2{-ahead.y, ahead.x} * side;
+            b.vel = ahead * Station::Gun::kShotSpeed;
+            b.radius = 5.0f;
+            b.damage = Station::Gun::kDamage * wave_.difficulty.enemy_hp;
+            b.station = true;
+            b.charges_special = false;
+            bullets_.push_back(b);
+        }
+    }
+}
+
+void World::update_station(MissionState& m, float dt) {
+    Station& s = m.station;
+    const auto hurt = [&](int damage) { hurt_station(s, damage); };
+    update_station_guns(m, dt);
     for (auto& b : bullets_) {
         if (!b.dead && !b.from_player() && Station::touches(b.pos, b.radius)) {
             b.dead = true;
@@ -2220,6 +2438,8 @@ void World::update_station(Station& s) {
         rumble({1.0f, 0.8f, 0.6f});
         lose_mission(MissionState::Loss::StationLost);
     }
+    m.bonus_missed =
+        m.bonus_missed || static_cast<float>(s.hp) < static_cast<float>(s.max_hp) * MissionBonus::kStationLeft;
 }
 
 void World::update_rings(MissionState& m, float dt) {
@@ -2350,6 +2570,10 @@ void World::win_mission() {
     m.parcels.clear();
     earn_xp(m.spec->xp);
     earn_salvage(m.spec->salvage);
+    if (!m.spec->bonus.text.empty() && !m.bonus_missed && !m.retried) {
+        m.bonus_won = true;
+        earn_salvage(m.spec->bonus.salvage);
+    }
     if (!loot_) {
         return;
     }

@@ -16,8 +16,10 @@ struct MissionSpec;
 struct MissionRecord {
     std::string id;  // MissionSpec::id
     int wins = 0;
+    // Of the wins flown from the start: none of these count for a mission taken up again from a later act.
     std::uint64_t best_score = 0;
-    int best_seconds = 0;  // the fastest win
+    int best_seconds = 0;  // the fastest win, or 0 if there is none yet
+    bool bonus = false;    // its bonus has been done
 
     bool operator==(const MissionRecord&) const = default;
 };
@@ -52,12 +54,20 @@ struct WinResult {
     bool first = false;       // never beaten before
     bool best_score = false;  // beats an earlier win's score
     bool best_time = false;   // beats an earlier win's time
+    bool first_bonus = false;  // the mission's bonus, for the first time
     std::vector<const MissionSpec*> opened;  // missions it opened, in the list's order
 };
 /// Drops records past kMaxRecords, those of missions this build doesn't know first.
 void trim_log(MissionLog& log);
+/// How a win was flown, as far as its record cares.
+struct WinFlown {
+    std::uint64_t score = 0;
+    int seconds = 0;
+    bool from_start = true;  // not taken up again from a later act
+    bool bonus = false;
+};
 /// Adds a win to the log.
-WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t score, int seconds);
+WinResult record_win(MissionLog& log, const MissionSpec& spec, const WinFlown& win);
 
 /// Where a new pilot stands on the Board, and where beating Kane puts them, which is as high as
 /// the Board goes.

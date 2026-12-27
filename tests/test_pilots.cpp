@@ -137,7 +137,7 @@ TEST_CASE("a pilot file round-trips") {
                 standard_part(PartKind::Core, 0, 3)};
     p.challenge = Challenge::SuperEasy;
     const std::string text = format_pilot(p);
-    CHECK(text.find("version=7") != std::string::npos);
+    CHECK(text.find("version=8") != std::string::npos);
     CHECK(text.find("challenge=super_easy") != std::string::npos);
     CHECK(text.find("class=aegis") != std::string::npos);
     const auto back = parse_pilot(text);
@@ -162,7 +162,8 @@ TEST_CASE("a file that isn't a pilot is not read as one") {
     CHECK_FALSE(parse_pilot("class=boat\nname=NOVA\n").has_value());
     CHECK_FALSE(parse_pilot("class=lance\nname=###\n").has_value());
     // A pilot from a newer game, or with a damaged version, is never read (so never saved over).
-    CHECK_FALSE(parse_pilot("version=8\nclass=lance\nname=NOVA\n").has_value());
+    CHECK_FALSE(parse_pilot("version=9\nclass=lance\nname=NOVA\n").has_value());
+    CHECK(parse_pilot("version=8\nclass=lance\nname=NOVA\n").has_value());
     CHECK(parse_pilot("version=7\nclass=lance\nname=NOVA\n").has_value());
     CHECK(parse_pilot("version=6\nclass=lance\nname=NOVA\n").has_value());
     CHECK(parse_pilot("version=5\nclass=lance\nname=NOVA\n").has_value());

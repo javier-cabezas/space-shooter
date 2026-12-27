@@ -50,6 +50,8 @@ class Sheet:
 
 SHEETS = {
     "station_perch": Sheet("perch", (372, 92), samples=128),
+    "perch_gun": Sheet("perch_gun", (56, 56), headings=32, samples=64),
+    "perch_gun_wreck": Sheet("perch_gun", (56, 56), build=dict(wrecked=True), samples=128),
     "ring": Sheet("fuel_ring", (168, 168), tilt=0, lens=60, samples=96),
     "ring_amber": Sheet("fuel_ring", (168, 168), build=dict(lamps="amber"), tilt=0, lens=60, samples=96),
     "ring_green": Sheet("fuel_ring", (168, 168), build=dict(lamps="green"), tilt=0, lens=60, samples=96),
@@ -76,6 +78,8 @@ for name, module, build, size in (
     ("sower_seeker", "enemies", dict(kind="sower", fit="seeker"), 80),
     ("warden", "enemies", dict(kind="warden"), 72),
     ("warden_turret", "enemies", dict(kind="warden", fit="turret"), 72),
+    ("raider", "enemies", dict(kind="raider"), 56),
+    ("breaker", "enemies", dict(kind="breaker"), 130),
     ("lancer", "enemies", dict(kind="lancer"), 74),
     ("lancer_sweeper", "enemies", dict(kind="lancer", fit="sweeper"), 74),
 ):

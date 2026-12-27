@@ -18,6 +18,7 @@ constexpr std::array kPauseMenu{Resume, Restart, OpenOptions, OpenControls, Quit
 constexpr std::array kGameOverMenu{Retry, OpenHangar, ChangePilot, QuitToTitle};
 constexpr std::array kMissionWonMenu{OpenMissions, FlyAgain, OpenHangar, QuitToTitle};
 constexpr std::array kMissionLostMenu{Retry, OpenMissions, OpenHangar, QuitToTitle};
+constexpr std::array kActLostMenu{RetryAct, Restart, OpenMissions, OpenHangar, QuitToTitle};
 constexpr std::array kOptionsMenu{Fullscreen, Rumble, Back};
 constexpr std::array kControlsMenu{Back};
 
@@ -59,6 +60,7 @@ std::string_view action_label(Game::Action action, const Settings& settings) {
         case Restart: return "RESTART";
         case QuitToTitle: return "QUIT TO TITLE";
         case Retry: return "RETRY";
+        case RetryAct: return "RETRY THIS ACT";
         case FlyAgain: return "FLY AGAIN";
         case OpenMissions: return "MISSIONS";
         case ChangePilot: return "CHANGE PILOT";
@@ -96,8 +98,11 @@ std::span<const Game::Action> Game::menu() const {
         case Screen::Paused: return kPauseMenu;
         case Screen::GameOver:
             if (mission_ != nullptr && pilot() != nullptr) {
-                return last_result_.mission_cleared ? std::span<const Action>(kMissionWonMenu)
-                                                    : std::span<const Action>(kMissionLostMenu);
+                if (last_result_.mission_cleared) {
+                    return kMissionWonMenu;
+                }
+                return world_ && world_->checkpoint() ? std::span<const Action>(kActLostMenu)
+                                                      : std::span<const Action>(kMissionLostMenu);
             }
             return kGameOverMenu;
         case Screen::Options: return kOptionsMenu;
@@ -159,10 +164,12 @@ void Game::bank_salvage(bool extracted) {
     if (mission) {
         last_result_.mission = mission->spec;
         last_result_.loss = mission->loss;
+        last_result_.retried = mission->retried;
         last_result_.mission_cleared = world_->mission_won();
         bonus_xp = world_->mission_won() ? mission->spec->xp : 0;
         if (world_->mission_won()) {
             last_result_.seconds = std::clamp(mission->seconds, 1, kMaxBestSeconds);
+            last_result_.bonus = mission->bonus_won;
         }
     } else {
         last_result_.mission_cleared = extracted || world_->bosses_defeated() > 0;
@@ -179,7 +186,11 @@ void Game::bank_salvage(bool extracted) {
         const bool won = mission && world_->mission_won();
         last_result_.rank_before = board_rank(p->missions);
         if (won) {
-            last_result_.win = record_win(p->missions, *mission->spec, last_result_.score, last_result_.seconds);
+            last_result_.win = record_win(p->missions, *mission->spec,
+                                          {.score = last_result_.score,
+                                           .seconds = last_result_.seconds,
+                                           .from_start = !mission->retried,
+                                           .bonus = mission->bonus_won});
         }
         last_result_.rank_after = board_rank(p->missions);
         const auto& found = world_->found();
@@ -199,7 +210,8 @@ void Game::bank_salvage(bool extracted) {
                                  .won = won,
                                  .loss = mission->loss,
                                  .seconds = decided ? mission->seconds : static_cast<int>(world_->run_time()),
-                                 .wave = last_result_.wave});
+                                 .wave = last_result_.wave,
+                                 .act = mission->first_act + 1});
             FlightReport flight{.hull_hits = mission->hull_hits, .hull_left = mission->hull_left, .loss = mission->loss};
             if (const MissionRecord* r = won ? find_record(p->missions, mission->spec->id) : nullptr) {
                 flight.wins = r->wins;
@@ -312,8 +324,9 @@ void Game::tick_scene(const PlayerInput& input, float dt) {
     screen_time_ = 0.0f;
 }
 
-void Game::start_run(const PlayerInput& held) {
+void Game::start_run(const PlayerInput& held, const World::Checkpoint* from) {
     bank_salvage();  // a restart keeps what the abandoned run collected
+    const std::optional<World::Checkpoint> act = from != nullptr ? std::optional(*from) : std::nullopt;  // the old run goes with it
     const Pilot* p = pilot();
     const Hull hull = p != nullptr ? p->hull : run_hull_;
     // Each run gets its own seed so consecutive runs differ, but the sequence is reproducible.
@@ -332,7 +345,11 @@ void Game::start_run(const PlayerInput& held) {
         world_->set_loot(!options_.auto_restart);
     }
     if (mission_ != nullptr) {
-        world_->begin_mission(*mission_);
+        if (act) {
+            world_->resume_mission(*mission_, *act);
+        } else {
+            world_->begin_mission(*mission_);
+        }
     }
     world_->hold_buttons(held);  // the confirming press must not also shoot, bomb or use the special
     ++runs_;
@@ -408,6 +425,7 @@ void Game::confirm(Action action, const PlayerInput& input) {
         case Restart:
         case Retry:
         case FlyAgain: start_run(input); break;
+        case RetryAct: start_run(input, world_ && world_->checkpoint() ? &*world_->checkpoint() : nullptr); break;
         case OpenMissions:
             bank_salvage();
             world_.reset();

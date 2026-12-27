@@ -83,6 +83,15 @@ public:
     static constexpr int kBurstShots = 3;
     static constexpr int kSiegeShells = 12;             // in the ring between two fans
     static constexpr float kAmbushWarnSeconds = 1.1f;   // the edge blinks this long before a dart comes in there
+    static constexpr float kRaiderHeight = 132.0f;      // a raider hangs this far above the gun it cuts at
+    static constexpr float kRaiderEntryY = 560.0f;      // they come in low from a side, after a warning
+    static constexpr float kRaiderWarnSeconds = 1.0f;
+    static constexpr float kRaiderSpeed = 150.0f;
+    static constexpr float kRaiderCutSeconds = 0.8f;    // between one hit on the station and the next
+    static constexpr float kRaiderSetback = 0.05f;      // of a gun's mending that each hit undoes
+    static constexpr float kBreakerLine = 330.0f;       // a breaker comes down to here
+    static constexpr float kBreakerDrift = 46.0f;       // and drifts after the ship this fast
+    static constexpr float kBreakerFireSeconds = 2.4f;  // times the wave's fire scale
     static constexpr float kFlankerInset = 42.0f;       // flankers hold this far from their side
     static constexpr float kFlankerStaySeconds = 10.0f;
     static constexpr float kSeekerMineSpeed = 48.0f;    // sideways, towards the ship
@@ -90,7 +99,14 @@ public:
     static constexpr float kSweepSeconds = 1.0f;        // how long a sweeper's beam burns
     static constexpr float kSweepSpeed = 85.0f;
     static constexpr float kWaveIntroSeconds = 2.0f;    // "WAVE N" banner before the first group
-    static constexpr float kMissionIntroSeconds = 4.0f;  // a mission's name and objective, before its first wave
+    static constexpr float kMissionIntroSeconds = 4.0f;  // a mission's name and objective, or an act's, before its first wave
+    // A mission's script wastes less time than the endless run: a wave comes in under its own banner, the
+    // calm between its halves is short, and a group doesn't wait once hardly anyone is left. The way to a
+    // boss keeps its pauses.
+    static constexpr float kMissionWaveSeconds = 0.5f;
+    static constexpr float kMissionBreatherSeconds = 0.8f;
+    static constexpr int kFewEnemies = 2;
+    static constexpr float kFewWait = 0.4f;
     static constexpr float kBossWarningSeconds = 3.0f;  // warning banner before the boss enters
     // The next wave comes even if stragglers remain, and enemies stop firing at this age. It was
     // 30 s on the 720-unit field and grows with the field, so a tank can still cross unshot.
@@ -155,6 +171,8 @@ public:
         Difficulty difficulty;
         bool boss_defeated = false;  // this wave follows a boss that was just destroyed
         float intro = 0.0f;          // how long its banner shows
+        float banner = 0.0f;         // seconds left of it: the first formations of a mission's wave come in under it
+        bool act_start = false;      // the banner names an act of the mission
     };
 
     /// Everything the player has picked up or charged during the run.
@@ -237,6 +255,18 @@ public:
     /// Flies `spec` from its first wave instead of the endless run. Call it before the first
     /// tick; the spec must outlive the world (those in missions() do).
     void begin_mission(const MissionSpec& spec);
+    /// Where a mission can be taken up again: how the act that was reached last began. The first act has
+    /// none, because that is the start.
+    struct Checkpoint {
+        int act = 0;  // an index into the mission's acts
+        int weapon_level = 1;
+        int bombs = 0;
+        int thrust_level = 0;
+        Station station;
+    };
+    /// The same from `from`, with all ships, instead of the first wave.
+    void resume_mission(const MissionSpec& spec, const Checkpoint& from);
+    [[nodiscard]] const std::optional<Checkpoint>& checkpoint() const { return checkpoint_; }
     /// The mission being flown, or nothing in the endless run.
     [[nodiscard]] const std::optional<MissionState>& mission() const { return mission_; }
     [[nodiscard]] std::optional<MissionState>& mission() { return mission_; }
@@ -424,7 +454,12 @@ private:
     void add_charge(float amount);
     /// Applies damage through the shield. Returns true if the ship was destroyed.
     bool damage_player(int damage);
-    void damage_enemy(Enemy& e, float damage);
+    /// `armed_for_it`: the hit comes from a station's gun, which a breaker's plates don't stop.
+    void damage_enemy(Enemy& e, float damage, bool armed_for_it = false);
+    /// Whether the script in flight keeps the pauses short.
+    [[nodiscard]] bool brisk() const { return mission_ && mission_->spec->kind != MissionKind::Boss; }
+    void update_raider(Enemy& e, float dt);
+    void update_breaker(Enemy& e, float dt);
     void destroy_asteroid(BackgroundSim::Asteroid& a);
     void update_bullets(float dt);
     void update_enemies(float dt);
@@ -448,7 +483,12 @@ private:
     void next_wave();
     /// `skip` is a button pressed to go on once it is won.
     void update_mission(float dt, bool skip);
-    void update_station(Station& station);
+    void update_station(MissionState& m, float dt);
+    void hurt_station(Station& station, int damage);
+    void update_station_guns(MissionState& m, float dt);
+    /// What a gun would shoot at now, or nullptr.
+    [[nodiscard]] const Enemy* gun_target(const Station::Gun& gun) const;
+    void prepare_mission(const MissionSpec& spec);
     void drift_traffic(MissionState& mission, float dt);
     void update_rings(MissionState& m, float dt);
     void update_parcels(MissionState& m, float dt);
@@ -557,6 +597,7 @@ private:
     WaveState wave_;
     std::optional<Boss> boss_;
     std::optional<MissionState> mission_;
+    std::optional<Checkpoint> checkpoint_;
     bool boss_beaten_ = false;  // the last boss was destroyed rather than cleared away
     float respawn_timer_ = 0.0f;
     float game_over_timer_ = 0.0f;

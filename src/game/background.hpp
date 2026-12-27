@@ -60,6 +60,12 @@ public:
     static constexpr float kPlanetMargin = 200.0f;  // how far off screen it starts and ends
     [[nodiscard]] int planet() const { return planet_; }
     [[nodiscard]] Vec2 planet_position() const { return planet_pos_; }
+    [[nodiscard]] float planet_scale() const { return planet_scale_; }
+    /// The colour the sky is seen through.
+    [[nodiscard]] const std::array<float, 3>& sky() const { return sky_; }
+    /// Stays at one planet, which hangs nearly still at `at`, under a sky of its own.
+    void set_place(int planet, float scale, Vec2 at, const std::array<float, 3>& sky);
+    static constexpr float kPlaceSpeed = 0.35f;  // units/s: it is still there at the end of a long mission
     void set_planet(int planet) { planet_ = ((planet % kPlanetCount) + kPlanetCount) % kPlanetCount; }
 
 private:
@@ -76,6 +82,9 @@ private:
     float nova_timer_ = 0.0f;
     float asteroid_timer_ = 0.0f;
     int planet_ = 0;
+    float planet_scale_ = 1.0f;
+    float planet_speed_ = kPlanetSpeed;
+    std::array<float, 3> sky_{1.0f, 1.0f, 1.0f};
     Vec2 planet_pos_{kWidth * 0.72f, kHeight * 0.35f};
 };
 

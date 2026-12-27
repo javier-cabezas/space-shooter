@@ -97,6 +97,10 @@ barrels, fins, pods or a dish where the standard machine has none. An elite (`sr
 1.3 times as large, with a gold halo and two gold arcs turning round it. Gold is kept for elites and for
 Kane's ship.
 
+Two have no variants and come only where a mission's script calls them. The raider is a tug in hazard yellow
+and black with two claws and a blue torch, whose beam the game draws while it cuts. The breaker is a dark slab
+behind a red ram, the largest of the ordinary machines.
+
 The bosses are `dreadnought.py` and `victory.py`, about 210 by 144 units, at five angles of roll up to 14
 degrees. Each has four sheets, because its wing guns come off: `boss_victory` with both, `_0` without the
 one on the left of the screen, `_1` without the right one and `_01` without either. `Boss::kGunBoxes` and
@@ -191,17 +195,23 @@ pylon strobes and frames a translucent `TRADER DOCK` nameplate above the pad.
 
 `tools/art/gen_mission.py` draws what only missions show. The Perch (`tools/art/models/perch.py`)
 lies along the bottom edge of the field: a diner under a neon sign, the hangar, the crew's quarters, a dome
-and a dish on one long deck. A `parcel` is
+and a dish on one long deck. Its guns (`perch_gun.py`) are turrets in the diner's teal and cream with two
+barrels and a green lamp, or dark wrecks with an ember in them until Wren gets to them. A `parcel` is
 a round drum in gold bands and a `gift` a square red box with a bow and two crosses, 30 units each, so
 the two can be told apart by shape as well as colour. The rings of a Hold mission are
 fuel hoops (`fuel_ring.py`) with four arms that turn inside them, and 36 lamps that light up clockwise as the
 ship fills and turn green when it is full.
 
+A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
+Home Field has the moon, 1.9 times its size, under a cold blue sky. A planet that close is drawn darker, so that
+shots and words stand out from it, and is kept off the counters at the top left.
+
 The star chart's markers are 52-unit dark discs: `map_open` with an amber rim, `map_beaten` with a
 green rim and a tick, `map_locked` with a grey rim and a padlock, so the state reads without the
 colour. A 28-unit glyph for the kind of mission sits on top (`kind_waves`, `kind_defend`,
 `kind_catch`, `kind_hold`, `kind_race`, `kind_boss`), drawn in lines about 2 units wide. The
-renderer draws the routes, the glow and the corners around the highlighted marker.
+renderer draws the routes, the glow, the corners around the highlighted marker and the gold star of a
+bonus.
 
 ## Portraits
 

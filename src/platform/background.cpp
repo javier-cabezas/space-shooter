@@ -111,7 +111,8 @@ void Renderer::draw_layer(SDL_Texture* tex, float scroll, float alpha, bool mirr
     }
 }
 
-void Renderer::draw_planet(int kind, Vec2 centre, float time_seconds, float scale, float alpha) {
+void Renderer::draw_planet(int kind, Vec2 centre, float time_seconds, float scale, float alpha, float light) {
+    light *= kPlanetLight;
     PlanetLook look = kPlanets[static_cast<std::size_t>(kind)];
     look.radius *= scale;
     const float turn = wrap(time_seconds / look.day_seconds, 1.0f);
@@ -140,7 +141,7 @@ void Renderer::draw_planet(int kind, Vec2 centre, float time_seconds, float scal
 
     // Daylight reddens towards the evening.
     const auto lit = [&](Dir way) {
-        const float day = daylight(way) * kPlanetLight;
+        const float day = daylight(way) * light;
         return SDL_FColor{day, day * (0.86f + 0.14f * day), day * (0.74f + 0.26f * day), alpha};
     };
     draw("", SDL_BLENDMODE_BLEND, look.radius, centre, turn, lit);
@@ -164,7 +165,7 @@ void Renderer::draw_planet(int kind, Vec2 centre, float time_seconds, float scal
     // The air: it shines along the edge that is in the sun, and a little beyond it.
     if (std::ranges::max(look.air) > 0.0f) {
         const auto shine = [&](Dir way, float strength) {
-            const float k = std::clamp((sunlight(way) + 0.25f) / 1.05f, 0.0f, 1.0f) * strength * kPlanetLight;
+            const float k = std::clamp((sunlight(way) + 0.25f) / 1.05f, 0.0f, 1.0f) * strength * light;
             return SDL_FColor{look.air[0] * k, look.air[1] * k, look.air[2] * k, alpha};
         };
         const DiscVertices rim = sphere(centre, look.radius, [&](Dir way, SDL_Vertex& v) {
@@ -190,7 +191,7 @@ void Renderer::draw_planet(int kind, Vec2 centre, float time_seconds, float scal
         SDL_SetRenderDrawBlendMode(sdl_, SDL_BLENDMODE_BLEND);
     }
     if (const auto ring = std::format("planet_{}_ring", look.name); has_model(ring)) {
-        draw_model(ring, centre, 0.0f, {.scale = scale, .alpha = alpha, .tint = {kPlanetLight, kPlanetLight, kPlanetLight}});  // what the planet hides was left out
+        draw_model(ring, centre, 0.0f, {.scale = scale, .alpha = alpha, .tint = {light, light, light}});  // what the planet hides was left out
     }
 }
 
@@ -226,6 +227,10 @@ void Renderer::draw_tumbling(const Model& model, float angle, Vec2 centre, float
 
 void Renderer::draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet) {
     // Stars sit behind the planet; asteroids and comets give the foreground motion.
+    const auto& sky = bg.sky();
+    for (SDL_Texture* layer : {backdrop_.get(), stars_far_.get()}) {
+        SDL_SetTextureColorModFloat(layer, sky[0], sky[1], sky[2]);
+    }
     draw_layer(backdrop_.get(), bg.scroll(0), 1.0f, true);
     draw_layer(stars_far_.get(), bg.scroll(1), 0.85f + 0.15f * std::sin(time_seconds * 0.7f));
     draw_layer(stars_near_.get(), bg.scroll(2));
@@ -242,7 +247,9 @@ void Renderer::draw_background(const BackgroundSim& bg, float time_seconds, bool
         }
     }
     if (show_planet) {
-        draw_planet(bg.planet(), bg.planet_position(), time_seconds);
+        // One that is close fills a good part of the field: darker, so that shots and words stand out from it.
+        const float light = std::clamp(1.0f / bg.planet_scale(), 0.5f, 1.0f);
+        draw_planet(bg.planet(), bg.planet_position(), time_seconds, bg.planet_scale(), 1.0f, light);
     }
     if (const Model* comet = find_model("comet"); comet != nullptr) {
         for (const auto& c : bg.comets()) {

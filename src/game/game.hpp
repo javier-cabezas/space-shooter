@@ -72,6 +72,8 @@ public:
         const MissionSpec* mission = nullptr;  // what was flown; nothing for the endless run
         MissionState::Loss loss = MissionState::Loss::None;
         int seconds = 0;  // how long a mission that was won took
+        bool retried = false;  // it was flown from a later act
+        bool bonus = false;    // its bonus was done
         WinResult win;    // what winning it changed on the map
         Charge charge;    // the Board's notice for it
         int rank_before = 0;  // the pilot's place on the Board
@@ -95,6 +97,7 @@ public:
         Restart,      // pause: a new run with the same pilot
         QuitToTitle,  // pause, game over
         Retry,        // game over: the same run or mission again with the same pilot
+        RetryAct,     // after a mission that was lost: the same, from the act it had reached
         FlyAgain,     // the same, after a mission that was won
         OpenMissions,  // after a mission: to the mission screen
         ChangePilot,  // game over: to the pilots
@@ -244,7 +247,7 @@ public:
 
 private:
     /// `held` is the input on the confirming tick; buttons held then aren't fresh presses.
-    void start_run(const PlayerInput& held);
+    void start_run(const PlayerInput& held, const World::Checkpoint* from = nullptr);
     /// Starts a run of `mission`, or of the endless mode if it is nullptr.
     void launch(const MissionSpec* mission, const PlayerInput& held);
     void open_missions(const PlayerInput& input);
