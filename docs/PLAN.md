@@ -153,7 +153,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
 
 Asked for by Javier on 2026-12-22, after the 3D ships, and started the same evening.
 
-- [x] **1. The ship spins all the way round in the hangar, more smoothly.** Built: a full turn takes 14
+- [x] **1. The ship spins all the way round in the hangar, more smoothly.** Built (PR 35): a full turn takes 14
   seconds. It is 72 pictures, five degrees apart, and the game turns the two nearest to the exact heading,
   each point as high as it stands on the ship, so the ship moves evenly on every frame. That is 26 to 32 MB
   of texture for the one ship on show. The new-pilot screen shows the same turning ship.
@@ -162,10 +162,10 @@ Asked for by Javier on 2026-12-22, after the 3D ships, and started the same even
   and smoke and 3D debris in the size of what blew up. The player's shots are long and light, the enemies'
   round with a dark rim and drawn over everything else, so nothing hides one. See "Shots and explosions" in
   the [style guide](art/STYLE.md).
-- [x] **3. The ship flies off when a mission is completed.** Built: for 3.3 seconds the ship flies by itself.
+- [x] **3. The ship flies off when a mission is completed.** Built (PR 35): for 3.3 seconds the ship flies by itself.
   It waggles its wings, lights its engines and leaves by the top of the screen while the stars rush by. A
   button skips it.
-- [x] **4. 3D renders for the background.** Built: the planets, asteroids, comet and supernova have the look of
+- [x] **4. 3D renders for the background.** Built (PR 35): the planets, asteroids, comet and supernova have the look of
   the ships, and the asteroids and planets turn in 3D. They stay darker and calmer than what can hit the ship.
 
 ## Roadmap notes
