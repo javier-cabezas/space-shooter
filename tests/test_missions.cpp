@@ -1189,13 +1189,40 @@ TEST_CASE("the bonus is for a station that never fell low, flown from the start"
     s.hp = s.max_hp;  // mended since, but it did fall
     finish(hurt);
     CHECK_FALSE(hurt.mission()->bonus_won);
-    CHECK(whole.salvage() >= hurt.salvage() + home_field().bonus.salvage / 2);
 
     World again(Hull::Lance, 5);
     again.set_auto_restart(false);
     again.resume_mission(home_field(), *whole.checkpoint());
     finish(again);
     CHECK_FALSE(again.mission()->bonus_won);
+}
+
+TEST_CASE("the bonus pays what the map says on top of the mission's salvage") {
+    const auto pay = [](bool missed) {
+        World w = quiet(MissionKind::Defend);
+        w.mission()->bonus_missed = missed;
+        w.set_spawning(true);
+        w.start_wave(static_cast<int>(home_field().waves.size()));
+        sweep_until_over(w);
+        REQUIRE(w.mission()->outcome == Outcome::Won);
+        return w.salvage();
+    };
+    CHECK(pay(false) == pay(true) + home_field().bonus.salvage);  // the same flight otherwise
+}
+
+TEST_CASE("what only a script calls never comes as an elite") {
+    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+        World w(Hull::Lance, seed);
+        w.begin_mission(home_field());
+        for (int wave = 1; wave <= static_cast<int>(home_field().waves.size()); ++wave) {
+            w.start_wave(wave);
+            for (const WaveGroup& g : w.wave().plan.groups) {
+                if (g.formation == Formation::RaidPair || g.formation == Formation::BreakerDrop) {
+                    CHECK_FALSE(g.elite);
+                }
+            }
+        }
+    }
 }
 
 TEST_CASE("a mission's next formation doesn't wait once hardly anyone is left") {
@@ -1367,11 +1394,19 @@ TEST_CASE("the guns shoot at what comes near, but not at raiders, nor while one 
                 put(w, EnemyKind::Raider, g.pos + Vec2{24.0f, -World::kRaiderHeight}).phase = 1.0f;
             }
         }
-        run(w, 0.6f);
-        return std::ranges::any_of(w.bullets(), &Bullet::station);
+        for (int i = 0; i < 72; ++i) {
+            w.background().asteroids().clear();
+            w.tick({});
+            if (std::ranges::any_of(w.bullets(), &Bullet::station)) {
+                return true;  // looked for every tick, since a shot at something close lands at once
+            }
+        }
+        return false;
     };
     CHECK(fires(EnemyKind::Tank, {0.0f, -250.0f}));
     CHECK_FALSE(fires(EnemyKind::Tank, {0.0f, -600.0f}));
+    CHECK(fires(EnemyKind::Tank, {-250.0f, -330.0f}));       // 37 degrees from straight up, for this gun
+    CHECK_FALSE(fires(EnemyKind::Tank, {-200.0f, -60.0f}));  // near, but too far to the side of all of them
     CHECK_FALSE(fires(EnemyKind::Raider, {24.0f, -World::kRaiderHeight}));
     CHECK_FALSE(fires(EnemyKind::Tank, {0.0f, -250.0f}, true));
 }

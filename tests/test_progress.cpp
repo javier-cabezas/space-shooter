@@ -317,6 +317,18 @@ TEST_CASE("a file with both names of a mission keeps the best of each, in any or
         REQUIRE(p->missions.size() == 1);
         CHECK(p->missions[0] == MissionRecord{"tryouts", 4, 50'000, 120});
     }
+    // A bonus under either name stays, and a time that is missing doesn't count as the best.
+    const std::string later = "mission.tryouts.wins=1\nmission.tryouts.score=0\nmission.tryouts.seconds=0\nmission.tryouts.bonus=1\n";
+    for (const std::string& text : {before + later, later + before}) {
+        const auto p = parse_pilot("version=8\n" + head + text);
+        REQUIRE(p.has_value());
+        REQUIRE(p->missions.size() == 1);
+        CHECK(p->missions[0] == MissionRecord{"tryouts", 4, 50'000, 200, true});
+    }
+    // No best time, so no best score either: both come from wins flown from the start.
+    const auto odd = parse_pilot("version=8\n" + head + "mission.tryouts.wins=1\nmission.tryouts.score=500\nmission.tryouts.seconds=0\n");
+    REQUIRE(odd.has_value());
+    CHECK(odd->missions[0] == MissionRecord{"tryouts", 1, 0, 0});
     // A name without a win is nothing beaten, so its score and time don't count for the other.
     const auto p = parse_pilot(head + before + "mission.tryouts.wins=0\nmission.tryouts.score=99999\nmission.tryouts.seconds=1\n");
     REQUIRE(p.has_value());
