@@ -1133,6 +1133,12 @@ TEST_CASE("a mission is taken up again as the act began, the station no worse th
     w.set_spawning(true);
     w.mission()->station.hp = 20;
     w.mission()->station.guns[0].mended = 1.0f;
+    const World fresh = quiet(MissionKind::Defend);
+    w.loadout().weapon_level = fresh.loadout().weapon_level + 2;
+    w.loadout().bombs = fresh.loadout().bombs + 1;
+    w.player().add_thrust_level();
+    const int thrust = w.player().thrust_level();
+    REQUIRE(thrust > fresh.player().thrust_level());
     w.start_wave(home_field().acts[2].first_wave);
     const World::Checkpoint from = *w.checkpoint();
 
@@ -1147,6 +1153,14 @@ TEST_CASE("a mission is taken up again as the act began, the station no worse th
     CHECK(m.station.hp == m.station.max_hp / 2);
     CHECK(m.station.guns[0].on());
     CHECK_FALSE(m.station.guns[1].on());
+    CHECK(again.loadout().weapon_level == fresh.loadout().weapon_level + 2);
+    CHECK(again.loadout().bombs == fresh.loadout().bombs + 1);
+    CHECK(again.player().thrust_level() == thrust);
+    World::Checkpoint laden = from;
+    laden.bombs = 99;  // from a ship with more room for them
+    World small(Hull::Lance, 5);
+    small.resume_mission(home_field(), laden);
+    CHECK(small.loadout().bombs == small.max_bombs());
     REQUIRE(again.checkpoint());  // and it can be tried once more
     CHECK(again.checkpoint()->act == 2);
 }
@@ -1162,6 +1176,11 @@ TEST_CASE("the bonus is for a station that never fell low, flown from the start"
     World whole = quiet(MissionKind::Defend);
     finish(whole);
     CHECK(whole.mission()->bonus_won);
+
+    World close = quiet(MissionKind::Defend);
+    close.mission()->station.hp = close.mission()->station.max_hp * 2 / 5;  // low, but above a third
+    run(close, 0.1f);
+    CHECK_FALSE(close.mission()->bonus_missed);
 
     World hurt = quiet(MissionKind::Defend);
     Station& s = hurt.mission()->station;
@@ -1192,7 +1211,57 @@ TEST_CASE("a mission's next formation doesn't wait once hardly anyone is left") 
         quiet_for = w.enemies().empty() ? quiet_for + static_cast<float>(World::kTickSeconds) : 0.0f;
         longest = std::max(longest, quiet_for);
     }
-    CHECK(longest < 2.0f);
+    CHECK(longest < 1.0f);
+}
+
+TEST_CASE("two left bring the next formation, three or one still coming in don't") {
+    // Whether the second formation of the wave has come a second after the first was thinned out to these.
+    const auto next_comes = [](const std::vector<Vec2>& left, EnemyKind kind = EnemyKind::Tank) {
+        World w = quiet(MissionKind::Defend);
+        w.set_spawning(true);
+        w.start_wave(2);
+        while (w.wave().next_group == 0) {
+            w.tick({});
+        }
+        w.enemies().clear();
+        REQUIRE(w.wave().timer > 1.5f);
+        for (const Vec2 pos : left) {
+            put(w, kind, pos);
+        }
+        run(w, 1.0f);
+        return w.wave().next_group > 1;
+    };
+    CHECK(next_comes({}));
+    CHECK(next_comes({{200.0f, 200.0f}, {400.0f, 200.0f}}));
+    CHECK_FALSE(next_comes({{150.0f, 200.0f}, {300.0f, 200.0f}, {450.0f, 200.0f}}));
+    CHECK_FALSE(next_comes({{200.0f, 200.0f}, {400.0f, -500.0f}}));
+}
+
+TEST_CASE("scripts that repeat and the way to a boss keep their pauses") {
+    CHECK(quiet(MissionKind::Defend).brisk());
+    CHECK(quiet(MissionKind::Waves).brisk());
+    CHECK(quiet(MissionKind::Race).brisk());
+    CHECK_FALSE(quiet(MissionKind::Hold).brisk());
+    CHECK_FALSE(quiet(MissionKind::Catch).brisk());
+    CHECK_FALSE(quiet(MissionKind::Boss).brisk());
+    CHECK_FALSE(World(Hull::Lance, 1).brisk());
+}
+
+TEST_CASE("a breaker comes in alone") {
+    World w = quiet(MissionKind::Defend);
+    w.set_spawning(true);
+    w.start_wave(home_field().acts[2].first_wave);
+    const auto breaker = [&]() -> const Enemy* {
+        const auto it = std::ranges::find(w.enemies(), EnemyKind::Breaker, &Enemy::kind);
+        return it == w.enemies().end() ? nullptr : &*it;
+    };
+    while (breaker() == nullptr) {
+        w.tick({});
+    }
+    const std::size_t group = w.wave().next_group;
+    run(w, 2.0f);
+    CHECK(w.wave().next_group == group);
+    CHECK(breaker()->targetable());
 }
 
 TEST_CASE("Wren mends the guns one after another from the second act on") {
@@ -1227,11 +1296,13 @@ TEST_CASE("a raider holds up the mending until it is shot") {
     run(w, 4.0f);
     REQUIRE(w.enemies().size() == 1);
     CHECK(w.enemies()[0].cutting);
+    CHECK(m.station.guns[0].held);  // for the renderer, which turns the bar red
     CHECK(m.station.guns[0].mended < 0.5f);
     CHECK(m.station.hp < hull);
     w.enemies().clear();
     const float left = m.station.guns[0].mended;
     run(w, 2.0f);
+    CHECK_FALSE(m.station.guns[0].held);
     CHECK(m.station.guns[0].mended > left);
 }
 
@@ -1246,6 +1317,13 @@ TEST_CASE("raiders come in low from the side after a warning") {
         CHECK(e.pos.x < 0.0f);
         CHECK(e.pos.y > World::kHeight * 0.5f);
     }
+    const std::vector<Enemy> before = w.enemies();
+    run(w, World::kRaiderWarnSeconds - 0.2f);
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        CHECK(w.enemies()[i].pos.x == before[i].pos.x);  // the edge blinks, and nothing comes yet
+    }
+    run(w, 1.0f);
+    CHECK(std::ranges::all_of(w.enemies(), [](const Enemy& e) { return e.pos.x > 0.0f; }));
 }
 
 TEST_CASE("the ship hardly scratches a breaker and a gun of the Perch does not miss it") {
@@ -1276,6 +1354,26 @@ TEST_CASE("the guns fire on a breaker only once it is led in front of one") {
     run(w, 0.8f);
     CHECK_FALSE(w.bullets().empty());
     CHECK(std::ranges::all_of(w.bullets(), &Bullet::station));
+}
+
+TEST_CASE("the guns shoot at what comes near, but not at raiders, nor while one cuts at them") {
+    const auto fires = [](EnemyKind kind, Vec2 off, bool raider_at_work = false) {
+        World w = armed_perch();
+        const Station::Gun& gun = w.mission()->station.guns[1];
+        w.player().make_invulnerable(60.0f);
+        put(w, kind, gun.pos + off).phase = 1.0f;
+        if (raider_at_work) {
+            for (const Station::Gun& g : w.mission()->station.guns) {
+                put(w, EnemyKind::Raider, g.pos + Vec2{24.0f, -World::kRaiderHeight}).phase = 1.0f;
+            }
+        }
+        run(w, 0.6f);
+        return std::ranges::any_of(w.bullets(), &Bullet::station);
+    };
+    CHECK(fires(EnemyKind::Tank, {0.0f, -250.0f}));
+    CHECK_FALSE(fires(EnemyKind::Tank, {0.0f, -600.0f}));
+    CHECK_FALSE(fires(EnemyKind::Raider, {24.0f, -World::kRaiderHeight}));
+    CHECK_FALSE(fires(EnemyKind::Tank, {0.0f, -250.0f}, true));
 }
 
 TEST_CASE("a breaker follows the ship") {

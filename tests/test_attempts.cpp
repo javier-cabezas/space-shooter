@@ -156,6 +156,25 @@ TEST_CASE("a won mission is noted with the time of the win") {
     CHECK(ended[0].wave == static_cast<int>(find_mission("home_field")->waves.size()));
 }
 
+TEST_CASE("an attempt says which act it was flown from, not which it reached") {
+    Game game = in_flight();
+    const auto lose_in_act = [&](std::size_t act) {
+        World& world = game.world();
+        world.start_wave(world.mission()->spec->acts[act].first_wave);
+        wait(game, 1.0f);
+        world.mission()->station.hp = 0;
+        fly_out(game);
+        wait(game, 3.0f);
+        const std::vector<Attempt> ended = game.take_attempts();
+        REQUIRE(ended.size() == 1);
+        return ended[0].act;
+    };
+    CHECK(lose_in_act(1) == 1);
+    choose(game, Game::Action::RetryAct);
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(lose_in_act(2) == 2);
+}
+
 TEST_CASE("leaving a mission early is noted, without the time spent paused") {
     Game game = in_flight();
     wait(game, 3.0f);

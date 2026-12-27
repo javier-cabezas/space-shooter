@@ -180,6 +180,9 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
         for (const RadioCall& call : s.radio) {
             once(call.line.text);
         }
+        for (const Speech& line : s.guns) {
+            once(line.text);
+        }
         check_text(s.charge, kChargeRow, 1);
         once(s.charge);
         CHECK(s.amount > 0);
@@ -199,6 +202,19 @@ TEST_CASE("a boss has a line for each of its cues, that fits on the radio") {
     CHECK(boss_call("victory_lap", BossCue::SecondPhase) != nullptr);
     CHECK(boss_call("tryouts", BossCue::FirstGun) == nullptr);
     CHECK(boss_call("nowhere", BossCue::FirstGun) == nullptr);
+}
+
+TEST_CASE("Wren has a line for each gun she mends, that fits on the radio") {
+    const std::size_t count = Station::kGunX.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        const Speech* line = gun_call("home_field", static_cast<int>(i));
+        REQUIRE(line != nullptr);
+        CHECK(line->who == Speaker::Wren);
+        check_text(line->text, 44, 2);
+    }
+    CHECK(gun_call("home_field", static_cast<int>(count)) == nullptr);
+    CHECK(gun_call("tryouts", 0) == nullptr);
+    CHECK(gun_call("home_field", -1) == nullptr);
 }
 
 TEST_CASE("the radio calls once at most as a wave starts, and never over a boss") {

@@ -349,7 +349,7 @@ constexpr std::array kMissions{
                 .place = {4, 1.9f, {486.0f, 330.0f}, {0.62f, 0.95f, 1.12f}},
                 .xp = 300,
                 .salvage = 50,
-                .station_hp = 340,
+                .station_hp = 360,
                 .gun_seconds = 24.0f},
     MissionSpec{.id = "special_delivery",
                 .name = "SPECIAL DELIVERY",

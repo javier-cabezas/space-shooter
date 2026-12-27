@@ -38,7 +38,7 @@ and relics.
   has no salvage.
 - **Deleting a pilot:** bomb button on the pilots screen, then confirm.
 - **Saves:** each pilot is `pilots/slot1.cfg` to `slot6.cfg` in the per-user settings folder
-  (`Pilot::kVersion = 7`). Files are written safely (a temp file, then a rename). A file that
+  (`Pilot::kVersion = 8`). Files are written safely (a temp file, then a rename). A file that
   can't be read, isn't a pilot, or comes from a newer version locks its slot and is never
   overwritten. Demo and test runs never read or write saves.
 - **Difficulty:** each pilot flies on `NORMAL` (the default, also for older saves) or `SUPER EASY`,
@@ -291,7 +291,7 @@ region's story or a contract on the side, which decides what it opens.
 | Mission | Part | Kind | Objective | XP | Salvage |
 | --- | --- | --- | --- | --- | --- |
 | Tryouts | Story | Waves | Survive 10 waves | 250 | 40 |
-| Home Field | Story | Defend | Survive 13 waves, in three acts, with the Perch (340 hull) still standing. Bonus: keep it above a third | 300 | 50, and 30 for the bonus |
+| Home Field | Story | Defend | Survive 13 waves, in three acts, with the Perch (360 hull) still standing. Bonus: keep it above a third | 300 | 50, and 30 for the bonus |
 | Special Delivery | Story | Catch | Catch 75 parcels out of the 120 that 24 couriers throw | 300 | 1 a parcel |
 | Fill Her Up | Contract | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
 | Late for Dinner | Contract | Race | Clear 8 waves in 3:00 | 350 | 60 |
@@ -317,9 +317,10 @@ that one is beaten too.
   saved.
 - **Replay.** A beaten mission can be flown again at any time for the same pay, and it stays open
   even if the routes change in a later version.
-- **Acts.** A rebuilt mission has acts, each with a name, an objective of its own and a power-up as it
-  begins. A mission lost past its first act can be tried again from the act it had reached, with the weapon
-  level, bombs and thrust the ship had then and the station as it was, but with at least half its hull.
+- **Acts.** A rebuilt mission has acts. From the second on, each shows its name and an objective of its own,
+  and brings a power-up as it begins. The first begins under the mission's own name. A mission lost past its
+  first act can be tried again from the act it had reached, with at least the weapon level, bombs and thrust
+  the ship had then and the station as it was, but with at least half its hull.
   That can be done as often as needed. A win counts for the map, the rank, the reward and the number of
   wins, but sets no best score or time. Leaving for the map, or starting over, gives the act up.
 - **Bonus.** A rebuilt mission has one thing more to do. It pays salvage every time, only in a flight from
@@ -378,13 +379,14 @@ that one is beaten too.
   on Wren mends them one after another, 24 seconds each, and patches up 30 hull as each comes on. A gun that
   works shoots by itself at what comes within 420 units and 40 degrees of straight up, twice every 0.6
   seconds for 3 hit points times the wave's scale. **Raiders** go for the gun she is mending: while one cuts, the
-  mending stops and goes back, and the hull loses 1 every 0.8 seconds. The guns can't reach them there.
+  mending stops and goes back, and the hull loses 1 every 0.8 seconds. The guns can't reach them there, and once
+  all four work, the one a raider cuts at stops shooting.
   **Breakers** take 35% of the damage of the ship's own weapons and all of a gun's. They follow the ship, so
   the way to beat one is to lead it to within 78 units of the line above a gun, which green arrows mark.
 - **Pauses.** A wave's first formation comes in under its banner, half a second after the last wave is
   cleared. The calm in the middle of a wave lasts 0.8 seconds, and once two enemies or fewer are left the
-  next formation comes 0.4 seconds later. The start of an act has 4 seconds of quiet. The way to a boss and
-  the endless run keep their longer pauses.
+  next formation comes 0.4 seconds later, unless one of them is still on its way in. The start of an act has 4 seconds of quiet. The way to a boss,
+  the scripts that repeat (Catch and Hold) and the endless run keep their longer pauses.
 - **Catch.** Each courier throws five parcels and one red gift from Kane. A parcel pays 1 salvage. A
   gift takes one parcel back and does no damage, and the parcel that replaces it pays nothing. The
   mission is lost once too few parcels are left to come.

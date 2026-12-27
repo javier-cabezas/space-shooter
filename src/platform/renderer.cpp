@@ -941,7 +941,7 @@ void Renderer::draw_banners(const World& world) {
             draw_text_centered("DREADNOUGHT DESTROYED", kUiHeight * 0.36f + 56.0f, 2.5f,
                                {255, 190, 120, to_byte(a)});
         }
-    } else if (w.phase == World::WavePhase::Breather && w.calm && (!mission || mission->spec->kind == MissionKind::Boss)) {
+    } else if (w.phase == World::WavePhase::Breather && w.calm && !world.brisk()) {
         // The second half is about to come in.
         const float a = std::clamp(std::min((World::kBreatherSeconds - w.timer) / 0.3f, w.timer / 0.4f), 0.0f, 1.0f);
         draw_text_centered("INCOMING", kUiHeight * 0.36f, 4.0f, {255, 200, 140, to_byte(a)});
@@ -1272,11 +1272,11 @@ void Renderer::draw_gun_lanes(const World& world, float time_seconds) {
     }
     // Where to lead it: chevrons running up from each gun that works, bright while it has one in its sights.
     for (const Station::Gun& gun : world.mission()->station.guns) {
-        if (!gun.on()) {
+        if (!gun.on() || gun.held) {
             continue;
         }
         const bool caught = std::ranges::any_of(world.enemies(), [&](const Enemy& e) {
-            return breaker(e) && std::abs(e.pos.x - gun.pos.x) <= Station::Gun::kBreakerLane;
+            return breaker(e) && e.targetable() && std::abs(e.pos.x - gun.pos.x) <= Station::Gun::kBreakerLane;
         });
         const float bottom = gun.pos.y - 40.0f;
         const float top = World::kBreakerLine + 60.0f;

@@ -213,7 +213,7 @@ void World::resume_mission(const MissionSpec& spec, const Checkpoint& from) {
     mission_->station = from.station;
     mission_->station.hp = std::max(from.station.hp, from.station.max_hp / 2);
     loadout_.weapon_level = std::max(loadout_.weapon_level, from.weapon_level);
-    loadout_.bombs = std::max(loadout_.bombs, from.bombs);
+    loadout_.bombs = std::min(std::max(loadout_.bombs, from.bombs), max_bombs());  // the ship may have been refitted
     while (player_.thrust_level() < from.thrust_level) {
         player_.add_thrust_level();
     }
@@ -1016,6 +1016,11 @@ void World::burst_mine(Enemy& e) {
 }
 
 void World::update_enemies(float dt) {
+    if (mission_) {
+        for (Station::Gun& gun : mission_->station.guns) {
+            gun.held = false;  // the raiders say so again every tick
+        }
+    }
     for (auto& e : enemies_) {
         if (e.dead) {
             continue;  // already destroyed this tick (a bomb or the Rail Lance): it can't act
@@ -2007,7 +2012,11 @@ void World::update_waves(float dt) {
             break;
         case WavePhase::Spawning: {
             const auto& groups = w.plan.groups;
-            if (brisk() && w.next_group > 0 && left <= kFewEnemies) {
+            // The last formation has to have come in whole first: a small one is "few" from the start.
+            const auto arrived = [](const Enemy& e) {
+                return e.dead || (e.targetable() && (e.kind != EnemyKind::Breaker || e.pos.y >= e.target_y));
+            };
+            if (brisk() && w.next_group > 0 && left <= kFewEnemies && std::ranges::all_of(enemies_, arrived)) {
                 w.timer = std::min(w.timer, kFewWait);
             }
             while (w.timer <= 0.0f && w.next_group < groups.size()) {
@@ -2366,9 +2375,8 @@ void World::update_station_guns(MissionState& m, float dt) {
     for (std::size_t i = 0; i < s.guns.size(); ++i) {
         Station::Gun& gun = s.guns[i];
         gun.flash = std::max(gun.flash - dt, 0.0f);
-        const bool held = std::exchange(gun.held, false);  // raiders say so again every tick
         if (!gun.on()) {
-            if (at_work && !held) {
+            if (at_work && !gun.held) {
                 gun.mended = std::min(gun.mended + dt / m.spec->gun_seconds, 1.0f);
                 if (gun.on()) {
                     gun.flash = 0.6f;
@@ -2392,7 +2400,7 @@ void World::update_station_guns(MissionState& m, float dt) {
         gun.facing = turn_towards(gun.facing, heading_of(aim), Station::Gun::kTurnRate * dt);
         gun.cooldown = std::max(gun.cooldown - dt, 0.0f);
         const Vec2 ahead{std::sin(gun.facing), -std::cos(gun.facing)};
-        if (target == nullptr || held || gun.cooldown > 0.0f || ahead.x * aim.x + ahead.y * aim.y < 0.99f) {
+        if (target == nullptr || gun.held || gun.cooldown > 0.0f || ahead.x * aim.x + ahead.y * aim.y < 0.99f) {
             continue;
         }
         gun.cooldown = Station::Gun::kFireSeconds;

@@ -240,7 +240,7 @@ def render_sheet(name, spec):
                 kit.pose(model, spec.tumble, spec.tumble, pitch=heading)
             elif spec.roll:
                 kit.pose(model, 0.0, heading)
-            elif count > 1 or heading:
+            elif count > 1 or heading or model.size != 1.0:
                 kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
             kit.render(frame, spec.samples)
             with Image.open(frame) as img:

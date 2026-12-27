@@ -100,6 +100,9 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
                                                                         : std::min(it->best_seconds, r.best_seconds);
         it->bonus = it->bonus || r.bonus;
     }
+    for (MissionRecord& r : merged) {
+        r.best_score = r.best_seconds == 0 ? 0 : r.best_score;  // they come from the same wins
+    }
     trim_log(merged);
     return merged;
 }
