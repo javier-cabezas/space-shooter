@@ -83,7 +83,7 @@ std::expected<void, std::string> Renderer::load_effects(const std::filesystem::p
     fx_ = std::move(*texture);
     for (const std::string_view name : kPictures) {
         const AtlasRegion* r = fx_manifest_.find(name);
-        if (r == nullptr || r->x + r->w > fx_->w || r->y + r->h > fx_->h) {
+        if (r == nullptr || r->x > fx_->w - r->w || r->y > fx_->h - r->h) {
             return std::unexpected(std::format("shots.txt: no '{}' inside the picture", name));
         }
     }
@@ -101,7 +101,7 @@ std::expected<void, std::string> Renderer::load_effects(const std::filesystem::p
         if (!picture) {
             return std::unexpected(picture.error());
         }
-        if (sheet.frame_w * sheet.columns > (*picture)->w || sheet.frame_h * sheet.rows() > (*picture)->h) {
+        if (sheet.columns > (*picture)->w / sheet.frame_w || sheet.rows() > (*picture)->h / sheet.frame_h) {
             return std::unexpected(std::format("blasts.txt: '{}' is bigger than its picture", sheet.name));
         }
         blasts_.push_back({.sheet = std::move(sheet), .texture = std::move(*picture)});
@@ -497,7 +497,6 @@ void Renderer::draw_rail_lance(const World& world) {
 }
 
 void Renderer::draw_lancer_beams(const World& world) {
-    const float now = world.run_time();  // stands still while paused, like the shots
     // A thin flickering line while a lancer aims, then the beam straight down.
     for (const Enemy& e : world.enemies()) {
         if (e.kind != EnemyKind::Lancer || e.lance == Enemy::Lance::Tracking) {
@@ -508,6 +507,7 @@ void Renderer::draw_lancer_beams(const World& world) {
         if (length <= 0.0f) {
             continue;  // the dome is right under the muzzle
         }
+        const float now = e.age;  // stands still while paused, like the shots
         if (e.lance == Enemy::Lance::Aiming) {
             const float k = 1.0f - e.fire_timer / World::kLancerAimSeconds;  // 0 to 1 as it charges
             const float flicker = std::fmod(now * 12.0f, 1.0f) < 0.5f ? 1.0f : 0.6f;

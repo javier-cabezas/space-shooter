@@ -118,7 +118,9 @@ TEST_CASE("a shot that strikes leaves a hit where it stopped, with sparks of its
 
 TEST_CASE("a missile trails smoke, and a homing bolt a ribbon through where it has been") {
     World w = quiet_world();
-    w.add_bullet(shot(BulletKind::Missile, {200.0f, 800.0f}, {0.0f, -300.0f}));
+    Bullet missile = shot(BulletKind::Missile, {200.0f, 800.0f}, {0.0f, -300.0f});
+    missile.homing = true;
+    w.add_bullet(missile);
     Bullet bolt = shot(BulletKind::Bolt, {400.0f, 800.0f}, {0.0f, -300.0f});
     bolt.homing = true;
     w.add_bullet(bolt);
