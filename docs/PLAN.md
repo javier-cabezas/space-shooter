@@ -155,12 +155,13 @@ Asked for by Javier on 2026-12-22, after the 3D ships, and started the same even
 
 - [x] **1. The ship spins all the way round in the hangar, more smoothly.** Built: a full turn takes 14
   seconds. It is 72 pictures, five degrees apart, and the game turns the two nearest to the exact heading,
-  each point as high as it stands on the ship, so the ship moves evenly on every frame. That is 26 to 32 MB of texture for the one ship on show. The new-pilot screen
-  shows the same turning ship.
-- [ ] **2. New effects for guns, beams, blasters, missiles and explosions.** Each kind of shot gets a look
-  of its own that goes with the 3D ships: muzzle flashes, trails, hits, and explosions with fire, smoke and
-  debris in the size of what blew up. The player's shots and the enemies' stay easy to tell apart, and
-  nothing hides a shot.
+  each point as high as it stands on the ship, so the ship moves evenly on every frame. That is 26 to 32 MB
+  of texture for the one ship on show. The new-pilot screen shows the same turning ship.
+- [x] **2. New effects for guns, beams, blasters, missiles and explosions** (PR 34). Each kind of shot has a look
+  of its own that goes with the 3D ships: muzzle flashes, trails, hits, and explosions with simulated fire
+  and smoke and 3D debris in the size of what blew up. The player's shots are long and light, the enemies'
+  round with a dark rim and drawn over everything else, so nothing hides one. See "Shots and explosions" in
+  the [style guide](art/STYLE.md).
 - [x] **3. The ship flies off when a mission is completed.** Built: for 3.3 seconds the ship flies by itself.
   It waggles its wings, lights its engines and leaves by the top of the screen while the stars rush by. A
   button skips it.

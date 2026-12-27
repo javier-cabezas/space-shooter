@@ -150,12 +150,13 @@ def main():
     # The warden's shield arc, as wide as the game's arc (radius 56, 70 degrees either side of
     # straight down): its ends sit 19 below the warden and its middle 56 below.
     write(SPRITES_DIR, "fx_shield", small_svg(112, 44, lambda s: ge.fx_shield_arc(s, 56, 3, w=106, h=37)))
-    # A slice of the lancer's beam, stretched down the screen by the renderer.
+    # The game no longer draws fx_beam, fx_orb and fx_orb_big, and fx_laser only as the ship flies off after
+    # a win. Shots and beams are in tools/art/effects/.
     write(SPRITES_DIR, "fx_beam", small_svg(20, 16, lambda s: ge.fx_beam(s, 10, 0, 16, w=20)))
     write(SPRITES_DIR, "fx_laser", small_svg(10, 28, lambda s: r2.fx_laser(s, 5, 14)))
     write(SPRITES_DIR, "fx_orb", small_svg(22, 22, lambda s: r2.fx_orb(s, 11, 11)))
     write(SPRITES_DIR, "fx_orb_big", small_svg(28, 28, lambda s: r2.fx_orb(s, 14, 14, True)))
-    # Neutral white glow: the game tints it per use (player shots, explosions, sparks).
+    # Neutral white glow: the game tints it per use (pickups, shields, lamps).
     write(SPRITES_DIR, "fx_glow", GLOW_SVG)
     write(SPRITES_DIR, "fx_flame", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1)))
     write(SPRITES_DIR, "fx_flame_blue", small_svg(12, 26, lambda s: r2.fx_flame(s, 6, 1, col=(110, 170, 255))))

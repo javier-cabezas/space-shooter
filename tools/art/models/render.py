@@ -38,9 +38,10 @@ class Sheet:
     lens: float = None     # a perspective camera of this focal length
     scale: float = SCALE
     exact: bool = True     # correct the heading for the camera's lean
+    tumble: float = None   # it turns end over end instead, leaning this far to its side
     bloom: float = 0.55
     samples: int = 48
-    tumble: bool = False   # turns about the top of the screen instead of about the line of sight
+    roll: bool = False     # turns about the top of the screen instead of about the line of sight
     ages: int = 0          # frames that show it getting older, each built anew, instead of headings
     world: bool = False    # a map of a planet, for the game to wrap round a sphere
     veil: bool = False     # white, as solid as it was rendered bright
@@ -81,6 +82,11 @@ for name, module, build, size in (
     SHEETS[name] = Sheet(module, (size, size), build=build, headings=32, facing=180, samples=40)
 SHEETS["mine"] = Sheet("enemies", (32, 32), build=dict(kind="mine"), facing=180, samples=128)
 
+# The player's homing missile, and what flies off a wreck or a broken asteroid, tumbling.
+SHEETS["missile"] = Sheet("missile", (26, 26), headings=32, samples=64, scale=4)
+for piece, lean in (("plate", 25.0), ("wing", -35.0), ("strut", 40.0), ("rock", 15.0)):
+    SHEETS["debris_" + piece] = Sheet("debris", (18, 18), build=dict(piece=piece), headings=16, tumble=lean, columns=8, samples=48, scale=4, bloom=0.0)
+
 # The bosses, with both wing guns and with either or both shot off: 0 is the gun on the left of the
 # screen, as in Boss::kGunBoxes, which is the starboard one of a ship flying nose down.
 for boss in ("dreadnought", "victory"):
@@ -114,8 +120,8 @@ for glow in ("terran", "volcanic"):
     SHEETS["planet_%s_glow" % glow] = Sheet("space", (1024, 512), build=dict(kind=glow + "_glow"), scale=1, world=True, bloom=0, samples=16)
 SHEETS["planet_terran_clouds"] = Sheet("space", (2048, 1024), build=dict(kind="terran_clouds"), scale=1, world=True, veil=True, bloom=0, samples=8)
 SHEETS["planet_gas_ring"] = Sheet("space", (360, 180), build=dict(make="gas_ring"), tilt=0, bloom=0, samples=64)
-SHEETS["asteroid_a"] = Sheet("space", (80, 80), build=dict(make="asteroid", kind="a"), headings=32, tilt=0, tumble=True, bloom=0, columns=8, samples=32)
-SHEETS["asteroid_b"] = Sheet("space", (52, 52), build=dict(make="asteroid", kind="b"), headings=32, tilt=0, tumble=True, bloom=0, columns=8, samples=32)
+SHEETS["asteroid_a"] = Sheet("space", (80, 80), build=dict(make="asteroid", kind="a"), headings=32, tilt=0, roll=True, bloom=0, columns=8, samples=32)
+SHEETS["asteroid_b"] = Sheet("space", (52, 52), build=dict(make="asteroid", kind="b"), headings=32, tilt=0, roll=True, bloom=0, columns=8, samples=32)
 SHEETS["comet"] = Sheet("space", (360, 120), build=dict(make="comet"), tilt=0, bloom=0, samples=64)
 SHEETS["supernova"] = Sheet("space", (240, 240), build=dict(make="supernova"), ages=10, scale=1.5, columns=5, tilt=0, bloom=0, samples=48)
 
@@ -224,7 +230,9 @@ def render_sheet(name, spec):
             bank = 0.0 if spec.banks == 1 else spec.max_bank * (2.0 * b / (spec.banks - 1) - 1.0)
             if spec.ages:
                 set_up(age=i / (spec.ages - 1))
-            elif spec.tumble:
+            elif spec.tumble is not None:
+                kit.pose(model, spec.tumble, spec.tumble, pitch=heading)
+            elif spec.roll:
                 kit.pose(model, 0.0, heading)
             elif count > 1 or heading:
                 kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
