@@ -38,6 +38,7 @@ class Sheet:
     lens: float = None     # a perspective camera of this focal length
     scale: float = SCALE
     exact: bool = True     # correct the heading for the camera's lean
+    tumble: float = None   # it turns end over end instead, leaning this far to its side
     bloom: float = 0.55
     samples: int = 48
 
@@ -75,6 +76,11 @@ for name, module, build, size in (
 ):
     SHEETS[name] = Sheet(module, (size, size), build=build, headings=32, facing=180, samples=40)
 SHEETS["mine"] = Sheet("enemies", (32, 32), build=dict(kind="mine"), facing=180, samples=128)
+
+# The player's homing missile, and what flies off a wreck or a broken asteroid, tumbling.
+SHEETS["missile"] = Sheet("missile", (26, 26), headings=32, samples=64, scale=4)
+for piece, lean in (("plate", 25.0), ("wing", -35.0), ("strut", 40.0), ("rock", 15.0)):
+    SHEETS["debris_" + piece] = Sheet("debris", (18, 18), build=dict(piece=piece), headings=16, tumble=lean, columns=8, samples=48, scale=4, bloom=0.0)
 
 # The bosses, with both wing guns and with either or both shot off: 0 is the gun on the left of the
 # screen, as in Boss::kGunBoxes, which is the starboard one of a ship flying nose down.
@@ -150,7 +156,10 @@ def render_sheet(name, spec):
             b, k = divmod(i, spec.headings)
             heading = spec.facing + spec.sweep * k / (spec.headings if spec.loops else max(spec.headings - 1, 1))
             bank = 0.0 if spec.banks == 1 else spec.max_bank * (2.0 * b / (spec.banks - 1) - 1.0)
-            kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
+            if spec.tumble is not None:
+                kit.pose(model, spec.tumble, spec.tumble, pitch=heading)
+            else:
+                kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
             kit.render(frame, spec.samples)
             with Image.open(frame) as img:
                 done = bloom(img.convert("RGBA"), spec.bloom, 1.6 * spec.scale)

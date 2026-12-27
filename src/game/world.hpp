@@ -9,6 +9,7 @@
 #include "game/background.hpp"
 #include "game/boss.hpp"
 #include "game/combat.hpp"
+#include "game/effects.hpp"
 #include "game/hangar.hpp"
 #include "game/mission.hpp"
 #include "game/player.hpp"
@@ -250,8 +251,10 @@ public:
     [[nodiscard]] const std::vector<Bullet>& bullets() const { return bullets_; }
     [[nodiscard]] const std::vector<Enemy>& enemies() const { return enemies_; }
     [[nodiscard]] std::vector<Enemy>& enemies() { return enemies_; }
-    [[nodiscard]] const std::vector<Explosion>& explosions() const { return explosions_; }
-    [[nodiscard]] const std::vector<Spark>& sparks() const { return sparks_; }
+    /// What only shows what happened: explosions, sparks, flashes, smoke and debris.
+    [[nodiscard]] const Effects& effects() const { return effects_; }
+    [[nodiscard]] const std::vector<Explosion>& explosions() const { return effects_.explosions(); }
+    [[nodiscard]] const std::vector<Spark>& sparks() const { return effects_.sparks(); }
     [[nodiscard]] const std::vector<PickupFlash>& pickup_flashes() const { return pickup_flashes_; }
     [[nodiscard]] const std::vector<PowerUp>& power_ups() const { return power_ups_; }
     [[nodiscard]] const std::vector<Crate>& crates() const { return crates_; }
@@ -487,7 +490,7 @@ private:
     void fire_shell(Vec2 pos, float speed);
     void burst_shells(float dt);
     void clear_enemy_shots();
-    void explode(Vec2 pos, float size, int sparks);
+    void explode(Vec2 pos, float size, int sparks, Blast kind = Blast::Wreck);
     void kill_enemy(Enemy& e);
     void player_destroyed();
     void start_run();
@@ -509,8 +512,7 @@ private:
     std::vector<Bullet> bullet_births_;
     std::vector<Enemy> enemies_;
     std::vector<Enemy> births_;  // enemies made while enemies_ is being walked; they join at the end of the tick
-    std::vector<Explosion> explosions_;
-    std::vector<Spark> sparks_;
+    Effects effects_;
     std::vector<PickupFlash> pickup_flashes_;
     std::vector<PowerUp> power_ups_;
     std::vector<Crate> crates_;

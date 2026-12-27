@@ -6,6 +6,7 @@ add_executable(shooter_tests
     test_player.cpp
     test_background.cpp
     test_combat.cpp
+    test_effects.cpp
     test_powerups.cpp
     test_waves.cpp
     test_bosses.cpp
