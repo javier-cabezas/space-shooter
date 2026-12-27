@@ -32,7 +32,7 @@ struct ModelSheet {
     /// heading, `bank` from -1 (all the way to its left) to 1.
     [[nodiscard]] Frame frame(float turn_deg, float bank = 0.0f) const;
     [[nodiscard]] int frames() const { return headings * banks; }
-    [[nodiscard]] int rows() const { return (frames() + columns - 1) / columns; }
+    [[nodiscard]] int rows() const { return (frames() - 1) / columns + 1; }
 };
 
 /// How far the camera that renders the models leans back (CAMERA_TILT in tools/art/models/kit.py), in radians.
@@ -42,6 +42,19 @@ inline constexpr float kModelTilt = 28.0f * 3.14159265f / 180.0f;
 /// Where a point of a model shows, from the middle of its picture. `on_ship` is in game units with the nose
 /// up the screen, level with the middle of the ship; `bank` is to its right, and `tilt` is the camera's lean.
 [[nodiscard]] Vec2 model_point(Vec2 on_ship, float heading, float bank, float tilt);
+
+/// The camera of a ship on the hangar's turntable, which sees it in perspective: `tilt` is its lean in radians
+/// and `distance` how far it is, in game units. Points of a picture are from its middle, y down.
+struct TurntableCamera {
+    float tilt = 0.0f;
+    float distance = 1.0f;
+
+    /// Where a point `height` above the middle of the ship shows once it is turned to `heading`. `on_ship` is
+    /// as in `model_point`.
+    [[nodiscard]] Vec2 show(Vec2 on_ship, float height, float heading) const;
+    /// The point of the ship at `height` that shows at `at` in its picture at `heading`: the opposite of `show`.
+    [[nodiscard]] Vec2 find(Vec2 at, float height, float heading) const;
+};
 
 /// Reads models.txt, written by tools/art/models/render.py: a line for each sheet,
 /// `<name> <frame width> <frame height> <scale> <columns> <headings> <sweep> <banks>`.

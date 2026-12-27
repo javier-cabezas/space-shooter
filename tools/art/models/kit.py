@@ -110,7 +110,7 @@ def camera(width, height, scale, tilt=CAMERA_TILT, aim=(0, 0, 0), perspective=No
         cam.ortho_scale = max(width, height) / UNIT
         dist = 60.0
     ob.location = Vector(aim) + away * dist
-    ob.rotation_euler = away.to_track_quat("Z", "Y").to_euler()
+    ob.rotation_euler = (t, 0.0, 0.0)  # a tracking quaternion would roll it over when it looks straight down
     cam.clip_end = 500
     scene.camera = ob
     return ob
@@ -121,6 +121,23 @@ def render(path, samples=64):
     scene.cycles.samples = samples
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
+
+
+def show_heights(step, middle):
+    """From here on everything is rendered in the grey of its height: `middle` for level with the middle of the
+    model, out of 255, and one more for every `step` game units above it."""
+    scene = bpy.context.scene
+    g = _Graph("heights")
+    z = g.node("ShaderNodeSeparateXYZ", {0: g.node("ShaderNodeNewGeometry").outputs["Position"]}).outputs[2]
+    grey = g.math("DIVIDE", g.math("ADD", g.math("MULTIPLY", z, UNIT / step), middle), 255.0)
+    g.set(g.node("ShaderNodeOutputMaterial").inputs[0], g.node("ShaderNodeEmission", {"Color": grey, "Strength": 1.0}).outputs[0])
+    scene.view_layers[0].material_override = g.mat
+    scene.view_settings.view_transform = "Raw"
+    scene.view_settings.look = "None"
+    scene.view_settings.exposure = 0.0
+    scene.cycles.use_denoising = False
+    scene.cycles.pixel_filter_type = "BOX"
+    scene.cycles.filter_width = 0.01  # one point of each pixel: a mix of two heights is neither
 
 
 # ---------------------------------------------------------------- materials

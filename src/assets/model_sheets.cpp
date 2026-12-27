@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <locale>
 #include <ranges>
 #include <sstream>
@@ -34,6 +35,22 @@ Vec2 model_point(Vec2 on_ship, float heading, float bank, float tilt) {
     return {ground.x, ground.y * std::cos(tilt) - up * std::sin(tilt)};
 }
 
+Vec2 TurntableCamera::show(Vec2 on_ship, float height, float heading) const {
+    const float c = std::cos(tilt);
+    const float s = std::sin(tilt);
+    const Vec2 ground = rotated(on_ship, heading);
+    const float away = distance - ground.y * s - height * c;  // down the screen, and up from the ship, is nearer
+    return Vec2{ground.x, ground.y * c - height * s} * (distance / away);
+}
+
+Vec2 TurntableCamera::find(Vec2 at, float height, float heading) const {
+    const float c = std::cos(tilt);
+    const float s = std::sin(tilt);
+    const float y = (at.y * (distance - height * c) + distance * height * s) / (distance * c + at.y * s);
+    const float x = at.x * (distance - y * s - height * c) / distance;
+    return rotated({x, y}, -heading);
+}
+
 std::expected<std::vector<ModelSheet>, std::string> parse_model_sheets(std::string_view text) {
     std::vector<ModelSheet> sheets;
     int line_no = 0;
@@ -51,7 +68,7 @@ std::expected<std::vector<ModelSheet>, std::string> parse_model_sheets(std::stri
                 "line {}: expected '<name> <width> <height> <scale> <columns> <headings> <sweep> <banks>'", line_no));
         }
         if (s.frame_w <= 0 || s.frame_h <= 0 || !(s.scale > 0.0f) || !std::isfinite(s.scale) || s.columns <= 0 || s.headings <= 0 ||
-            !(s.sweep > 0.0f) || !std::isfinite(s.sweep) || s.banks <= 0) {
+            !(s.sweep > 0.0f) || !std::isfinite(s.sweep) || s.banks <= 0 || s.headings > std::numeric_limits<int>::max() / s.banks) {
             return std::unexpected(std::format("line {}: sheet '{}' has an invalid size", line_no, s.name));
         }
         if (std::ranges::contains(sheets, s.name, &ModelSheet::name)) {

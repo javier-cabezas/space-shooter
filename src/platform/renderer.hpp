@@ -54,6 +54,9 @@ private:
     Renderer() = default;
 
     void draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet = true);
+    /// Planet `kind` of BackgroundSim, turning: its maps wrapped round a sphere, lit from the upper left, `scale` times
+    /// its size.
+    void draw_planet(int kind, Vec2 centre, float time_seconds, float scale = 1.0f, float alpha = 1.0f);
     void draw_sprite(std::string_view name, Vec2 centre, float scale = 1.0f, float angle_deg = 0.0f,
                      float alpha = 1.0f, SDL_BlendMode blend = SDL_BLENDMODE_BLEND);
     void draw_region(const AtlasRegion& region, Vec2 centre, float scale, float angle_deg, float alpha,
@@ -73,6 +76,7 @@ private:
     void draw_model(std::string_view name, Vec2 centre, float turn_deg = 0.0f) { draw_model(name, centre, turn_deg, {}); }
     /// Where the engines of a hull's 3D model are, from its middle, nose up.
     [[nodiscard]] static std::span<const Vec2> engines(Hull hull);
+    static constexpr float kFlameAxis = 3.2f;  // the flame in the fx_flame sprites is this far left of their middle
     /// Lets go of the ships that are no longer needed as a world is entered or left.
     void manage_ships(const Game& game);
     /// The engine flames of a ship drawn by draw_model at `centre` with the same turn and look;
@@ -85,14 +89,29 @@ private:
     struct Model {
         ModelSheet sheet;
         TexturePtr texture;
+        std::vector<float> heights{};  // instead, of a relief_ sheet: one for each of its pixels, in game units
         bool broken = false;  // it could not be loaded
     };
     [[nodiscard]] bool has_model(std::string_view name) const;
     /// The model, ready to draw, or nullptr if there is none.
     [[nodiscard]] const Model* find_model(std::string_view name);
+    /// The heights of a hull, or nullptr if there are none.
+    [[nodiscard]] const Model* find_relief(std::string_view name) const;
     void draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look);
     /// A model between two of its frames, `at` counted along a row of `frames` that starts at `first`.
     void draw_model_between(const Model& model, int first, int frames, float at, Vec2 centre, const ModelLook& look);
+    /// A sheet of heights: how high a hull stands at each corner of a grid over each picture of its turntable.
+    std::expected<void, std::string> load_relief(Model& model) const;
+    /// A ship on the hangar's turntable, its nose `heading` radians clockwise from away from the camera, from
+    /// a sheet that goes all the way round, with the heights of `relief`. `scale` is as in ModelLook.
+    void draw_turntable(const Model& model, const Model& relief, float heading, Vec2 centre, float scale);
+    /// A rock from a sheet that goes all the way round, turned `angle` radians about its own axis, which leans
+    /// `roll` from the top of the screen.
+    void draw_tumbling(const Model& model, float angle, Vec2 centre, float scale, float roll);
+    /// A frame of a sheet, pulled out of shape: it is cut into `across` x `down` cells, and `place` says where on
+    /// the screen each corner of them goes, from the pixel of the frame it is at and its number.
+    template <typename Place>
+    void draw_warped(const Model& model, int frame, int across, int down, float alpha, Place place);
     std::expected<void, std::string> load_models(const std::filesystem::path& dir);
     /// Fill Her Up's fuel ring: `filled` of its gauge from 0 to 1.
     void draw_fuel_ring(const HoldRing& ring, float filled, float time_seconds);
@@ -116,6 +135,14 @@ private:
     /// (the couriers and what they throw).
     void draw_mission_ground(const MissionState& m, float time_seconds);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
+    /// Additive, tinted atlas region stretched into `dst` (the flames in the hangar, the stars rushing by).
+    /// `angle_deg` turns it about its centre.
+    void draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha,
+                               float angle_deg = 0.0f);
+    /// The stars rushing by as the ship leaves after a win, and what its engines do: `burn` seconds
+    /// since it lit them.
+    void draw_star_rush(float burn);
+    void draw_afterburner(const Player& p, float burn, float time_seconds);
     /// What is being said over the radio, `top` units down the screen.
     void draw_radio(const MissionState& m, float top);
     /// The mission's objective as a labelled bar, where the boss's health bar goes.
@@ -193,7 +220,7 @@ private:
     /// The ship's stats with parts: what each comes to, highlighted where parts add to it.
     void draw_ship_stats(Hull hull, const ShipStats& stats, float top);
     /// A ship as it will fly, its engine lit, gently bobbing, for the hangar and new-pilot screens.
-    /// Turning shows it from the front, swaying, if it has a 3D model; Above shows it as in flight.
+    /// Turning shows it from lower down, going round and round, if it has a 3D model; Above shows it as in flight.
     enum class View { Turning, Above };
     void draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float scale, float time_seconds, View view = View::Turning);
     /// One stat of a hull frame as rating segments, out of the most any frame has.
@@ -239,6 +266,8 @@ private:
         return none;
     }();
     std::vector<Model> models_;
+    std::vector<SDL_Vertex> warp_points_;  // draw_warped's, kept from one frame to the next
+    std::vector<int> warp_corners_;
     std::vector<Model> blasts_;  // their frames are the moments of an explosion
     AtlasManifest fx_manifest_;
     TexturePtr fx_;
@@ -249,9 +278,40 @@ private:
     TexturePtr backdrop_;
     TexturePtr stars_far_;
     TexturePtr stars_near_;
-    TexturePtr comet_;
-    TexturePtr supernova_;
-    std::array<TexturePtr, BackgroundSim::kPlanetCount> planets_;
 };
+
+template <typename Place>
+void Renderer::draw_warped(const Model& model, int frame, int across, int down, float alpha, Place place) {
+    const ModelSheet& s = model.sheet;
+    SDL_Texture* texture = model.texture.get();
+    float sheet_w = 1.0f;
+    float sheet_h = 1.0f;
+    SDL_GetTextureSize(texture, &sheet_w, &sheet_h);
+    const Vec2 corner{static_cast<float>(frame % s.columns * s.frame_w), static_cast<float>(frame / s.columns * s.frame_h)};
+    warp_points_.clear();
+    warp_corners_.clear();
+    for (int y = 0; y <= down; ++y) {
+        for (int x = 0; x <= across; ++x) {
+            const Vec2 pixel{static_cast<float>(x * s.frame_w) / static_cast<float>(across),
+                             static_cast<float>(y * s.frame_h) / static_cast<float>(down)};
+            const Vec2 to = place(pixel, warp_points_.size());
+            warp_points_.push_back({.position = {to.x, to.y},
+                                    .color = {1.0f, 1.0f, 1.0f, alpha},
+                                    .tex_coord = {(corner.x + pixel.x) / sheet_w, (corner.y + pixel.y) / sheet_h}});
+        }
+    }
+    for (int y = 0; y < down; ++y) {
+        for (int x = 0; x < across; ++x) {
+            const int a = y * (across + 1) + x;
+            const int b = a + across + 1;
+            for (const int c : {a, a + 1, b, a + 1, b + 1, b}) {
+                warp_corners_.push_back(c);
+            }
+        }
+    }
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+    SDL_RenderGeometry(sdl_, texture, warp_points_.data(), static_cast<int>(warp_points_.size()), warp_corners_.data(),
+                       static_cast<int>(warp_corners_.size()));
+}
 
 }  // namespace shooter

@@ -119,9 +119,9 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     turns with real depth while the light stays where it is. The game keeps its renderer and works on any
     PC. 32 headings and 5 angles of bank are enough: the few degrees between two headings are made up by
     turning the picture. A paint is loaded the first time it is shown: about 13 MB of texture for flying and
-    about 10 MB for the hangar, which is freed when a flight starts. A Catch mission loads all twelve ships
+    26 to 32 MB for the hangar, which is freed when a flight starts. A Catch mission loads all twelve ships
     as it starts, about 170 MB, because its couriers come in every paint.
-  - [x] The hangar and the create-pilot screen show a large ship turning from side to side, in the pilot's
+  - [x] The hangar and the create-pilot screen show a large ship that turns all the way round, in the pilot's
     paint and engine colour. The loadout shows it still, because its slot markers point at fixed places on
     the ship.
   - [x] All three player ships in every paint scheme, The Perch, and the rings of Fill Her Up as fuel hoops
@@ -151,25 +151,22 @@ each of the six missions, per class. The old ones are from the build of PR 23.
 
 ## Short term
 
-Asked for by Javier on 2026-12-22, after the 3D ships. The order is a proposal: the
-hangar is the smallest, the effects are on screen all the time, the flight home can use the new effects, and
-the background is the most work for what is furthest from the action. They come after what is still open under
-Urgent, and can be built alongside the story missions of campaign step 5.
+Asked for by Javier on 2026-12-22, after the 3D ships, and started the same evening.
 
-- [ ] **1. The ship spins all the way round in the hangar, more smoothly.** Today it sways through 76
-  degrees in 25 pictures, three degrees apart, that fade into each other. A full turn at the same step is
-  about 114 pictures, and 42 to 51 MB of texture for the one ship on show. To decide by trying: a finer step,
-  or a better blend between two pictures. The new-pilot screen shows the same turning ship.
+- [x] **1. The ship spins all the way round in the hangar, more smoothly.** Built (PR 35): a full turn takes 14
+  seconds. It is 72 pictures, five degrees apart, and the game turns the two nearest to the exact heading,
+  each point as high as it stands on the ship, so the ship moves evenly on every frame. That is 26 to 32 MB
+  of texture for the one ship on show. The new-pilot screen shows the same turning ship.
 - [x] **2. New effects for guns, beams, blasters, missiles and explosions** (PR 34). Each kind of shot has a look
   of its own that goes with the 3D ships: muzzle flashes, trails, hits, and explosions with simulated fire
   and smoke and 3D debris in the size of what blew up. The player's shots are long and light, the enemies'
   round with a dark rim and drawn over everything else, so nothing hides one. See "Shots and explosions" in
   the [style guide](art/STYLE.md).
-- [ ] **3. The ship flies off when a mission is completed.** Today it stays under the player's control for
-  3.5 seconds and then the screen changes. A short animation takes those seconds instead, and a button skips
-  it. It changes how a mission ends, so it waits if the missions are being rebuilt at the time.
-- [ ] **4. 3D renders for the background.** The planets, asteroids, comet and supernova get the look of the
-  ships, and the asteroids and planets turn in 3D. They stay darker and calmer than what can hit the ship.
+- [x] **3. The ship flies off when a mission is completed.** Built (PR 35): for 3.3 seconds the ship flies by itself.
+  It waggles its wings, lights its engines and leaves by the top of the screen while the stars rush by. A
+  button skips it.
+- [x] **4. 3D renders for the background.** Built (PR 35): the planets, asteroids, comet and supernova have the look of
+  the ships, and the asteroids and planets turn in 3D. They stay darker and calmer than what can hit the ship.
 
 ## Roadmap notes
 

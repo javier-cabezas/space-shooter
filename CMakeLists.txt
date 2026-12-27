@@ -62,6 +62,7 @@ add_executable(space_shooter
     src/platform/input.cpp
     src/platform/texture.cpp
     src/platform/renderer.cpp
+    src/platform/background.cpp
     src/platform/enemies.cpp
     src/platform/effects.cpp
     src/platform/menus.cpp

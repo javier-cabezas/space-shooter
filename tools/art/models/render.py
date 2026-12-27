@@ -2,7 +2,7 @@
 """Renders the game's 3D models into sheets of frames, assets/baked/models/<name>.png, and writes
 models.txt, which tells the game how each sheet is laid out.
 
-    pip install bpy pillow imagequant          (Blender as a Python module; Python must match its version)
+    pip install bpy numpy pillow imagequant    (Blender as a Python module; Python must match its version)
     python3 tools/art/models/render.py [name ...]
 
 With no names it renders everything. The sheets are committed, so a normal build needs none of this.
@@ -41,6 +41,11 @@ class Sheet:
     tumble: float = None   # it turns end over end instead, leaning this far to its side
     bloom: float = 0.55
     samples: int = 48
+    roll: bool = False     # turns about the top of the screen instead of about the line of sight
+    ages: int = 0          # frames that show it getting older, each built anew, instead of headings
+    world: bool = False    # a map of a planet, for the game to wrap round a sphere
+    veil: bool = False     # white, as solid as it was rendered bright
+    heights: tuple = None  # not a picture, but how high the model is on a grid of this many cells over the one that is
 
 
 SHEETS = {
@@ -95,12 +100,30 @@ for ship, tall, room in (("lance", 68, 1.0), ("aegis", 72, 1.1), ("wisp", 68, 1.
         name = ship if paint == "factory" else "%s_%s" % (ship, paint)
         look = dict(paint=paint)
         SHEETS["player_" + name] = Sheet(ship, (72 if room == 1.0 else 78,) * 2, build=look, headings=32, banks=5, max_bank=32, samples=32)
-        # In the hangar: seen from the front, lower down, swaying to be looked at.
-        SHEETS["show_" + name] = Sheet(ship, (round(76 * room), round(48 * room)), build=look, headings=25, sweep=76.0, loops=False,
-                                       facing=112.0, tilt=58, lens=round(138 * room),
-                                       scale=5, columns=5, exact=False, samples=48)
+        # In the hangar: from lower down, turning all the way round. draw_turntable in the renderer makes the
+        # pictures in between, so they can be five degrees apart.
+        SHEETS["show_" + name] = Sheet(ship, (round(76 * room), round(48 * room)), build=look, headings=72, tilt=58,
+                                       lens=138, scale=5, columns=8, exact=False, samples=48)
         # On the loadout screen: as in flight, but close up.
         SHEETS["top_" + name] = Sheet(ship, (64, tall), build=look, scale=6, samples=128)
+
+
+# How high the ships in the hangar stand, whatever their paint: draw_turntable needs it to turn them in between.
+for ship, room in (("lance", 1.0), ("aegis", 1.1), ("wisp", 1.0)):
+    SHEETS["relief_" + ship] = Sheet(ship, (round(76 * room), round(48 * room)), headings=72, tilt=58, lens=138, scale=5, columns=8,
+                                     exact=False, bloom=0, samples=1, heights=(60, 38))
+
+# The background (space.py). A planet has the map of its ground and perhaps one of what glows on it.
+for planet in ("gas", "terran", "ice", "volcanic", "moon"):
+    SHEETS["planet_" + planet] = Sheet("space", (2048, 1024), build=dict(kind=planet), scale=1, world=True, bloom=0, samples=8)
+for glow in ("terran", "volcanic"):
+    SHEETS["planet_%s_glow" % glow] = Sheet("space", (1024, 512), build=dict(kind=glow + "_glow"), scale=1, world=True, bloom=0, samples=16)
+SHEETS["planet_terran_clouds"] = Sheet("space", (2048, 1024), build=dict(kind="terran_clouds"), scale=1, world=True, veil=True, bloom=0, samples=8)
+SHEETS["planet_gas_ring"] = Sheet("space", (360, 180), build=dict(make="gas_ring"), tilt=0, bloom=0, samples=64)
+SHEETS["asteroid_a"] = Sheet("space", (80, 80), build=dict(make="asteroid", kind="a"), headings=32, tilt=0, roll=True, bloom=0, columns=8, samples=32)
+SHEETS["asteroid_b"] = Sheet("space", (52, 52), build=dict(make="asteroid", kind="b"), headings=32, tilt=0, roll=True, bloom=0, columns=8, samples=32)
+SHEETS["comet"] = Sheet("space", (360, 120), build=dict(make="comet"), tilt=0, bloom=0, samples=64)
+SHEETS["supernova"] = Sheet("space", (240, 240), build=dict(make="supernova"), ages=10, scale=1.5, columns=5, tilt=0, bloom=0, samples=48)
 
 
 def pack(img):
@@ -138,43 +161,100 @@ def bloom(img, strength, radius):
     return out
 
 
+def render_world(name, spec):
+    import kit
+    import space
+    from PIL import Image
+    kit.reset()
+    space.draw_map(spec.build["kind"], *spec.size)
+    with tempfile.TemporaryDirectory() as tmp:
+        frame = os.path.join(tmp, "frame.png")
+        kit.render(frame, spec.samples)
+        with Image.open(frame) as img:
+            done = img.convert("RGB")
+    if spec.veil:
+        solid = done.convert("L")
+        done = Image.new("RGBA", done.size, (255, 255, 255, 255))
+        done.putalpha(solid)
+    os.makedirs(OUT, exist_ok=True)
+    pack(done.convert("RGBA")).save(os.path.join(OUT, name + ".png"), optimize=True)
+
+
+HEIGHT_STEP = 0.25   # game units in one level of a sheet of heights (kHeightStep in the renderer)
+HEIGHT_MIDDLE = 128  # the level of the middle of the ship
+
+
+def sample_heights(img, cells):
+    """The height at each corner of a grid of cells, or where nothing is there, that of the nearest thing."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(img.convert("RGBA"))
+    ys, xs = np.nonzero(a[..., 3] > 127)
+    grey = a[ys, xs, 0]
+    out = np.full((cells[1] + 1, cells[0] + 1), HEIGHT_MIDDLE, np.uint8)
+    if not len(grey):
+        return Image.fromarray(out)
+    for j in range(cells[1] + 1):
+        for i in range(cells[0] + 1):
+            x, y = i * img.width / cells[0] - 0.5, j * img.height / cells[1] - 0.5
+            out[j, i] = grey[np.argmin((xs - x) ** 2 + (ys - y) ** 2)]
+    return Image.fromarray(out)
+
+
 def render_sheet(name, spec):
     import kit
     from PIL import Image
-    kit.reset()
-    kit.light_rig()
-    model = importlib.import_module(spec.module).build(**spec.build)
+    if spec.world:
+        render_world(name, spec)
+        return
     tilt = kit.CAMERA_TILT if spec.tilt is None else spec.tilt
-    kit.camera(*spec.size, spec.scale, tilt=tilt, perspective=spec.lens)
+
+    def set_up(**extra):
+        kit.reset()
+        kit.light_rig()
+        made = importlib.import_module(spec.module).build(**spec.build, **extra)
+        kit.camera(*spec.size, spec.scale, tilt=tilt, perspective=spec.lens)
+        return made
+
+    model = None if spec.ages else set_up()
     w, h = round(spec.size[0] * spec.scale), round(spec.size[1] * spec.scale)
-    count = spec.headings * spec.banks
+    if spec.heights:
+        kit.show_heights(HEIGHT_STEP, HEIGHT_MIDDLE)
+        w, h = spec.heights[0] + 1, spec.heights[1] + 1
+    count = spec.ages or spec.headings * spec.banks
     columns = min(spec.columns, count)
-    sheet = Image.new("RGBA", (w * columns, h * -(-count // columns)))
+    sheet = Image.new("L" if spec.heights else "RGBA", (w * columns, h * -(-count // columns)))
     with tempfile.TemporaryDirectory() as tmp:
         frame = os.path.join(tmp, "frame.png")
         for i in range(count):
             b, k = divmod(i, spec.headings)
             heading = spec.facing + spec.sweep * k / (spec.headings if spec.loops else max(spec.headings - 1, 1))
             bank = 0.0 if spec.banks == 1 else spec.max_bank * (2.0 * b / (spec.banks - 1) - 1.0)
-            if spec.tumble is not None:
+            if spec.ages:
+                set_up(age=i / max(spec.ages - 1, 1))
+            elif spec.tumble is not None:
                 kit.pose(model, spec.tumble, spec.tumble, pitch=heading)
-            else:
+            elif spec.roll:
+                kit.pose(model, 0.0, heading)
+            elif count > 1 or heading:
                 kit.pose(model, kit.heading_for(heading, tilt) if spec.exact else heading, bank)
             kit.render(frame, spec.samples)
             with Image.open(frame) as img:
-                done = bloom(img.convert("RGBA"), spec.bloom, 1.6 * spec.scale)
+                done = sample_heights(img, spec.heights) if spec.heights else bloom(img.convert("RGBA"), spec.bloom, 1.6 * spec.scale)
             sheet.paste(done, (i % columns * w, i // columns * h))
     os.makedirs(OUT, exist_ok=True)
-    pack(sheet).save(os.path.join(OUT, name + ".png"), optimize=True)
+    (sheet if spec.heights else pack(sheet)).save(os.path.join(OUT, name + ".png"), optimize=True)
 
 
 def write_manifest():
     with open(os.path.join(OUT, "models.txt"), "w", encoding="ascii", newline="\n") as f:
         f.write("# name, frame width and height in pixels, pixels a unit, columns, headings, sweep, banks\n")
         for name, s in SHEETS.items():
-            count = s.headings * s.banks
-            f.write("%s %d %d %g %d %d %g %d\n" % (name, round(s.size[0] * s.scale), round(s.size[1] * s.scale), s.scale,
-                                                  min(s.columns, count), s.headings, s.sweep, s.banks))
+            turns = s.ages or s.headings
+            count = turns * s.banks
+            w, h = (c + 1 for c in s.heights) if s.heights else (round(c * s.scale) for c in s.size)
+            f.write("%s %d %d %g %d %d %g %d\n" % (name, w, h, s.scale,
+                                                  min(s.columns, count), turns, s.sweep, s.banks))
 
 
 def main():

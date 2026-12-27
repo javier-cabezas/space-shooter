@@ -150,7 +150,8 @@ def main():
     # The warden's shield arc, as wide as the game's arc (radius 56, 70 degrees either side of
     # straight down): its ends sit 19 below the warden and its middle 56 below.
     write(SPRITES_DIR, "fx_shield", small_svg(112, 44, lambda s: ge.fx_shield_arc(s, 56, 3, w=106, h=37)))
-    # The game no longer draws fx_beam, fx_laser, fx_orb and fx_orb_big: see tools/art/effects/.
+    # The game no longer draws fx_beam, fx_orb and fx_orb_big, and fx_laser only as the ship flies off after
+    # a win. Shots and beams are in tools/art/effects/.
     write(SPRITES_DIR, "fx_beam", small_svg(20, 16, lambda s: ge.fx_beam(s, 10, 0, 16, w=20)))
     write(SPRITES_DIR, "fx_laser", small_svg(10, 28, lambda s: r2.fx_laser(s, 5, 14)))
     write(SPRITES_DIR, "fx_orb", small_svg(22, 22, lambda s: r2.fx_orb(s, 11, 11)))
@@ -171,10 +172,6 @@ def main():
     write(BG_DIR, "backdrop", r2.scene_backdrop_file(with_planet=False, W=fw, H=fh))
     write(BG_DIR, "stars_far", r2.star_tile(101, round(140 * density), (0.3, 0.8), (0.35, 0.8), W=fw, H=fh))
     write(BG_DIR, "stars_near", r2.star_tile(202, round(45 * density), (0.7, 1.5), (0.6, 1.0), W=fw, H=fh))
-    write(BG_DIR, "comet", r2.comet_file())
-    write(BG_DIR, "supernova", r2.supernova_file())
-    for kind in ("gas", "terran", "ice", "volcanic", "moon"):
-        write(BG_DIR, "planet_" + kind, r2.planet_file(kind))
     write(SRC_DIR, "icon", gi.icon_svg())
     print("exported game art to", os.path.relpath(SRC_DIR, os.getcwd()))
 

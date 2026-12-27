@@ -277,7 +277,7 @@ void World::update_skill_effects(const PlayerInput& input, float dt) {
         if (specials_.decoy->timer >= specials_.decoy->duration) {
             const Vec2 pos = specials_.decoy->pos;
             specials_.decoy.reset();
-            if (hull_ == Hull::Wisp) {
+            if (hull_ == Hull::Wisp && !ending()) {
                 if (const int swarm = skill(PhantomSkill::EchoSwarm); swarm > 0) {
                     spawn_echo_swarm(pos, 2 + swarm);
                 }
@@ -287,7 +287,8 @@ void World::update_skill_effects(const PlayerInput& input, float dt) {
 }
 
 void World::tick(const PlayerInput& raw_input) {
-    const PlayerInput input = unheld(raw_input);
+    const PlayerInput given = unheld(raw_input);
+    const PlayerInput input = mission_won() ? PlayerInput{} : given;  // the ship flies off by itself
     const auto dt = static_cast<float>(kTickSeconds);
     ++ticks_;
     background_.update(dt);
@@ -317,7 +318,9 @@ void World::tick(const PlayerInput& raw_input) {
             player_.respawn(player_start());
             loadout_.shield_hits = std::max(loadout_.shield_hits, stats_.get(PartStat::Shield));  // the emitter's layers
         }
-        if (player_.alive()) {
+        if (player_.alive() && mission_won()) {
+            fly_home(*mission_, dt);
+        } else if (player_.alive()) {
             float speed_scale = 1.0f;
             if (hull_ == Hull::Lance) {
                 if (specials_.kill_surge_timer > 0.0f) {
@@ -346,7 +349,7 @@ void World::tick(const PlayerInput& raw_input) {
             }
         }
     }
-    prev_input_ = input.without_edges();
+    prev_input_ = given.without_edges();
     if (input.aim_at) {
         aim_mark_ = input.aim_at;  // the mouse's own cursor is hidden, so this shows even between ships
     } else if (player_.alive() && player_.aiming()) {
@@ -362,7 +365,7 @@ void World::tick(const PlayerInput& raw_input) {
     specials_.beam_timer = std::max(specials_.beam_timer - dt, 0.0f);
     const float prev_dome = specials_.dome_timer;
     specials_.dome_timer = std::max(specials_.dome_timer - dt, 0.0f);
-    if (prev_dome > 0.0f && specials_.dome_timer <= 0.0f && hull_ == Hull::Aegis && player_.alive()) {
+    if (prev_dome > 0.0f && specials_.dome_timer <= 0.0f && hull_ == Hull::Aegis && player_.alive() && !ending()) {
         if (const int nova = skill(VanguardSkill::AegisNova); nova > 0) {
             const int count = 4 + 2 * nova;
             for (int i = 0; i < count; ++i) {
@@ -378,7 +381,7 @@ void World::tick(const PlayerInput& raw_input) {
             }
         }
     }
-    const int firing_echoes = hull_ == Hull::Wisp ? skill(PhantomSkill::FiringEchoes) : 0;
+    const int firing_echoes = hull_ == Hull::Wisp && !ending() ? skill(PhantomSkill::FiringEchoes) : 0;
     for (auto& a : specials_.afterimages) {
         a.age += dt;
         if (firing_echoes > 0 && !a.fired_second && a.age >= Afterimage::kLifetime * 0.4f) {
@@ -404,7 +407,7 @@ void World::tick(const PlayerInput& raw_input) {
     update_power_ups(dt);
     update_crates(dt);
     update_dock_beacon(dt);
-    update_mission(dt);
+    update_mission(dt, given.fire_pressed || given.special_pressed || given.bomb_pressed || given.start_pressed || given.back_pressed);
     update_effects(dt);
 
     // Enemies made this tick (mines, a splitter's darts) join before the waves look at who is
@@ -1018,7 +1021,7 @@ void World::kill_enemy(Enemy& e) {
             }
         }
     }
-    if (game_over_timer_ <= 0.0f) {  // shots still in flight after game over don't score
+    if (!ending()) {  // shots still in flight once it is decided don't score
         score_ += static_cast<std::uint64_t>(e.score());
         earn_salvage_hundredths(static_cast<std::int64_t>(e.score()) * 100 / kScorePerSalvage);
         earn_xp(std::max<int>(1, e.score() / kScorePerXp));
@@ -1044,7 +1047,7 @@ void World::damage_enemy(Enemy& e, float damage) {
 
 void World::destroy_asteroid(BackgroundSim::Asteroid& a) {
     a.hp = 0.0f;
-    if (game_over_timer_ <= 0.0f) {
+    if (!ending()) {
         score_ += 50;
     }
     explode(a.pos, a.radius() * 2.5f, 10, Blast::Rock);
@@ -1596,7 +1599,7 @@ void World::add_power_up(PowerUpKind kind, Vec2 pos) {
 }
 
 void World::maybe_drop(Vec2 pos, float chance) {
-    if (game_over_timer_ <= 0.0f && rng_.unit() < chance * drop_scale(challenge_)) {
+    if (!ending() && rng_.unit() < chance * drop_scale(challenge_)) {
         const float x = std::clamp(pos.x, PowerUp::kEdgeMargin, kWidth - PowerUp::kEdgeMargin);
         add_power_up(roll_power_up(rng_), {x, pos.y});
     }
@@ -1638,13 +1641,13 @@ void World::drift_in_power_up() {
 
 void World::maybe_drop_part(Vec2 pos, float chance) {
     const float effective = std::clamp(chance * stats_.scale(PartStat::ItemFind), 0.0f, 1.0f);
-    if (loot_ && game_over_timer_ <= 0.0f && loot_rng_.unit() < effective) {
+    if (loot_ && !ending() && loot_rng_.unit() < effective) {
         add_crate(roll_part(loot_rng_, wave_.threat, 1, Rarity::Scrap, stats_.get(PartStat::ItemFind)), pos);
     }
 }
 
 void World::update_crates(float dt) {
-    const bool can_collect = player_.alive() && game_over_timer_ <= 0.0f;
+    const bool can_collect = player_.alive() && !ending();  // the score stands once a mission is won
     for (auto& c : crates_) {
         c.age += dt;
         c.pos.y += Crate::kFallSpeed * dt;
@@ -1787,7 +1790,7 @@ void World::apply_power_up(PowerUpKind kind) {
 }
 
 void World::update_power_ups(float dt) {
-    const bool can_collect = player_.alive() && game_over_timer_ <= 0.0f;
+    const bool can_collect = player_.alive() && !ending();  // the score stands once a mission is won
     for (auto& p : power_ups_) {
         p.age += dt;
         p.pos.y += PowerUp::kFallSpeed * dt;
@@ -2142,7 +2145,7 @@ void World::lay_out(Formation formation, float x) {
 
 // ---------------------------------------------------------------- missions
 
-void World::update_mission(float dt) {
+void World::update_mission(float dt, bool skip) {
     if (!mission_ || run_finished_) {
         return;
     }
@@ -2159,7 +2162,11 @@ void World::update_mission(float dt) {
     }
     if (m.outcome == MissionState::Outcome::Won) {
         player_.make_invulnerable(MissionState::kWonGrace);
-        if ((m.won_timer -= dt) <= 0.0f) {
+        m.won_timer -= dt;
+        if (skip && m.won_age() >= MissionState::kSkipAfter) {
+            m.won_timer = 0.0f;
+        }
+        if (m.won_timer <= 0.0f) {
             if (auto_restart_) {
                 start_run();
             } else {
@@ -2325,6 +2332,7 @@ void World::win_mission() {
     m.won_timer = MissionState::kWonSeconds;
     m.seconds = static_cast<int>(run_time());
     m.hull_left = player_.hp();
+    specials_.lance_hold = 0.0f;  // a shot being charged is let go
     player_.make_invulnerable(MissionState::kWonGrace);  // renewed each tick: nothing can go wrong now
     // Whatever is left of the script goes with it, for no score.
     clear_enemy_shots();
@@ -2365,6 +2373,27 @@ void World::win_mission() {
             found_notices_.push_back({part});
         }
     }
+}
+
+void World::fly_home(const MissionState& m, float dt) {
+    const float age = m.won_age();
+    if (age >= MissionState::kBurnAt) {
+        player_.fly_off(dt);
+        return;
+    }
+    // From wherever it was, it comes to where the whole of it is seen leaving, and drops back a little
+    // just before it goes.
+    constexpr float kMargin = 110.0f;
+    const Vec2 at = player_.position();
+    Vec2 hold{std::clamp(at.x, kMargin, kWidth - kMargin), std::clamp(at.y, kHeight * 0.6f, kHeight * 0.8f)};
+    if (age > MissionState::kBurnAt - 0.4f) {
+        hold.y = at.y + 45.0f;
+    }
+    // Left, right and left again.
+    constexpr float kWaggles = 1.5f;
+    const float t = (age - MissionState::kWaggleAt) / (MissionState::kBurnAt - 0.2f - MissionState::kWaggleAt);
+    const float roll = t > 0.0f && t < 1.0f ? -std::sin(t * kWaggles * 2.0f * std::numbers::pi_v<float>) : 0.0f;
+    player_.coast_to(hold, roll, dt);
 }
 
 void World::lose_mission(MissionState::Loss loss) {

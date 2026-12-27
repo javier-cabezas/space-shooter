@@ -6,8 +6,9 @@ space backdrop. Concept sheets are in [docs/design/round2](../design/round2).
 ## Rules
 
 - **Everything is made by code.** Ships and stations are 3D models written in Python and rendered with
-  Blender (see 3D models). Shots, beams and explosions are painted and simulated in Python (see Shots and
-  explosions). Backgrounds, icons and power-ups are SVG written by Python in `tools/art/`. No hand-edited bitmaps and no third-party art. The one exception is the squadron's
+  Blender (see 3D models), and so are the planets, asteroids, comets and supernovae. Shots, beams and
+  explosions are painted and simulated in Python (see Shots and explosions). The sky, icons and power-ups are
+  SVG written by Python in `tools/art/`. No hand-edited bitmaps and no third-party art. The one exception is the squadron's
   portraits, which start from a public-domain head (see Portraits).
 - **Light comes from the upper left.** Hulls get a top-left highlight, a soft terminator and a
   dark lower-right edge. Planets use the same direction for their day and night sides.
@@ -36,19 +37,28 @@ bare steel, tinted glass and lamps. `render.py` renders them into sheets of fram
   one angle that mirrors it.
 - **The camera leans back 28 degrees**, so a ship seen from above still shows its sides. It squeezes the
   picture from top to bottom a little, and `heading_for` corrects the headings for that. The hangar's view
-  looks at the front of the ship from much lower.
+  looks from much lower, and goes all the way round in 72 headings. The game turns the two nearest pictures
+  the last few degrees itself (`Renderer::draw_turntable`), so the ship turns smoothly. For that it needs to know
+  how high each point of the ship stands, which is in the `relief_` sheets: render them again when a hull changes.
 - **One model unit is 10 game units**, nose along +Y, up along +Z. Frames are rendered at 2 pixels a game
   unit, 4 for missiles and debris, 5 in the hangar and 6 on the loadout screen.
 - **Lamps are saturated and dim** (a strength of about 1.5 to 2.5). Brighter ones wash out to white, which
   is right only for engines. `render.py` adds the glow around them.
 - Parts must read at game size: large shapes in two or three tones first, small machinery last.
+- **A planet is a map** (`space.py`): its whole surface at 2048x1024, worked out on the sphere so that nothing
+  is stretched at the poles, with the light on its hills from the west. The game wraps it round a sphere, turns
+  it, and adds day and night, the air along its edge and what a second map says glows (`Renderer::draw_planet`).
+- **Asteroids tumble** through 32 pictures about the vertical, turned in between like the ships in the hangar.
+  The comet and the supernova are clouds of glowing gas, rendered on black and added to the sky.
+- **The background stays darker** than what can hit the ship: rocks are dark brown and grey, planets are drawn at
+  82% and only a little of the volcanic one glows.
 - The hangar's paints are in `paints.py`. Each ship brings its own factory finish.
 
 To render after a change, with a Python that matches the version `bpy` is built for:
 
 ```
-pip install bpy pillow imagequant
-python3 tools/art/models/render.py player_lance show_lance top_lance   # or nothing, for all of them
+pip install bpy numpy pillow imagequant
+python3 tools/art/models/render.py player_lance show_lance relief_lance top_lance   # or nothing, for all of them
 ```
 
 ## Sizes
@@ -93,8 +103,8 @@ one on the left of the screen, `_1` without the right one and `_01` without eith
 `Boss::kHitboxes` lie over the model, so a change of shape has to keep to them. The game adds the fire and
 the smoke of a lost gun.
 
-The flat drawings of the enemies and the boss from `tools/art/gen_enemies.py` and `gen_round2.py` are still
-in the atlas, but nothing draws them any more.
+The flat drawings of the enemies, the boss and the asteroids from `tools/art/gen_enemies.py` and `gen_round2.py`
+are still in the atlas, but nothing draws them any more.
 
 ## Shots and explosions
 
@@ -120,8 +130,9 @@ simulation reads it, and it has a random stream of its own, so effects never cha
 - **Fire and smoke lie under the ships and the pickups**, except on a boss, where they lie over its hull. Only what
   adds light and is gone in a moment is drawn over them.
 
-`shots.png` is at 4 pixels a unit. What is white or grey in it is tinted by the game. `fx_laser`, `fx_orb`,
-`fx_orb_big` and `fx_beam` are still in the atlas, but nothing draws them any more.
+`shots.png` is at 4 pixels a unit. What is white or grey in it is tinted by the game. `fx_orb`, `fx_orb_big`
+and `fx_beam` are still in the atlas, but nothing draws them any more, and `fx_laser` is only drawn as the ship
+flies off after a win.
 
 To render after a change (the five explosions take about two minutes on four cores):
 

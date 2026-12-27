@@ -493,6 +493,198 @@ TEST_CASE("nothing can hurt the ship once a mission is won") {
     CHECK(w.lives() == World::kStartLives);
 }
 
+TEST_CASE("once a mission is won the ship flies off by itself") {
+    World w = quiet(MissionKind::Hold);
+    PlayerInput busy;  // the player goes on flying and shooting to the left
+    busy.move = {-1.0f, 1.0f};
+    busy.aim = {-1.0f, 0.0f};
+    busy.fire = true;
+    run(w, 0.5f, busy);
+    fill_rings(w);
+    w.tick(busy);
+    REQUIRE(w.mission_won());
+    const auto left = [&] { return MissionState::kWonSeconds - w.mission()->won_age(); };
+    float most_left = 0.0f;
+    float most_right = 0.0f;
+    for (int guard = 0; guard < 120 * 10 && w.mission()->won_age() < MissionState::kBurnAt; ++guard) {
+        w.tick(busy);
+        if (w.mission()->won_age() > MissionState::kWaggleAt) {
+            most_left = std::min(most_left, w.player().bank());
+            most_right = std::max(most_right, w.player().bank());
+        }
+    }
+    CHECK(most_left < -0.3f);  // it waggles its wings
+    CHECK(most_right > 0.3f);
+    CHECK(w.player().facing() == 0.0f);
+    CHECK(w.player().position().y > kFieldHeight * 0.5f);  // it is seen going
+    CHECK(w.player().position().y < kFieldHeight);
+    for (int guard = 0; guard < 120 * 10 && left() > 0.4f; ++guard) {
+        w.tick(busy);
+    }
+    CHECK(w.bullets().empty());  // its guns are quiet
+    CHECK(w.player().position().y < -60.0f);  // and gone before the result
+    CHECK_FALSE(w.run_finished());
+    run(w, 0.5f, busy);
+    CHECK(w.run_finished());
+}
+
+TEST_CASE("a press skips the ship flying off, but not one from the fight") {
+    World w = quiet(MissionKind::Hold);
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission_won());
+    PlayerInput press;
+    press.fire = press.fire_pressed = true;
+    w.tick(press);
+    CHECK_FALSE(w.run_finished());
+    PlayerInput held;
+    held.fire = true;
+    run(w, MissionState::kSkipAfter + 0.1f, held);
+    CHECK_FALSE(w.run_finished());  // holding on is no press
+    w.tick(press);
+    CHECK(w.run_finished());
+    CHECK(w.mission_won());
+
+    for (const auto button : {&PlayerInput::fire_pressed, &PlayerInput::special_pressed, &PlayerInput::bomb_pressed,
+                              &PlayerInput::start_pressed, &PlayerInput::back_pressed}) {
+        World each = quiet(MissionKind::Hold);
+        fill_rings(each);
+        run(each, MissionState::kSkipAfter + 0.1f);
+        REQUIRE_FALSE(each.run_finished());
+        PlayerInput in;
+        in.*button = true;
+        each.tick(in);
+        CHECK(each.run_finished());
+    }
+}
+
+TEST_CASE("the score stands once a mission is won, whatever the ship flies into") {
+    SkillRanks ranks{};
+    ranks[static_cast<std::size_t>(VanguardSkill::AegisNova)] = 3;
+    World w(Hull::Aegis, 11, 1, stock_outfit(Hull::Aegis), ranks);
+    w.set_auto_restart(false);
+    w.set_loot(true);
+    w.set_cargo_room(24);
+    w.begin_mission(mission_of(MissionKind::Hold));
+    w.set_spawning(false);
+    w.background().asteroids().clear();
+    w.loadout().special_charge = 1.0f;
+    PlayerInput dome;
+    dome.special = dome.special_pressed = true;
+    w.tick(dome);
+    REQUIRE(w.specials().dome_timer > 0.0f);
+    run(w, 2.0f);  // so it ends while the ship is still on the screen
+    REQUIRE(w.specials().dome_timer > 0.0f);
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission_won());
+    const auto score = w.score();
+    const auto xp = w.xp();
+    const auto salvage = w.salvage();
+    const auto found = w.found().size();
+    const int bombs = w.loadout().bombs;
+    std::size_t added = 0;
+    bool dome_ended = false;
+    for (int guard = 0; guard < 120 * 10 && !w.run_finished(); ++guard) {
+        if (guard % 30 == 0) {
+            const Vec2 at = w.player().position();
+            w.add_power_up(PowerUpKind::Bomb, at);
+            w.add_crate(standard_part(PartKind::Core, 0, 1), at);
+            ++added;
+            BackgroundSim::Asteroid rock;
+            rock.pos = {100.0f, 100.0f};
+            rock.hp = 1.0f;
+            w.background().asteroids().push_back(rock);
+            Bullet shot;  // one still in the air
+            shot.pos = rock.pos;
+            shot.radius = 5.0f;
+            shot.damage = 100.0f;
+            w.add_bullet(shot);
+            const Vec2 enemy{500.0f, 100.0f};
+            shot.pos = enemy;
+            shot.radius = 60.0f;
+            for (int i = 0; i < 20; ++i) {  // elites, which often leave something
+                w.spawn_enemy(EnemyKind::Dart, enemy);
+                w.make_elite(w.enemies().back());
+                w.add_bullet(shot);
+            }
+        }
+        const bool dome_up = w.specials().dome_timer > 0.0f;
+        w.tick({});
+        if (dome_up && w.specials().dome_timer <= 0.0f) {
+            REQUIRE(w.player().position().y > 0.0f);  // its nova would be seen
+            dome_ended = true;
+        }
+        CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Flak; }));
+        CHECK(w.power_ups().size() <= added);
+        CHECK(w.crates().size() <= added);
+    }
+    CHECK(w.run_finished());
+    CHECK(dome_ended);
+    CHECK(w.score() == score);
+    CHECK(w.xp() == xp);
+    CHECK(w.salvage() == salvage);
+    CHECK(w.loadout().bombs == bombs);
+    CHECK(w.found().size() == found);
+}
+
+TEST_CASE("no more waves come once a mission is won") {
+    World w = quiet(MissionKind::Hold);
+    w.set_spawning(true);
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission_won());
+    const float timer = w.wave().timer;
+    run(w, MissionState::kWonSeconds + 0.1f);
+    CHECK(w.run_finished());
+    CHECK(w.wave().timer == timer);
+    CHECK(w.enemies().empty());
+}
+
+TEST_CASE("what a Phantom leaves behind stays quiet once a mission is won") {
+    SkillRanks ranks{};
+    ranks[static_cast<std::size_t>(PhantomSkill::HoloDecoy)] = 1;
+    ranks[static_cast<std::size_t>(PhantomSkill::EchoSwarm)] = 3;
+    ranks[static_cast<std::size_t>(PhantomSkill::FiringEchoes)] = 3;
+    for (const bool won : {false, true}) {
+        INFO("won " << won);
+        World w(Hull::Wisp, 11, 1, stock_outfit(Hull::Wisp), ranks);
+        w.set_auto_restart(false);
+        w.begin_mission(mission_of(MissionKind::Hold));
+        w.set_spawning(false);
+        w.background().asteroids().clear();
+        w.loadout().special_charge = 1.0f;
+        PlayerInput blink;
+        blink.special = blink.special_pressed = true;
+        blink.move = {1.0f, 0.0f};
+        w.tick(blink);
+        REQUIRE(w.specials().decoy.has_value());
+        REQUIRE_FALSE(w.specials().afterimages.empty());
+        if (won) {
+            fill_rings(w);
+        }
+        w.tick({});
+        REQUIRE(w.mission_won() == won);
+        bool echoed = false;
+        bool decoy_gone = false;
+        bool swarmed = false;
+        for (int guard = 0; guard < 120 * 10 && !w.run_finished() && !swarmed; ++guard) {
+            w.background().asteroids().clear();
+            const bool decoy = w.specials().decoy.has_value();
+            const std::size_t before = w.bullets().size();
+            w.tick({});
+            const bool more = w.bullets().size() > before;
+            decoy_gone = decoy_gone || !w.specials().decoy;
+            swarmed = more && decoy && !w.specials().decoy;
+            echoed = echoed || (more && !swarmed);
+        }
+        CHECK(swarmed != won);
+        CHECK(echoed != won);
+        CHECK(decoy_gone);
+        CHECK(w.specials().afterimages.empty());
+    }
+}
+
 TEST_CASE("losing the last ship loses the mission") {
     World w = quiet(MissionKind::Waves);
     for (int guard = 0; guard < 20000 && !w.game_over(); ++guard) {
@@ -1014,6 +1206,43 @@ TEST_CASE("nothing interrupts the flight out after a win") {
     CHECK(game.screen() == Screen::Playing);
     press(game, &PlayerInput::cargo_pressed);
     CHECK(game.screen() == Screen::Playing);
+}
+
+TEST_CASE("a win counts once when the flight out is skipped or cut short") {
+    Game skipped = on_missions(MissionKind::Hold);
+    fly(skipped);
+    fill_rings(skipped.world());
+    for (int i = 0; i < 120; ++i) {
+        skipped.tick({});
+    }
+    REQUIRE(skipped.screen() == Screen::Playing);
+    PlayerInput in;
+    in.fire = in.fire_pressed = true;
+    skipped.tick(in);
+    in.fire_pressed = false;
+    for (int i = 0; i < 60; ++i) {
+        skipped.tick(in);  // still held, which doesn't hurry what comes next
+    }
+    CHECK(skipped.screen() == Screen::Scene);
+    CHECK(skipped.scene_progress().first == 0);
+    CHECK(skipped.scene_said() < skipped.scene_line()->text.size());
+    skip_scene(skipped);
+    REQUIRE(skipped.screen() == Screen::GameOver);
+
+    Game closed = on_missions(MissionKind::Hold);
+    fly(closed);
+    fill_rings(closed.world());
+    for (int i = 0; i < 120; ++i) {
+        closed.tick({});
+    }
+    closed.bank_salvage();  // as when the window is closed
+    closed.bank_salvage();
+
+    for (const Game* game : {&skipped, &closed}) {
+        CHECK(game->last_result().mission_cleared);
+        CHECK(game->pilot()->xp == game->last_result().xp);
+        CHECK(game->pilot()->spares.size() == 1);
+    }
 }
 
 TEST_CASE("quitting a mission keeps what it earned but not its reward") {
