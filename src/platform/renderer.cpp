@@ -1071,17 +1071,18 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         if (sp.lance_hold > 0.0f) {
             const float need = std::max(world.lance_charge_seconds(), 0.1f);
             const float k = std::min(sp.lance_hold / need, 1.0f);
-            const float pulse = k >= 1.0f ? 0.8f + 0.2f * std::sin(time_seconds * 30.0f) : 1.0f;
+            const float now = world.run_time();  // stands still while paused, like the shots
+            const float pulse = k >= 1.0f ? 0.8f + 0.2f * std::sin(now * 30.0f) : 1.0f;
             const Vec2 nose = p.mount({0.0f, -30.0f});
             draw_tinted("fx_glow", nose, (0.4f + 1.6f * k) * pulse, accent, 0.5f + 0.5f * k);
             // Light drawn in from all round, and a star that turns as it grows.
             for (int i = 0; i < 8; ++i) {
-                const float in = wrap(time_seconds * 1.8f + static_cast<float>(i) * 0.37f, 1.0f);
+                const float in = wrap(now * 1.8f + static_cast<float>(i) * 0.37f, 1.0f);
                 const float angle = static_cast<float>(i) * 0.785f + 0.4f * in;
                 draw_fx("streak", nose + from_angle(angle, 34.0f * (1.0f - in) + 4.0f),
                         {.scale = {0.4f, 0.5f}, .angle = angle + std::numbers::pi_v<float>, .tint = accent, .alpha = in * (0.3f + 0.6f * k)});
             }
-            draw_fx("star_0", nose, {.scale = Vec2{1.0f, 1.0f} * (0.7f * k * pulse), .angle = time_seconds * 3.0f, .alpha = k});
+            draw_fx("star_0", nose, {.scale = Vec2{1.0f, 1.0f} * (0.7f * k * pulse), .angle = now * 3.0f, .alpha = k});
         }
     }
     constexpr Tint3 kHologram{0.75f, 0.55f, 1.0f};  // the Wisp's decoy and afterimages
@@ -1107,9 +1108,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
 
     draw_blast_light(world);
     draw_pickup_flashes(world);  // over the ship, which sits where the pickup was collected
-    draw_rail_lance(world, time_seconds);
+    draw_rail_lance(world);
     draw_player_shots(world);
-    draw_lancer_beams(world, time_seconds);
+    draw_lancer_beams(world);
     draw_inbound_warnings(world, time_seconds);
     draw_aim_mark(world, time_seconds);
     if (world.bomb_flash() > 0.0f) {
@@ -1118,7 +1119,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         const SDL_FRect full{0.0f, 0.0f, World::kWidth, World::kHeight};
         SDL_RenderFillRect(sdl_, &full);
     }
-    draw_enemy_shots(world, time_seconds);
+    draw_enemy_shots(world);
 
     const UiScale ui(sdl_);
     draw_hud(world);

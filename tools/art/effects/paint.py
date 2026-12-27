@@ -35,7 +35,7 @@ def layers(shape, *parts):
     cover = np.clip(rgb.max(-1), 0, 1)
     peak = np.maximum(rgb.max(-1), 1e-4)[..., None]
     white = np.clip(rgb - 1.0, 0, None).sum(-1, keepdims=True) * 0.5  # too bright goes white
-    return np.dstack([np.clip(rgb / np.maximum(peak, 1e-4) + white, 0, 1), cover])
+    return np.dstack([np.clip(rgb / peak + white, 0, 1), cover])
 
 
 def white(cover):
@@ -146,9 +146,11 @@ def puff(seed):
     for i in range(16):
         a, far = rng.uniform(0, 2 * np.pi), 7.5 * np.sqrt(rng.uniform(0, 1))
         r = rng.uniform(3.2, 6.0)
-        bulk = np.maximum(bulk, np.sqrt(np.clip(r * r - (x - far * np.cos(a)) ** 2 - (y - far * np.sin(a)) ** 2, 0, None)) + (r - 3) * 0.3)
+        inside = r * r - (x - far * np.cos(a)) ** 2 - (y - far * np.sin(a)) ** 2
+        bulk = np.maximum(bulk, np.where(inside > 0, np.sqrt(np.maximum(inside, 0)) + (r - 3) * 0.3, 0))
     n = gaussian_filter(rng.standard_normal(x.shape), 1.2 * SCALE)
-    n += 0.5 * n.std() / 0.03 * gaussian_filter(rng.standard_normal(x.shape), 0.5 * SCALE) * 0.03
+    fine = gaussian_filter(rng.standard_normal(x.shape), 0.5 * SCALE)
+    n += 0.5 * n.std() * fine / fine.std()
     bulk = gaussian_filter(np.clip(bulk + 0.6 * n / n.std() * (bulk > 0), 0, None), 0.6 * SCALE)
     dy, dx = np.gradient(bulk, 1 / SCALE)
     shade = np.clip(0.62 + 0.30 * (dx * 0.75 + dy * 0.65) / np.sqrt(1 + dx * dx + dy * dy) * 1.5, 0.22, 1.0)

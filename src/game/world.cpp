@@ -536,7 +536,8 @@ void World::update_bullets(float dt) {
                 }
             }
         }
-        if (b.homing && std::floor(b.age / Bullet::kWakeSeconds) != std::floor((b.age - dt) / Bullet::kWakeSeconds)) {
+        if (b.homing && b.kind == BulletKind::Bolt &&
+            std::floor(b.age / Bullet::kWakeSeconds) != std::floor((b.age - dt) / Bullet::kWakeSeconds)) {
             std::shift_right(b.wake.begin(), b.wake.end(), 1);
             b.wake.front() = b.pos;
             b.wake_points = std::min(b.wake_points + 1, static_cast<int>(b.wake.size()));
@@ -1474,13 +1475,20 @@ void World::fire_rail_lance() {
         if (boss_ && boss_->targetable()) {
             const auto struck = [&](const Boss::Circle& c) { return in_lane(boss_->pos + c.offset, c.radius); };
             if (!boss_->armoured()) {
-                if (std::ranges::any_of(Boss::kHitboxes, struck)) {
+                if (const auto at = std::ranges::find_if(Boss::kHitboxes, struck); at != Boss::kHitboxes.end()) {
+                    effects_.hit(BulletKind::Laser, boss_->pos + at->offset, player_.facing(), 2.6f);
                     damage_boss(dmg);
                 }
             } else {
-                damage_guns({boss_->gun_working(0) && struck(Boss::kGunBoxes[0]),
-                             boss_->gun_working(1) && struck(Boss::kGunBoxes[1])},
-                            dmg);
+                std::array<bool, Boss::kGuns> guns{};
+                for (int i = 0; i < Boss::kGuns; ++i) {
+                    const auto gun = static_cast<std::size_t>(i);
+                    guns[gun] = boss_->gun_working(i) && struck(Boss::kGunBoxes[gun]);
+                    if (guns[gun]) {
+                        effects_.hit(BulletKind::Laser, boss_->gun_pos(i), player_.facing(), 2.2f);
+                    }
+                }
+                damage_guns(guns, dmg);
             }
         }
         for (auto& a : background_.asteroids()) {

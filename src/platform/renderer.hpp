@@ -145,7 +145,7 @@ private:
     /// A trail from `head` through the points of `wake`, narrowing and fading to the last.
     void draw_ribbon(Vec2 head, std::span<const Vec2> wake, float width, Tint3 tint, float alpha);
     /// Over everything else on the field, so nothing hides them.
-    void draw_enemy_shots(const World& world, float time_seconds);
+    void draw_enemy_shots(const World& world);
     /// A beam of `length` along `heading` from `from`, its core `width` units across.
     struct BeamLook {
         Tint3 tint{1.0f, 1.0f, 1.0f};
@@ -154,11 +154,11 @@ private:
         float flow = 0.0f;  // how far the plasma in it has run, in units
     };
     void draw_beam(Vec2 from, float heading, float length, const BeamLook& look);
-    void draw_rail_lance(const World& world, float time_seconds);
-    void draw_lancer_beams(const World& world, float time_seconds);
+    void draw_rail_lance(const World& world);
+    void draw_lancer_beams(const World& world);
 
     void draw_layer(SDL_Texture* tex, float scroll, float alpha = 1.0f, bool mirror = false);
-    /// Additive, colour-modulated sprite (shots, explosions, sparks).
+    /// Additive, colour-modulated sprite of the atlas (glows of pickups, shields, lamps).
     void draw_tinted(std::string_view name, Vec2 centre, float scale, Tint3 tint, float alpha = 1.0f);
     void draw_text(std::string_view text, Vec2 top_left, float pixel, SDL_Color color);
     void draw_hud(const World& world);

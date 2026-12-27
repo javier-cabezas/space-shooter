@@ -80,20 +80,23 @@ void Effects::update(float dt) {
         x.age += dt;
         x.pos.y += kDrift * dt;
     }
+    const float spark_drag = std::exp(-3.0f * dt);
+    const float smoke_drag = std::exp(-4.0f * dt);
+    const float debris_drag = std::exp(-0.8f * dt);
     for (Spark& s : sparks_) {
         s.age += dt;
         s.pos += s.vel * dt;
-        s.vel *= std::exp(-3.0f * dt);  // drag
+        s.vel *= spark_drag;
     }
     for (Smoke& s : smoke_) {
         s.age += dt;
         s.pos += (s.vel + Vec2{0.0f, kDrift}) * dt;
-        s.vel *= std::exp(-4.0f * dt);
+        s.vel *= smoke_drag;
     }
     for (Debris& d : debris_) {
         d.age += dt;
         d.pos += (d.vel + Vec2{0.0f, kDrift}) * dt;
-        d.vel *= std::exp(-0.8f * dt);
+        d.vel *= debris_drag;
         d.turns += d.spin * dt;
     }
     const auto over = [](const auto& x) { return x.age >= x.lifetime; };
@@ -123,7 +126,8 @@ void Effects::explode(Vec2 pos, float size, Blast kind) {
         d.pos = pos + from_angle(angle, size * 0.12f);
         d.size = rng_.range(0.5f, 0.9f) * std::clamp(size / 60.0f, 0.85f, 1.6f);
         d.turns = rng_.unit();
-        d.spin = rng_.range(0.8f, 2.4f) * (rng_.unit() < 0.5f ? -1.0f : 1.0f);
+        const float spin = rng_.range(0.8f, 2.4f);
+        d.spin = rng_.unit() < 0.5f ? -spin : spin;
         d.lifetime = rng_.range(0.7f, 1.3f);
         debris_.push_back(d);
     }

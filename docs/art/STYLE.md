@@ -38,7 +38,7 @@ bare steel, tinted glass and lamps. `render.py` renders them into sheets of fram
   picture from top to bottom a little, and `heading_for` corrects the headings for that. The hangar's view
   looks at the front of the ship from much lower.
 - **One model unit is 10 game units**, nose along +Y, up along +Z. Frames are rendered at 2 pixels a game
-  unit, 5 in the hangar and 6 on the loadout screen.
+  unit, 4 for missiles and debris, 5 in the hangar and 6 on the loadout screen.
 - **Lamps are saturated and dim** (a strength of about 1.5 to 2.5). Brighter ones wash out to white, which
   is right only for engines. `render.py` adds the glow around them.
 - Parts must read at game size: large shapes in two or three tones first, small machinery last.
@@ -114,7 +114,7 @@ simulation reads it, and it has a random stream of its own, so effects never cha
   Lance, red for the lancer.
 - **Explosions** are frames of a small fluid simulation (`blast.py`): burning gas that bursts out, rolls up, cools
   and turns into smoke lit from the upper left. There are three small ones and two large, for what is 85 units
-  across or more. The game adds a flash, a shock wave for the large ones and 3D debris (`debris.py`) that tumbles
+  across or more. The game adds a flash, a shock wave from 70 units up and 3D debris (`debris.py`) that tumbles
   away, more and bigger pieces the bigger the machine. Asteroids break into dust and stones, shields into a cyan
   ring, phase mines into a violet one, and a smart bomb sends a shock wave across the field.
 - **Fire and smoke lie under the ships and the pickups**, except on a boss, where they lie over its hull. Only what
@@ -214,4 +214,5 @@ tools/art/bake.py (resvg)     ->  assets/baked/atlas.png + atlas.txt, background
 
 The baked PNGs and ICO are committed, so a normal build needs neither Python nor resvg. Run
 `cmake --build --preset <preset> --target bake-art` after changing vector art. This target needs
-`resvg` and Python 3 on your PATH. The 3D models have a script of their own (see 3D models).
+`resvg` and Python 3 on your PATH. The 3D models and the
+effects have scripts of their own (see 3D models, and Shots and explosions).

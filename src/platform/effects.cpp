@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <numbers>
 #include <span>
@@ -25,8 +26,13 @@ constexpr Tint3 kWhite{1.0f, 1.0f, 1.0f};
 constexpr Tint3 kHot{1.0f, 0.92f, 0.75f};
 constexpr Tint3 kLancerRed{1.0f, 0.26f, 0.16f};
 constexpr float kLargeBlast = 85.0f;  // from this size on, an explosion has the bigger, longer pictures
-constexpr int kSmallBlasts = 3;
-constexpr int kLargeBlasts = 2;
+constexpr std::array<std::string_view, 3> kSmallBlasts{"blast_small_0", "blast_small_1", "blast_small_2"};
+constexpr std::array<std::string_view, 2> kLargeBlasts{"blast_large_0", "blast_large_1"};
+constexpr std::array<std::string_view, 3> kPuffs{"puff_0", "puff_1", "puff_2"};
+/// Every picture of shots.png that is drawn here or in renderer.cpp.
+constexpr std::array<std::string_view, 18> kPictures{"laser",  "flak",   "bolt",   "orb",    "orb_big", "shell",
+                                                     "glow",   "streak", "flash",  "star_0", "star_1",  "ring",
+                                                     "puff_0", "puff_1", "puff_2", "beam_core", "beam_cap", "beam_wisps"};
 
 Tint3 tint_of(SparkHue hue) {
     switch (hue) {
@@ -48,8 +54,14 @@ Vec2 both(float k) { return {k, k}; }
 /// How fast the light of something goes: from 1 at 0 to nothing at 1.
 float fading(float t) { return (1.0f - t) * (1.0f - t); }
 
-std::string blast_sheet(bool large, std::uint32_t look) {
-    return std::format("blast_{}_{}", large ? "large" : "small", look % static_cast<std::uint32_t>(large ? kLargeBlasts : kSmallBlasts));
+std::string_view blast_sheet(bool large, std::uint32_t look) {
+    return large ? kLargeBlasts[look % kLargeBlasts.size()] : kSmallBlasts[look % kSmallBlasts.size()];
+}
+
+/// Whether something `r` units to its edge at `p` touches the boss as it is drawn: its hull or its guns.
+bool on_hull(const Boss& boss, Vec2 p, float r) {
+    return boss.overlaps(p, r) ||
+           std::ranges::any_of(Boss::kGunBoxes, [&](const Boss::Circle& c) { return (p - (boss.pos + c.offset)).length() < r + c.radius; });
 }
 
 }  // namespace
@@ -69,6 +81,12 @@ std::expected<void, std::string> Renderer::load_effects(const std::filesystem::p
         return std::unexpected(texture.error());
     }
     fx_ = std::move(*texture);
+    for (const std::string_view name : kPictures) {
+        const AtlasRegion* r = fx_manifest_.find(name);
+        if (r == nullptr || r->x + r->w > fx_->w || r->y + r->h > fx_->h) {
+            return std::unexpected(std::format("shots.txt: no '{}' inside the picture", name));
+        }
+    }
 
     auto text = read_text(dir / "blasts.txt");
     if (!text) {
@@ -83,22 +101,28 @@ std::expected<void, std::string> Renderer::load_effects(const std::filesystem::p
         if (!picture) {
             return std::unexpected(picture.error());
         }
+        if (sheet.frame_w * sheet.columns > (*picture)->w || sheet.frame_h * sheet.rows() > (*picture)->h) {
+            return std::unexpected(std::format("blasts.txt: '{}' is bigger than its picture", sheet.name));
+        }
         blasts_.push_back({.sheet = std::move(sheet), .texture = std::move(*picture)});
     }
-    for (const bool large : {false, true}) {
-        for (int i = 0; i < (large ? kLargeBlasts : kSmallBlasts); ++i) {
-            const std::string name = blast_sheet(large, static_cast<std::uint32_t>(i));
-            if (std::ranges::none_of(blasts_, [&](const Model& m) { return m.sheet.name == name; })) {
-                return std::unexpected(std::format("blasts.txt: no '{}'", name));
-            }
+    const auto missing = [&](std::string_view name) {
+        return std::ranges::none_of(blasts_, [&](const Model& m) { return m.sheet.name == name; });
+    };
+    for (const std::span<const std::string_view> names : {std::span<const std::string_view>(kSmallBlasts), std::span<const std::string_view>(kLargeBlasts)}) {
+        if (const auto gone = std::ranges::find_if(names, missing); gone != names.end()) {
+            return std::unexpected(std::format("blasts.txt: no '{}'", *gone));
         }
     }
     return {};
 }
 
 void Renderer::draw_fx(std::string_view name, Vec2 centre, const FxLook& look) {
+    if (look.alpha <= 0.0f) {
+        return;
+    }
     const AtlasRegion* region = fx_manifest_.find(name);
-    if (region == nullptr || look.alpha <= 0.0f) {
+    if (region == nullptr) {
         return;
     }
     const SDL_FRect src{static_cast<float>(region->x), static_cast<float>(region->y), static_cast<float>(region->w),
@@ -120,8 +144,8 @@ void Renderer::draw_fx_glow(Vec2 centre, float size, Tint3 tint, float alpha) {
 // ---------------------------------------------------------------- explosions
 
 void Renderer::draw_blast_frames(const Explosion& x) {
-    const std::string name = blast_sheet(x.size >= kLargeBlast, x.look);
-    const auto sheet = std::ranges::find(blasts_, name, [](const Model& m) { return m.sheet.name; });
+    const std::string_view name = blast_sheet(x.size >= kLargeBlast, x.look);
+    const auto sheet = std::ranges::find(blasts_, name, [](const Model& m) -> std::string_view { return m.sheet.name; });
     if (sheet == blasts_.end()) {
         return;
     }
@@ -145,19 +169,20 @@ void Renderer::draw_blast_frames(const Explosion& x) {
 
 void Renderer::draw_blasts(const World& world, bool on_boss) {
     const auto& boss = world.boss();
-    const auto here = [&](Vec2 pos) { return (boss && boss->overlaps(pos, 24.0f)) == on_boss; };
+    // `r` reaches the edge of what is drawn, so that it changes sides only once it is clear of the boss.
+    const auto here = [&](Vec2 pos, float r) { return (boss && on_hull(*boss, pos, r)) == on_boss; };
     for (const Smoke& s : world.effects().smoke()) {
-        if (!here(s.pos)) {
+        if (!here(s.pos, 12.0f)) {
             continue;
         }
         const float t = s.age / s.lifetime;
         const float shade = lerp(0.72f, 0.42f, t);
-        draw_fx(std::format("puff_{}", s.look % 3U), s.pos,
+        draw_fx(kPuffs[s.look % kPuffs.size()], s.pos,
                 {.scale = both(0.16f + 0.34f * std::sqrt(t)), .angle = static_cast<float>(s.look % 628U) * 0.01f,
                  .tint = {shade, shade * 0.97f, shade}, .alpha = 0.55f * (1.0f - t), .blend = SDL_BLENDMODE_BLEND});
     }
     for (const Explosion& x : world.explosions()) {
-        if (!here(x.pos)) {
+        if (!here(x.pos, x.size)) {
             continue;
         }
         const float t = std::clamp(x.progress(), 0.0f, 1.0f);
@@ -170,7 +195,7 @@ void Renderer::draw_blasts(const World& world, bool on_boss) {
                 const float angle = static_cast<float>(x.look % 628U) * 0.01f + static_cast<float>(i) * 1.2566f;
                 const float out = x.size * (0.08f + 0.26f * std::sqrt(t));
                 const float shade = 0.75f + 0.08f * static_cast<float>(i % 3U);
-                draw_fx(std::format("puff_{}", (x.look + i) % 3U), x.pos + from_angle(angle, out),
+                draw_fx(kPuffs[(x.look + i) % kPuffs.size()], x.pos + from_angle(angle, out),
                         {.scale = both(x.size / 32.0f * (0.45f + 0.5f * std::sqrt(t))), .angle = angle * 2.0f,
                          .tint = {0.68f * shade, 0.58f * shade, 0.50f * shade}, .alpha = 0.75f * (1.0f - t),
                          .blend = SDL_BLENDMODE_BLEND});
@@ -178,7 +203,7 @@ void Renderer::draw_blasts(const World& world, bool on_boss) {
         }
     }
     for (const Debris& d : world.effects().debris()) {
-        const Model* model = here(d.pos) ? find_model(kDebrisModels[static_cast<std::size_t>(d.piece)]) : nullptr;
+        const Model* model = here(d.pos, 24.0f) ? find_model(kDebrisModels[static_cast<std::size_t>(d.piece)]) : nullptr;
         if (model == nullptr) {
             continue;
         }
@@ -353,7 +378,7 @@ void Renderer::draw_player_shots(const World& world) {
     }
 }
 
-void Renderer::draw_enemy_shots(const World& world, float time_seconds) {
+void Renderer::draw_enemy_shots(const World& world) {
     const auto solid = [&](std::string_view name, const Bullet& b, float scale, float angle) {
         draw_fx(name, b.pos, {.scale = both(scale), .angle = angle, .blend = SDL_BLENDMODE_BLEND});
     };
@@ -376,7 +401,7 @@ void Renderer::draw_enemy_shots(const World& world, float time_seconds) {
             // A firework: it swells and flickers faster as it is about to burst.
             const float k = 1.0f - b.fuse / World::kShellFuse;
             const float flicker = 0.5f + 0.5f * std::sin(b.age * (20.0f + 30.0f * k));
-            solid("shell", b, 0.85f + 0.3f * k, time_seconds * 5.0f);
+            solid("shell", b, 0.85f + 0.3f * k, b.age * 5.0f);
             draw_fx("star_1", b.pos, {.scale = both(0.35f + 0.5f * k), .angle = b.age * 7.0f, .tint = kHot, .alpha = (0.3f + 0.7f * k) * flicker});
         } else if (b.kind == BulletKind::EnemyOrbBig) {
             solid("orb_big", b, 0.95f, b.age * 6.0f);
@@ -390,7 +415,8 @@ void Renderer::draw_beam(Vec2 from, float heading, float length, const BeamLook&
     const AtlasRegion* core = fx_manifest_.find("beam_core");
     const AtlasRegion* cap = fx_manifest_.find("beam_cap");
     const AtlasRegion* wisps = fx_manifest_.find("beam_wisps");
-    if (core == nullptr || cap == nullptr || wisps == nullptr || length <= 0.0f || look.width <= 0.0f) {
+    if (core == nullptr || cap == nullptr || wisps == nullptr || length <= 0.0f ||
+        look.alpha <= 0.0f || look.width < 0.25f) {  // too thin to see, and its plasma would repeat without end
         return;
     }
     SDL_SetTextureColorModFloat(fx_.get(), 1.0f, 1.0f, 1.0f);
@@ -438,7 +464,7 @@ void Renderer::draw_beam(Vec2 from, float heading, float length, const BeamLook&
     layer(look.width * 0.55f, kWhite, 1.0f);
 }
 
-void Renderer::draw_rail_lance(const World& world, float time_seconds) {
+void Renderer::draw_rail_lance(const World& world) {
     const World::Specials& sp = world.specials();
     if (sp.beam_timer <= 0.0f) {
         return;
@@ -461,7 +487,7 @@ void Renderer::draw_rail_lance(const World& world, float time_seconds) {
             }
         }
         draw_fx_glow(from, 90.0f * scale, accent, 0.9f * fade * alpha);
-        draw_fx("star_0", from, {.scale = both(1.4f * scale * fade), .angle = time_seconds * 4.0f, .alpha = fade * alpha});
+        draw_fx("star_0", from, {.scale = both(1.4f * scale * fade), .angle = age * 4.0f, .alpha = fade * alpha});
     };
     lane(0.0f, wide, 1.0f);
     if (sp.twin_beam) {
@@ -470,7 +496,8 @@ void Renderer::draw_rail_lance(const World& world, float time_seconds) {
     }
 }
 
-void Renderer::draw_lancer_beams(const World& world, float time_seconds) {
+void Renderer::draw_lancer_beams(const World& world) {
+    const float now = world.run_time();  // stands still while paused, like the shots
     // A thin flickering line while a lancer aims, then the beam straight down.
     for (const Enemy& e : world.enemies()) {
         if (e.kind != EnemyKind::Lancer || e.lance == Enemy::Lance::Tracking) {
@@ -483,21 +510,21 @@ void Renderer::draw_lancer_beams(const World& world, float time_seconds) {
         }
         if (e.lance == Enemy::Lance::Aiming) {
             const float k = 1.0f - e.fire_timer / World::kLancerAimSeconds;  // 0 to 1 as it charges
-            const float flicker = std::fmod(time_seconds * 12.0f, 1.0f) < 0.5f ? 1.0f : 0.6f;
+            const float flicker = std::fmod(now * 12.0f, 1.0f) < 0.5f ? 1.0f : 0.6f;
             draw_fx("beam_core", muzzle + Vec2{0.0f, length * 0.5f},
                     {.scale = {0.32f, length / 8.0f}, .tint = {1.0f, 0.35f, 0.3f}, .alpha = (0.35f + 0.45f * k) * flicker});
             draw_fx_glow(muzzle, 14.0f + 28.0f * k, kLancerRed, 0.9f);
-            draw_fx("star_1", muzzle, {.scale = both(0.55f * k), .angle = time_seconds * 5.0f, .tint = kHot, .alpha = k});
+            draw_fx("star_1", muzzle, {.scale = both(0.55f * k), .angle = now * 5.0f, .tint = kHot, .alpha = k});
         } else {
             const float fade = std::clamp(e.fire_timer / 0.1f, 0.0f, 1.0f);  // narrows over its last 0.1 s
             const float width = World::kLancerBeamHalfWidth * 2.0f * (0.4f + 0.6f * fade);
-            draw_beam(muzzle, kPi, length, {.tint = kLancerRed, .width = width, .flow = time_seconds * 700.0f});
+            draw_beam(muzzle, kPi, length, {.tint = kLancerRed, .width = width, .flow = now * 700.0f});
             draw_fx_glow(muzzle, 56.0f, kLancerRed, 0.9f);
-            draw_fx("star_0", muzzle, {.scale = both(0.75f), .angle = time_seconds * 9.0f, .tint = kHot});
+            draw_fx("star_0", muzzle, {.scale = both(0.75f), .angle = now * 9.0f, .tint = kHot});
             if (muzzle.y + length < World::kHeight) {  // splashing on the dome
                 const Vec2 end = muzzle + Vec2{0.0f, length};
                 draw_fx_glow(end, 60.0f, {1.0f, 0.6f, 0.3f}, 1.0f);
-                draw_fx("star_1", end, {.scale = both(0.9f), .angle = time_seconds * -11.0f, .tint = kHot});
+                draw_fx("star_1", end, {.scale = both(0.9f), .angle = now * -11.0f, .tint = kHot});
             }
         }
     }

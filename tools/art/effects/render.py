@@ -56,6 +56,8 @@ def write_blasts():
 
 def main():
     names = sys.argv[1:] or ["shots", *BLASTS]
+    if unknown := [n for n in names if n != "shots" and n not in BLASTS]:
+        sys.exit("no such effect: %s (there are shots, %s)" % (", ".join(unknown), ", ".join(BLASTS)))
     os.makedirs(OUT, exist_ok=True)
     if "shots" in names:
         import paint

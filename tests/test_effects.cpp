@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -51,13 +52,15 @@ std::array<int, 2> png_size(const std::filesystem::path& path) {
     std::ifstream png(path, std::ios::binary);
     REQUIRE(png);
     std::array<char, 24> head{};
-    REQUIRE(png.read(head.data(), head.size()));
+    REQUIRE(png.read(head.data(), static_cast<std::streamsize>(head.size())));
+    REQUIRE(std::string_view(head.data() + 1, 3) == "PNG");
+    REQUIRE(std::string_view(head.data() + 12, 4) == "IHDR");
     const auto size_at = [&](std::size_t at) {
-        int v = 0;
+        std::uint32_t v = 0;
         for (std::size_t i = 0; i < 4; ++i) {
-            v = v * 256 + static_cast<unsigned char>(head[at + i]);
+            v = v << 8U | static_cast<unsigned char>(head[at + i]);
         }
-        return v;
+        return static_cast<int>(v);
     };
     return {size_at(16), size_at(20)};
 }
@@ -126,6 +129,7 @@ TEST_CASE("a missile trails smoke, and a homing bolt a ribbon through where it h
     CHECK(smoke.size() <= 17);
     CHECK(std::ranges::all_of(smoke, [](const Smoke& s) { return s.pos.y > 700.0f && std::abs(s.pos.x - 200.0f) < 10.0f; }));
     REQUIRE(w.bullets().size() == 3);
+    CHECK(w.bullets()[0].wake_points == 0);
     const Bullet& flown = w.bullets()[1];
     REQUIRE(flown.wake_points == static_cast<int>(flown.wake.size()));
     float last = flown.pos.y;
@@ -158,21 +162,52 @@ TEST_CASE("only wrecks and rocks throw debris, and more the bigger they are") {
     }
 }
 
-TEST_CASE("every effect runs out") {
+TEST_CASE("every effect runs out, or goes at once when cleared") {
     Effects fx;
     for (const Blast kind : {Blast::Wreck, Blast::Fire, Blast::Rock, Blast::Shield, Blast::Plasma, Blast::Shell, Blast::Refuel, Blast::Bomb}) {
         fx.explode({300.0f, 300.0f}, 220.0f, kind);
     }
     fx.hit(BulletKind::Missile, {300.0f, 300.0f}, 0.0f);
     fx.player_fires(BulletKind::Flak, {}, 0.0f);
-    for (float t = 0.0f; t < 2.0f; t += kTick) {
-        fx.update(kTick);
+    fx.enemy_fires(BulletKind::EnemyOrb, {300.0f, 300.0f});
+    Bullet missile = shot(BulletKind::Missile, {300.0f, 300.0f}, {0.0f, -300.0f});
+    missile.age = 1.0f;
+    fx.missile_smoke(missile, 1.0f);
+    REQUIRE(fx.smoke().size() == 1);
+    REQUIRE(fx.flashes().size() == 2);
+    SECTION("in time") {
+        for (float t = 0.0f; t < 2.0f; t += kTick) {
+            fx.update(kTick);
+        }
+    }
+    SECTION("cleared") {
+        fx.clear();
     }
     CHECK(fx.explosions().empty());
     CHECK(fx.debris().empty());
     CHECK(fx.hits().empty());
     CHECK(fx.flashes().empty());
     CHECK(fx.sparks().empty());
+    CHECK(fx.smoke().empty());
+}
+
+TEST_CASE("the same calls make the same effects") {
+    const auto play = [] {
+        Effects fx;
+        fx.explode({300.0f, 300.0f}, 120.0f, Blast::Wreck);
+        fx.hit(BulletKind::Laser, {200.0f, 300.0f}, 0.0f);
+        for (int i = 0; i < 20; ++i) {
+            fx.update(kTick);
+        }
+        return fx;
+    };
+    const Effects a = play();
+    const Effects b = play();
+    REQUIRE_FALSE(a.debris().empty());
+    REQUIRE_FALSE(a.sparks().empty());
+    CHECK(std::ranges::equal(a.debris(), b.debris(), {}, &Debris::pos, &Debris::pos));
+    CHECK(std::ranges::equal(a.debris(), b.debris(), {}, &Debris::spin, &Debris::spin));
+    CHECK(std::ranges::equal(a.sparks(), b.sparks(), {}, &Spark::pos, &Spark::pos));
 }
 
 TEST_CASE("a smart bomb sends a shock wave out from the ship") {
