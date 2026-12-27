@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <format>
 #include <numbers>
-#include <span>
 #include <string_view>
 
 #include "platform/renderer.hpp"
@@ -155,7 +154,7 @@ void Renderer::draw_planet(int kind, Vec2 centre, float time_seconds, float scal
         draw("_clouds", SDL_BLENDMODE_BLEND, look.radius, centre + Vec2{-kSun.x, kSun.y} * (2.2f * scale), drift, [&](Dir way) {
             return SDL_FColor{0.0f, 0.0f, 0.0f, 0.45f * alpha * std::min(way.z * 4.0f, 1.0f)};
         });
-        draw("_clouds", SDL_BLENDMODE_BLEND, look.radius + 0.5f, centre, drift, [&](Dir way) {
+        draw("_clouds", SDL_BLENDMODE_BLEND, look.radius + 0.5f * scale, centre, drift, [&](Dir way) {
             SDL_FColor f = lit(way);
             f.a = 0.92f * alpha;
             return f;

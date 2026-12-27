@@ -9,6 +9,7 @@ namespace {
 constexpr std::array<float, 3> kScrollSpeed{6.0f, 22.0f, 55.0f};  // units/s
 constexpr float kMargin = 80.0f;
 constexpr float kCometMargin = 150.0f;  // its head is up to 130 ahead of its middle, and comes in from above the screen
+static_assert(kCometMargin < 2.0f * kMargin);  // or it would be gone at once
 
 bool off_screen(Vec2 p) {
     return p.x < -kMargin * 2 || p.x > BackgroundSim::kWidth + kMargin * 2 || p.y < -kMargin * 2 ||

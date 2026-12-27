@@ -54,8 +54,8 @@ private:
     Renderer() = default;
 
     void draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet = true);
-    /// Planet `kind` of BackgroundSim, turning: its maps wrapped round a sphere, lit from the upper left. `alpha` is
-    /// how solid its ground is.
+    /// Planet `kind` of BackgroundSim, turning: its maps wrapped round a sphere, lit from the upper left, `scale` times
+    /// its size.
     void draw_planet(int kind, Vec2 centre, float time_seconds, float scale = 1.0f, float alpha = 1.0f);
     void draw_sprite(std::string_view name, Vec2 centre, float scale = 1.0f, float angle_deg = 0.0f,
                      float alpha = 1.0f, SDL_BlendMode blend = SDL_BLENDMODE_BLEND);

@@ -571,6 +571,8 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
     dome.special = dome.special_pressed = true;
     w.tick(dome);
     REQUIRE(w.specials().dome_timer > 0.0f);
+    run(w, 2.0f);  // so it ends while the ship is still on the screen
+    REQUIRE(w.specials().dome_timer > 0.0f);
     fill_rings(w);
     w.tick({});
     REQUIRE(w.mission_won());
@@ -578,6 +580,7 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
     const auto xp = w.xp();
     const auto salvage = w.salvage();
     const int bombs = w.loadout().bombs;
+    bool dome_ended = false;
     for (int guard = 0; guard < 120 * 10 && !w.run_finished(); ++guard) {
         if (guard % 30 == 0) {
             const Vec2 at = w.player().position();
@@ -591,16 +594,66 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
             shot.radius = 5.0f;
             shot.damage = 100.0f;
             w.add_bullet(shot);
+            const Vec2 enemy{500.0f, 100.0f};
+            w.spawn_enemy(EnemyKind::Dart, enemy);
+            shot.pos = enemy;
+            shot.radius = 60.0f;
+            w.add_bullet(shot);
         }
+        const bool dome_up = w.specials().dome_timer > 0.0f;
         w.tick({});
-        CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Flak; }));  // no nova either
+        if (dome_up && w.specials().dome_timer <= 0.0f) {
+            REQUIRE(w.player().position().y > 0.0f);  // its nova would be seen
+            dome_ended = true;
+        }
+        CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return b.kind == BulletKind::Flak; }));
     }
     CHECK(w.run_finished());
-    CHECK(w.specials().dome_timer == 0.0f);
+    CHECK(dome_ended);
     CHECK(w.score() == score);
     CHECK(w.xp() == xp);
     CHECK(w.salvage() == salvage);
     CHECK(w.loadout().bombs == bombs);
+}
+
+TEST_CASE("what a Phantom leaves behind stays quiet once a mission is won") {
+    SkillRanks ranks{};
+    ranks[static_cast<std::size_t>(PhantomSkill::HoloDecoy)] = 1;
+    ranks[static_cast<std::size_t>(PhantomSkill::EchoSwarm)] = 3;
+    ranks[static_cast<std::size_t>(PhantomSkill::FiringEchoes)] = 3;
+    for (const bool won : {false, true}) {
+        INFO("won " << won);
+        World w(Hull::Wisp, 11, 1, stock_outfit(Hull::Wisp), ranks);
+        w.set_auto_restart(false);
+        w.begin_mission(mission_of(MissionKind::Hold));
+        w.set_spawning(false);
+        w.background().asteroids().clear();
+        w.loadout().special_charge = 1.0f;
+        PlayerInput blink;
+        blink.special = blink.special_pressed = true;
+        blink.move = {1.0f, 0.0f};
+        w.tick(blink);
+        REQUIRE(w.specials().decoy.has_value());
+        REQUIRE_FALSE(w.specials().afterimages.empty());
+        if (won) {
+            fill_rings(w);
+        }
+        w.tick({});
+        REQUIRE(w.mission_won() == won);
+        bool echoed = false;
+        bool swarmed = false;
+        for (int guard = 0; guard < 120 * 10 && !w.run_finished() && !swarmed; ++guard) {
+            w.background().asteroids().clear();
+            const bool decoy = w.specials().decoy.has_value();
+            const std::size_t before = w.bullets().size();
+            w.tick({});
+            const bool more = w.bullets().size() > before;
+            swarmed = more && decoy && !w.specials().decoy;
+            echoed = echoed || (more && !swarmed);
+        }
+        CHECK(swarmed != won);
+        CHECK(echoed != won);
+    }
 }
 
 TEST_CASE("losing the last ship loses the mission") {
@@ -1137,7 +1190,8 @@ TEST_CASE("a win counts once when the flight out is skipped or cut short") {
     PlayerInput in;
     in.fire = in.fire_pressed = true;
     skipped.tick(in);
-    skipped.tick(in);  // the same press doesn't skip what comes next
+    in.fire_pressed = false;
+    skipped.tick(in);  // still held, which doesn't skip what comes next
     CHECK(skipped.screen() == Screen::Scene);
     skip_scene(skipped);
     REQUIRE(skipped.screen() == Screen::GameOver);

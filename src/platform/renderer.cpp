@@ -181,7 +181,7 @@ std::expected<void, std::string> Renderer::load_relief(Model& model) const {
         return std::unexpected(loaded.error());
     }
     const SDL_Surface& grey = **loaded;
-    if (grey.w < s.frame_w * s.columns || grey.h < s.frame_h * s.rows()) {
+    if (grey.w / s.frame_w < s.columns || grey.h / s.frame_h < s.rows()) {
         return std::unexpected(std::format("{}.png is smaller than models.txt says", s.name));
     }
     // HEIGHT_STEP and HEIGHT_MIDDLE of tools/art/models/render.py.
