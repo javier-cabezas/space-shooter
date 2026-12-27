@@ -160,7 +160,7 @@ Urgent, and can be built alongside the story missions of campaign step 5.
   degrees in 25 pictures, three degrees apart, that fade into each other. A full turn at the same step is
   about 114 pictures, and 42 to 51 MB of texture for the one ship on show. To decide by trying: a finer step,
   or a better blend between two pictures. The new-pilot screen shows the same turning ship.
-- [x] **2. New effects for guns, beams, blasters, missiles and explosions.** Each kind of shot has a look
+- [x] **2. New effects for guns, beams, blasters, missiles and explosions** (PR 34). Each kind of shot has a look
   of its own that goes with the 3D ships: muzzle flashes, trails, hits, and explosions with simulated fire
   and smoke and 3D debris in the size of what blew up. The player's shots are long and light, the enemies'
   round with a dark rim and drawn over everything else, so nothing hides one. See "Shots and explosions" in
