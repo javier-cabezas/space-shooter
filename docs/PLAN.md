@@ -274,7 +274,7 @@ its own, and the next starts only after Javier has played it.
   - [ ] The six missions so far, rebuilt. Javier chose on 2026-12-27 to do this before the nine that are missing.
     Each gets acts to try again from, a bonus, something that only it has, a backdrop of its own and shorter
     pauses, and lasts 6 to 8 minutes. That makes the region about an hour and a half shorter than planned.
-    - [ ] Home Field: Wren's four guns, the raiders that go for them and three breakers.
+    - [x] Home Field (PR 36): Wren's four guns, the raiders that go for them and three breakers.
     - [ ] Fill Her Up and Special Delivery.
     - [ ] Late for Dinner.
     - [ ] Tryouts and Victory Lap.
