@@ -276,7 +276,7 @@ its own, and the next starts only after Javier has played it.
     - [x] Home Field (PR 36): Wren's four guns, the raiders that go for them and three breakers.
     - [x] Fill Her Up and Special Delivery (PR 37): thieves with hoses and a ring on tow, and drivers to look after, red
       parcels that can be shot and the big order on a hauler.
-    - [ ] Late for Dinner.
+    - [x] Late for Dinner (PR 38): a race down a lane with gates, Kane's walls and doors that close, against Tanaka.
     - [ ] Tryouts and Victory Lap.
   - [ ] Five missions on the kinds already built: Fan Club, The Empty Table, Keeping Count, Both
     Wings and The Ninth Seat.
