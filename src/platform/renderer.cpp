@@ -147,7 +147,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
         }
         models_.push_back(std::move(model));
     }
-    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "asteroid_a", "asteroid_b", "comet",
+    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
@@ -230,7 +230,6 @@ const Renderer::Model* Renderer::find_relief(std::string_view name) const {
 
 void Renderer::manage_ships(const Game& game) {
     // The hangar's views of the ships are not needed in a world, which lasts until the player leaves its result.
-    // Couriers come in every paint, so their ships are loaded as their mission starts, not one by one in flight.
     const bool in_world = game.has_world();
     if (in_world == ships_for_world_) {
         return;
@@ -240,9 +239,6 @@ void Renderer::manage_ships(const Game& game) {
         if (is_ship(m.sheet.name) && m.sheet.name.starts_with(kFlightView) != in_world) {
             m.texture.reset();
         }
-    }
-    if (!in_world) {
-        return;
     }
 }
 
@@ -689,8 +685,9 @@ void Renderer::draw_objective_bar(const MissionState& m) {
             const int spare = std::max(m.caught + m.parcels_left() - m.spec->parcels_needed, 0);
             const bool enough = m.caught >= m.spec->parcels_needed;
             const SDL_Color color = enough ? kGood : (spare > 10 ? kWarn : kBad);
+            const std::string_view then = !m.order_pending() ? "DELIVERED" : (m.hauler ? "NOW THE HAULER" : "BIG ORDER TO COME");
             labels(std::format("PARCELS {}/{}", m.caught, m.spec->parcels_needed),
-                   enough ? std::string("NOW THE HAULER") : std::format("{} TO SPARE", spare), color);
+                   enough ? std::string(then) : std::format("{} TO SPARE", spare), color);
             bar(kBarX, kBarW, static_cast<float>(m.caught) / static_cast<float>(std::max(m.spec->parcels_needed, 1)), color);
             break;
         }
@@ -1360,18 +1357,16 @@ void Renderer::draw_ship_bar(Vec2 at, float width, float left) {
 
 void Renderer::draw_hauler(const Hauler& h, bool guarded, float time_seconds) {
     const float a = h.heading * std::numbers::pi_v<float> / 180.0f;
-    const Vec2 back{-std::sin(a), std::cos(a)};
-    const Vec2 across{std::cos(a), std::sin(a)};
     const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f);
     for (const float x : {-23.0f, -7.0f, 7.0f, 23.0f}) {
-        draw_tinted("fx_glow", h.pos + back * 76.0f + across * x, 1.1f * flicker, {0.4f, 0.75f, 1.0f}, 0.8f);
+        draw_tinted("fx_glow", h.pos + model_point({x, 76.0f}, model_heading(a, kModelTilt), 0.0f, kModelTilt), 1.1f * flicker, {0.4f, 0.75f, 1.0f}, 0.8f);
     }
     draw_model("hauler", h.pos, h.heading);
     if (h.flash > 0.0f) {
         draw_model("hauler", h.pos, h.heading, {.alpha = 0.55f * h.flash / Hauler::kFlashSeconds, .blend = SDL_BLENDMODE_ADD});
     }
     if (guarded) {
-        draw_ship_bar(h.pos + Vec2{0.0f, -52.0f}, 110.0f, static_cast<float>(h.hp) / static_cast<float>(Hauler::kHp));
+        draw_ship_bar(h.pos + Vec2{0.0f, 46.0f}, 110.0f, static_cast<float>(h.hp) / static_cast<float>(Hauler::kHp));
     }
 }
 
@@ -1387,7 +1382,7 @@ void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
             draw_model("van", r.pos, angle, {.alpha = 0.6f * r.flash / Courier::kFlashSeconds, .blend = SDL_BLENDMODE_ADD});
         }
         if (r.hp < Courier::kHp) {
-            draw_ship_bar(r.pos + Vec2{0.0f, -32.0f}, 44.0f, static_cast<float>(r.hp) / static_cast<float>(Courier::kHp));
+            draw_ship_bar(r.pos + Vec2{0.0f, 26.0f}, 44.0f, static_cast<float>(r.hp) / static_cast<float>(Courier::kHp));
         }
     }
     for (const Parcel& t : m.parcels) {

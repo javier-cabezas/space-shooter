@@ -463,7 +463,7 @@ constexpr std::array kMissions{
                 .waves = kFillUp,
                 .acts = kFillUpActs,
                 .bonus = {"NO THIEF GETS AWAY WITH ANY FUEL", 30},
-                .place = {0, 2.1f, {120.0f, 250.0f}, {1.18f, 0.86f, 0.68f}},
+                .place = {0, 2.1f, {70.0f, 330.0f}, {1.18f, 0.86f, 0.68f}},
                 .xp = 300,
                 .salvage = 50,
                 .rings = kFillUpRings},
@@ -571,7 +571,7 @@ int MissionState::parcels_left() const {
     int left = parcels_to_come();
     if (static_cast<std::size_t>(act) < spec->couriers.size()) {
         const CourierRun& run = spec->couriers[static_cast<std::size_t>(act)];
-        left += run.order > 0 ? (hauler ? hauler->parcels : run.order)
+        left += run.order > 0 ? (hauler ? hauler->parcels : 0)
                               : (run.launches - launches) * run.abreast * (Courier::kThrows - Courier::kGifts);
     }
     for (const Courier& r : couriers) {

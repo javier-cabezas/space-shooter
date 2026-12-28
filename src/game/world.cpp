@@ -223,7 +223,9 @@ void World::resume_mission(const MissionSpec& spec, const Checkpoint& from) {
         // Enough of a start that catching three of every four that are still to come is enough.
         const int least = spec.parcels_needed - mission_->parcels_left() * 3 / 4;
         mission_->caught = mission_->most_caught = std::max(from.caught, least);
-        checkpoint_->caught = mission_->caught;
+        if (checkpoint_) {  // the first act has none
+            checkpoint_->caught = mission_->caught;
+        }
     }
 }
 
@@ -293,6 +295,13 @@ void World::next_act() {
         return;
     }
     wave_ended(false);
+    for (Enemy& e : enemies_) {
+        if (e.kind == EnemyKind::Thief) {
+            // All the fuel that was needed is there: what a thief has no longer counts, and it leaves.
+            e.stolen = 0.0f;
+            e.fleeing = true;
+        }
+    }
     ++m.act;
     m.act_wave = wave_.number + 1;
     start_wave(m.act_wave);
@@ -999,28 +1008,31 @@ void World::update_raider(Enemy& e, float dt) {
 void World::hunt_courier(Enemy& e, float dt) {
     MissionState& m = *mission_;
     e.cutting = false;
-    // The nearest driver, or else the hauler.
+    // The nearest driver, or else the hauler. One that has made it across is left alone.
+    const auto across = [](Vec2 pos, float direction) { return direction > 0.0f ? pos.x >= kWidth : pos.x <= 0.0f; };
     Courier* prey = nullptr;
     for (Courier& r : m.couriers) {
-        if (r.hp > 0 && (prey == nullptr || (r.pos - e.pos).length() < (prey->pos - e.pos).length())) {
+        if (r.hp > 0 && !across(r.pos, r.direction) && (prey == nullptr || (r.pos - e.pos).length() < (prey->pos - e.pos).length())) {
             prey = &r;
         }
     }
-    const bool hauler = prey == nullptr && m.hauler && m.hauler->hp > 0 && !m.hauler->gone();
+    const bool hauler = prey == nullptr && m.hauler && m.hauler->hp > 0 && !across(m.hauler->pos, 1.0f);
     if (prey == nullptr && !hauler) {
         e.pos.y += kRaiderSpeed * dt;  // nobody left to rob
         e.facing = turn_towards(e.facing, Enemy::kDown, 4.0f * dt);
         return;
     }
-    // Under its belly, side by side with the others.
+    // Under its belly, side by side with the others, and always where the ship can get at them.
     const Vec2 at = hauler ? m.hauler->pos : prey->pos;
-    const Vec2 post = at + (hauler ? Vec2{e.phase * 62.0f, 92.0f} : Vec2{e.phase * 30.0f, 66.0f});
+    Vec2 post = at + (hauler ? Vec2{e.phase * 62.0f, 92.0f} : Vec2{e.phase * 30.0f, 66.0f});
+    post.x = std::clamp(post.x, 26.0f, kWidth - 26.0f);
     const Vec2 way = post - e.pos;
     const float step = kRaiderSpeed * dt;
     e.pos = way.length() <= step ? post : e.pos + way.normalized() * step;
     e.grip = at + (hauler ? Vec2{e.phase * 52.0f, 22.0f} : Vec2{e.phase * 14.0f, 8.0f});
     e.facing = turn_towards(e.facing, heading_of(aim_direction(e.pos, e.grip)), 6.0f * dt);
-    if (way.length() > 6.0f || m.outcome != MissionState::Outcome::Flying) {
+    const bool in_view = at.x > 0.0f && at.x < kWidth;
+    if (way.length() > 6.0f || !in_view || m.outcome != MissionState::Outcome::Flying) {
         return;
     }
     e.cutting = true;
@@ -1044,17 +1056,26 @@ void World::update_thief(Enemy& e, float dt) {
     if (e.inbound && e.age < kRaiderWarnSeconds) {
         return;
     }
+    e.cutting = false;
     HoldRing* ring = nullptr;
     if (mission_ && !e.fleeing) {
-        // A full one if there is any, and the nearest of those. One it is hooked to stays the nearest.
+        // One that was full before any other, but never a dry one while there is fuel elsewhere, and the
+        // nearest of those. One it is hooked to stays the nearest.
         const Vec2 from = e.hose > 0.0f ? e.grip : e.pos;
         float best = 0.0f;
         for (HoldRing& r : mission_->rings) {
-            const float far = (r.pos - from).length() - (r.sealed ? 1000.0f : 0.0f);
+            const float far = (r.pos - from).length() + (r.held <= 0.0f ? 2000.0f : (r.sealed ? -1000.0f : 0.0f));
             if (r.leaving <= 0.0f && r.pos.y > 0.0f && (ring == nullptr || far < best)) {
                 ring = &r;
                 best = far;
             }
+        }
+        if (ring != nullptr && e.hose > 0.0f && (ring->pos - e.grip).length() > HoldRing::kRadius * 1.5f) {
+            e.hose = 0.0f;  // off to another one
+        }
+        if (ring != nullptr && ring->held <= 0.0f && e.stolen >= kThiefEnough) {
+            ring = nullptr;  // nothing left anywhere: what it has will do
+            e.fleeing = true;
         }
     }
     if (ring == nullptr) {
@@ -1084,13 +1105,14 @@ void World::update_thief(Enemy& e, float dt) {
     e.facing = turn_towards(e.facing, heading_of(in), 5.0f * dt);
     e.grip = ring->pos - in * HoldRing::kRadius;
     const bool near = way.length() < 12.0f;
-    e.hose = std::clamp(e.hose + (near ? dt : -dt) / kThiefHoseSeconds, 0.0f, 1.0f);
+    // At a dry ring it waits for whoever fills it.
+    e.hose = std::clamp(e.hose + (near && ring->held > 0.0f ? dt : -dt) / kThiefHoseSeconds, 0.0f, 1.0f);
     if (e.hose < 1.0f || mission_->outcome != MissionState::Outcome::Flying) {
         return;
     }
     const float sip = std::min({kThiefDrain * dt, ring->held, kThiefTank - e.stolen});
-    ring->hosed = true;
     if (sip > 0.0f) {
+        e.cutting = ring->hosed = true;
         ring->held -= sip;
         ring->full = false;
         e.stolen += sip;
@@ -1308,16 +1330,23 @@ void World::kill_enemy(Enemy& e) {
         }
     }
     if (e.stolen > 0.0f && mission_ && !ending()) {
-        // Its tank goes back where it is needed most.
-        HoldRing* back = nullptr;
-        for (HoldRing& r : mission_->rings) {
-            const auto room = [](const HoldRing& ring) { return ring.need - ring.held; };
-            if (r.leaving <= 0.0f && (back == nullptr || room(r) > room(*back)) && (r.sealed || back == nullptr)) {
-                back = &r;
+        // Its tank goes back: to the rings that were full before any other, and to the one that is short of the
+        // least first, so that as few as possible still need the ship.
+        float left = e.stolen + 0.05f;  // no drop is missing in the end
+        while (left > 0.0f) {
+            HoldRing* back = nullptr;
+            const auto rank = [](const HoldRing& r) { return r.need - r.held + (r.sealed ? 0.0f : 1000.0f); };
+            for (HoldRing& r : mission_->rings) {
+                if (r.leaving <= 0.0f && r.held < r.need && (back == nullptr || rank(r) < rank(*back))) {
+                    back = &r;
+                }
             }
-        }
-        if (back != nullptr) {
-            back->held = std::min(back->held + e.stolen + 0.05f, back->need);  // no drop is missing in the end
+            if (back == nullptr) {
+                break;
+            }
+            const float room = back->need - back->held;
+            back->held = left >= room ? back->need : back->held + left;
+            left -= room;
             const Vec2 home = (back->pos - e.pos) * 2.0f;
             for (int i = 0; i < 12; ++i) {
                 effects_.spark({e.pos, home + Vec2{rng_.range(-40.0f, 40.0f), rng_.range(-40.0f, 40.0f)}, 0.0f, 0.5f});
@@ -2169,9 +2198,11 @@ void World::start_wave(int n) {
         wave_.threat = scripted.threat + std::min(turn / count, kMaxRepeatThreat);
         wave_.plan = {wave_.number, scripted.boss, {scripted.groups.begin(), scripted.groups.end()}};
         script_wave = turn < count ? first + turn + 1 : 0;
-        mission_->radio = radio_call(mission_->spec->id, script_wave);
-        mission_->radio_age = 0.0f;
-        mission_->radio_seconds = MissionState::kRadioSeconds;
+        const Speech* call = radio_call(mission_->spec->id, script_wave);
+        if (wave_.plan.boss || mission_->radio != mishap_call(mission_->spec->id)) {
+            mission_->radio = nullptr;  // only what was said about a mishap is heard out
+        }
+        say(call);
     } else {
         wave_.threat = wave_.number;
         wave_.plan = make_wave(wave_.number, rng_);
@@ -2521,6 +2552,9 @@ void World::update_mission(float dt, bool skip) {
         m.radio = nullptr;
     }
     drift_traffic(m, dt);
+    if (m.spec->kind == MissionKind::Hold) {
+        drift_rings(m, dt);
+    }
     if (game_over_timer_ > 0.0f) {
         return;
     }
@@ -2710,7 +2744,6 @@ void World::drift_rings(MissionState& m, float dt) {
 }
 
 void World::update_rings(MissionState& m, float dt) {
-    drift_rings(m, dt);
     bool done = !m.rings.empty();
     for (HoldRing& ring : m.rings) {
         const bool here = ring.leaving <= 0.0f && player_.alive() && (player_.position() - ring.pos).length() < HoldRing::kRadius;

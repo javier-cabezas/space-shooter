@@ -204,7 +204,7 @@ rumble and fullscreen can be changed in Options and are saved in the per-user se
 ### Command line
 
 ```
-space-shooter [--hull lance|aegis|wisp (skips the menus, flies a stock ship with no pilot)] [--wave N | --mission ID] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
+space-shooter [--hull lance|aegis|wisp (skips the menus, flies a stock ship with no pilot)] [--wave N | --mission ID [--act N]] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
 ```
 
 `--mission ID` skips the menus and flies one mission, such as `--mission special_delivery`, in a stock Lance

@@ -99,7 +99,7 @@ void Renderer::draw_hose(const Enemy& e, float time_seconds) {
             thick_line(at(static_cast<float>(i) / kSteps), at(static_cast<float>(i + 1) / kSteps), width, color);
         }
     }
-    if (e.hose >= 1.0f && e.stolen > 0.0f) {
+    if (e.cutting) {
         for (int i = 0; i < 3; ++i) {
             const float t = 1.0f - wrap(time_seconds * 1.4f + static_cast<float>(i) / 3.0f, 1.0f);
             fill_circle(at(t), 4.6f, {1.0f, 0.72f, 0.25f, 1.0f});

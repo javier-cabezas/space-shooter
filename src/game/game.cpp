@@ -347,6 +347,8 @@ void Game::start_run(const PlayerInput& held, const World::Checkpoint* from) {
     if (mission_ != nullptr) {
         if (act) {
             world_->resume_mission(*mission_, *act);
+        } else if (options_.start_act > 0) {
+            world_->resume_mission(*mission_, {.act = options_.start_act});
         } else {
             world_->begin_mission(*mission_);
         }

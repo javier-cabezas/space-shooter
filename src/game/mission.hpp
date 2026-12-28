@@ -126,7 +126,7 @@ struct MissionSpec {
 [[nodiscard]] std::string_view region_name(int region);
 [[nodiscard]] std::string_view mission_kind_name(MissionKind kind);
 [[nodiscard]] std::string_view mission_role_name(MissionRole role);
-/// What the pilot has to do, in one line: "CATCH 75 PARCELS AND LEAVE THE RED ONES".
+/// What the pilot has to do, in one line: "CATCH 110 PARCELS AND SAVE THE BIG ORDER".
 [[nodiscard]] std::string mission_objective(const MissionSpec& spec);
 /// Whether the objective ends the acts and the mission. The script of an act starts over until it is met.
 [[nodiscard]] constexpr bool mission_repeats(MissionKind kind) {

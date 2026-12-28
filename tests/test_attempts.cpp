@@ -112,7 +112,8 @@ TEST_CASE("an attempt is one line, with as many columns as the header") {
     for (const auto& [loss, result] : {std::pair{Loss::None, "left"}, std::pair{Loss::ShipLost, "ship_lost"},
                                        std::pair{Loss::StationLost, "station_lost"},
                                        std::pair{Loss::OutOfParcels, "out_of_parcels"},
-                                       std::pair{Loss::OutOfTime, "out_of_time"}}) {
+                                       std::pair{Loss::OutOfTime, "out_of_time"},
+                                       std::pair{Loss::OrderLost, "order_lost"}}) {
         lost.loss = loss;
         CHECK(format_attempt(lost, "now") == std::format("now,NOVA,PHANTOM,4,special_delivery,{},312,6,1\n", result));
     }

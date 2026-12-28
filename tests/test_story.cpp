@@ -187,6 +187,7 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
             once(line.text);
         }
         for (const Speech& line : s.mishap) {
+            check_text(line.text, kRadioRow, kRadioRows);
             once(line.text);
         }
         check_text(s.charge, kChargeRow, 1);
@@ -284,6 +285,7 @@ TEST_CASE("the Board has a notice for every way a mission can end") {
     expect({.hull_hits = 1, .loss = Loss::StationLost}, "MISPLACING A STATION.", 180);
     expect({.hull_hits = 1, .loss = Loss::OutOfParcels}, "REFUSING DELIVERY. REPEATEDLY.", 60);
     expect({.hull_hits = 1, .loss = Loss::OutOfTime}, "SIGHTSEEING DURING A DOGFIGHT.", 45);
+    expect({.hull_hits = 1, .loss = Loss::OrderLost}, "SPILLING A LORRY.", 130);
     CHECK(mission_charge(m, {}).text.empty());  // left early
     CHECK(mission_charge(m, {}).amount == 0);
 }

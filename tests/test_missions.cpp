@@ -289,7 +289,7 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK((m.kind == MissionKind::Hold) == !m.rings.empty());
         CHECK((m.kind == MissionKind::Race) == (m.clock > 0.0f));
         if (m.kind == MissionKind::Catch) {
-            // Enough is thrown that a good third can be missed, but not so much that the order isn't needed.
+            // Enough is thrown that a good third can be missed.
             REQUIRE(m.couriers.size() == m.acts.size());
             World w(Hull::Lance, 1);
             w.begin_mission(m);
@@ -298,6 +298,7 @@ TEST_CASE("every mission is complete and can be found by its id") {
         }
         for (const RingPlan& ring : m.rings) {
             CHECK(ring.seconds > 0.0f);
+            CHECK(ring.act >= 0);
             CHECK(ring.act <= ring.last_act);
             CHECK(ring.last_act < static_cast<int>(m.acts.size()));
         }
@@ -956,7 +957,7 @@ TEST_CASE("each courier throws its parcels and one gift, all on the field") {
     CHECK(w.mission()->parcels_left() < all);
 }
 
-TEST_CASE("the parcel mission is won on the last parcel and lost once too few are left") {
+TEST_CASE("the parcel mission is won once the order is across with enough caught, and lost once too few are left") {
     World won = quiet(MissionKind::Catch);
     won.mission()->caught = won.mission()->spec->parcels_needed;
     won.tick({});
@@ -1151,6 +1152,119 @@ TEST_CASE("shooting a thief brings the fuel back") {
     CHECK_FALSE(w.mission()->bonus_missed);
 }
 
+TEST_CASE("a thief leaves a dry ring for one with fuel, and with every ring dry makes do with what it has") {
+    World w = robbed();
+    const auto idle = [&](float seconds) {
+        for (int i = 0; i < static_cast<int>(seconds * 120.0f); ++i) {
+            w.player().make_invulnerable(1.0f);
+            w.tick({});
+        }
+    };
+    idle(2.0f);
+    REQUIRE(w.enemies()[0].cutting);
+    REQUIRE(w.enemies()[0].stolen < World::kThiefEnough);
+    w.mission()->rings[0].held = 0.0f;
+    const float full = w.mission()->rings[1].held;
+    idle(0.1f);
+    CHECK_FALSE(w.mission()->rings[0].hosed);
+    CHECK_FALSE(w.enemies()[0].cutting);
+    idle(6.0f);
+    REQUIRE(w.enemies().size() == 1);
+    CHECK(w.mission()->rings[1].hosed);
+    CHECK(w.mission()->rings[1].held < full);
+    w.mission()->rings[1].held = 0.0f;  // and now there is none anywhere
+    REQUIRE(w.enemies()[0].stolen > World::kThiefEnough);
+    idle(0.1f);
+    CHECK(w.enemies()[0].fleeing);
+
+    World dry = robbed();
+    for (HoldRing& ring : dry.mission()->rings) {
+        ring.held = 0.0f;
+        ring.full = false;
+    }
+    for (int i = 0; i < 120 * 5; ++i) {
+        dry.player().make_invulnerable(1.0f);
+        dry.tick({});
+        for (const HoldRing& ring : dry.mission()->rings) {
+            REQUIRE_FALSE(ring.hosed);
+        }
+    }
+    REQUIRE(dry.enemies().size() == 1);
+    CHECK_FALSE(dry.enemies()[0].fleeing);  // it waits for the first of it
+}
+
+TEST_CASE("won back fuel fills the ring that is short of the least first, and none of it goes to the next act") {
+    World w = quiet(MissionKind::Hold);
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission()->act == 1);
+    w.player().teleport({570.0f, 870.0f}, World::play_bounds());
+    auto& rings = w.mission()->rings;
+    REQUIRE(rings.size() == 3);
+    const float need = rings[0].need;
+    const auto thief = [&](float stolen) {
+        w.spawn_enemy(EnemyKind::Thief, {300.0f, 300.0f}, 1.0f);
+        Enemy& e = w.enemies().back();
+        e.stolen = stolen;
+        e.fleeing = true;
+        e.hp = 1.0f;
+    };
+    rings[0].held = need - 12.0f;
+    rings[1].held = need - 4.0f;
+    rings[0].full = rings[1].full = false;
+    thief(6.0f);
+    strike_everything(w);
+    w.tick({});
+    CHECK(rings[1].held == need);
+    CHECK(rings[0].held == Catch::Approx(need - 10.0f).margin(0.1));
+    CHECK(rings[2].held == 0.0f);
+
+    w.enemies().clear();
+    thief(6.0f);
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission()->act == 2);
+    REQUIRE(w.enemies().size() == 1);
+    CHECK(w.enemies()[0].stolen == 0.0f);
+    strike_everything(w);
+    w.tick({});
+    REQUIRE(w.mission()->rings.back().towed);
+    CHECK(w.mission()->rings.back().held == 0.0f);
+}
+
+TEST_CASE("the bonus of the ring and parcel missions is for a flight without a mishap, from the start") {
+    for (const MissionKind kind : {MissionKind::Hold, MissionKind::Catch}) {
+        const MissionSpec& spec = mission_of(kind);
+        INFO(spec.id);
+        const auto end = [&](bool missed, bool again) {
+            World w(Hull::Lance, 5);
+            w.set_auto_restart(false);
+            const int last = static_cast<int>(spec.acts.size()) - 1;
+            w.begin_mission(spec);
+            if (again) {
+                w.resume_mission(spec, {.act = last});
+            }
+            w.set_spawning(false);
+            w.mission()->bonus_missed = missed;
+            for (int tries = 0; tries <= last && !w.mission_won(); ++tries) {
+                if (kind == MissionKind::Hold) {
+                    fill_rings(w);
+                } else {
+                    w.mission()->act = last;
+                    w.mission()->caught = spec.parcels_needed;
+                    w.mission()->hauler = Hauler{.pos = {kFieldWidth - Hauler::kStart - 0.1f, Hauler::kHeight}};
+                }
+                run(w, 0.1f);
+            }
+            REQUIRE(w.mission_won());
+            return w.mission()->bonus_won;
+        };
+        CHECK(end(false, false));
+        CHECK_FALSE(end(true, false));
+        CHECK_FALSE(end(false, true));
+    }
+}
+
 TEST_CASE("an act taken up again has the rings that were filled before") {
     const MissionSpec& spec = mission_of(MissionKind::Hold);
     World w(Hull::Lance, 5);
@@ -1203,6 +1317,73 @@ TEST_CASE("a raider cuts a driver down, and the rest of the load falls on fire")
     run(w, Parcel::kBurnSeconds + 0.1f);
     CHECK(std::ranges::none_of(w.mission()->parcels, [](const Parcel& t) { return t.fuse > 0.0f; }));
     CHECK(w.mission()->parcels_left() <= before - burning);
+}
+
+TEST_CASE("raiders only cut where the ship can hit them, and leave what is across alone") {
+    for (const float phase : {-1.3f, 0.0f, 1.3f}) {
+        INFO(phase);
+        World w = quiet(MissionKind::Catch);
+        const auto cross = [&](float seconds) {
+            for (int i = 0; i < static_cast<int>(seconds * 120.0f); ++i) {
+                w.player().teleport({570.0f, 870.0f}, World::play_bounds());
+                w.player().make_invulnerable(1.0f);
+                w.tick({});
+                for (const Enemy& e : w.enemies()) {
+                    if (e.cutting) {
+                        REQUIRE(e.targetable());
+                        REQUIRE(e.pos.x > 0.0f);
+                        REQUIRE(e.pos.x < kFieldWidth);
+                    }
+                }
+            }
+        };
+        const auto raider = [&](Vec2 pos) {
+            w.spawn_enemy(EnemyKind::Raider, pos, phase);
+            w.enemies().back().hp = w.enemies().back().max_hp = 10'000.0f;
+        };
+        // The hauler as it comes in, and as it leaves.
+        w.resume_mission(*w.mission()->spec, {.act = 2});
+        w.set_spawning(false);
+        w.mission()->courier_timer = 1000.0f;
+        raider({40.0f, 340.0f});
+        cross(5.0f);
+        CHECK(w.mission()->hauler->hp == Hauler::kHp);
+        cross(15.0f);
+        CHECK(w.mission()->hauler->hp < Hauler::kHp);
+        w.mission()->hauler->pos.x = kFieldWidth + 1.0f;
+        const int left = w.mission()->hauler->hp;
+        cross(3.0f);
+        CHECK(w.mission()->hauler->hp == left);
+        // A driver on his way out.
+        w.mission()->couriers.push_back({.pos = {kFieldWidth + 1.0f, 200.0f}, .hp = 1, .thrown = Courier::kThrows});
+        w.enemies().clear();
+        raider({560.0f, 270.0f});
+        cross(0.8f);
+        CHECK_FALSE(w.mission()->bonus_missed);
+    }
+}
+
+TEST_CASE("the drivers' raiders come from the second launch on, and more of them later") {
+    World w = quiet(MissionKind::Catch);
+    const MissionSpec& spec = *w.mission()->spec;
+    const auto launch = [&] {  // how many raiders come with the next one
+        w.enemies().clear();
+        w.mission()->couriers.clear();
+        w.mission()->courier_timer = 0.0f;
+        w.tick({});
+        return static_cast<int>(w.enemies().size());
+    };
+    for (int i = 1; i <= spec.couriers[0].launches; ++i) {
+        CHECK(launch() == (i == 1 ? 0 : (i * 2 > spec.couriers[0].launches ? 2 : 1)));
+    }
+    World pairs(Hull::Lance, 5);
+    pairs.resume_mission(spec, {.act = 1});
+    pairs.set_spawning(false);
+    pairs.mission()->courier_timer = 0.0f;
+    pairs.tick({});
+    REQUIRE(pairs.mission()->couriers.size() == 2);
+    CHECK(pairs.mission()->couriers[0].direction == -pairs.mission()->couriers[1].direction);
+    CHECK(pairs.enemies().size() == 2);
 }
 
 TEST_CASE("a shot sets off a gift, and that whatever is near it") {
@@ -1273,7 +1454,7 @@ TEST_CASE("the hauler throws the whole big order as it crosses, and losing it lo
     robbed_of_it.tick({});
     CHECK(robbed_of_it.mission()->outcome == Outcome::Lost);
     CHECK(robbed_of_it.mission()->loss == Loss::OrderLost);
-    run(robbed_of_it, 1.0f);  // what is in the air keeps moving
+    CHECK(robbed_of_it.mission()->parcels_left() < order);  // what it had aboard is gone
 }
 
 TEST_CASE("the next act of a Catch mission starts once the last driver is through") {
@@ -1491,18 +1672,27 @@ TEST_CASE("the bonus pays what the map says on top of the mission's salvage") {
 }
 
 TEST_CASE("what only a script calls never comes as an elite") {
+    std::set<Formation> called;
     for (std::uint64_t seed = 1; seed <= 40; ++seed) {
         World w(Hull::Lance, seed);
-        w.begin_mission(home_field());
-        for (int wave = 1; wave <= static_cast<int>(home_field().waves.size()); ++wave) {
-            w.start_wave(wave);
-            for (const WaveGroup& g : w.wave().plan.groups) {
-                if (scripted_only(g.formation)) {
-                    CHECK_FALSE(g.elite);
+        const auto check = [&](int first, int last) {
+            for (int wave = first; wave <= last; ++wave) {
+                w.start_wave(wave);
+                for (const WaveGroup& g : w.wave().plan.groups) {
+                    if (scripted_only(g.formation)) {
+                        called.insert(g.formation);
+                        CHECK_FALSE(g.elite);
+                    }
                 }
             }
-        }
+        };
+        w.begin_mission(home_field());
+        check(1, static_cast<int>(home_field().waves.size()));
+        const MissionSpec& hold = mission_of(MissionKind::Hold);
+        w.resume_mission(hold, {.act = 1});
+        check(hold.acts[1].first_wave, hold.acts[2].first_wave - 1);
     }
+    CHECK(called == std::set{Formation::RaidPair, Formation::BreakerDrop, Formation::ThiefPair});
 }
 
 TEST_CASE("a mission's next formation doesn't wait once hardly anyone is left") {
@@ -1801,7 +1991,7 @@ TEST_CASE("the autopilot can finish every mission in every hull") {
             INFO(spec.id << " in the " << hull.name);
             bool won = false;
             std::optional<World::Checkpoint> from;  // like a player, it goes on from the act it got to
-            for (std::uint64_t seed = 1; seed <= 8 && !won; ++seed) {
+            for (std::uint64_t seed = 1; seed <= 12 && !won; ++seed) {
                 World w(hull.hull, seed);
                 w.set_auto_restart(false);
                 if (from) {

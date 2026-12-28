@@ -27,7 +27,7 @@ def engine(m, p, x, y, z, r):
 
 
 def van(m, p):
-    """A cream box behind a green cab, with stubby fins and its hatch open on one side."""
+    """A cream box behind a green cab, with stubby fins."""
     m.box((0, -0.55, 0.12), (1.75, 2.9, 0.95), p["cream"], bevel=0.12)
     for y in (0.55, -0.85, -1.70):
         m.box((0, y, 0.14), (1.86, 0.16, 1.02), p["green"], bevel=0.04)

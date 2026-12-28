@@ -99,6 +99,7 @@ public:
     static constexpr float kThiefHoseSeconds = 0.7f;    // to run its hose out
     static constexpr float kThiefDrain = 1.5f;          // seconds of fuel it takes in a second
     static constexpr float kThiefTank = 12.0f;          // and all it can carry
+    static constexpr float kThiefEnough = 3.0f;         // what it leaves with when every ring is dry
     static constexpr float kBreakerLine = 330.0f;       // a breaker comes down to here
     static constexpr float kBreakerDrift = 46.0f;       // and drifts after the ship this fast
     static constexpr float kBreakerFireSeconds = 2.4f;  // times the wave's fire scale

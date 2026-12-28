@@ -129,6 +129,18 @@ if(SPACE_SHOOTER_BUILD_TESTS)
         set_tests_properties(smoke_${mission} PROPERTIES
             ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
     endforeach()
+    # And what only their later acts bring, each for as long as it takes to come: raiders cutting at the
+    # drivers and at the hauler, a thief's hose, and the ring on tow.
+    foreach(act "special_delivery 2 360" "special_delivery 3 900" "fill_her_up 2 720" "fill_her_up 3 240")
+        separate_arguments(act)
+        list(GET act 0 mission)
+        list(GET act 1 number)
+        list(GET act 2 frames)
+        add_test(NAME smoke_${mission}_act_${number}
+                 COMMAND space_shooter --demo --mission ${mission} --act ${number} --frames ${frames} --seed 7)
+        set_tests_properties(smoke_${mission}_act_${number} PROPERTIES
+            ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+    endforeach()
     # The title menu (drawn on the scaled UI card) renders, and a headless screenshot is one
     # pixel per game unit, even when --fullscreen is passed.
     set(smoke_title_png "${CMAKE_CURRENT_BINARY_DIR}/smoke_title.png")

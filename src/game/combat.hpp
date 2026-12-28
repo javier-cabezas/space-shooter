@@ -125,7 +125,7 @@ enum class EnemyKind {
     Mine,      // dropped by a sower: blinks, then bursts into a ring of shots
     Warden,    // its shield arc blocks shots for it and anything behind it
     Lancer,    // parks, shows an aiming line, then fires a beam straight down
-    Raider,    // goes for a station's guns and cuts at them until it is shot down
+    Raider,    // cuts at a station's guns, or at Dov's drivers and hauler, until it is shot down
     Breaker,   // a heavy ship that shells a station; only a station's guns get through its plates
     Thief,     // hooks a hose to a fuel ring, fills its tank and makes off with it
 };
@@ -258,7 +258,7 @@ struct Enemy {
     float shield_flash = 0.0f;  // warden: seconds of glow after the shield stops a shot
     enum class Lance { Tracking, Aiming, Firing };
     Lance lance = Lance::Tracking;  // lancer: what it is doing (fire_timer counts down each step)
-    bool cutting = false;     // raider: at a gun or a ship of Dov's, with its torch on
+    bool cutting = false;     // raider: at a gun or a ship of Dov's, with its torch on. Thief: fuel is coming through its hose
     Vec2 grip;                // where that torch, or a thief's hose, is on what it is working on
     float hose = 0.0f;        // thief: how far its hose is out, from 0 to 1, when it is hooked on
     float stolen = 0.0f;      // thief: seconds of fuel in its tank

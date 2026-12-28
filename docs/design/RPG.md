@@ -343,6 +343,7 @@ that one is beaten too.
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
 - `--mission ID` flies any mission without a pilot, so it ignores the map and records nothing.
+  `--act N` starts it from a later act.
 
 **The story around a mission** (`Game::Screen::Scene`, text in `story.cpp`, portraits from
 `assets/src/portraits/`)
@@ -393,7 +394,8 @@ that one is beaten too.
   pays nothing. A gift that is shot blows up: 22 hit points times the wave's scale to every machine within 95
   units, and it sets off other gifts there. The mission is lost once too few parcels are left to come.
   - *Act 1:* 12 drivers, one every 10 seconds. From the second on a raider goes after each, and two in the
-    second half. They hang below him and cut 1 of his 8 hull every 0.8 seconds. A driver who is cut down drops what
+    second half. They hang below him, always on the field where
+    the ship can hit them, and cut 1 of his 8 hull every 0.8 seconds until he is across. A driver who is cut down drops what
     he had left all at once, on fire: it falls faster and is gone after 3.4 seconds.
   - *Act 2:* 9 pairs of drivers from both sides, every 13 seconds, with two raiders after them and later three.
   - *Act 3:* the hauler crosses in 108 seconds and throws 56 parcels and 8 gifts. Two raiders come for it every
@@ -404,9 +406,11 @@ that one is beaten too.
   leaves. One that has been full doesn't drain by itself any more. The rings drift further than their own
   radius, so the ship has to follow them. An act ends when all its rings are full at once.
   - *Act 1:* two rings. *Act 2:* a third, higher up, while those two have to stay full.
-  - **Thieves** (22 hit points) come in pairs from the second act on, for a full ring first. One runs out a
-    hose, takes 1.5 seconds of fuel a second until it has 12, and leaves by the nearest side at 105 units a
-    second. Shot down before that, all it took goes back.
+  - **Thieves** (22 hit points times the wave's scale) come in pairs from the second act on, for a ring that has
+    been full first, and never for a dry one while there is fuel elsewhere. One runs out a hose, takes 1.5 seconds
+    of fuel a second until it has 12, and leaves by the nearest side at 105 units a second. With every ring dry
+    it leaves with 3 seconds or more, and waits with less. Shot down before it is away, all it took goes back, to
+    the ring that is short of the least first. When an act ends, its thieves leave with nothing.
   - *Act 3:* the others are taken away, and the hauler tows a last one across the whole field in an eight.
 - **Race.** The clock stops while a wave is announced. Clearing the last wave as it runs out wins.
 - **Boss.** The ship can't be hurt once the boss starts to break up.

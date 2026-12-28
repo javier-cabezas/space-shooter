@@ -37,7 +37,7 @@ std::filesystem::path find_assets() {
 }
 
 void usage() {
-    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--wave N | --mission ID] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
+    SDL_Log("usage: space-shooter [--hull lance|aegis|wisp] [--seed N] [--wave N | --mission ID [--act N]] [--fullscreen] [--demo] [--frames N [--screenshot out.png]]");
 }
 
 }  // namespace
@@ -86,6 +86,13 @@ int main(int argc, char* argv[]) {
                 }
                 return 2;
             }
+        } else if (arg == "--act" && has_value) {
+            const auto act = parse_number<int>(args[++i]);
+            if (!act || *act < 1) {
+                usage();
+                return 2;
+            }
+            options.start_act = *act - 1;
         } else if (arg == "--screenshot" && has_value) {
             options.screenshot = shooter::path_from_utf8(args[++i]);  // SDL_main gives UTF-8 argv
         } else if (arg == "--frames" && has_value) {
@@ -102,6 +109,11 @@ int main(int argc, char* argv[]) {
     }
     if (options.mission != nullptr && wave_given) {
         usage();  // a mission flies its own script
+        return 2;
+    }
+    if (options.start_act > 0 &&
+        (options.mission == nullptr || static_cast<std::size_t>(options.start_act) >= options.mission->acts.size())) {
+        SDL_Log("--act needs --mission ID with that many acts");
         return 2;
     }
     if (!options.screenshot.empty() && options.max_frames.value_or(0) <= 0) {
