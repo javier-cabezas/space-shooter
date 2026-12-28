@@ -328,7 +328,7 @@ first lane.
 | --- | --- | --- |
 | **Story:** Tryouts | Waves | Ten waves of Kane's raiders. You are in, and there is a price on you |
 | **Story:** Home Field | Defend | Kane goes for the Perch while Wren has its guns in pieces on the floor. You hold them off alone, then cover her while she puts four guns back one by one, then lead three heavy ships in front of them |
-| **Story:** Special Delivery | Catch | Dov drops supplies on the move. The red ones are from Kane, with his compliments. Do not catch those |
+| **Story:** Special Delivery | Catch | Dov's drivers throw our supplies on the move, with raiders after them. The red ones are from Kane, with his compliments: do not catch those, shoot them. The eggs come last, on the hauler |
 | **Story:** Bring It Back | Tow | Tow Bear home, for once. He gives directions |
 | **Story:** Name in Lights | Crack | Take down the forty-metre sign that powers Kane's defences, letter by letter |
 | **Boss:** Victory Lap | Boss | Kane in the Victory. He has invited people |
@@ -337,7 +337,7 @@ first lane.
 | **Character:** Sunday Lunch | Escort | Get Bear's shopping home. He is flying it himself and will not go round |
 | **Character:** Both Wings | Defend | Wren is outside with a welder, and will not come in for a raid. She has nearly finished |
 | **Character:** Hale's Hour | Quiet | He flies out alone each week and switches off the radio. Follow him |
-| **Contract:** Fill Her Up | Hold | Two fuel rings and a crowd |
+| **Contract:** Fill Her Up | Hold | Three fuel rings, thieves with hoses and one ring on tow |
 | **Contract:** Fan Club | Waves | Everything fires twice as fast, you included |
 | **Contract:** Late for Dinner | Race | Be through the lane before Kane shuts it, and before Bear starts |
 | **Hidden:** The Ninth Seat | Race | Somebody leaves parts in scrapyards at night. Keep her on your scope until she drops the crate. You will not catch her |
@@ -614,13 +614,14 @@ never elites.
 from the lower corners, and flankers come in level with the ship. The edge blinks for about a second where
 any of them is about to come in, once for a line of drones. Nothing comes from below in Home Field, where the station is.
 
-**Two that come only where a mission's script calls them** (Home Field so far). They have no variants and no
+**Three that come only where a mission's script calls them** (Home Field, Special Delivery and Fill Her Up so far). They have no variants and no
 elites.
 
 | Machine | What it does | Answer | How you see it |
 | --- | --- | --- | --- |
-| Raider | Comes in low from a side, stops above the gun Wren is mending and cuts at it with a torch | Turn round and shoot it, it is weak | A yellow wrecking tug with two claws and a blue torch |
+| Raider | Comes in low from a side, stops above the gun Wren is mending, or below one of Dov's ships, and cuts at it with a torch | Turn round and shoot it, it is weak | A yellow wrecking tug with two claws and a blue torch |
 | Breaker | Comes down to a third of the field, throws shells at the Perch and fans at you, and shrugs off two thirds of what you hit it with | It follows you, so lead it in front of the Perch's guns | A broad dark hull behind a red ram, and green arrows above each gun that works |
+| Thief | Comes in from a side, hooks a hose to a fuel ring and makes off with a full tank | Shoot it before it is gone and the fuel goes back | A small purple pump under a tank twice too big for it |
 
 **Life bars.** Every enemy but the mines has a small bar over it that goes from green to amber to red. A
 warden's shield has a second one. Bosses keep their own bar.

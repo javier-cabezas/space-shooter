@@ -208,7 +208,8 @@ void World::begin_mission(const MissionSpec& spec) {
 void World::resume_mission(const MissionSpec& spec, const Checkpoint& from) {
     prepare_mission(spec);
     mission_->retried = true;
-    mission_->first_act = from.act;
+    mission_->first_act = mission_->act = from.act;
+    mission_->act_wave = mission_repeats(spec.kind) ? spec.acts[static_cast<std::size_t>(from.act)].first_wave : 1;
     // As it stood then, but never so far gone that there is no point.
     mission_->station = from.station;
     mission_->station.hp = std::max(from.station.hp, from.station.max_hp / 2);
@@ -218,6 +219,12 @@ void World::resume_mission(const MissionSpec& spec, const Checkpoint& from) {
         player_.add_thrust_level();
     }
     start_wave(spec.acts[static_cast<std::size_t>(from.act)].first_wave);
+    if (spec.kind == MissionKind::Catch) {
+        // Enough of a start that catching three of every four that are still to come is enough.
+        const int least = spec.parcels_needed - mission_->parcels_left() * 3 / 4;
+        mission_->caught = mission_->most_caught = std::max(from.caught, least);
+        checkpoint_->caught = mission_->caught;
+    }
 }
 
 void World::prepare_mission(const MissionSpec& spec) {
@@ -236,17 +243,67 @@ void World::prepare_mission(const MissionSpec& spec) {
         }
     }
     m.clock = spec.clock;
-    m.couriers_left = spec.couriers;
-    m.courier_timer = MissionState::kFirstCourier;
-    if (spec.kind == MissionKind::Hold) {
-        // One either side and at different heights, so changing rings is a flight of its own.
-        for (const Vec2 at : {Vec2{170.0f, 660.0f}, Vec2{430.0f, 540.0f}}) {
-            HoldRing ring;
-            ring.anchor = ring.pos = at;
-            m.rings.push_back(ring);
+    mission_ = std::move(m);
+}
+
+void World::furnish_act(MissionState& m) {
+    const bool taken_up_here = m.rings.empty();
+    for (HoldRing& ring : m.rings) {
+        if (ring.last_act < m.act && ring.leaving <= 0.0f) {
+            ring.leaving = 30.0f;
         }
     }
-    mission_ = std::move(m);
+    for (const RingPlan& plan : m.spec->rings) {
+        const bool kept = taken_up_here && plan.act < m.act && plan.last_act >= m.act;  // filled before
+        if (plan.act != m.act && !kept) {
+            continue;
+        }
+        HoldRing ring;
+        ring.anchor = ring.pos = plan.at;
+        ring.need = plan.seconds;
+        ring.last_act = plan.last_act;
+        ring.towed = plan.towed;
+        ring.age = plan.act < m.act || m.act == 0 ? kRingArriveSeconds : 0.0f;  // the first ones are there already
+        if (kept) {
+            ring.held = ring.need;
+            ring.full = ring.sealed = true;
+        }
+        if (ring.towed) {
+            ring.age = 0.0f;
+            m.hauler.emplace();
+            tow(m, ring, 0.0f);
+        }
+        m.rings.push_back(ring);
+    }
+    if (static_cast<std::size_t>(m.act) < m.spec->couriers.size()) {
+        const CourierRun& run = m.spec->couriers[static_cast<std::size_t>(m.act)];
+        m.launches = 0;
+        m.courier_timer = MissionState::kFirstCourier;
+        if (run.order > 0) {
+            m.hauler = Hauler{.pos = {Hauler::kStart, Hauler::kHeight}, .parcels = run.order};
+            m.courier_timer = MissionState::kFirstHunters;
+        }
+    }
+}
+
+void World::next_act() {
+    MissionState& m = *mission_;
+    if (static_cast<std::size_t>(m.act) + 1 >= m.spec->acts.size()) {
+        win_mission();
+        return;
+    }
+    wave_ended(false);
+    ++m.act;
+    m.act_wave = wave_.number + 1;
+    start_wave(m.act_wave);
+}
+
+void World::say(const Speech* line) {
+    if (line != nullptr) {
+        mission_->radio = line;
+        mission_->radio_age = 0.0f;
+        mission_->radio_seconds = MissionState::kRadioSeconds;
+    }
 }
 
 void World::update_skill_effects(const PlayerInput& input, float dt) {
@@ -641,6 +698,7 @@ Enemy World::make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
             e.fire_timer = kLancerTrackSeconds * e.fire_scale;
             break;
         case EnemyKind::Raider:
+        case EnemyKind::Thief:
             e.vel = {0.0f, kRaiderSpeed};
             e.facing = pos.x < kWidth * 0.5f ? 0.5f * std::numbers::pi_v<float> : 1.5f * std::numbers::pi_v<float>;
             e.inbound = pos.x < 0.0f || pos.x > kWidth;
@@ -895,6 +953,10 @@ void World::update_raider(Enemy& e, float dt) {
     if (e.inbound && e.age < kRaiderWarnSeconds) {
         return;
     }
+    if (mission_ && mission_->spec->kind == MissionKind::Catch) {
+        hunt_courier(e, dt);
+        return;
+    }
     // Whoever is being mended is what it comes for, and after that the nearest gun that works.
     Station::Gun* gun = nullptr;
     if (mission_ && mission_->outcome == MissionState::Outcome::Flying) {
@@ -923,6 +985,7 @@ void World::update_raider(Enemy& e, float dt) {
         return;
     }
     e.cutting = gun->held = true;
+    e.grip = gun->pos;
     if ((e.fire_timer -= dt) <= 0.0f) {
         e.fire_timer = kRaiderCutSeconds;
         hurt_station(mission_->station, 1);
@@ -931,6 +994,108 @@ void World::update_raider(Enemy& e, float dt) {
         }
         effects_.spark({gun->pos, {rng_.range(-90.0f, 90.0f), rng_.range(-120.0f, -40.0f)}, 0.0f, 0.35f});
     }
+}
+
+void World::hunt_courier(Enemy& e, float dt) {
+    MissionState& m = *mission_;
+    e.cutting = false;
+    // The nearest driver, or else the hauler.
+    Courier* prey = nullptr;
+    for (Courier& r : m.couriers) {
+        if (r.hp > 0 && (prey == nullptr || (r.pos - e.pos).length() < (prey->pos - e.pos).length())) {
+            prey = &r;
+        }
+    }
+    const bool hauler = prey == nullptr && m.hauler && m.hauler->hp > 0 && !m.hauler->gone();
+    if (prey == nullptr && !hauler) {
+        e.pos.y += kRaiderSpeed * dt;  // nobody left to rob
+        e.facing = turn_towards(e.facing, Enemy::kDown, 4.0f * dt);
+        return;
+    }
+    // Under its belly, side by side with the others.
+    const Vec2 at = hauler ? m.hauler->pos : prey->pos;
+    const Vec2 post = at + (hauler ? Vec2{e.phase * 62.0f, 92.0f} : Vec2{e.phase * 30.0f, 66.0f});
+    const Vec2 way = post - e.pos;
+    const float step = kRaiderSpeed * dt;
+    e.pos = way.length() <= step ? post : e.pos + way.normalized() * step;
+    e.grip = at + (hauler ? Vec2{e.phase * 52.0f, 22.0f} : Vec2{e.phase * 14.0f, 8.0f});
+    e.facing = turn_towards(e.facing, heading_of(aim_direction(e.pos, e.grip)), 6.0f * dt);
+    if (way.length() > 6.0f || m.outcome != MissionState::Outcome::Flying) {
+        return;
+    }
+    e.cutting = true;
+    if ((e.fire_timer -= dt) > 0.0f) {
+        return;
+    }
+    e.fire_timer = kRaiderCutSeconds;
+    effects_.spark({e.grip, {rng_.range(-90.0f, 90.0f), rng_.range(20.0f, 120.0f)}, 0.0f, 0.35f});
+    if (hauler) {
+        --m.hauler->hp;
+        m.hauler->flash = Hauler::kFlashSeconds;
+    } else {
+        prey->flash = Courier::kFlashSeconds;
+        if (--prey->hp <= 0) {
+            lose_courier(m, *prey);
+        }
+    }
+}
+
+void World::update_thief(Enemy& e, float dt) {
+    if (e.inbound && e.age < kRaiderWarnSeconds) {
+        return;
+    }
+    HoldRing* ring = nullptr;
+    if (mission_ && !e.fleeing) {
+        // A full one if there is any, and the nearest of those. One it is hooked to stays the nearest.
+        const Vec2 from = e.hose > 0.0f ? e.grip : e.pos;
+        float best = 0.0f;
+        for (HoldRing& r : mission_->rings) {
+            const float far = (r.pos - from).length() - (r.sealed ? 1000.0f : 0.0f);
+            if (r.leaving <= 0.0f && r.pos.y > 0.0f && (ring == nullptr || far < best)) {
+                ring = &r;
+                best = far;
+            }
+        }
+    }
+    if (ring == nullptr) {
+        // Off to the nearest side with what it has.
+        const float way = e.pos.x < kWidth * 0.5f ? -1.0f : 1.0f;
+        e.vel = {way * kThiefFlee, -30.0f};
+        e.pos += e.vel * dt;
+        e.facing = turn_towards(e.facing, heading_of(e.vel), 5.0f * dt);
+        e.hose = 0.0f;
+        if (e.pos.x < -e.radius() || e.pos.x > kWidth + e.radius()) {
+            e.dead = true;
+            if (e.stolen > 0.0f && mission_ && mission_->outcome == MissionState::Outcome::Flying) {
+                if (!mission_->bonus_missed) {
+                    say(mishap_call(mission_->spec->id));
+                }
+                mission_->bonus_missed = true;
+            }
+        }
+        return;
+    }
+    Vec2 post = ring->pos + Vec2{e.phase * 0.78f, -0.63f} * kThiefReach;
+    post.x = std::clamp(post.x, 26.0f, kWidth - 26.0f);
+    const Vec2 way = post - e.pos;
+    const float step = kThiefSpeed * dt;
+    e.pos = way.length() <= step ? post : e.pos + way.normalized() * step;
+    const Vec2 in = aim_direction(e.pos, ring->pos);
+    e.facing = turn_towards(e.facing, heading_of(in), 5.0f * dt);
+    e.grip = ring->pos - in * HoldRing::kRadius;
+    const bool near = way.length() < 12.0f;
+    e.hose = std::clamp(e.hose + (near ? dt : -dt) / kThiefHoseSeconds, 0.0f, 1.0f);
+    if (e.hose < 1.0f || mission_->outcome != MissionState::Outcome::Flying) {
+        return;
+    }
+    const float sip = std::min({kThiefDrain * dt, ring->held, kThiefTank - e.stolen});
+    ring->hosed = true;
+    if (sip > 0.0f) {
+        ring->held -= sip;
+        ring->full = false;
+        e.stolen += sip;
+    }
+    e.fleeing = e.stolen >= kThiefTank - 0.001f;
 }
 
 void World::update_breaker(Enemy& e, float dt) {
@@ -1020,6 +1185,9 @@ void World::update_enemies(float dt) {
         for (Station::Gun& gun : mission_->station.guns) {
             gun.held = false;  // the raiders say so again every tick
         }
+        for (HoldRing& ring : mission_->rings) {
+            ring.hosed = false;  // and so do the thieves
+        }
     }
     for (auto& e : enemies_) {
         if (e.dead) {
@@ -1099,6 +1267,9 @@ void World::update_enemies(float dt) {
             case EnemyKind::Breaker:
                 update_breaker(e, dt);
                 break;
+            case EnemyKind::Thief:
+                update_thief(e, dt);
+                break;
         }
         update_guns(e, dt);
         if (e.inbound && e.pos.x > 0.0f && e.pos.x < kWidth && e.pos.y < kHeight) {
@@ -1133,6 +1304,23 @@ void World::kill_enemy(Enemy& e) {
                 dart.vel = {side * 150.0f, e.pos.y > 80.0f ? -30.0f : 30.0f};
                 dart.fire_timer = 0.9f;
                 births_.push_back(dart);
+            }
+        }
+    }
+    if (e.stolen > 0.0f && mission_ && !ending()) {
+        // Its tank goes back where it is needed most.
+        HoldRing* back = nullptr;
+        for (HoldRing& r : mission_->rings) {
+            const auto room = [](const HoldRing& ring) { return ring.need - ring.held; };
+            if (r.leaving <= 0.0f && (back == nullptr || room(r) > room(*back)) && (r.sealed || back == nullptr)) {
+                back = &r;
+            }
+        }
+        if (back != nullptr) {
+            back->held = std::min(back->held + e.stolen + 0.05f, back->need);  // no drop is missing in the end
+            const Vec2 home = (back->pos - e.pos) * 2.0f;
+            for (int i = 0; i < 12; ++i) {
+                effects_.spark({e.pos, home + Vec2{rng_.range(-40.0f, 40.0f), rng_.range(-40.0f, 40.0f)}, 0.0f, 0.5f});
             }
         }
     }
@@ -1362,6 +1550,16 @@ void World::resolve_collisions() {
             }
             if (b.dead) {
                 continue;
+            }
+            if (mission_ && mission_->outcome == MissionState::Outcome::Flying) {
+                const auto gift = std::ranges::find_if(mission_->parcels, [&](const Parcel& t) {
+                    return t.gift && !t.taken && t.pos.y > 0.0f && circles_overlap(b.pos, b.radius, t.pos, Parcel::kRadius);
+                });
+                if (gift != mission_->parcels.end()) {
+                    b.dead = true;
+                    set_off(*gift);
+                    continue;
+                }
             }
             if (boss_ && boss_->targetable() && boss_touches(b.pos, b.radius)) {
                 b.dead = true;
@@ -1955,14 +2153,23 @@ void World::start_wave(int n) {
     boss_beaten_ = false;
     wave_.boss_defeated = false;
     wave_.number = std::max(n, 1);
+    int script_wave = 0;  // which of the script's it is, from 1, or 0 if it has been flown before
     if (mission_) {
         const auto script = mission_->spec->waves;
-        const auto count = static_cast<int>(script.size());
-        const MissionWave& scripted = script[static_cast<std::size_t>((wave_.number - 1) % count)];
+        const auto acts = mission_->spec->acts;
+        int first = 0;
+        auto count = static_cast<int>(script.size());
+        if (const auto act = static_cast<std::size_t>(mission_->act); mission_repeats(mission_->spec->kind) && act < acts.size()) {
+            first = acts[act].first_wave - 1;
+            count = (act + 1 < acts.size() ? acts[act + 1].first_wave - 1 : count) - first;
+        }
+        const int turn = std::max(wave_.number - mission_->act_wave, 0);
+        const MissionWave& scripted = script[static_cast<std::size_t>(first + turn % count)];
         // Each time a repeating script starts over it is a little harder, up to a point.
-        wave_.threat = scripted.threat + std::min((wave_.number - 1) / count, kMaxRepeatThreat);
+        wave_.threat = scripted.threat + std::min(turn / count, kMaxRepeatThreat);
         wave_.plan = {wave_.number, scripted.boss, {scripted.groups.begin(), scripted.groups.end()}};
-        mission_->radio = radio_call(mission_->spec->id, wave_.number);
+        script_wave = turn < count ? first + turn + 1 : 0;
+        mission_->radio = radio_call(mission_->spec->id, script_wave);
         mission_->radio_age = 0.0f;
         mission_->radio_seconds = MissionState::kRadioSeconds;
     } else {
@@ -1975,7 +2182,7 @@ void World::start_wave(int n) {
     wave_.calm = false;
     wave_.breather_done = false;
     wave_.phase = wave_.plan.boss ? WavePhase::BossWarning : WavePhase::Intro;
-    const int act = mission_ ? act_starting(*mission_->spec, wave_.number) : -1;
+    const int act = mission_ ? act_starting(*mission_->spec, script_wave) : -1;
     wave_.act_start = act > 0;
     wave_.intro = act >= 0 || (mission_ && wave_.number == 1) ? kMissionIntroSeconds : kWaveIntroSeconds;
     wave_.banner = wave_.plan.boss ? 0.0f : wave_.intro;
@@ -1983,8 +2190,11 @@ void World::start_wave(int n) {
     wave_.timer = wave_.plan.boss ? kBossWarningSeconds : under_way ? kMissionWaveSeconds : wave_.intro;
     if (act > 0) {
         mission_->act = act;
-        checkpoint_ = Checkpoint{act, loadout_.weapon_level, loadout_.bombs, player_.thrust_level(), mission_->station};
+        checkpoint_ = Checkpoint{act, loadout_.weapon_level, loadout_.bombs, player_.thrust_level(), mission_->station, mission_->caught};
         drift_in_power_up();
+    }
+    if (act >= 0) {
+        furnish_act(*mission_);
     }
 }
 
@@ -2275,6 +2485,13 @@ void World::lay_out(Formation formation, float x) {
             }
             break;
         case Formation::BreakerDrop: spawn_enemy(EnemyKind::Breaker, {x, -60.0f}); break;
+        case Formation::ThiefPair:
+            for (const float side : {-1.0f, 1.0f}) {  // which is also the side of the ring it works from
+                const bool left = x < kWidth * 0.5f;
+                const float far = 30.0f + (left ? 1.0f - side : 1.0f + side) * 24.0f;
+                spawn_enemy(EnemyKind::Thief, {left ? -far : kWidth + far, kThiefEntryY + side * 26.0f}, side);
+            }
+            break;
         case Formation::StrikeGroup: {
             const float phase = random_weave_phase();
             for (int i = -2; i <= 2; ++i) {
@@ -2385,11 +2602,7 @@ void World::update_station_guns(MissionState& m, float dt) {
                     for (int k = 0; k < 10; ++k) {
                         effects_.spark({gun.pos, {rng_.range(-120.0f, 120.0f), rng_.range(-160.0f, -30.0f)}, 0.0f, 0.5f});
                     }
-                    if (const Speech* line = gun_call(m.spec->id, static_cast<int>(i))) {
-                        m.radio = line;
-                        m.radio_age = 0.0f;
-                        m.radio_seconds = MissionState::kRadioSeconds;
-                    }
+                    say(gun_call(m.spec->id, static_cast<int>(i)));
                 }
             }
             at_work = false;  // one at a time
@@ -2450,65 +2663,224 @@ void World::update_station(MissionState& m, float dt) {
         m.bonus_missed || static_cast<float>(s.hp) < static_cast<float>(s.max_hp) * MissionBonus::kStationLeft;
 }
 
-void World::update_rings(MissionState& m, float dt) {
-    const float need = m.spec->ring_seconds;
+Vec2 World::tow_path(float age) {
+    // Down from the top at the start, then round in an eight that crosses the whole field.
+    const float t = age - kTowEntrySeconds;
+    constexpr float kTurn = 0.2f;  // radians a second
+    constexpr float kWide = 185.0f;
+    constexpr float kTall = 150.0f;
+    if (t < 0.0f) {
+        return {kWidth * 0.5f - kWide, kTowMiddle + 2.0f * kTurn * kTall * t - 12.0f * t * t};
+    }
+    return {kWidth * 0.5f - kWide * std::cos(kTurn * t), kTowMiddle + kTall * std::sin(2.0f * kTurn * t)};
+}
+
+void World::tow(MissionState& m, HoldRing& ring, float dt) {
+    ring.age += dt;
+    ring.pos = tow_path(ring.age);
+    // As far ahead on the same path as the rope is long.
+    float ahead = ring.age;
+    while ((tow_path(ahead) - ring.pos).length() < HoldRing::kTowRope && ahead < ring.age + 12.0f) {
+        ahead += 0.05f;
+    }
+    const Vec2 to = tow_path(ahead);
+    const float wanted = heading_of(tow_path(ahead + 0.2f) - to);
+    m.hauler->pos = to;
+    m.hauler->heading = wanted / kDegToRad;
+}
+
+void World::drift_rings(MissionState& m, float dt) {
     float side = 1.0f;
     for (HoldRing& ring : m.rings) {
-        ring.pos.x = ring.anchor.x + std::sin(run_time() * 0.35f) * HoldRing::kSway * side;
+        if (ring.leaving > 0.0f) {
+            // Dropping out of the bottom, for whoever fetches them.
+            ring.leaving += 160.0f * dt;
+            ring.pos.y += ring.leaving * dt;
+        } else if (ring.towed) {
+            tow(m, ring, dt);
+        } else {
+            ring.age += dt;
+            const float late = 1.0f - std::min(ring.age / kRingArriveSeconds, 1.0f);
+            ring.pos.x = ring.anchor.x + std::sin(run_time() * 0.35f) * HoldRing::kSway * side;
+            ring.pos.y = ring.anchor.y - (ring.anchor.y + 110.0f) * late * late;
+        }
         side = -side;  // they drift apart and together
-        ring.occupied = !ring.full && player_.alive() && (player_.position() - ring.pos).length() < HoldRing::kRadius;
-        if (ring.full) {
+    }
+    std::erase_if(m.rings, [](const HoldRing& ring) { return ring.pos.y > kHeight + 110.0f; });
+}
+
+void World::update_rings(MissionState& m, float dt) {
+    drift_rings(m, dt);
+    bool done = !m.rings.empty();
+    for (HoldRing& ring : m.rings) {
+        const bool here = ring.leaving <= 0.0f && player_.alive() && (player_.position() - ring.pos).length() < HoldRing::kRadius;
+        ring.occupied = here && ring.held < ring.need;
+        if (ring.leaving > 0.0f || ring.full) {
             continue;
         }
         ring.turned = wrap(ring.turned + (ring.occupied ? HoldRing::kPumpTurn : HoldRing::kIdleTurn) * dt, 360.0f);
-        ring.held = std::max(ring.held + (ring.occupied ? dt : -HoldRing::kDrainRate * dt), 0.0f);
-        if (ring.held >= need) {
-            ring.held = need;
+        if (ring.occupied) {
+            ring.held += dt;
+        } else if (!ring.sealed && ring.held < ring.need) {
+            ring.held = std::max(ring.held - HoldRing::kDrainRate * dt, 0.0f);
+        }
+        if (ring.held >= ring.need) {
+            ring.held = ring.need;
             ring.full = true;
             ring.occupied = false;
-            explode(ring.pos, 120.0f, 16, Blast::Refuel);
-            rumble({0.3f, 0.5f, 0.2f});
+            explode(ring.pos, ring.sealed ? 70.0f : 120.0f, 16, Blast::Refuel);
+            if (!ring.sealed) {
+                rumble({0.3f, 0.5f, 0.2f});
+            }
+            ring.sealed = true;
         }
+        done = done && ring.full;
     }
-    if (std::ranges::all_of(m.rings, &HoldRing::full)) {
-        win_mission();
+    if (done) {
+        next_act();
     }
 }
 
 void World::drift_traffic(MissionState& m, float dt) {
     for (Courier& r : m.couriers) {
         r.pos.x += r.direction * Courier::kSpeed * dt;
+        r.flash = std::max(r.flash - dt, 0.0f);
     }
-    std::erase_if(m.couriers, [](const Courier& r) { return r.pos.x < -60.0f || r.pos.x > kWidth + 60.0f; });
+    std::erase_if(m.couriers, [](const Courier& r) { return r.hp <= 0 || r.pos.x < -60.0f || r.pos.x > kWidth + 60.0f; });
+    if (m.hauler && m.spec->kind == MissionKind::Catch) {
+        m.hauler->pos.x += Hauler::kSpeed * dt;
+        m.hauler->pos.y = Hauler::kHeight + std::sin(run_time() * 0.6f) * 8.0f;
+        m.hauler->flash = std::max(m.hauler->flash - dt, 0.0f);
+    }
     for (Parcel& t : m.parcels) {
         t.age += dt;
-        t.pos.y += Parcel::kFallSpeed * dt;
+        t.pos.y += (t.fuse > 0.0f ? Parcel::kBurnFall : Parcel::kFallSpeed) * dt;
+        t.anchor_x = std::clamp(t.anchor_x + t.drift * dt, 30.0f, kWidth - 30.0f);
         t.pos.x = t.anchor_x + std::sin(t.age * 2.1f) * Parcel::kSway;
+        if (t.fuse > 0.0f && (t.fuse -= dt) <= 0.0f) {
+            t.taken = true;  // burnt up
+            explode(t.pos, 26.0f, 5, Blast::Fire);
+        }
     }
-    std::erase_if(m.parcels, [](const Parcel& t) { return t.pos.y > kHeight + 20.0f; });
+    std::erase_if(m.parcels, [](const Parcel& t) { return t.taken || t.pos.y > kHeight + 20.0f; });
+}
+
+void World::send_hunters(int count, bool from_left) {
+    for (int i = 0; i < count; ++i) {
+        // Every other one comes from ahead of what they are after.
+        const bool left = (i % 2 == 0) == from_left;
+        const auto k = static_cast<float>(i);
+        const float place = count > 1 ? (2.0f * k / static_cast<float>(count - 1) - 1.0f) * (count > 2 ? 1.3f : 1.0f) : 0.0f;
+        spawn_enemy(EnemyKind::Raider, {left ? -30.0f - 14.0f * k : kWidth + 30.0f + 14.0f * k, 250.0f + 34.0f * k}, place);
+    }
+}
+
+void World::launch_couriers(MissionState& m, const CourierRun& run) {
+    const bool first_of_all = m.act == 0 && m.launches == 0;
+    ++m.launches;
+    m.courier_timer += run.gap;
+    // Each draw is its own statement, so every compiler makes them in this order.
+    const float way = rng_.unit() < 0.5f ? 1.0f : -1.0f;
+    for (int i = 0; i < run.abreast; ++i) {
+        Courier r;
+        r.direction = i % 2 == 0 ? way : -way;
+        r.pos.x = r.direction > 0.0f ? -40.0f : kWidth + 40.0f;
+        const float high = rng_.range(200.0f, 225.0f);  // below the radio
+        r.pos.y = high + 80.0f * static_cast<float>(i);
+        r.gift_at = std::min(static_cast<int>(rng_.unit() * static_cast<float>(Courier::kThrows)), Courier::kThrows - 1);
+        m.couriers.push_back(r);
+    }
+    if (!first_of_all) {
+        send_hunters(run.hunters + (m.launches * 2 > run.launches ? 1 : 0), way > 0.0f);
+    }
+}
+
+void World::lose_courier(MissionState& m, Courier& r) {
+    r.hp = 0;
+    explode(r.pos, 100.0f, 24);
+    rumble({0.6f, 0.5f, 0.3f});
+    if (!m.bonus_missed) {
+        say(mishap_call(m.spec->id));
+    }
+    m.bonus_missed = true;
+    // All that was still aboard comes down at once, on fire.
+    for (; r.thrown < Courier::kThrows; ++r.thrown) {
+        if (r.thrown == r.gift_at) {
+            continue;
+        }
+        Parcel parcel;
+        parcel.pos = r.pos;
+        parcel.anchor_x = r.pos.x;
+        parcel.drift = rng_.range(-75.0f, 75.0f);
+        parcel.fuse = Parcel::kBurnSeconds;
+        m.parcels.push_back(parcel);
+    }
+}
+
+void World::throw_from_hauler(MissionState& m) {
+    Hauler& h = *m.hauler;
+    const int order = m.spec->couriers[static_cast<std::size_t>(m.act)].order;
+    const int all = order * Hauler::kGiftEvery / (Hauler::kGiftEvery - 1);
+    const float next = 40.0f + (kWidth - 80.0f) * static_cast<float>(h.thrown) / static_cast<float>(std::max(all - 1, 1));
+    if (h.parcels <= 0 || h.pos.x < next) {
+        return;
+    }
+    Parcel parcel;
+    parcel.gift = h.thrown % Hauler::kGiftEvery == Hauler::kGiftEvery / 2;
+    parcel.pos = h.pos + Vec2{rng_.range(-50.0f, 50.0f), 30.0f};
+    parcel.anchor_x = parcel.pos.x;
+    // Tossed far enough to be chased.
+    const float land = std::clamp(h.pos.x + rng_.range(-230.0f, 230.0f), 50.0f, kWidth - 50.0f);
+    parcel.drift = (land - parcel.pos.x) / 5.5f;
+    m.parcels.push_back(parcel);
+    ++h.thrown;
+    h.parcels -= parcel.gift ? 0 : 1;
+}
+
+void World::set_off(Parcel& gift) {
+    gift.taken = true;
+    explode(gift.pos, Parcel::kBlastRadius * 1.5f, 18, Blast::Fire);
+    rumble({0.3f, 0.3f, 0.12f});
+    for (Enemy& e : enemies_) {
+        if (!e.dead && e.targetable() && circles_overlap(gift.pos, Parcel::kBlastRadius, e.pos, e.radius())) {
+            damage_enemy(e, Parcel::kBlastDamage * wave_.difficulty.enemy_hp);
+        }
+    }
+    for (Parcel& t : mission_->parcels) {  // one sets off the next
+        if (t.gift && !t.taken && circles_overlap(gift.pos, Parcel::kBlastRadius, t.pos, Parcel::kRadius)) {
+            set_off(t);
+        }
+    }
 }
 
 void World::update_parcels(MissionState& m, float dt) {
+    const CourierRun& run = m.spec->couriers[static_cast<std::size_t>(m.act)];
     m.courier_timer -= dt;
-    if (m.couriers_left > 0 && m.courier_timer <= 0.0f) {
-        m.courier_timer += MissionState::kCourierInterval;
-        --m.couriers_left;
-        // Each draw is its own statement, so every compiler makes them in this order.
-        Courier r;
-        r.direction = rng_.unit() < 0.5f ? 1.0f : -1.0f;
-        r.pos.x = r.direction > 0.0f ? -40.0f : kWidth + 40.0f;
-        r.pos.y = rng_.range(150.0f, 230.0f);  // below the HUD
-        r.hull = static_cast<Hull>(std::min(static_cast<int>(rng_.unit() * 3.0f), 2));
-        r.paint = std::min(static_cast<int>(rng_.unit() * static_cast<float>(kPaints.size())),
-                           static_cast<int>(kPaints.size()) - 1);
-        r.gift_at = std::min(static_cast<int>(rng_.unit() * static_cast<float>(Courier::kThrows)), Courier::kThrows - 1);
-        m.couriers.push_back(r);
+    if (m.hauler) {
+        Hauler& h = *m.hauler;
+        if (h.hp <= 0) {
+            for (const Vec2 at : {Vec2{-55.0f, 0.0f}, Vec2{0.0f, 10.0f}, Vec2{55.0f, -5.0f}}) {
+                explode(h.pos + at, 130.0f, 18);
+            }
+            rumble({1.0f, 0.8f, 0.6f});
+            m.hauler.reset();
+            lose_mission(MissionState::Loss::OrderLost);
+            return;
+        }
+        throw_from_hauler(m);
+        if (m.courier_timer <= 0.0f && h.pos.x < kWidth - 90.0f) {
+            m.courier_timer += MissionState::kHunterGap;
+            ++m.launches;
+            send_hunters(std::min(2 + m.launches / 4, 4), m.launches % 2 == 0);
+        }
+    } else if (m.launches < run.launches && m.courier_timer <= 0.0f) {
+        launch_couriers(m, run);
     }
     for (Courier& r : m.couriers) {
         // Its throws are spread evenly across the field, clear of the edges.
         const float flown = r.direction > 0.0f ? r.pos.x : kWidth - r.pos.x;
         const float next = 60.0f + (kWidth - 120.0f) * static_cast<float>(r.thrown) / static_cast<float>(Courier::kThrows - 1);
-        if (r.thrown < Courier::kThrows && flown >= next) {
+        if (r.hp > 0 && r.thrown < Courier::kThrows && flown >= next) {
             Parcel parcel;
             parcel.pos = r.pos + Vec2{0.0f, 18.0f};
             parcel.anchor_x = parcel.pos.x;
@@ -2518,7 +2890,7 @@ void World::update_parcels(MissionState& m, float dt) {
         }
     }
     for (Parcel& t : m.parcels) {
-        if (!player_.alive()) {
+        if (!player_.alive() || t.taken) {
             continue;
         }
         if (!t.gift) {
@@ -2543,10 +2915,13 @@ void World::update_parcels(MissionState& m, float dt) {
         }
     }
     std::erase_if(m.parcels, [](const Parcel& t) { return t.taken; });
-    if (m.caught >= m.spec->parcels_needed) {
+    const bool last_run = static_cast<std::size_t>(m.act) + 1 >= m.spec->couriers.size();
+    if (m.caught >= m.spec->parcels_needed && !m.order_pending()) {
         win_mission();
     } else if (m.caught + m.parcels_left() < m.spec->parcels_needed) {
         lose_mission(MissionState::Loss::OutOfParcels);
+    } else if (!last_run && !m.hauler && m.launches >= run.launches && m.couriers.empty()) {
+        next_act();  // the last of what they threw is still falling
     }
 }
 

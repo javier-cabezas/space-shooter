@@ -91,10 +91,10 @@ void win_hold(Game& game) {
     for (int i = 0; i < 120 * 3; ++i) {
         game.tick({});
     }
-    for (HoldRing& ring : game.world().mission()->rings) {
-        ring.held = 1000.0f;
-    }
     for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing; ++guard) {
+        for (HoldRing& ring : game.world().mission()->rings) {
+            ring.held = ring.need;  // those of every act as they come
+        }
         game.tick({});
     }
     skip_scene(game);  // the debrief of a first win

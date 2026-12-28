@@ -77,6 +77,7 @@ constexpr std::array kDeliveryBrief{
     Speech{Wren, "WE'RE OUT OF EVERYTHING. I MENDED THE HEATER WITH A FORK. IT WAS THE LAST FORK."},
     Speech{Dov, "KANE SHOOTS ANYONE WHO STOPS AT YOUR PAD. SO MY DRIVERS WON'T STOP. THEY'LL OPEN THE HATCH AND THROW."},
     Speech{Bear, "THERE ARE EGGS IN THAT ORDER, DOV."},
+    Speech{Dov, "THEN KEEP THE RAIDERS OFF MY DRIVERS. THEY'RE NOT ARMED. THEY'RE BARELY DRIVERS. THE EGGS COME LAST, ON THE HAULER."},
     Speech{Hale, "KANE HAS SLIPPED ONE OF HIS OWN INTO EVERY LOAD, IN RED, WITH HIS COMPLIMENTS. DON'T CATCH THOSE."},
 };
 constexpr std::array kDeliveryReplies{
@@ -92,14 +93,21 @@ constexpr std::array kDeliveryDebrief{
 };
 constexpr std::array kDeliveryRadio{
     RadioCall{1, {Dov, "FIRST DRIVER'S COMING IN. HE THROWS LIKE HE DRIVES, SO DUCK."}},
-    RadioCall{2, {Kane, "DID MY PRESENTS ARRIVE? I WRAPPED THEM MYSELF. WELL, I WATCHED."}},
-    RadioCall{3, {Finch, "POSTAL NOTICE. THE RED PARCELS ARE LAWFUL POST. PLEASE BE OUT WHEN THEY CALL."}},
+    RadioCall{2, {Hale, "THEY CUT AT THE DRIVERS FROM BELOW. YOU'RE BELOW THEM. USE THAT."}},
+    RadioCall{4, {Kane, "DID MY PRESENTS ARRIVE? I WRAPPED THEM MYSELF. WELL, I WATCHED."}},
+    RadioCall{5, {Tanaka, "SHOOT HIS PRESENTS WHEN HIS SHIPS ARE STANDING NEXT TO THEM. HE PAID THE POSTAGE."}},
+    RadioCall{7, {Finch, "POSTAL NOTICE. THE RED PARCELS ARE LAWFUL POST. PLEASE BE OUT WHEN THEY CALL."}},
+    RadioCall{9, {Bear, "THAT'S THE HAULER. THE EGGS ARE ON THE HAULER. NOBODY SNEEZE."}},
+    RadioCall{11, {Dov, "THAT IS ITS TOP SPEED. I PAID EXTRA FOR THAT SPEED."}},
+};
+constexpr std::array kDeliveryMishap{
+    Speech{Dov, "HE'S FINE. HE'S FLOATING HOME. HE CHARGES EXTRA FOR THAT, AND SO DO I."},
 };
 
 // ---------------------------------------------------------------- Fill Her Up
 
 constexpr std::array kFillUpBrief{
-    Speech{Dov, "TWO FUEL RINGS, AND A CROWD OF RAIDERS WHO THINK FUEL'S FREE. NOTHING'S FREE. STAND IN EACH ONE UNTIL IT FILLS."},
+    Speech{Dov, "THREE FUEL RINGS AND ONE ON TOW, AND RAIDERS WHO THINK FUEL'S FREE. NOTHING'S FREE. STAND IN EACH ONE UNTIL IT FILLS."},
     Speech{Hale, "STEP OUT AND IT DRAINS. SO THEY'LL ASK YOU TO STEP OUT. THEY'LL ASK VERY LOUDLY."},
     Speech{Tanaka, "SO THE JOB IS TO SIT THERE AND GET SHOT AT. BEAR, YOU'VE TRAINED YOUR WHOLE LIFE FOR THIS."},
     Speech{Bear, "IT'S NOT SITTING THERE. IT'S BEING RELIABLE."},
@@ -109,7 +117,7 @@ constexpr std::array kFillUpReplies{
     Reply{"WHY NOT DO IT YOURSELF?", {Dov, "BECAUSE I KNOW WHAT A SHIP COSTS."}},
 };
 constexpr std::array kFillUpDebrief{
-    Speech{Dov, "BOTH FULL. YOU'VE EARNED ONE TANK, LESS THE AIR YOU BREATHED ON MY PAD."},
+    Speech{Dov, "ALL FULL. YOU'VE EARNED ONE TANK, LESS THE AIR YOU BREATHED ON MY PAD."},
     Speech{Wren, "YOUR PUMP READS FOURTEEN PERCENT HIGH, DOV. I TOOK IT APART WHILE YOU WERE TALKING."},
     Speech{Dov, "NOBODY'S EVER COME BACK TO COMPLAIN."},
     Speech{Wren, "THEY COULDN'T. THEY'D RUN OUT OF FUEL."},
@@ -117,8 +125,15 @@ constexpr std::array kFillUpDebrief{
 };
 constexpr std::array kFillUpRadio{
     RadioCall{1, {Wren, "DON'T FIRE NEAR THE FUEL. NO, YOU'LL HAVE TO. FIRE POLITELY."}},
-    RadioCall{2, {Dov, "EVERY SECOND YOU'RE OUT OF THAT RING, I CAN HEAR MONEY LEAVING."}},
-    RadioCall{4, {Finch, "REGULATION FOURTEEN. LOITERING IN A FUEL RING IS FORBIDDEN. PLEASE LOITER FASTER."}},
+    RadioCall{3, {Dov, "EVERY SECOND YOU'RE OUT OF THAT RING, I CAN HEAR MONEY LEAVING."}},
+    RadioCall{5, {Dov, "IS THAT A HOSE? THAT'S A HOSE! THEY HAVEN'T EVEN ASKED THE PRICE!"}},
+    RadioCall{6, {Hale, "SHOOT A THIEF AND THE FUEL COMES BACK. LET IT GO AND YOU FILL THAT RING TWICE."}},
+    RadioCall{7, {Finch, "REGULATION FOURTEEN. LOITERING IN A FUEL RING IS FORBIDDEN. PLEASE LOITER FASTER."}},
+    RadioCall{9, {Bear, "THE LAST ONE'S ON THE MOVE. IT'S LIKE SITTING STILL, BUT WITH STEERING."}},
+    RadioCall{10, {Tanaka, "YOU'RE BEING TOWED IN CIRCLES BY A GROCER. I'M NOT SAYING ANYTHING."}},
+};
+constexpr std::array kFillUpMishap{
+    Speech{Dov, "THAT ONE GOT AWAY WITH MY FUEL! SOMEBODY'S PAYING FOR IT. I'LL TELL YOU WHO."},
 };
 
 // ---------------------------------------------------------------- Late for Dinner
@@ -183,9 +198,9 @@ constexpr std::array kStories{
     MissionStory{"home_field", {kHomeFieldBrief, kHomeFieldReplies}, {kHomeFieldDebrief}, kHomeFieldRadio,
                  "BEING AT HOME WHEN WE CALLED.", 640, {}, kHomeFieldGuns},
     MissionStory{"special_delivery", {kDeliveryBrief, kDeliveryReplies}, {kDeliveryDebrief}, kDeliveryRadio,
-                 "HANDLING EGGS AT SPEED.", 375},
+                 "HANDLING EGGS AT SPEED.", 375, {}, {}, kDeliveryMishap},
     MissionStory{"fill_her_up", {kFillUpBrief, kFillUpReplies}, {kFillUpDebrief}, kFillUpRadio,
-                 "LOITERING WITH INTENT TO REFUEL.", 420},
+                 "LOITERING WITH INTENT TO REFUEL.", 420, {}, {}, kFillUpMishap},
     MissionStory{"late_for_dinner", {kDinnerBrief, kDinnerReplies}, {kDinnerDebrief}, kDinnerRadio,
                  "SPEEDING. WE KNOW ABOUT THE STEW.", 265},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
@@ -256,6 +271,11 @@ const Speech* gun_call(std::string_view mission_id, int gun) {
     return story == nullptr || at >= story->guns.size() ? nullptr : &story->guns[at];
 }
 
+const Speech* mishap_call(std::string_view mission_id) {
+    const MissionStory* story = find_story(mission_id);
+    return story == nullptr || story->mishap.empty() ? nullptr : &story->mishap.front();
+}
+
 Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
     if (flight.wins == 1) {
         if (const MissionStory* story = find_story(spec.id)) {
@@ -281,6 +301,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::StationLost: return {"MISPLACING A STATION.", 180};
         case MissionState::Loss::OutOfParcels: return {"REFUSING DELIVERY. REPEATEDLY.", 60};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
+        case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
     }
     return {};
 }

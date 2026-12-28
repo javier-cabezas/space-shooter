@@ -44,7 +44,8 @@ float formation_half_width(Formation f) {
         case Formation::DartAmbush:
         case Formation::FighterFlank: return kFieldWidth * 0.5f - 20.0f;
         case Formation::StrikeGroup: return 130.0f + 20.0f;
-        case Formation::RaidPair: return 34.0f + 20.0f;
+        case Formation::RaidPair:
+        case Formation::ThiefPair: return 34.0f + 20.0f;
         case Formation::BreakerDrop: return 44.0f;
     }
     return 60.0f;
@@ -86,6 +87,7 @@ bool formation_has(Formation f, EnemyKind kind) {
         case Formation::StrikeGroup:
             return kind == EnemyKind::Tank || kind == EnemyKind::Fighter || kind == EnemyKind::Drone;
         case Formation::RaidPair: return kind == EnemyKind::Raider;
+        case Formation::ThiefPair: return kind == EnemyKind::Thief;
         case Formation::BreakerDrop: return kind == EnemyKind::Breaker;
     }
     return false;

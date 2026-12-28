@@ -89,6 +89,16 @@ public:
     static constexpr float kRaiderSpeed = 150.0f;
     static constexpr float kRaiderCutSeconds = 0.8f;    // between one hit on the station and the next
     static constexpr float kRaiderSetback = 0.05f;      // of a gun's mending that each hit undoes
+    static constexpr float kRingArriveSeconds = 2.5f;   // a new ring takes to come down
+    static constexpr float kTowEntrySeconds = 8.0f;     // and a towed one to be on its round
+    static constexpr float kTowMiddle = 550.0f;         // the height its round is centred on
+    static constexpr float kThiefEntryY = 470.0f;       // they come in from a side, after the same warning
+    static constexpr float kThiefSpeed = 150.0f;
+    static constexpr float kThiefFlee = 105.0f;         // slower with a full tank
+    static constexpr float kThiefReach = 108.0f;        // it hangs this far from the middle of a ring, to one side and above
+    static constexpr float kThiefHoseSeconds = 0.7f;    // to run its hose out
+    static constexpr float kThiefDrain = 1.5f;          // seconds of fuel it takes in a second
+    static constexpr float kThiefTank = 12.0f;          // and all it can carry
     static constexpr float kBreakerLine = 330.0f;       // a breaker comes down to here
     static constexpr float kBreakerDrift = 46.0f;       // and drifts after the ship this fast
     static constexpr float kBreakerFireSeconds = 2.4f;  // times the wave's fire scale
@@ -102,7 +112,7 @@ public:
     static constexpr float kMissionIntroSeconds = 4.0f;  // a mission's name and objective, or an act's, before its first wave
     // A mission's script wastes less time than the endless run: a wave comes in under its own banner, the
     // calm between its halves is short, and a group doesn't wait once hardly anyone is left. The way to a
-    // boss keeps its pauses, and so does a script that repeats, which would only get harder sooner.
+    // boss keeps its pauses.
     static constexpr float kMissionWaveSeconds = 0.5f;
     static constexpr float kMissionBreatherSeconds = 0.8f;
     static constexpr int kFewEnemies = 2;
@@ -262,14 +272,15 @@ public:
         int weapon_level = 1;
         int bombs = 0;
         int thrust_level = 0;
-        Station station;
+        Station station{};
+        int caught = 0;  // parcels
     };
     /// The same from `from`, with all ships, instead of the first wave.
     void resume_mission(const MissionSpec& spec, const Checkpoint& from);
     [[nodiscard]] const std::optional<Checkpoint>& checkpoint() const { return checkpoint_; }
     /// Whether the script in flight keeps the pauses short.
     [[nodiscard]] bool brisk() const {
-        return mission_ && mission_->spec->kind != MissionKind::Boss && !mission_repeats(mission_->spec->kind);
+        return mission_ && mission_->spec->kind != MissionKind::Boss;
     }
     /// The mission being flown, or nothing in the endless run.
     [[nodiscard]] const std::optional<MissionState>& mission() const { return mission_; }
@@ -461,6 +472,8 @@ private:
     /// `armed_for_it`: the hit comes from a station's gun, which a breaker's plates don't stop.
     void damage_enemy(Enemy& e, float damage, bool armed_for_it = false);
     void update_raider(Enemy& e, float dt);
+    void hunt_courier(Enemy& e, float dt);
+    void update_thief(Enemy& e, float dt);
     void update_breaker(Enemy& e, float dt);
     void destroy_asteroid(BackgroundSim::Asteroid& a);
     void update_bullets(float dt);
@@ -491,7 +504,19 @@ private:
     /// What a gun would shoot at now, or nullptr.
     [[nodiscard]] const Enemy* gun_target(const Station::Gun& gun) const;
     void prepare_mission(const MissionSpec& spec);
+    /// Sets up what an act has of its own: the rings to fill or the hauler with the big order.
+    void furnish_act(MissionState& m);
+    void next_act();
+    void say(const Speech* line);
     void drift_traffic(MissionState& mission, float dt);
+    void launch_couriers(MissionState& m, const CourierRun& run);
+    void send_hunters(int count, bool from_left);
+    void throw_from_hauler(MissionState& m);
+    void lose_courier(MissionState& m, Courier& r);
+    void set_off(Parcel& gift);
+    [[nodiscard]] static Vec2 tow_path(float age);
+    void tow(MissionState& m, HoldRing& ring, float dt);
+    void drift_rings(MissionState& m, float dt);
     void update_rings(MissionState& m, float dt);
     void update_parcels(MissionState& m, float dt);
     void win_mission();

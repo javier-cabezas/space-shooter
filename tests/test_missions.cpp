@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -109,8 +110,19 @@ void sweep_until_over(World& w) {
 
 void fill_rings(World& w) {
     for (HoldRing& ring : w.mission()->rings) {
-        ring.held = 1000.0f;
+        ring.held = ring.need;
     }
+}
+
+/// Fills every ring of a Hold mission: the next tick wins it.
+void fill_every_ring(World& w) {
+    while (w.mission()->act + 1 < static_cast<int>(w.mission()->spec->acts.size())) {
+        const int act = w.mission()->act;
+        fill_rings(w);
+        w.tick({});
+        REQUIRE(w.mission()->act == act + 1);
+    }
+    fill_rings(w);
 }
 
 PlayerInput fire() {
@@ -225,9 +237,9 @@ void fly(Game& game) {
     REQUIRE(game.screen() == Screen::Playing);
 }
 
-/// Fills both rings of a Hold mission and waits for the result screen.
+/// Fills the rings of a Hold mission and waits for the result screen.
 void win_hold(Game& game) {
-    fill_rings(game.world());
+    fill_every_ring(game.world());
     for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing; ++guard) {
         game.tick({});
     }
@@ -274,11 +286,20 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK(m.xp > 0);
         CHECK((m.kind == MissionKind::Defend) == (m.station_hp > 0));
         CHECK((m.kind == MissionKind::Catch) == (m.parcels_needed > 0));
-        CHECK((m.kind == MissionKind::Hold) == (m.ring_seconds > 0.0f));
+        CHECK((m.kind == MissionKind::Hold) == !m.rings.empty());
         CHECK((m.kind == MissionKind::Race) == (m.clock > 0.0f));
         if (m.kind == MissionKind::Catch) {
-            // Enough is thrown that a good third can be missed.
-            CHECK(m.couriers * (Courier::kThrows - Courier::kGifts) * 2 >= m.parcels_needed * 3);
+            // Enough is thrown that a good third can be missed, but not so much that the order isn't needed.
+            REQUIRE(m.couriers.size() == m.acts.size());
+            World w(Hull::Lance, 1);
+            w.begin_mission(m);
+            CHECK(w.mission()->parcels_left() * 2 >= m.parcels_needed * 3);
+            CHECK(m.couriers.back().order > 0);
+        }
+        for (const RingPlan& ring : m.rings) {
+            CHECK(ring.seconds > 0.0f);
+            CHECK(ring.act <= ring.last_act);
+            CHECK(ring.last_act < static_cast<int>(m.acts.size()));
         }
     }
     CHECK(kinds.size() == 6);
@@ -334,16 +355,35 @@ TEST_CASE("a mission flies its script at the script's threat") {
     CHECK(endless.wave().timer == World::kWaveIntroSeconds);
 }
 
-TEST_CASE("a repeating script starts over a little harder") {
+TEST_CASE("an act's script starts over a little harder until its objective is met") {
     World w(Hull::Lance, 3);
     const MissionSpec& spec = mission_of(MissionKind::Hold);
     w.begin_mission(spec);
-    w.start_wave(static_cast<int>(spec.waves.size()) + 1);
+    const int act = spec.acts[1].first_wave - 1;  // how many waves the first one has
+    w.start_wave(act);
+    REQUIRE(w.mission()->act == 0);
+    w.start_wave(act + 1);
+    CHECK(w.mission()->act == 0);  // it takes the rings to go on, not the waves
+    CHECK_FALSE(w.wave().act_start);
     CHECK(w.wave().plan.groups.size() == spec.waves[0].groups.size());
     CHECK(w.wave().threat == spec.waves[0].threat + 1);
+    CHECK(w.mission()->radio == nullptr);  // said once is enough
     // Putting the objective off doesn't raise the loot for ever.
-    w.start_wave(static_cast<int>(spec.waves.size()) * 50 + 1);
+    w.start_wave(act * 50 + 1);
     CHECK(w.wave().threat == spec.waves[0].threat + kMaxRepeatThreat);
+    // The next act has its own waves, wherever the count has got to.
+    fill_rings(w);
+    w.tick({});
+    CHECK(w.mission()->act == 1);
+    CHECK(w.wave().act_start);
+    CHECK(w.wave().number == act * 50 + 2);
+    const auto same = [&](std::size_t wave) {
+        return std::ranges::equal(w.wave().plan.groups, spec.waves[wave].groups, {}, &WaveGroup::formation, &WaveGroup::formation);
+    };
+    CHECK(same(static_cast<std::size_t>(act)));
+    CHECK(w.mission()->radio == radio_call(spec.id, act + 1));
+    w.start_wave(w.wave().number + 1);
+    CHECK(same(static_cast<std::size_t>(act) + 1));
 }
 
 TEST_CASE("clearing a repeating script flies on instead of winning") {
@@ -351,7 +391,8 @@ TEST_CASE("clearing a repeating script flies on instead of winning") {
         World w(Hull::Lance, 3);
         w.set_auto_restart(false);
         w.begin_mission(mission_of(kind));
-        const int scripted = static_cast<int>(w.mission()->spec->waves.size());
+        w.mission()->courier_timer = 1000.0f;  // nobody brings anything
+        const int scripted = w.mission()->spec->acts[1].first_wave - 1;
         for (int i = 0; i < 120 * 200 && w.wave().number <= scripted; ++i) {
             strike_everything(w);
             w.player().teleport({300.0f, 860.0f}, World::play_bounds());
@@ -417,7 +458,7 @@ TEST_CASE("a nearly full hold keeps the best of what a win brings") {
     best.level = 30;
     w.add_crate(scrap, {60.0f, 100.0f});
     w.add_crate(best, {90.0f, 100.0f});
-    fill_rings(w);
+    fill_every_ring(w);
     w.tick({});
     REQUIRE(w.mission_won());
     REQUIRE(w.found().size() == 1);
@@ -449,13 +490,11 @@ TEST_CASE("nothing can take a boss win back while the boss breaks up") {
 TEST_CASE("winning pays the mission's reward once") {
     World w = quiet(MissionKind::Hold, true);
     const MissionSpec& spec = *w.mission()->spec;
-    for (HoldRing& ring : w.mission()->rings) {
-        ring.held = 1000.0f;
-    }
+    fill_every_ring(w);
     w.tick({});
     REQUIRE(w.mission_won());
     CHECK(w.xp() == spec.xp);
-    CHECK(w.salvage() == spec.salvage);
+    CHECK(w.salvage() == spec.salvage + spec.bonus.salvage);
     REQUIRE(w.found().size() == 1);
     CHECK(static_cast<int>(w.found()[0].rarity) >= static_cast<int>(Rarity::Tuned));
     run(w, 10.0f);
@@ -468,9 +507,7 @@ TEST_CASE("a full hold leaves the reward part behind, and a run with no pilot ha
     full.set_cargo_room(0);
     World nobody = quiet(MissionKind::Hold, false);
     for (World* w : {&full, &nobody}) {
-        for (HoldRing& ring : w->mission()->rings) {
-            ring.held = 1000.0f;
-        }
+        fill_every_ring(*w);
         w->tick({});
         REQUIRE(w->mission_won());
         CHECK(w->found().empty());
@@ -479,9 +516,7 @@ TEST_CASE("a full hold leaves the reward part behind, and a run with no pilot ha
 
 TEST_CASE("nothing can hurt the ship once a mission is won") {
     World w = quiet(MissionKind::Hold);
-    for (HoldRing& ring : w.mission()->rings) {
-        ring.held = 1000.0f;
-    }
+    fill_every_ring(w);
     w.tick({});
     REQUIRE(w.mission_won());
     const int hp = w.player().hp();
@@ -501,7 +536,7 @@ TEST_CASE("once a mission is won the ship flies off by itself") {
     busy.aim = {-1.0f, 0.0f};
     busy.fire = true;
     run(w, 0.5f, busy);
-    fill_rings(w);
+    fill_every_ring(w);
     w.tick(busy);
     REQUIRE(w.mission_won());
     const auto left = [&] { return MissionState::kWonSeconds - w.mission()->won_age(); };
@@ -531,7 +566,7 @@ TEST_CASE("once a mission is won the ship flies off by itself") {
 
 TEST_CASE("a press skips the ship flying off, but not one from the fight") {
     World w = quiet(MissionKind::Hold);
-    fill_rings(w);
+    fill_every_ring(w);
     w.tick({});
     REQUIRE(w.mission_won());
     PlayerInput press;
@@ -549,7 +584,7 @@ TEST_CASE("a press skips the ship flying off, but not one from the fight") {
     for (const auto button : {&PlayerInput::fire_pressed, &PlayerInput::special_pressed, &PlayerInput::bomb_pressed,
                               &PlayerInput::start_pressed, &PlayerInput::back_pressed}) {
         World each = quiet(MissionKind::Hold);
-        fill_rings(each);
+        fill_every_ring(each);
         run(each, MissionState::kSkipAfter + 0.1f);
         REQUIRE_FALSE(each.run_finished());
         PlayerInput in;
@@ -576,7 +611,7 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
     REQUIRE(w.specials().dome_timer > 0.0f);
     run(w, 2.0f);  // so it ends while the ship is still on the screen
     REQUIRE(w.specials().dome_timer > 0.0f);
-    fill_rings(w);
+    fill_every_ring(w);
     w.tick({});
     REQUIRE(w.mission_won());
     const auto score = w.score();
@@ -584,7 +619,7 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
     const auto salvage = w.salvage();
     const auto found = w.found().size();
     const int bombs = w.loadout().bombs;
-    std::size_t added = 0;
+    std::size_t added = w.power_ups().size();  // those the acts began with
     bool dome_ended = false;
     for (int guard = 0; guard < 120 * 10 && !w.run_finished(); ++guard) {
         if (guard % 30 == 0) {
@@ -632,7 +667,7 @@ TEST_CASE("the score stands once a mission is won, whatever the ship flies into"
 TEST_CASE("no more waves come once a mission is won") {
     World w = quiet(MissionKind::Hold);
     w.set_spawning(true);
-    fill_rings(w);
+    fill_every_ring(w);
     w.tick({});
     REQUIRE(w.mission_won());
     const float timer = w.wave().timer;
@@ -662,7 +697,7 @@ TEST_CASE("what a Phantom leaves behind stays quiet once a mission is won") {
         REQUIRE(w.specials().decoy.has_value());
         REQUIRE_FALSE(w.specials().afterimages.empty());
         if (won) {
-            fill_rings(w);
+            fill_every_ring(w);
         }
         w.tick({});
         REQUIRE(w.mission_won() == won);
@@ -761,7 +796,7 @@ TEST_CASE("a ship lost just before the win flies out on the next one") {
         w.tick({});
     }
     REQUIRE_FALSE(w.player().alive());
-    fill_rings(w);
+    fill_every_ring(w);
     w.tick({});
     REQUIRE(w.mission_won());
     run(w, World::kRespawnDelay + 0.1f);
@@ -774,9 +809,7 @@ TEST_CASE("a ship lost just before the win flies out on the next one") {
 TEST_CASE("an unattended world flies the same mission again") {
     World w(Hull::Lance, 5);  // restarts by itself, as the demo does
     w.begin_mission(mission_of(MissionKind::Hold));
-    for (HoldRing& ring : w.mission()->rings) {
-        ring.held = 1000.0f;
-    }
+    fill_every_ring(w);
     run(w, MissionState::kWonSeconds + 0.5f);
     REQUIRE(w.mission().has_value());
     CHECK(w.mission()->outcome == Outcome::Flying);
@@ -886,14 +919,18 @@ TEST_CASE("a tractor module draws in parcels but not gifts") {
 TEST_CASE("each courier throws its parcels and one gift, all on the field") {
     World w = quiet(MissionKind::Catch);
     const MissionSpec& spec = *w.mission()->spec;
-    const int all = spec.couriers * (Courier::kThrows - Courier::kGifts);
+    int all = 0;
+    for (const CourierRun& run : spec.couriers) {
+        all += run.launches * run.abreast * (Courier::kThrows - Courier::kGifts) + run.order;
+    }
     CHECK(w.mission()->parcels_left() == all);
     // Watch the first few fly past from a corner, where nothing lands on the ship.
     std::set<float> lanes;  // each flies at a height of its own
     int most_gifts = 0;
     std::size_t most = 0;
-    for (int i = 0; i < 120 * 27; ++i) {
+    for (int i = 0; i < 120 * 30; ++i) {
         w.player().teleport({16.0f, 860.0f}, World::play_bounds());
+        w.enemies().clear();  // nobody goes after them
         w.tick({});
         const auto& parcels = w.mission()->parcels;
         most = std::max(most, parcels.size());
@@ -903,7 +940,8 @@ TEST_CASE("each courier throws its parcels and one gift, all on the field") {
             CHECK(t.pos.x < kFieldWidth - Parcel::kRadius);
         }
         // Still to come: what the couriers carry, less what they threw, and the parcels in the air.
-        int left = w.mission()->couriers_left * (Courier::kThrows - Courier::kGifts);
+        int left = w.mission()->parcels_to_come() +
+                   (spec.couriers[0].launches - w.mission()->launches) * (Courier::kThrows - Courier::kGifts);
         for (const Courier& r : w.mission()->couriers) {
             lanes.insert(r.pos.y);
             left += Courier::kThrows - r.thrown - (r.thrown <= r.gift_at ? 1 : 0);
@@ -912,7 +950,7 @@ TEST_CASE("each courier throws its parcels and one gift, all on the field") {
         REQUIRE(w.mission()->parcels_left() == left);
     }
     CHECK(lanes.size() == 3);
-    CHECK(most >= static_cast<std::size_t>(Courier::kThrows));
+    CHECK(most >= static_cast<std::size_t>(Courier::kThrows - Courier::kGifts));
     CHECK(most_gifts >= Courier::kGifts);
     CHECK(w.mission()->caught == 0);
     CHECK(w.mission()->parcels_left() < all);
@@ -922,10 +960,15 @@ TEST_CASE("the parcel mission is won on the last parcel and lost once too few ar
     World won = quiet(MissionKind::Catch);
     won.mission()->caught = won.mission()->spec->parcels_needed;
     won.tick({});
+    CHECK_FALSE(won.mission_won());  // the big order has to get across as well
+    won.mission()->act = 2;
+    won.mission()->hauler = Hauler{.pos = {kFieldWidth - Hauler::kStart - 0.1f, Hauler::kHeight}};
+    run(won, 0.1f);
     CHECK(won.mission_won());
 
     World lost = quiet(MissionKind::Catch);
-    lost.mission()->couriers_left = 1;
+    lost.mission()->act = 2;
+    lost.mission()->hauler = Hauler{.pos = {300.0f, Hauler::kHeight}, .parcels = 10};
     lost.tick({});
     CHECK(lost.mission()->outcome == Outcome::Lost);
     CHECK(lost.mission()->loss == Loss::OutOfParcels);
@@ -962,7 +1005,7 @@ TEST_CASE("a ring's fuel arms go round faster while it pumps and stop when it is
         w.tick({});
     }
     CHECK(ring.turned - before - idle == Catch::Approx(HoldRing::kPumpTurn).margin(0.6));
-    ring.held = w.mission()->spec->ring_seconds;
+    ring.held = ring.need;
     w.tick({});
     REQUIRE(ring.full);
     const float stopped = ring.turned;
@@ -970,9 +1013,9 @@ TEST_CASE("a ring's fuel arms go round faster while it pumps and stop when it is
     CHECK(ring.turned == stopped);
 }
 
-TEST_CASE("a full ring stays full, and both full win") {
+TEST_CASE("a full ring stays full, and both full end the act") {
     World w = quiet(MissionKind::Hold);
-    const float need = w.mission()->spec->ring_seconds;
+    const float need = w.mission()->rings[0].need;
     w.player().teleport({300.0f, 860.0f}, World::play_bounds());
     w.mission()->rings[0].held = need + 1.0f;
     run(w, 2.0f);
@@ -981,7 +1024,11 @@ TEST_CASE("a full ring stays full, and both full win") {
     CHECK(w.mission()->outcome == Outcome::Flying);
     w.mission()->rings[1].held = need + 1.0f;
     w.tick({});
-    CHECK(w.mission_won());
+    CHECK(w.mission()->outcome == Outcome::Flying);
+    CHECK(w.mission()->act == 1);
+    REQUIRE(w.mission()->rings.size() == 3);  // and there is another to fill, with those two to look after
+    CHECK(w.mission()->rings[0].full);
+    CHECK_FALSE(w.mission()->rings[2].full);
 }
 
 TEST_CASE("a parked ship loses the ring") {
@@ -1009,6 +1056,238 @@ TEST_CASE("the rings stay where the ship can reach them") {
             CHECK(ring.pos.x + HoldRing::kRadius <= area.x + area.w);
         }
     }
+}
+
+TEST_CASE("the third act of a Hold mission takes the old rings away and tows a new one") {
+    World w = quiet(MissionKind::Hold);
+    fill_rings(w);
+    w.tick({});
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission()->act == 2);
+    CHECK(std::ranges::count_if(w.mission()->rings, [](const HoldRing& r) { return r.leaving > 0.0f; }) == 3);
+    run(w, 12.0f);
+    REQUIRE(w.mission()->rings.size() == 1);
+    REQUIRE(w.mission()->hauler);
+    const Rect area = World::play_bounds();
+    Vec2 lo = w.mission()->rings[0].pos;
+    Vec2 hi = lo;
+    for (int i = 0; i < 120 * 60; ++i) {
+        const Vec2 before = w.mission()->rings[0].pos;
+        w.tick({});
+        const Vec2 at = w.mission()->rings[0].pos;
+        lo = {std::min(lo.x, at.x), std::min(lo.y, at.y)};
+        hi = {std::max(hi.x, at.x), std::max(hi.y, at.y)};
+        CHECK((at - before).length() * 120.0f < 110.0f);  // every ship can keep up
+        const float rope = (w.mission()->hauler->pos - at).length();
+        CHECK(rope > HoldRing::kTowRope - 1.0f);
+        CHECK(rope < HoldRing::kTowRope + 6.0f);
+    }
+    CHECK(lo.x - HoldRing::kRadius >= area.x);
+    CHECK(hi.x + HoldRing::kRadius <= area.x + area.w);
+    CHECK(lo.y > 330.0f);
+    CHECK(hi.y + HoldRing::kRadius <= area.y + area.h);
+    CHECK(hi.x - lo.x > 300.0f);  // right across the field
+}
+
+namespace {
+
+/// The second act of the Hold mission with a thief beside its first ring, which is full.
+World robbed(float hp = 10'000.0f) {
+    World w = quiet(MissionKind::Hold);
+    fill_rings(w);
+    w.tick({});
+    REQUIRE(w.mission()->act == 1);
+    w.spawn_enemy(EnemyKind::Thief, w.mission()->rings[0].pos + Vec2{80.0f, -90.0f}, 1.0f);
+    w.enemies().back().hp = w.enemies().back().max_hp = hp;
+    w.player().teleport({570.0f, 870.0f}, World::play_bounds());
+    return w;
+}
+
+}  // namespace
+
+TEST_CASE("a thief hooks a hose to a full ring and gets away with the fuel") {
+    World w = robbed();
+    const auto idle = [&] {
+        w.player().make_invulnerable(1.0f);
+        w.tick({});
+    };
+    for (int i = 0; i < 120 * 4; ++i) {
+        idle();
+    }
+    REQUIRE(w.enemies().size() == 1);
+    const HoldRing& ring = w.mission()->rings[0];
+    CHECK(w.enemies()[0].hose == 1.0f);
+    CHECK(ring.hosed);
+    CHECK_FALSE(ring.full);
+    CHECK(ring.held + w.enemies()[0].stolen == Catch::Approx(ring.need).margin(0.01));
+    CHECK_FALSE(w.mission()->bonus_missed);  // it isn't away yet
+    for (int i = 0; i < 120 * 20 && !w.enemies().empty(); ++i) {
+        idle();
+    }
+    CHECK(w.enemies().empty());
+    CHECK(w.mission()->bonus_missed);
+    CHECK(w.mission()->rings[0].held == Catch::Approx(ring.need - World::kThiefTank).margin(0.05));
+    CHECK_FALSE(w.mission()->rings[0].hosed);
+    CHECK(w.mission()->radio == mishap_call(w.mission()->spec->id));
+    run(w, 5.0f);
+    CHECK(w.mission()->rings[0].held == Catch::Approx(ring.need - World::kThiefTank).margin(0.05));  // it doesn't leak
+}
+
+TEST_CASE("shooting a thief brings the fuel back") {
+    World w = robbed();
+    for (int i = 0; i < 120 * 6; ++i) {
+        w.player().make_invulnerable(1.0f);
+        w.tick({});
+    }
+    REQUIRE(w.enemies().size() == 1);
+    REQUIRE(w.enemies()[0].stolen > 3.0f);
+    REQUIRE_FALSE(w.mission()->rings[0].full);
+    w.enemies()[0].hp = 1.0f;
+    strike_everything(w);
+    run(w, 0.1f);
+    CHECK(w.enemies().empty());
+    CHECK(w.mission()->rings[0].full);
+    CHECK_FALSE(w.mission()->bonus_missed);
+}
+
+TEST_CASE("an act taken up again has the rings that were filled before") {
+    const MissionSpec& spec = mission_of(MissionKind::Hold);
+    World w(Hull::Lance, 5);
+    w.resume_mission(spec, {.act = 1});
+    REQUIRE(w.mission()->rings.size() == 3);
+    CHECK(w.mission()->rings[0].full);
+    CHECK(w.mission()->rings[1].full);
+    CHECK(w.mission()->rings[2].held == 0.0f);
+    CHECK(w.wave().number == spec.acts[1].first_wave);
+    CHECK(w.wave().act_start);
+    World last(Hull::Lance, 5);
+    last.resume_mission(spec, {.act = 2});
+    REQUIRE(last.mission()->rings.size() == 1);
+    CHECK(last.mission()->rings[0].towed);
+    CHECK(last.mission()->hauler);
+}
+
+// ---------------------------------------------------------------- Catch: the drivers and the big order
+
+namespace {
+
+Enemy& hunter(World& w, Vec2 pos) {
+    w.spawn_enemy(EnemyKind::Raider, pos, 0.0f);
+    w.enemies().back().hp = w.enemies().back().max_hp = 10'000.0f;
+    return w.enemies().back();
+}
+
+}  // namespace
+
+TEST_CASE("a raider cuts a driver down, and the rest of the load falls on fire") {
+    World w = quiet(MissionKind::Catch);
+    w.mission()->courier_timer = 1000.0f;
+    w.mission()->couriers.push_back({.pos = {30.0f, 200.0f}, .hp = 4, .gift_at = 5});
+    hunter(w, {30.0f, 280.0f});
+    w.player().teleport({570.0f, 870.0f}, World::play_bounds());
+    const int before = w.mission()->parcels_left();
+    for (int i = 0; i < 120 * 12 && !w.mission()->couriers.empty(); ++i) {
+        w.player().make_invulnerable(1.0f);
+        w.tick({});
+        if (!w.mission()->couriers.empty() && w.mission()->couriers[0].hp < 4) {
+            CHECK(w.enemies()[0].cutting);
+        }
+    }
+    REQUIRE(w.mission()->couriers.empty());
+    CHECK(w.mission()->bonus_missed);
+    CHECK(w.mission()->radio == mishap_call(w.mission()->spec->id));
+    CHECK(w.mission()->parcels_left() == before);  // it can all still be caught
+    const auto burning = std::ranges::count_if(w.mission()->parcels, [](const Parcel& t) { return t.fuse > 0.0f; });
+    CHECK(burning > 0);
+    run(w, Parcel::kBurnSeconds + 0.1f);
+    CHECK(std::ranges::none_of(w.mission()->parcels, [](const Parcel& t) { return t.fuse > 0.0f; }));
+    CHECK(w.mission()->parcels_left() <= before - burning);
+}
+
+TEST_CASE("a shot sets off a gift, and that whatever is near it") {
+    World w = quiet(MissionKind::Catch);
+    w.mission()->courier_timer = 1000.0f;
+    const auto gift = [&](Vec2 pos) { w.mission()->parcels.push_back({.pos = pos, .anchor_x = pos.x, .gift = true}); };
+    gift({200.0f, 400.0f});
+    gift({270.0f, 400.0f});  // the first sets this one off
+    w.mission()->parcels.push_back({.pos = {200.0f, 440.0f}, .anchor_x = 200.0f});
+    w.spawn_enemy(EnemyKind::Fighter, {340.0f, 400.0f}, 0.0f);
+    w.spawn_enemy(EnemyKind::Fighter, {480.0f, 400.0f}, 0.0f);
+    w.player().teleport({560.0f, 860.0f}, World::play_bounds());
+    Bullet b;
+    b.pos = {200.0f, 405.0f};
+    b.vel = {0.0f, -600.0f};
+    b.radius = 4.0f;
+    b.damage = 1.0f;
+    w.add_bullet(b);
+    w.tick({});
+    CHECK(w.enemies().size() == 1);  // the second blast reached only the nearer one
+    CHECK(w.score() > 0);
+    w.tick({});
+    REQUIRE(w.mission()->parcels.size() == 1);
+    CHECK_FALSE(w.mission()->parcels[0].gift);  // a parcel takes no harm
+    CHECK(w.mission()->caught == 0);
+}
+
+TEST_CASE("the hauler throws the whole big order as it crosses, and losing it loses the mission") {
+    World w = quiet(MissionKind::Catch);
+    const MissionSpec& spec = *w.mission()->spec;
+    const int order = spec.couriers.back().order;
+    World at_order(Hull::Lance, 5);
+    at_order.set_auto_restart(false);
+    at_order.resume_mission(spec, {.act = 2, .caught = 20});
+    // Enough of a start to win from.
+    CHECK(at_order.mission()->caught + order * 3 / 4 >= spec.parcels_needed);
+    CHECK(at_order.checkpoint()->caught == at_order.mission()->caught);
+    at_order.set_spawning(false);
+    at_order.mission()->caught = spec.parcels_needed;
+    const auto fly = [](World& world) {
+        world.enemies().clear();
+        world.player().teleport({16.0f, 870.0f}, World::play_bounds());
+        world.player().make_invulnerable(1.0f);
+        world.tick({});
+    };
+    World robbed_of_it = at_order;
+    int gifts = 0;
+    int parcels = 0;
+    for (int i = 0; i < 120 * 150 && at_order.mission()->outcome == Outcome::Flying; ++i) {
+        const auto before = at_order.mission()->hauler->thrown;
+        fly(at_order);
+        if (at_order.mission()->hauler->thrown > before && !at_order.mission()->parcels.empty()) {
+            ++(at_order.mission()->parcels.back().gift ? gifts : parcels);
+        }
+    }
+    CHECK(at_order.mission_won());
+    CHECK(parcels == order);
+    CHECK(gifts == order / (Hauler::kGiftEvery - 1));
+
+    for (int i = 0; i < 120 * 20; ++i) {
+        fly(robbed_of_it);
+    }
+    hunter(robbed_of_it, robbed_of_it.mission()->hauler->pos + Vec2{0.0f, 92.0f});
+    const int hp = robbed_of_it.mission()->hauler->hp;
+    run(robbed_of_it, 2.0f);
+    CHECK(robbed_of_it.mission()->hauler->hp < hp);
+    robbed_of_it.mission()->hauler->hp = 0;
+    robbed_of_it.tick({});
+    CHECK(robbed_of_it.mission()->outcome == Outcome::Lost);
+    CHECK(robbed_of_it.mission()->loss == Loss::OrderLost);
+    run(robbed_of_it, 1.0f);  // what is in the air keeps moving
+}
+
+TEST_CASE("the next act of a Catch mission starts once the last driver is through") {
+    World w = quiet(MissionKind::Catch);
+    w.mission()->launches = w.mission()->spec->couriers[0].launches;
+    w.mission()->caught = 40;
+    w.mission()->couriers.push_back({.pos = {500.0f, 200.0f}, .thrown = Courier::kThrows});
+    w.tick({});
+    CHECK(w.mission()->act == 0);
+    run(w, 3.0f);
+    CHECK(w.mission()->act == 1);
+    CHECK(w.mission()->launches == 0);
+    REQUIRE(w.checkpoint());
+    CHECK(w.checkpoint()->caught == 40);
 }
 
 // ---------------------------------------------------------------- Race
@@ -1055,7 +1334,8 @@ TEST_CASE("what the couriers threw keeps falling once the mission is lost") {
     t.pos = {100.0f, 200.0f};
     t.anchor_x = 100.0f;
     w.mission()->parcels.push_back(t);
-    w.mission()->couriers_left = 0;
+    w.mission()->act = 2;
+    w.mission()->hauler = Hauler{.pos = {300.0f, Hauler::kHeight}};
     w.tick({});
     REQUIRE(w.mission()->outcome == Outcome::Lost);
     REQUIRE(w.mission()->parcels.size() == 1);
@@ -1217,7 +1497,7 @@ TEST_CASE("what only a script calls never comes as an elite") {
         for (int wave = 1; wave <= static_cast<int>(home_field().waves.size()); ++wave) {
             w.start_wave(wave);
             for (const WaveGroup& g : w.wave().plan.groups) {
-                if (g.formation == Formation::RaidPair || g.formation == Formation::BreakerDrop) {
+                if (scripted_only(g.formation)) {
                     CHECK_FALSE(g.elite);
                 }
             }
@@ -1265,12 +1545,12 @@ TEST_CASE("two left bring the next formation, three or one still coming in don't
     CHECK(next_comes({{300.0f, World::kBreakerLine}}, EnemyKind::Breaker));  // it has reached its place
 }
 
-TEST_CASE("scripts that repeat and the way to a boss keep their pauses") {
+TEST_CASE("only the way to a boss keeps its pauses") {
     CHECK(quiet(MissionKind::Defend).brisk());
     CHECK(quiet(MissionKind::Waves).brisk());
     CHECK(quiet(MissionKind::Race).brisk());
-    CHECK_FALSE(quiet(MissionKind::Hold).brisk());
-    CHECK_FALSE(quiet(MissionKind::Catch).brisk());
+    CHECK(quiet(MissionKind::Hold).brisk());
+    CHECK(quiet(MissionKind::Catch).brisk());
     CHECK_FALSE(quiet(MissionKind::Boss).brisk());
     CHECK_FALSE(World(Hull::Lance, 1).brisk());
     const auto wait = [](MissionKind kind) {
@@ -1279,7 +1559,7 @@ TEST_CASE("scripts that repeat and the way to a boss keep their pauses") {
         return w.wave().timer;
     };
     CHECK(wait(MissionKind::Defend) == World::kMissionWaveSeconds);
-    CHECK(wait(MissionKind::Hold) == World::kWaveIntroSeconds);
+    CHECK(wait(MissionKind::Hold) == World::kMissionWaveSeconds);
     CHECK(wait(MissionKind::Boss) == World::kWaveIntroSeconds);
 }
 
@@ -1520,10 +1800,15 @@ TEST_CASE("the autopilot can finish every mission in every hull") {
         for (const HullSpec& hull : kHulls) {
             INFO(spec.id << " in the " << hull.name);
             bool won = false;
-            for (std::uint64_t seed = 1; seed <= 4 && !won; ++seed) {
+            std::optional<World::Checkpoint> from;  // like a player, it goes on from the act it got to
+            for (std::uint64_t seed = 1; seed <= 8 && !won; ++seed) {
                 World w(hull.hull, seed);
                 w.set_auto_restart(false);
-                w.begin_mission(spec);
+                if (from) {
+                    w.resume_mission(spec, *from);
+                } else {
+                    w.begin_mission(spec);
+                }
                 int ticks = 0;
                 while (!w.run_finished() && ticks < 120 * 900) {
                     w.tick(demo_input(w));
@@ -1531,6 +1816,7 @@ TEST_CASE("the autopilot can finish every mission in every hull") {
                 }
                 REQUIRE(w.run_finished());  // it always ends, one way or the other
                 won = w.mission_won();
+                from = w.checkpoint();
             }
             CHECK(won);
         }
@@ -1648,7 +1934,7 @@ TEST_CASE("a mission that is lost says why and offers it again first") {
 TEST_CASE("nothing interrupts the flight out after a win") {
     Game game = on_missions(MissionKind::Hold);
     fly(game);
-    fill_rings(game.world());
+    fill_every_ring(game.world());
     game.tick({});
     REQUIRE(game.world().mission_won());
     CHECK_FALSE(game.pause());
@@ -1661,7 +1947,7 @@ TEST_CASE("nothing interrupts the flight out after a win") {
 TEST_CASE("a win counts once when the flight out is skipped or cut short") {
     Game skipped = on_missions(MissionKind::Hold);
     fly(skipped);
-    fill_rings(skipped.world());
+    fill_every_ring(skipped.world());
     for (int i = 0; i < 120; ++i) {
         skipped.tick({});
     }
@@ -1681,7 +1967,7 @@ TEST_CASE("a win counts once when the flight out is skipped or cut short") {
 
     Game closed = on_missions(MissionKind::Hold);
     fly(closed);
-    fill_rings(closed.world());
+    fill_every_ring(closed.world());
     for (int i = 0; i < 120; ++i) {
         closed.tick({});
     }

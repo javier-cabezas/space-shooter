@@ -119,8 +119,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     turns with real depth while the light stays where it is. The game keeps its renderer and works on any
     PC. 32 headings and 5 angles of bank are enough: the few degrees between two headings are made up by
     turning the picture. A paint is loaded the first time it is shown: about 13 MB of texture for flying and
-    26 to 32 MB for the hangar, which is freed when a flight starts. A Catch mission loads all twelve ships
-    as it starts, about 170 MB, because its couriers come in every paint.
+    26 to 32 MB for the hangar, which is freed when a flight starts.
   - [x] The hangar and the create-pilot screen show a large ship that turns all the way round, in the pilot's
     paint and engine colour. The loadout shows it still, because its slot markers point at fixed places on
     the ship.
@@ -275,7 +274,8 @@ its own, and the next starts only after Javier has played it.
     Each gets acts to try again from, a bonus, something that only it has, a backdrop of its own and shorter
     pauses, and lasts 6 to 8 minutes. That makes the region about an hour and a half shorter than planned.
     - [x] Home Field (PR 36): Wren's four guns, the raiders that go for them and three breakers.
-    - [ ] Fill Her Up and Special Delivery.
+    - [ ] Fill Her Up and Special Delivery: thieves with hoses and a ring on tow, and drivers to look after, red
+      parcels that can be shot and the big order on a hauler.
     - [ ] Late for Dinner.
     - [ ] Tryouts and Victory Lap.
   - [ ] Five missions on the kinds already built: Fan Club, The Empty Table, Keeping Count, Both

@@ -31,10 +31,13 @@ enum class Formation {
     // Only in the scripts of missions, never drawn for the endless run.
     RaidPair,      // two raiders who go for a station's guns
     BreakerDrop,   // one breaker
+    ThiefPair,     // two thieves who go for a fuel ring
 };
 
 /// Whether a formation belongs to the scripts: it is never drawn, and never given a variant or an elite.
-[[nodiscard]] constexpr bool scripted_only(Formation f) { return f == Formation::RaidPair || f == Formation::BreakerDrop; }
+[[nodiscard]] constexpr bool scripted_only(Formation f) {
+    return f == Formation::RaidPair || f == Formation::BreakerDrop || f == Formation::ThiefPair;
+}
 
 /// The wave table: when a formation is unlocked, what it costs from a wave's budget,
 /// and how often it is picked among the affordable ones.

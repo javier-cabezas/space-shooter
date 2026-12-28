@@ -97,9 +97,10 @@ barrels, fins, pods or a dish where the standard machine has none. An elite (`sr
 1.3 times as large, with a gold halo and two gold arcs turning round it. Gold is kept for elites and for
 Kane's ship.
 
-Two have no variants and come only where a mission's script calls them. The raider is a tug in hazard yellow
+Three have no variants and come only where a mission's script calls them. The raider is a tug in hazard yellow
 and black with two claws and a blue torch, whose beam the game draws while it cuts. The breaker is a dark slab
-behind a red ram, the largest of the ordinary machines.
+behind a red ram, the largest of the ordinary machines. The thief is a small purple pump under a dented tank
+twice too big for it, and the game draws its hose, with the fuel going through it.
 
 The bosses are `dreadnought.py` and `victory.py`, about 210 by 144 units, at five angles of roll up to 14
 degrees. Each has four sheets, because its wing guns come off: `boss_victory` with both, `_0` without the
@@ -202,8 +203,13 @@ the two can be told apart by shape as well as colour. The rings of a Hold missio
 fuel hoops (`fuel_ring.py`) with four arms that turn inside them, and 36 lamps that light up clockwise as the
 ship fills and turn green when it is full.
 
+Dov's ships (`dov.py`) are bottle green and cream with green lamps and his name on the roof, so that they never
+pass for a target: the `van` his drivers throw from, about 50 units long, and the `hauler`, about 150, with six
+crates down its sides and four engines, which brings the big order and tows a fuel ring.
+
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
-Home Field has the moon, 1.9 times its size, under a cold blue sky. A planet that close is drawn darker, so that
+Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
+right, and Fill Her Up the gas giant under a warm one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 
 The star chart's markers are 52-unit dark discs: `map_open` with an amber rim, `map_beaten` with a

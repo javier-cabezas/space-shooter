@@ -244,13 +244,6 @@ void Renderer::manage_ships(const Game& game) {
     if (!in_world) {
         return;
     }
-    if (const auto& mission = game.world().mission(); mission && mission->spec->kind == MissionKind::Catch) {
-        for (const auto& paints : kPaintSprites) {
-            for (const std::string_view ship : paints) {
-                static_cast<void>(find_model(ship));
-            }
-        }
-    }
 }
 
 void Renderer::draw_model_frame(const Model& model, int frame, Vec2 centre, float angle_deg, const ModelLook& look) {
@@ -524,8 +517,9 @@ void Renderer::draw_hud(const World& world) {
     // Wave number, live run salvage, and pilot level/XP bar under the score.
     const auto& mission = world.mission();
     const bool counted = mission && !mission_repeats(mission->spec->kind);  // a script with an end in sight
-    draw_text(counted ? std::format("WAVE {}/{}", world.wave().number, mission->spec->waves.size())
-                      : std::format("WAVE {}", world.wave().number),
+    draw_text(counted   ? std::format("WAVE {}/{}", world.wave().number, mission->spec->waves.size())
+              : mission ? std::format("ACT {}/{}", mission->act + 1, mission->spec->acts.size())
+                        : std::format("WAVE {}", world.wave().number),
               {12.0f, 40.0f}, 2.0f, {200, 190, 175, 220});
     draw_text(std::format("SALVAGE {}", world.salvage()), {12.0f, 59.0f}, 1.6f, {255, 196, 128, 230});
     if (world.loot_enabled()) {
@@ -693,8 +687,10 @@ void Renderer::draw_objective_bar(const MissionState& m) {
         case MissionKind::Catch: {
             // How many can still be missed, since running short ends the mission at once.
             const int spare = std::max(m.caught + m.parcels_left() - m.spec->parcels_needed, 0);
-            const SDL_Color color = spare > 10 ? kWarn : kBad;
-            labels(std::format("PARCELS {}/{}", m.caught, m.spec->parcels_needed), std::format("{} TO SPARE", spare), color);
+            const bool enough = m.caught >= m.spec->parcels_needed;
+            const SDL_Color color = enough ? kGood : (spare > 10 ? kWarn : kBad);
+            labels(std::format("PARCELS {}/{}", m.caught, m.spec->parcels_needed),
+                   enough ? std::string("NOW THE HAULER") : std::format("{} TO SPARE", spare), color);
             bar(kBarX, kBarW, static_cast<float>(m.caught) / static_cast<float>(std::max(m.spec->parcels_needed, 1)), color);
             break;
         }
@@ -702,12 +698,20 @@ void Renderer::draw_objective_bar(const MissionState& m) {
             if (m.rings.empty()) {
                 break;
             }
-            const auto full = std::ranges::count_if(m.rings, &HoldRing::full);
-            labels("RINGS", std::format("{}/{}", full, m.rings.size()), kGood);
-            const float w = (kBarW - 8.0f * static_cast<float>(m.rings.size() - 1)) / static_cast<float>(m.rings.size());
+            const auto here = [](const HoldRing& ring) { return ring.leaving <= 0.0f; };
+            const auto count = std::ranges::count_if(m.rings, here);
+            const bool robbed = std::ranges::any_of(m.rings, &HoldRing::hosed);
+            labels(robbed ? "FUEL IS BEING STOLEN" : "RINGS", std::format("{}/{}", std::ranges::count_if(m.rings, [&](const HoldRing& ring) {
+                       return here(ring) && ring.full;
+                   }), count), robbed ? kBad : kGood);
+            const float w = (kBarW - 8.0f * static_cast<float>(count - 1)) / static_cast<float>(std::max<std::ptrdiff_t>(count, 1));
             float x = kBarX;
             for (const HoldRing& ring : m.rings) {
-                bar(x, w, ring.held / m.spec->ring_seconds, ring.full ? kGood : (ring.occupied ? kWarn : SDL_Color{150, 140, 120, 230}));
+                if (!here(ring)) {
+                    continue;
+                }
+                bar(x, w, ring.held / ring.need,
+                    ring.hosed ? kBad : (ring.full ? kGood : (ring.occupied ? kWarn : SDL_Color{150, 140, 120, 230})));
                 x += w + 8.0f;
             }
             break;
@@ -934,6 +938,9 @@ void Renderer::draw_banners(const World& world) {
                                    {255, 214, 100, to_byte(a)});
             }
             return;
+        }
+        if (mission && mission_repeats(mission->spec->kind)) {
+            return;  // its waves aren't what is counted
         }
         draw_text_centered(std::format("WAVE {}", w.number), kUiHeight * 0.36f, 6.0f,
                            {240, 228, 205, to_byte(a)});
@@ -1221,7 +1228,16 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
         draw_station_guns(m, time_seconds);
     }
     for (const HoldRing& ring : m.rings) {
-        draw_fuel_ring(ring, ring.full ? 1.0f : ring.held / m.spec->ring_seconds, time_seconds);
+        if (ring.towed && m.hauler) {
+            const Vec2 way = Vec2{ring.pos.x - m.hauler->pos.x, ring.pos.y - m.hauler->pos.y}.normalized();
+            const Vec2 hook = m.hauler->pos + way * 62.0f;
+            thick_line(hook, ring.pos - way * 70.0f, 5.0f, {0.05f, 0.05f, 0.07f, 1.0f});
+            thick_line(hook, ring.pos - way * 70.0f, 2.4f, {0.55f, 0.56f, 0.6f, 1.0f});
+        }
+        draw_fuel_ring(ring, ring.full ? 1.0f : ring.held / ring.need, time_seconds);
+    }
+    if (m.hauler) {
+        draw_hauler(*m.hauler, m.spec->kind == MissionKind::Catch, time_seconds);
     }
 }
 
@@ -1332,13 +1348,47 @@ void Renderer::draw_wedge(const Model& model, Vec2 centre, float share) {
     SDL_RenderGeometry(sdl_, model.texture.get(), v.data(), static_cast<int>(v.size()), index.data(), static_cast<int>(index.size()));
 }
 
+void Renderer::draw_ship_bar(Vec2 at, float width, float left) {
+    const SDL_FRect back{at.x - width * 0.5f - 1.0f, at.y - 1.0f, width + 2.0f, 6.0f};
+    SDL_SetRenderDrawColor(sdl_, 8, 8, 12, 210);
+    SDL_RenderFillRect(sdl_, &back);
+    const SDL_FRect fill{at.x - width * 0.5f, at.y, width * std::clamp(left, 0.0f, 1.0f), 4.0f};
+    const SDL_Color c = left > 0.5f ? SDL_Color{120, 220, 150, 255} : (left > 0.25f ? SDL_Color{255, 190, 90, 255} : SDL_Color{240, 80, 70, 255});
+    SDL_SetRenderDrawColor(sdl_, c.r, c.g, c.b, c.a);
+    SDL_RenderFillRect(sdl_, &fill);
+}
+
+void Renderer::draw_hauler(const Hauler& h, bool guarded, float time_seconds) {
+    const float a = h.heading * std::numbers::pi_v<float> / 180.0f;
+    const Vec2 back{-std::sin(a), std::cos(a)};
+    const Vec2 across{std::cos(a), std::sin(a)};
+    const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f);
+    for (const float x : {-23.0f, -7.0f, 7.0f, 23.0f}) {
+        draw_tinted("fx_glow", h.pos + back * 76.0f + across * x, 1.1f * flicker, {0.4f, 0.75f, 1.0f}, 0.8f);
+    }
+    draw_model("hauler", h.pos, h.heading);
+    if (h.flash > 0.0f) {
+        draw_model("hauler", h.pos, h.heading, {.alpha = 0.55f * h.flash / Hauler::kFlashSeconds, .blend = SDL_BLENDMODE_ADD});
+    }
+    if (guarded) {
+        draw_ship_bar(h.pos + Vec2{0.0f, -52.0f}, 110.0f, static_cast<float>(h.hp) / static_cast<float>(Hauler::kHp));
+    }
+}
+
 void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
     for (const Courier& r : m.couriers) {
-        const float angle = r.direction > 0.0f ? 90.0f : -90.0f;
+        const float angle = r.direction > 0.0f ? 0.0f : 180.0f;  // its sheet starts with the nose to the right
         const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + r.pos.y);
-        const Outfit outfit{.paint = r.paint, .trail = stock_outfit(r.hull).trail};
-        draw_flames(r.hull, outfit, r.pos, angle, {.scale = 0.75f, .alpha = 0.8f}, flicker);
-        draw_model(paint_sprite(r.hull, r.paint), r.pos, angle, {.scale = 0.75f});
+        for (const float side : {-5.0f, 5.0f}) {
+            draw_tinted("fx_glow", r.pos + Vec2{-r.direction * 27.0f, side}, 0.9f * flicker, {0.4f, 0.75f, 1.0f}, 0.85f);
+        }
+        draw_model("van", r.pos, angle);
+        if (r.flash > 0.0f) {
+            draw_model("van", r.pos, angle, {.alpha = 0.6f * r.flash / Courier::kFlashSeconds, .blend = SDL_BLENDMODE_ADD});
+        }
+        if (r.hp < Courier::kHp) {
+            draw_ship_bar(r.pos + Vec2{0.0f, -32.0f}, 44.0f, static_cast<float>(r.hp) / static_cast<float>(Courier::kHp));
+        }
     }
     for (const Parcel& t : m.parcels) {
         // Parcels spin like tossed coins; gifts only rock, so their shape stays readable.
@@ -1346,6 +1396,13 @@ void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
             draw_sprite("gift", t.pos, 1.15f, std::sin(t.age * 3.0f) * 14.0f);
         } else {
             draw_sprite("parcel", t.pos, 1.15f, t.age * 140.0f);
+            if (t.fuse > 0.0f) {
+                // On fire, and more so as it burns down.
+                const float left = t.fuse / Parcel::kBurnSeconds;
+                const float lick = 0.8f + 0.2f * std::sin(time_seconds * 31.0f + t.anchor_x);
+                draw_tinted("fx_glow", t.pos + Vec2{0.0f, -6.0f}, (2.2f - 0.8f * left) * lick, {1.0f, 0.45f, 0.1f}, 0.95f - 0.35f * left);
+                draw_tinted("fx_glow", t.pos + Vec2{0.0f, -16.0f}, 1.1f * lick, {1.0f, 0.75f, 0.3f}, 0.7f);
+            }
         }
     }
 }

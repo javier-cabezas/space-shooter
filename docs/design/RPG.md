@@ -166,7 +166,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   | Breaker | 15% |
   | Any elite | 10% |
   | Tank, warden, lancer | 2% |
-  | Fighter, splitter, sower, raider | 0.75% |
+  | Fighter, splitter, sower, raider, thief | 0.75% |
   | Drone, dart, mine | 0.2% |
 
   Every boss drops 2 crates rolled 2 waves deeper (`min_level = 6`), guaranteeing **at least one
@@ -292,8 +292,8 @@ region's story or a contract on the side, which decides what it opens.
 | --- | --- | --- | --- | --- | --- |
 | Tryouts | Story | Waves | Survive 10 waves | 250 | 40 |
 | Home Field | Story | Defend | Survive 13 waves, in three acts, with the Perch (360 hull) still standing. Bonus: keep it above a third | 300 | 50, and 30 for the bonus |
-| Special Delivery | Story | Catch | Catch 75 parcels out of the 120 that 24 couriers throw | 300 | 1 a parcel |
-| Fill Her Up | Contract | Hold | Fill two rings, 100 seconds in each | 300 | 50 |
+| Special Delivery | Story | Catch | Catch 110 of the 206 parcels that 30 drivers and a hauler throw, in three acts, and see the hauler across. Bonus: lose no driver | 300 | 1 a parcel, and 30 for the bonus |
+| Fill Her Up | Contract | Hold | Fill two rings, 54 seconds each, then a third in 62 while thieves drain them, then a towed one in 105. Bonus: no thief gets away with fuel | 300 | 50, and 30 for the bonus |
 | Late for Dinner | Contract | Race | Clear 8 waves in 3:00 | 350 | 60 |
 | Victory Lap | Story | Boss | Clear 5 waves, then beat Kane in the Victory | 500 | 80 |
 
@@ -338,7 +338,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -358,10 +358,11 @@ that one is beaten too.
   too once it is beaten.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
-  and never over a boss. The boss has lines of his own (see Bosses).
+  and never over a boss. Home Field also has one for each gun, and Special Delivery and Fill Her Up one for the
+  first time the bonus slips away. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
-  running out of parcels and 45 for running out of time. A win after the first is judged by how it was
+  running out of parcels, 130 for losing the big order and 45 for running out of time. A win after the first is judged by how it was
   flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
   one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
@@ -385,18 +386,32 @@ that one is beaten too.
   the way to beat one is to lead it to within 78 units of the line above a gun, which green arrows mark.
 - **Pauses.** A wave's first formation comes in under its banner, half a second after the last wave is
   cleared. The calm in the middle of a wave lasts 0.8 seconds, and once two enemies or fewer are left the
-  next formation comes 0.4 seconds later, unless one of them is still on its way in. The start of an act has 4 seconds of quiet. The way to a boss,
-  the scripts that repeat (Catch and Hold) and the endless run keep their longer pauses.
-- **Catch.** Each courier throws five parcels and one red gift from Kane. A parcel pays 1 salvage. A
-  gift takes one parcel back and does no damage, and the parcel that replaces it pays nothing. The
-  mission is lost once too few parcels are left to come.
-- **Hold.** A ring fills while the ship is inside it and drains at a fifth of that speed when it
-  leaves. A full ring stays full. The rings drift further than their own radius, so the ship has
-  to follow them.
+  next formation comes 0.4 seconds later, unless one of them is still on its way in. The start of an act has 4 seconds of quiet. The way to a boss
+  and the endless run keep their longer pauses.
+- **Catch** (`CourierRun`, `Hauler`). Each driver throws five parcels and one red gift from Kane. A parcel pays
+  1 salvage. A gift that is caught takes one parcel back and does no damage, and the parcel that replaces it
+  pays nothing. A gift that is shot blows up: 22 hit points times the wave's scale to every machine within 95
+  units, and it sets off other gifts there. The mission is lost once too few parcels are left to come.
+  - *Act 1:* 12 drivers, one every 10 seconds. From the second on a raider goes after each, and two in the
+    second half. They hang below him and cut 1 of his 8 hull every 0.8 seconds. A driver who is cut down drops what
+    he had left all at once, on fire: it falls faster and is gone after 3.4 seconds.
+  - *Act 2:* 9 pairs of drivers from both sides, every 13 seconds, with two raiders after them and later three.
+  - *Act 3:* the hauler crosses in 108 seconds and throws 56 parcels and 8 gifts. Two raiders come for it every
+    7.5 seconds, and later up to four. It has 100 hull, and the mission is lost with it. The win comes when
+    it is across and enough has been caught.
+  - An act tried again starts with at least enough parcels for three in four of the rest to do.
+- **Hold** (`RingPlan`). A ring fills while the ship is inside it and drains at a fifth of that speed when it
+  leaves. One that has been full doesn't drain by itself any more. The rings drift further than their own
+  radius, so the ship has to follow them. An act ends when all its rings are full at once.
+  - *Act 1:* two rings. *Act 2:* a third, higher up, while those two have to stay full.
+  - **Thieves** (22 hit points) come in pairs from the second act on, for a full ring first. One runs out a
+    hose, takes 1.5 seconds of fuel a second until it has 12, and leaves by the nearest side at 105 units a
+    second. Shot down before that, all it took goes back.
+  - *Act 3:* the others are taken away, and the hauler tows a last one across the whole field in an eight.
 - **Race.** The clock stops while a wave is announced. Clearing the last wave as it runs out wins.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
-- **Catch and Hold repeat their script** until the objective is met, one threat harder each time
-  and at most three.
+- **Catch and Hold repeat the script of an act** until its objective is met, one threat harder each time
+  and at most three. The counter at the top left shows the act there, not the wave.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as
   `FULL` on the result screen. The ship cannot be hurt after that, and its score stands: pickups drift
@@ -412,7 +427,7 @@ that one is beaten too.
   step 5 of the campaign in [`docs/PLAN.md`](../PLAN.md)).
 - The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
   panel for each region's turning point.
-- The other five rebuilt as Home Field has been, each 6 to 8 minutes long, with acts, a bonus, something in
+- The other three rebuilt as Home Field, Special Delivery and Fill Her Up have been, each 6 to 8 minutes long, with acts, a bonus, something in
   it that no other mission has, and a backdrop of its own.
 
 ## Bosses
