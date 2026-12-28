@@ -271,7 +271,7 @@ constexpr std::array kFillUp4{
     after(2.75f, DartPair, 180.0f),    with(DartPair, 420.0f),           rest(TankEscort, 180.0f),
     after(2.5f, DroneVee, 380.0f),    after(2.75f, DartSweep, 300.0f),   after(2.5f, DroneSwarm, 300.0f),
 };
-// The thieves come in pairs, for the full rings first.
+// The thieves come in pairs, for the rings that were full before first.
 constexpr std::array kFillUp5{
     after(1.0f, DroneColumn, 300.0f), after(3.0f, ThiefPair, 160.0f),  after(4.0f, DroneVee, 400.0f),
     after(3.5f, DartPair, 180.0f),    after(3.0f, ThiefPair, 440.0f),  rest(FighterPair, 300.0f),

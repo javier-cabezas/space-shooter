@@ -409,8 +409,9 @@ that one is beaten too.
   - **Thieves** (22 hit points times the wave's scale) come in pairs from the second act on, for a ring that has
     been full first, and never for a dry one while there is fuel elsewhere. One runs out a hose, takes 1.5 seconds
     of fuel a second until it has 12, and leaves by the nearest side at 105 units a second. With every ring dry
-    it leaves with 3 seconds or more, and waits with less. Shot down before it is away, all it took goes back, to
-    the ring that is short of the least first. When an act ends, its thieves leave with nothing.
+    it leaves with 3 seconds or more, and waits with less. Shot down before it is away, all it took goes back to
+    the rings that were full before, the one that is short of the least first, and what is over is lost. In the
+    third act it goes back to the only ring there is. When an act ends, its thieves leave with nothing.
   - *Act 3:* the others are taken away, and the hauler tows a last one across the whole field in an eight.
 - **Race.** The clock stops while a wave is announced. Clearing the last wave as it runs out wins.
 - **Boss.** The ship can't be hurt once the boss starts to break up.

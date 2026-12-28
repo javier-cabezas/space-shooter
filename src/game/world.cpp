@@ -211,8 +211,14 @@ void World::resume_mission(const MissionSpec& spec, const Checkpoint& from) {
     mission_->first_act = mission_->act = from.act;
     mission_->act_wave = mission_repeats(spec.kind) ? spec.acts[static_cast<std::size_t>(from.act)].first_wave : 1;
     // As it stood then, but never so far gone that there is no point.
-    mission_->station = from.station;
-    mission_->station.hp = std::max(from.station.hp, from.station.max_hp / 2);
+    if (from.station.max_hp > 0) {
+        mission_->station = from.station;
+        mission_->station.hp = std::max(from.station.hp, from.station.max_hp / 2);
+    } else if (from.act > 1) {  // nobody flew the acts before: as if they had gone well
+        for (Station::Gun& gun : mission_->station.guns) {
+            gun.mended = 1.0f;
+        }
+    }
     loadout_.weapon_level = std::max(loadout_.weapon_level, from.weapon_level);
     loadout_.bombs = std::min(std::max(loadout_.bombs, from.bombs), max_bombs());  // the ship may have been refitted
     while (player_.thrust_level() < std::min(from.thrust_level, Player::kMaxThrust)) {
@@ -1330,23 +1336,26 @@ void World::kill_enemy(Enemy& e) {
         }
     }
     if (e.stolen > 0.0f && mission_ && !ending()) {
-        // Its tank goes back: to the rings that were full before any other, and to the one that is short of the
-        // least first, so that as few as possible still need the ship.
+        // Its tank goes back to the rings that were full before, or to any if none was, and to the one that is
+        // short of the least first, so that as few as possible still need the ship. What is over is lost, or
+        // thieves would be a way to fill a new ring from an old one.
+        const auto here = [](const HoldRing& r) { return r.leaving <= 0.0f; };
+        const bool any_sealed = std::ranges::any_of(mission_->rings, [&](const HoldRing& r) { return here(r) && r.sealed; });
         float left = e.stolen + 0.05f;  // no drop is missing in the end
         while (left > 0.0f) {
             HoldRing* back = nullptr;
-            const auto rank = [](const HoldRing& r) { return r.need - r.held + (r.sealed ? 0.0f : 1000.0f); };
+            const auto room = [](const HoldRing& r) { return r.need - r.held; };
             for (HoldRing& r : mission_->rings) {
-                if (r.leaving <= 0.0f && r.held < r.need && (back == nullptr || rank(r) < rank(*back))) {
+                if (here(r) && r.sealed == any_sealed && room(r) > 0.0f && (back == nullptr || room(r) < room(*back))) {
                     back = &r;
                 }
             }
             if (back == nullptr) {
                 break;
             }
-            const float room = back->need - back->held;
-            back->held = left >= room ? back->need : back->held + left;
-            left -= room;
+            const float short_of = room(*back);
+            back->held = left >= short_of ? back->need : back->held + left;
+            left -= short_of;
             const Vec2 home = (back->pos - e.pos) * 2.0f;
             for (int i = 0; i < 12; ++i) {
                 effects_.spark({e.pos, home + Vec2{rng_.range(-40.0f, 40.0f), rng_.range(-40.0f, 40.0f)}, 0.0f, 0.5f});
@@ -2735,7 +2744,7 @@ void World::drift_rings(MissionState& m, float dt) {
         } else {
             ring.age += dt;
             const float late = 1.0f - std::min(ring.age / kRingArriveSeconds, 1.0f);
-            ring.pos.x = ring.anchor.x + std::sin(run_time() * 0.35f) * HoldRing::kSway * side;
+            ring.pos.x = ring.anchor.x + std::sin((ring.age - kRingArriveSeconds) * 0.35f) * HoldRing::kSway * side;
             ring.pos.y = ring.anchor.y - (ring.anchor.y + 110.0f) * late * late;
         }
         side = -side;  // they drift apart and together

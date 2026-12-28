@@ -45,6 +45,7 @@ void usage() {
 int main(int argc, char* argv[]) {
     shooter::AppOptions options;
     bool wave_given = false;
+    bool act_given = false;
     options.asset_dir = find_assets();
     const std::span<char*> args(argv, static_cast<std::size_t>(argc));
     for (std::size_t i = 1; i < args.size(); ++i) {
@@ -93,6 +94,7 @@ int main(int argc, char* argv[]) {
                 return 2;
             }
             options.start_act = *act - 1;
+            act_given = true;
         } else if (arg == "--screenshot" && has_value) {
             options.screenshot = shooter::path_from_utf8(args[++i]);  // SDL_main gives UTF-8 argv
         } else if (arg == "--frames" && has_value) {
@@ -111,7 +113,7 @@ int main(int argc, char* argv[]) {
         usage();  // a mission flies its own script
         return 2;
     }
-    if (options.start_act > 0 &&
+    if (act_given &&
         (options.mission == nullptr || static_cast<std::size_t>(options.start_act) >= options.mission->acts.size())) {
         SDL_Log("--act needs --mission ID with that many acts");
         return 2;

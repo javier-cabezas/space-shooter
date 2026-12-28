@@ -281,6 +281,14 @@ TEST_CASE("every mission is complete and can be found by its id") {
         }
         CHECK(drawable(boss_spec(m.boss).name));
         CHECK(drawable(mission_objective(m)));
+        CHECK(drawable(m.bonus.text));
+        for (const MissionAct& act : m.acts) {
+            CHECK(drawable(act.name));
+            CHECK(drawable(act.objective));
+        }
+        for (int act = 0; m.kind == MissionKind::Hold && act < static_cast<int>(m.acts.size()); ++act) {
+            CHECK(std::ranges::any_of(m.rings, [&](const RingPlan& ring) { return ring.act == act; }));  // one to fill
+        }
         CHECK(mission_objective(m).size() <= 41);  // one line of the banner, at its text size
         CHECK_FALSE(mission_kind_name(m.kind).empty());
         CHECK(m.xp > 0);
@@ -1220,6 +1228,14 @@ TEST_CASE("won back fuel fills the ring that is short of the least first, and no
     CHECK(rings[2].held == 0.0f);
 
     w.enemies().clear();
+    rings[0].held = need - 2.0f;
+    thief(12.0f);
+    strike_everything(w);
+    w.tick({});
+    CHECK(rings[0].held == need);
+    CHECK(rings[2].held == 0.0f);  // what is over doesn't fill the new one
+
+    w.enemies().clear();
     thief(6.0f);
     fill_rings(w);
     w.tick({});
@@ -1230,6 +1246,13 @@ TEST_CASE("won back fuel fills the ring that is short of the least first, and no
     w.tick({});
     REQUIRE(w.mission()->rings.back().towed);
     CHECK(w.mission()->rings.back().held == 0.0f);
+
+    w.enemies().clear();
+    w.mission()->rings.back().held = 20.0f;
+    thief(6.0f);
+    strike_everything(w);
+    w.tick({});
+    CHECK(w.mission()->rings.back().held == Catch::Approx(26.0f).margin(0.1));  // the only one there is
 }
 
 TEST_CASE("the bonus of the ring and parcel missions is for a flight without a mishap, from the start") {
@@ -1351,13 +1374,16 @@ TEST_CASE("raiders only cut where the ship can hit them, and leave what is acros
         cross(15.0f);
         CHECK(w.mission()->hauler->hp < Hauler::kHp);
         w.mission()->hauler->pos.x = kFieldWidth + 1.0f;
+        w.enemies().clear();
+        raider({kFieldWidth + phase * 62.0f, 342.0f});  // right where it would cut
         const int left = w.mission()->hauler->hp;
         cross(3.0f);
         CHECK(w.mission()->hauler->hp == left);
         // A driver on his way out.
         w.mission()->couriers.push_back({.pos = {kFieldWidth + 1.0f, 200.0f}, .hp = 1, .thrown = Courier::kThrows});
         w.enemies().clear();
-        raider({560.0f, 270.0f});
+        raider({kFieldWidth + 1.0f + phase * 30.0f, 266.0f});
+        w.enemies().back().fire_timer = 0.0f;  // the first cut would be at once
         cross(0.8f);
         CHECK_FALSE(w.mission()->bonus_missed);
     }
@@ -1384,6 +1410,47 @@ TEST_CASE("the drivers' raiders come from the second launch on, and more of them
     REQUIRE(pairs.mission()->couriers.size() == 2);
     CHECK(pairs.mission()->couriers[0].direction == -pairs.mission()->couriers[1].direction);
     CHECK(pairs.enemies().size() == 2);
+
+    // The hauler has two of them after it every time, and more as it goes, until it is nearly across.
+    World order(Hull::Lance, 5);
+    order.resume_mission(spec, {.act = 2});
+    order.set_spawning(false);
+    order.mission()->caught = spec.parcels_needed;  // or it is lost before it is across
+    std::vector<int> waves;
+    for (int i = 0; i < 120 * 90; ++i) {
+        order.enemies().clear();
+        order.player().teleport({16.0f, 870.0f}, World::play_bounds());
+        order.player().make_invulnerable(1.0f);
+        order.tick({});
+        if (!order.enemies().empty()) {
+            waves.push_back(static_cast<int>(order.enemies().size()));
+        }
+    }
+    REQUIRE(waves.size() >= 8);
+    CAPTURE(waves);
+    CHECK(std::ranges::is_sorted(waves));
+    CHECK(waves.front() == 2);
+    CHECK(waves.back() == 4);
+}
+
+TEST_CASE("a mission started at a later act is as if the acts before had gone well") {
+    for (const MissionSpec& spec : missions()) {
+        for (int act = 1; act < static_cast<int>(spec.acts.size()); ++act) {
+            INFO(spec.id << " act " << act);
+            Game game({.start_hull = Hull::Lance, .start_mission = &spec, .start_act = act});
+            for (int i = 0; i < 240; ++i) {
+                game.tick({});
+            }
+            const World& w = game.world();
+            REQUIRE(w.mission());
+            CHECK(w.mission()->act == act);
+            CHECK(w.mission()->outcome == Outcome::Flying);
+            CHECK(w.mission()->station.hp == spec.station_hp);
+            if (act > 1) {
+                CHECK(std::ranges::all_of(w.mission()->station.guns, &Station::Gun::on));
+            }
+        }
+    }
 }
 
 TEST_CASE("a shot sets off a gift, and that whatever is near it") {
@@ -1454,6 +1521,7 @@ TEST_CASE("the hauler throws the whole big order as it crosses, and losing it lo
     robbed_of_it.tick({});
     CHECK(robbed_of_it.mission()->outcome == Outcome::Lost);
     CHECK(robbed_of_it.mission()->loss == Loss::OrderLost);
+    CHECK(mission_loss_text(Loss::OrderLost) == "THE BIG ORDER IS LOST");
     CHECK(robbed_of_it.mission()->parcels_left() < order);  // what it had aboard is gone
 }
 

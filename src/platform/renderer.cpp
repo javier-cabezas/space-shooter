@@ -684,8 +684,9 @@ void Renderer::draw_objective_bar(const MissionState& m) {
             // How many can still be missed, since running short ends the mission at once.
             const int spare = std::max(m.caught + m.parcels_left() - m.spec->parcels_needed, 0);
             const bool enough = m.caught >= m.spec->parcels_needed;
-            const SDL_Color color = enough ? kGood : (spare > 10 ? kWarn : kBad);
-            const std::string_view then = !m.order_pending() ? "DELIVERED" : (m.hauler ? "NOW THE HAULER" : "BIG ORDER TO COME");
+            const bool order_lost = m.loss == MissionState::Loss::OrderLost;
+            const SDL_Color color = order_lost ? kBad : enough ? kGood : (spare > 10 ? kWarn : kBad);
+            const std::string_view then = order_lost ? "ORDER LOST" : !m.order_pending() ? "DELIVERED" : (m.hauler ? "NOW THE HAULER" : "BIG ORDER TO COME");
             labels(std::format("PARCELS {}/{}", m.caught, m.spec->parcels_needed),
                    enough ? std::string(then) : std::format("{} TO SPARE", spare), color);
             bar(kBarX, kBarW, static_cast<float>(m.caught) / static_cast<float>(std::max(m.spec->parcels_needed, 1)), color);
