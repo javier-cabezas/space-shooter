@@ -12,6 +12,7 @@
 #include "game/boss.hpp"
 #include "game/field.hpp"
 #include "game/player.hpp"
+#include "game/lane.hpp"
 #include "game/waves.hpp"
 
 namespace shooter {
@@ -27,7 +28,7 @@ enum class MissionKind {
     Defend,  // survive them with the station behind you still standing
     Catch,   // collect enough of what the couriers throw, and see the big order across
     Hold,    // stay inside each marked ring until it fills
-    Race,    // clear every wave before the clock runs out
+    Race,    // be at the end of the lane before the clock runs out
     Boss,    // beat the boss at the end of the script
 };
 
@@ -55,8 +56,8 @@ struct MissionAct {
 
 /// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
 /// from the start.
-/// Defend asks that the station never falls low, Hold that no thief gets away with fuel, and Catch that no
-/// driver is lost.
+/// Defend asks that the station never falls low, Hold that no thief gets away with fuel, Catch that no
+/// driver is lost, and Race that the ship is there before Tanaka.
 struct MissionBonus {
     static constexpr float kStationLeft = 1.0f / 3.0f;  // Defend: never less of the station than this
     std::string_view text;  // empty if the mission has none
@@ -113,7 +114,9 @@ struct MissionSpec {
     int parcels_needed = 0;      // Catch: parcels to collect
     std::span<const CourierRun> couriers{};  // Catch: who throws them, one for each act
     std::span<const RingPlan> rings{};       // Hold: what to fill
-    float clock = 0.0f;          // Race: seconds to clear the lane
+    float clock = 0.0f;          // Race: seconds to start with
+    float par = 0.0f;            // Race: how long Tanaka takes
+    std::span<const LanePlan> lane{};  // Race: what is in the way, one plan for each act
     BossKind boss = BossKind::Dreadnought;  // Boss: who is waiting at the end
 };
 
@@ -130,7 +133,7 @@ struct MissionSpec {
 [[nodiscard]] std::string mission_objective(const MissionSpec& spec);
 /// Whether the objective ends the acts and the mission. The script of an act starts over until it is met.
 [[nodiscard]] constexpr bool mission_repeats(MissionKind kind) {
-    return kind == MissionKind::Catch || kind == MissionKind::Hold;
+    return kind == MissionKind::Catch || kind == MissionKind::Hold || kind == MissionKind::Race;
 }
 
 /// How much harder a repeating script can get. Without a limit, putting off the objective would
@@ -296,6 +299,7 @@ struct MissionState {
     int caught = 0;
     int most_caught = 0;  // a parcel pays once: winning back what a gift took pays nothing
     float clock = 0.0f;  // seconds left in a Race
+    Lane lane;
     const Speech* radio = nullptr;  // what is being said over the radio
     float radio_age = 0.0f;       // for how long so far
     float radio_seconds = kRadioSeconds;  // and how long it stays
@@ -306,6 +310,13 @@ struct MissionState {
     [[nodiscard]] int parcels_left() const;
     /// The parcels the acts after this one bring.
     [[nodiscard]] int parcels_to_come() const;
+    /// How far down the lane the ship is, and Tanaka, from 0 to 1.
+    [[nodiscard]] float lane_done() const;
+    [[nodiscard]] float rival_done() const;
+    /// Whether it is ahead of her, or was as it got there.
+    [[nodiscard]] bool ahead() const { return rival_done() < 1.0f ? lane_done() >= rival_done() : !bonus_missed; }
+    /// Whether the doors at the end of the lane are in this act.
+    [[nodiscard]] bool last_leg() const { return static_cast<std::size_t>(act) + 1 >= spec->lane.size(); }
     /// Whether the big order still has to get across.
     [[nodiscard]] bool order_pending() const;
 };

@@ -136,6 +136,82 @@ std::optional<Vec2> boss_escape(const World& world, Vec2 pos) {
     return push.length() > 0.05f ? std::optional(push.clamped(1.0f)) : std::nullopt;
 }
 
+/// How to fly down a lane: across to the column that has the least in it for the next moment, and a gate if
+/// there is one, as high up as that allows.
+std::optional<Vec2> lane_course(const World& world, Vec2 pos) {
+    const auto& m = world.mission();
+    if (!m || m->spec->kind != MissionKind::Race || m->outcome != MissionState::Outcome::Flying) {
+        return std::nullopt;
+    }
+    const Lane& lane = m->lane;
+    const float ship = world.player().spec().hitbox_radius;
+    if (m->last_leg() && lane.door_y(m->spec->lane[static_cast<std::size_t>(m->act)]) > -60.0f && lane.things.empty()) {
+        // The doors are in sight: up through the middle.
+        const float off = World::kWidth * 0.5f - pos.x;
+        return Vec2{std::clamp(off / 20.0f, -1.0f, 1.0f), std::abs(off) < 25.0f ? -1.0f : 0.0f};
+    }
+    const float flow = Lane::kFlow * std::max(lane.speed, 0.5f);
+    const float reach = world.player().max_speed();
+    const auto danger = [&](float x) {
+        const float way = std::abs(x - pos.x);
+        float cost = way * 0.06f;
+        for (const LaneThing& t : lane.things) {
+            const float in = (pos.y - t.pos.y) / flow;
+            if (in < -0.15f || in > 2.3f) {
+                continue;
+            }
+            const float at = t.anchor_x + std::sin(t.swing + Lane::kSwingRate * std::max(in, 0.0f)) * t.slide;
+            const float off = std::abs(x - at);
+            if (t.kind == LaneThing::Kind::Gate) {
+                cost += t.passed || t.missed || off < LaneThing::kGateHalf - 14.0f ? 0.0f : 45.0f;
+                continue;
+            }
+            const float room = (t.kind == LaneThing::Kind::Wreck ? t.radius : LaneThing::kCell * 0.5f) + ship + 9.0f;
+            // On the way there counts as well as there.
+            const float passing = pos.x + std::copysign(std::min(way, reach * std::max(in, 0.0f)), x - pos.x);
+            if (off < room || std::abs(passing - at) < room) {
+                cost += (t.hp > 0.0f && in > 0.6f ? 25.0f : 160.0f) / (0.4f + std::max(in, 0.0f));
+            }
+        }
+        for (const Bullet& b : world.bullets()) {
+            if (b.from_player() || (b.pos - pos).length() > 260.0f) {
+                continue;
+            }
+            for (const float t : {0.05f, 0.15f, 0.25f, 0.35f, 0.5f, 0.65f}) {
+                // Where the ship is by then on its way across.
+                const float then = pos.x + std::copysign(std::min(way, reach * t), x - pos.x);
+                if ((b.pos + b.vel * t - Vec2{then, pos.y}).length() < ship + b.radius + 9.0f) {
+                    cost += 90.0f;
+                }
+            }
+        }
+        for (const Enemy& e : world.enemies()) {
+            for (const float t : {0.0f, 0.25f, 0.5f}) {
+                const float then = pos.x + std::copysign(std::min(way, reach * t), x - pos.x);
+                if ((e.pos + e.vel * t - Vec2{then, pos.y}).length() < e.radius() + ship + 16.0f) {
+                    cost += 90.0f;
+                }
+            }
+        }
+        for (const PowerUp& p : world.power_ups()) {
+            const float in = (pos.y - p.pos.y) / 200.0f;
+            cost += in < 0.0f || in > 1.6f || std::abs(x - p.pos.x) < 24.0f ? 0.0f : 25.0f;
+        }
+        return cost;
+    };
+    float best_x = pos.x;
+    float least = danger(pos.x);
+    for (float x = 28.0f; x <= World::kWidth - 28.0f; x += 8.0f) {
+        if (const float cost = danger(x); cost < least - 0.5f) {
+            least = cost;
+            best_x = x;
+        }
+    }
+    // Short of time, it takes more of a risk.
+    const float want_y = least > 60.0f ? 760.0f : (m->clock < 35.0f ? 500.0f : 600.0f);
+    return Vec2{std::clamp((best_x - pos.x) / 14.0f, -1.0f, 1.0f), std::clamp((want_y - pos.y) / 60.0f, -1.0f, 1.0f)};
+}
+
 }  // namespace
 
 std::optional<float> beam_escape(std::span<const float> columns, float x, float clearance) {
@@ -197,6 +273,11 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
 
     if (const auto away = boss_escape(world, pos)) {
         in.move = *away;
+        return in;
+    }
+
+    if (const auto course = lane_course(world, pos)) {
+        in.move = *course;
         return in;
     }
 

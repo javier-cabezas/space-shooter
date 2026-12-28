@@ -140,6 +140,11 @@ private:
     /// `guarded` shows how much of it is left.
     void draw_hauler(const Hauler& hauler, bool guarded, float time_seconds);
     void draw_hose(const Enemy& thief, float time_seconds);
+    /// The lane of a Race: the dust going by, the gates, what is in the way and the doors.
+    void draw_lane(const MissionState& m, float time_seconds);
+    void draw_lane_streaks(const Lane& lane);
+    void draw_gate(const LaneThing& gate, float time_seconds);
+    void draw_lane_notes(const Lane& lane);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
     /// Additive, tinted atlas region stretched into `dst` (the flames in the hangar, the stars rushing by).
     /// `angle_deg` turns it about its centre.

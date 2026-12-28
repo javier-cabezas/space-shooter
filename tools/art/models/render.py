@@ -91,6 +91,15 @@ SHEETS["mine"] = Sheet("enemies", (32, 32), build=dict(kind="mine"), facing=180,
 SHEETS["van"] = Sheet("dov", (64, 64), build=dict(kind="van"), headings=2, facing=90, samples=96)
 SHEETS["hauler"] = Sheet("dov", (164, 164), build=dict(kind="hauler"), headings=32, columns=8, samples=48)
 
+# What lies across the lane of a race. A wall is made of lengths of barrier and poster, 60 units each.
+SHEETS["lane_post"] = Sheet("lane", (40, 40), build=dict(kind="post"), samples=128)
+SHEETS["lane_barrier"] = Sheet("lane", (68, 40), build=dict(kind="barrier"), samples=128)
+SHEETS["lane_poster"] = Sheet("lane", (68, 40), build=dict(kind="poster"), samples=128)
+SHEETS["lane_door_left"] = Sheet("lane", (330, 90), build=dict(kind="door", side=-1), samples=96)
+SHEETS["lane_door_right"] = Sheet("lane", (330, 90), build=dict(kind="door", side=1), samples=96)
+for name, room, seed, size in (("a", 136, 3, (9.6, 6.6, 3.6)), ("b", 96, 8, (6.6, 4.8, 2.8)), ("c", 60, 21, (3.8, 2.9, 1.9))):
+    SHEETS["lane_wreck_" + name] = Sheet("lane", (room, room), build=dict(kind="wreck", seed=seed, size=size), headings=16, columns=8, samples=48)
+
 # The player's homing missile, and what flies off a wreck or a broken asteroid, tumbling.
 SHEETS["missile"] = Sheet("missile", (26, 26), headings=32, samples=64, scale=4)
 for piece, lean in (("plate", 25.0), ("wing", -35.0), ("strut", 40.0), ("rock", 15.0)):
