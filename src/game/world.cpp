@@ -224,6 +224,12 @@ void World::resume_mission(const MissionSpec& spec, const Checkpoint& from) {
     while (player_.thrust_level() < std::min(from.thrust_level, Player::kMaxThrust)) {
         player_.add_thrust_level();
     }
+    if (spec.kind == MissionKind::Race) {
+        mission_->clock = std::max(from.clock, Lane::kLeastClock);
+        for (const LanePlan& plan : spec.lane.first(static_cast<std::size_t>(from.act))) {
+            mission_->lane.behind += lane_seconds(plan);
+        }
+    }
     start_wave(spec.acts[static_cast<std::size_t>(from.act)].first_wave);
     if (spec.kind == MissionKind::Catch) {
         // Enough of a start that catching three of every four that are still to come is enough.
@@ -307,6 +313,12 @@ void World::next_act() {
             e.stolen = 0.0f;
             e.fleeing = true;
         }
+    }
+    if (m.spec->kind == MissionKind::Race) {
+        m.lane.behind += m.lane.run;
+        m.lane.run = m.lane.leg_start = 0.0f;
+        m.lane.leg = m.lane.row = 0;
+        m.clock = std::min(m.clock + Lane::kActSeconds, Lane::kMostClock);
     }
     ++m.act;
     m.act_wave = wave_.number + 1;
@@ -1363,6 +1375,9 @@ void World::kill_enemy(Enemy& e) {
             }
         }
     }
+    if (e.elite && !ending() && mission_ && mission_->spec->kind == MissionKind::Race) {
+        win_time(e.pos, Lane::kEliteSeconds);
+    }
     if (!ending()) {  // shots still in flight once it is decided don't score
         score_ += static_cast<std::uint64_t>(e.score());
         earn_salvage_hundredths(static_cast<std::int64_t>(e.score()) * 100 / kScorePerSalvage);
@@ -1527,7 +1542,7 @@ void World::resolve_collisions() {
     // invulnerable (or dead), and later shots must then pass through rather than be consumed.
 
     for (auto& b : bullets_) {
-        if (b.dead) {
+        if (b.dead || lane_stops(b)) {
             continue;
         }
         if (b.from_player()) {
@@ -1857,6 +1872,14 @@ void World::fire_rail_lance() {
                 destroy_asteroid(a);
             }
         }
+        if (mission_) {
+            for (LaneThing& t : mission_->lane.things) {
+                if (t.pos.y > 0.0f && t.pos.y < kHeight &&
+                    in_lane(t.pos, t.kind == LaneThing::Kind::Wreck ? t.radius : LaneThing::kCell * 0.5f)) {
+                    damage_lane_thing(t, dmg);
+                }
+            }
+        }
     };
 
     strike_lane(0.0f, half_w, main_dmg);
@@ -1941,6 +1964,13 @@ void World::use_bomb() {
     for (auto& a : background_.asteroids()) {
         if (a.hp > 0.0f && a.pos.y > 0.0f && a.pos.y < kHeight) {
             destroy_asteroid(a);
+        }
+    }
+    if (mission_) {
+        for (LaneThing& t : mission_->lane.things) {
+            if (t.pos.y > 0.0f && t.pos.y < kHeight) {
+                damage_lane_thing(t, dmg);
+            }
         }
     }
 }
@@ -2231,7 +2261,8 @@ void World::start_wave(int n) {
     wave_.timer = wave_.plan.boss ? kBossWarningSeconds : under_way ? kMissionWaveSeconds : wave_.intro;
     if (act > 0) {
         mission_->act = act;
-        checkpoint_ = Checkpoint{act, loadout_.weapon_level, loadout_.bombs, player_.thrust_level(), mission_->station, mission_->caught};
+        checkpoint_ = Checkpoint{act, loadout_.weapon_level, loadout_.bombs, player_.thrust_level(), mission_->station, mission_->caught,
+                                 std::max(mission_->clock, Lane::kLeastClock)};
         drift_in_power_up();
     }
     if (act >= 0) {
@@ -2564,6 +2595,8 @@ void World::update_mission(float dt, bool skip) {
     drift_traffic(m, dt);
     if (m.spec->kind == MissionKind::Hold) {
         drift_rings(m, dt);
+    } else if (m.spec->kind == MissionKind::Race) {
+        update_lane(m, dt);
     }
     if (game_over_timer_ > 0.0f) {
         return;
@@ -2589,14 +2622,7 @@ void World::update_mission(float dt, bool skip) {
         case MissionKind::Defend: update_station(m, dt); break;
         case MissionKind::Hold: update_rings(m, dt); break;
         case MissionKind::Catch: update_parcels(m, dt); break;
-        case MissionKind::Race:
-            // Checked before it counts down: clearing the last wave on the final tick still wins.
-            if (m.clock <= 0.0f) {
-                lose_mission(MissionState::Loss::OutOfTime);
-            } else if (wave_.phase != WavePhase::Intro) {  // it stops while a wave is announced
-                m.clock = std::max(m.clock - dt, 0.0f);
-            }
-            break;
+        case MissionKind::Race: break;  // update_lane does it all
     }
 }
 
@@ -3035,6 +3061,10 @@ void World::fly_home(const MissionState& m, float dt) {
     // just before it goes.
     constexpr float kMargin = 110.0f;
     const Vec2 at = player_.position();
+    if (m.spec->kind == MissionKind::Race) {
+        player_.coast_to({at.x, std::min(at.y, 130.0f)}, 0.0f, dt);  // through the doors already, and never back
+        return;
+    }
     Vec2 hold{std::clamp(at.x, kMargin, kWidth - kMargin), std::clamp(at.y, kHeight * 0.6f, kHeight * 0.8f)};
     if (age > MissionState::kBurnAt - 0.4f) {
         hold.y = at.y + 45.0f;

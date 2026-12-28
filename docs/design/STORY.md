@@ -339,7 +339,7 @@ first lane.
 | **Character:** Hale's Hour | Quiet | He flies out alone each week and switches off the radio. Follow him |
 | **Contract:** Fill Her Up | Hold | Three fuel rings, thieves with hoses and one ring on tow |
 | **Contract:** Fan Club | Waves | Everything fires twice as fast, you included |
-| **Contract:** Late for Dinner | Race | Be through the lane before Kane shuts it, and before Bear starts |
+| **Contract:** Late for Dinner | Race | Take the short way past wrecks and Kane's walls, and be through the doors before they shut and Bear starts. Tanaka races you |
 | **Hidden:** The Ninth Seat | Race | Somebody leaves parts in scrapyards at night. Keep her on your scope until she drops the crate. You will not catch her |
 
 *Turn:* a telegram from General Thorne: `WELL FLOWN.` The Board makes you ninth. Kane, being towed:

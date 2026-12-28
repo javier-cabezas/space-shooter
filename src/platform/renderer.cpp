@@ -147,7 +147,8 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
         }
         models_.push_back(std::move(model));
     }
-    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "asteroid_a", "asteroid_b", "comet",
+    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "lane_post", "lane_barrier", "lane_poster",
+                                    "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
@@ -716,9 +717,40 @@ void Renderer::draw_objective_bar(const MissionState& m) {
         }
         case MissionKind::Race: {
             const int seconds = static_cast<int>(std::ceil(m.clock));
-            const SDL_Color color = m.clock > 45.0f ? kGood : (m.clock > 15.0f ? kWarn : kBad);
-            labels("TIME", std::format("{}:{:02}", seconds / 60, seconds % 60), color);
-            bar(kBarX, kBarW, m.clock / m.spec->clock, color);
+            const SDL_Color color = m.clock > 30.0f ? kGood : (m.clock > 12.0f ? kWarn : kBad);
+            const bool stuck = m.lane.stuck > 0.0f && m.outcome == MissionState::Outcome::Flying;
+            const std::string time = stuck ? std::string("THE DOORS STICK!") : std::format("{}:{:02}", seconds / 60, seconds % 60);
+            // The time is what counts, so it is the largest thing up here.
+            const float kPixel = stuck ? 2.3f : 2.8f;
+            const float w = (static_cast<float>(time.size()) * 6.0f - 1.0f) * kPixel;
+            // What comes down the lane passes behind all this.
+            SDL_SetRenderDrawColor(sdl_, 8, 8, 16, 165);
+            // The top of it is only as wide as the time, to keep off the experience bar at the left.
+            constexpr float kTop = 74.0f;
+            constexpr float kStep = 86.0f;
+            const std::array<SDL_FRect, 2> back{SDL_FRect{(kUiWidth - w) * 0.5f - 8.0f, kTop, w + 16.0f, kStep - kTop},
+                                                SDL_FRect{kBarX - 8.0f, kStep, kBarW + 16.0f, kBarY + 14.0f - kStep}};
+            SDL_RenderFillRects(sdl_, back.data(), static_cast<int>(back.size()));
+            draw_text(time, {(kUiWidth - w) * 0.5f, 78.0f}, kPixel, color);
+            // How far there is to go, and where Tanaka is while she can still be beaten.
+            const float done = m.lane_done();
+            bar(kBarX, kBarW, done, {150, 170, 200, 230});
+            if (!m.retried) {
+                const bool ahead = m.ahead();
+                if (!stuck) {
+                    draw_text(ahead ? "AHEAD OF TANAKA" : "TANAKA LEADS", {kBarX, 90.0f}, 1.1f, ahead ? kGood : kWarn);
+                }
+                SDL_SetRenderDrawColor(sdl_, 255, 214, 100, 255);
+                const SDL_FRect mark{kBarX + kBarW * m.rival_done() - 1.5f, kBarY - 3.0f, 3.0f, 14.0f};
+                SDL_RenderFillRect(sdl_, &mark);
+            }
+            if (!stuck) {
+                const std::string speed = std::format("SPEED {}%", static_cast<int>(std::lround(m.lane.pace() * 100.0f)));
+                draw_text(speed, {kBarX + kBarW - (static_cast<float>(speed.size()) * 6.0f - 1.0f) * 1.1f, 90.0f}, 1.1f, {200, 210, 225, 230});
+            }
+            SDL_SetRenderDrawColor(sdl_, 255, 255, 255, 255);
+            const SDL_FRect here{kBarX + kBarW * done - 1.5f, kBarY - 1.0f, 3.0f, 10.0f};
+            SDL_RenderFillRect(sdl_, &here);
             break;
         }
     }
@@ -1225,6 +1257,9 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
         }
         draw_station_guns(m, time_seconds);
     }
+    if (m.spec->kind == MissionKind::Race) {
+        draw_lane(m, time_seconds);
+    }
     for (const HoldRing& ring : m.rings) {
         if (ring.towed && m.hauler) {
             const Vec2 way = Vec2{ring.pos.x - m.hauler->pos.x, ring.pos.y - m.hauler->pos.y}.normalized();
@@ -1372,6 +1407,7 @@ void Renderer::draw_hauler(const Hauler& h, bool guarded, float time_seconds) {
 }
 
 void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
+    draw_lane_notes(m.lane);
     for (const Courier& r : m.couriers) {
         const float angle = r.direction > 0.0f ? 0.0f : 180.0f;  // its sheet starts with the nose to the right
         const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + r.pos.y);

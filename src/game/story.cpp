@@ -140,7 +140,7 @@ constexpr std::array kFillUpMishap{
 
 constexpr std::array kDinnerBrief{
     Speech{Bear, "THE STEW'S AT SIX. IT'S MY MOTHER'S RECIPE. SHE WOULD HAVE WAITED FOR YOU. I WON'T."},
-    Speech{Hale, "WE'RE ON THE WRONG SIDE OF THE LANE, AND THE GATE SHUTS IN THREE MINUTES. CLEAR THE WAY TO IT."},
+    Speech{Hale, "WE'RE ON THE WRONG SIDE OF THE LANE, AND ITS DOORS SHUT AT SIX AS WELL. EVERY GATE YOU FLY THROUGH BUYS YOU A MOMENT."},
     Speech{Tanaka, "LAST ONE IN WASHES UP. I COULDN'T TELL YOU WHERE THE SINK IS."},
 };
 constexpr std::array kDinnerReplies{
@@ -149,15 +149,16 @@ constexpr std::array kDinnerReplies{
 };
 constexpr std::array kDinnerDebrief{
     Speech{Bear, "FIVE FIFTY-NINE. WIPE YOUR FEET. SIT DOWN."},
-    Speech{Tanaka, "I WAS HERE FIRST. I'D LIKE THAT WRITTEN DOWN. I'VE BEEN LOOKING AT THIS SPOON FOR A WHOLE MINUTE."},
+    Speech{Tanaka, "MY WATCH SAYS ONE THING AND THE GATE SAYS ANOTHER. I'VE BROUGHT THE WATCH TO THE TABLE."},
     Speech{Hale, "NOBODY STARTS UNTIL EVERYBODY'S IN. IT'S THE ONE RULE HERE I NEVER HAD TO EXPLAIN."},
     Speech{Wren, "BEAR, THERE'S A BOLT IN MINE."},
     Speech{Bear, "THAT'S WHERE IT WENT. WHOEVER FINDS IT WASHES UP."},
 };
 constexpr std::array kDinnerRadio{
     RadioCall{1, {Bear, "THE ONIONS ARE IN. THE CLOCK'S RUNNING. SO ARE MY EYES."}},
-    RadioCall{4, {Tanaka, "I'M THROUGH. WHAT'S KEEPING YOU? OH. THEY ALL TURNED ROUND, DIDN'T THEY?"}},
-    RadioCall{7, {Finch, "TRAFFIC NOTICE. THE GATE IS DUE TO CLOSE. IT ALWAYS STICKS A LITTLE. THANK YOU."}},
+    RadioCall{3, {Tanaka, "THE TRICK IS TO GO FASTER TOWARDS THE THINGS YOU'D HIT. THAT'S THE WHOLE TRICK."}},
+    RadioCall{5, {Kane, "THE LANE IS CLOSED FOR MY PORTRAIT. ALL FORTY OF THEM. DO GO ROUND."}},
+    RadioCall{9, {Finch, "TRAFFIC NOTICE. THE DOORS ARE DUE TO CLOSE. THEY ALWAYS STICK A LITTLE. THANK YOU."}},
 };
 
 // ---------------------------------------------------------------- Victory Lap

@@ -25,7 +25,7 @@ BackgroundSim::BackgroundSim(std::uint64_t seed) : rng_(seed) {
 
 void BackgroundSim::update(float dt) {
     for (std::size_t i = 0; i < scroll_.size(); ++i) {
-        scroll_[i] = wrap(scroll_[i] + kScrollSpeed[i] * dt, 2.0f * kHeight);  // 2x: mirrored layers
+        scroll_[i] = wrap(scroll_[i] + kScrollSpeed[i] * rush_ * dt, 2.0f * kHeight);  // 2x: mirrored layers
     }
 
     planet_pos_.y += planet_speed_ * dt;

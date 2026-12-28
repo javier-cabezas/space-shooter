@@ -276,6 +276,7 @@ public:
         int thrust_level = 0;
         Station station{};
         int caught = 0;  // parcels
+        float clock = 0.0f;  // of a Race
     };
     /// The same from `from`, with all ships, instead of the first wave.
     void resume_mission(const MissionSpec& spec, const Checkpoint& from);
@@ -521,6 +522,15 @@ private:
     void drift_rings(MissionState& m, float dt);
     void update_rings(MissionState& m, float dt);
     void update_parcels(MissionState& m, float dt);
+    // The lane of a Race (world_lane.cpp).
+    void update_lane(MissionState& m, float dt);
+    /// Keeps the ship out of the doors at the end. Returns whether it is through them.
+    bool update_doors(MissionState& m);
+    void win_time(Vec2 at, float seconds);
+    void break_lane_thing(LaneThing& t);
+    void damage_lane_thing(LaneThing& t, float damage);
+    /// Whether something in the lane stops this shot, which is used up if so.
+    bool lane_stops(Bullet& b);
     void win_mission();
     /// The ship on its own once a mission is won: it waggles its wings and flies off.
     void fly_home(const MissionState& m, float dt);

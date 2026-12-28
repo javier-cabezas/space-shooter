@@ -30,6 +30,14 @@ lancer_sweeper 148 148 2 16 32 360 1
 mine 64 64 2 1 1 360 1
 van 128 128 2 2 2 360 1
 hauler 328 328 2 8 32 360 1
+lane_post 80 80 2 1 1 360 1
+lane_barrier 136 80 2 1 1 360 1
+lane_poster 136 80 2 1 1 360 1
+lane_door_left 660 180 2 1 1 360 1
+lane_door_right 660 180 2 1 1 360 1
+lane_wreck_a 272 272 2 8 16 360 1
+lane_wreck_b 192 192 2 8 16 360 1
+lane_wreck_c 120 120 2 8 16 360 1
 missile 104 104 4 16 32 360 1
 debris_plate 72 72 4 8 16 360 1
 debris_wing 72 72 4 8 16 360 1

@@ -294,7 +294,7 @@ region's story or a contract on the side, which decides what it opens.
 | Home Field | Story | Defend | Survive 13 waves, in three acts, with the Perch (360 hull) still standing. Bonus: keep it above a third | 300 | 50, and 30 for the bonus |
 | Special Delivery | Story | Catch | Catch 110 of the 206 parcels that 30 drivers and a hauler throw, in three acts, and see the hauler across. Bonus: lose no driver | 300 | 1 a parcel, and 30 for the bonus |
 | Fill Her Up | Contract | Hold | Fill two rings, 54 seconds each, then a third in 62 while thieves drain them, then a towed one in 105. Bonus: no thief gets away with fuel | 300 | 50, and 30 for the bonus |
-| Late for Dinner | Contract | Race | Clear 8 waves in 3:00 | 350 | 60 |
+| Late for Dinner | Contract | Race | Fly the whole lane in three acts, starting with a minute on the clock, and be through the doors before they shut. Bonus: get there before Tanaka, who takes 6:10 | 350 | 60, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 5 waves, then beat Kane in the Victory | 500 | 80 |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -413,9 +413,24 @@ that one is beaten too.
     the rings that were full before, the one that is short of the least first, and what is over is lost. In the
     third act it goes back to the only ring there is. When an act ends, its thieves leave with nothing.
   - *Act 3:* the others are taken away, and the hauler tows a last one across the whole field in an eight.
-- **Race.** The clock stops while a wave is announced. Clearing the last wave as it runs out wins.
+- **Race** (`Lane`, `LanePlan`). The lane rushes down the field and the ship has to get to its end. It is about
+  140 lane seconds an act, and what matters is how fast they go by: at 0.8 of the normal speed with the ship at the
+  bottom, up to 1.5 with it 380 units from the top. The clock starts at 60 seconds and stops only while an act is
+  announced. At zero the mission is lost.
+  - **Gates** add 4 seconds when flown through, an elite shot down 3, and each later act 15. The clock holds 90 at most.
+  - **Walls and wrecks** cost 1 hull and give way when the ship flies into them. It drops to 35% of its speed and needs
+    1.6 seconds to pick up again. The Vanguard drops to 61% and needs one. They stop the shots of both sides,
+    but not the Rail Lance or a bomb. The **posters** in Kane's walls
+    (9 hit points times the wave's scale) and the smallest wrecks (7) can be shot away. There is always a way through for
+    the slowest ship at the highest speed, but in places only through a poster.
+  - *Act 1:* wrecks. *Act 2:* walls, and some machines come from behind. *Act 3:* walls that slide from side to side,
+    and then the **doors**. They stop 270 units from the top. The gap starts 330 units wide, or less with
+    under 75 seconds left, and closes to 96 within 9 seconds. There the doors stick. At zero they do so for 5 seconds more,
+    and then the race is lost, unless an elite shot down puts time back on the clock. A ship between them is pushed into the gap.
+  - **Tanaka** is a mark on the bar that crosses it in 370 seconds. An act tried again has no Tanaka and no bonus, and
+    starts with the clock as it was then, but with 45 seconds or more.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
-- **Catch and Hold repeat the script of an act** until its objective is met, one threat harder each time
+- **Catch, Hold and Race repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as
@@ -432,8 +447,8 @@ that one is beaten too.
   step 5 of the campaign in [`docs/PLAN.md`](../PLAN.md)).
 - The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
   panel for each region's turning point.
-- The other three rebuilt as Home Field, Special Delivery and Fill Her Up have been, each 6 to 8 minutes long, with acts, a bonus, something in
-  it that no other mission has, and a backdrop of its own.
+- Tryouts and Victory Lap rebuilt as the other four have been, each 6 to 8 minutes long, with acts, a bonus, something
+  in it that no other mission has, and a backdrop of its own.
 
 ## Bosses
 
@@ -484,7 +499,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and level 6 after the six there are. Each
+  all). The demo pilot is level 3 after the first mission and between 6 and 8 after the six there are, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

@@ -66,6 +66,8 @@ public:
     /// Stays at one planet, which hangs nearly still at `at`, under a sky of its own.
     void set_place(int planet, float scale, Vec2 at, const std::array<float, 3>& sky);
     static constexpr float kPlaceSpeed = 0.35f;  // units/s: it is still there at the end of a long mission
+    /// The stars go by this many times as fast (1 is the usual drift), as in a race.
+    void set_rush(float rush) { rush_ = 1.0f + 6.0f * rush; }
     void set_planet(int planet) { planet_ = ((planet % kPlanetCount) + kPlanetCount) % kPlanetCount; }
 
 private:
@@ -74,6 +76,7 @@ private:
     void spawn_asteroid();
 
     Rng rng_;
+    float rush_ = 1.0f;
     std::array<float, 3> scroll_{};
     std::vector<Comet> comets_;
     std::vector<Supernova> supernovae_;

@@ -137,7 +137,7 @@ simulation reads it, and it has a random stream of its own, so effects never cha
 
 `shots.png` is at 4 pixels a unit. What is white or grey in it is tinted by the game. `fx_orb`, `fx_orb_big`
 and `fx_beam` are still in the atlas, but nothing draws them any more, and `fx_laser` is only drawn as the ship
-flies off after a win.
+flies off after a win and as the dust that goes by in a race.
 
 To render after a change (the five explosions take about two minutes on four cores):
 
@@ -207,9 +207,15 @@ Dov's ships (`dov.py`) are bottle green and cream with green lamps and his name 
 pass for a target: the `van` his drivers throw from, about 50 units long, and the `hauler`, about 150, with six
 crates down its sides and four engines, which brings the big order and tows a fuel ring.
 
+What is in the lane of a race (`lane.py`): gates are two lamps with a line of light between them, amber with
+chevrons that run inwards until the ship is through, then green, or a dim red when it was missed. Kane's walls are
+striped amber and black between posts, and the lengths that can be shot are his red posters, so red is what gives way. Wrecks
+are grey, in three sizes, and only the smallest, 38 units, breaks. The doors are concrete with teal edges and
+say MIND on one and THE GAP on the other. Dust streaks (`draw_lane_streaks`) get longer and brighter with speed.
+
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
 Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
-right, and Fill Her Up the gas giant under a warm one. A planet that close is drawn darker, so that
+right, Fill Her Up the gas giant under a warm one, and Late for Dinner the volcanic planet under a dark red one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 
 The star chart's markers are 52-unit dark discs: `map_open` with an amber rim, `map_beaten` with a

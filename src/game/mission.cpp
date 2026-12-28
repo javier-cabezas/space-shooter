@@ -329,47 +329,147 @@ constexpr std::array kFillUpRings{
 
 // ---------------------------------------------------------------- Late for Dinner
 
-// No breathers: the clock doesn't stop for them.
+// What is in the lane, from the top of a stretch down. Two gates to a stretch, and nothing that the slowest
+// ship can't get round with the lane at its fastest.
+constexpr std::array kLaneSlalom{
+    LaneRow{0.0f, "..G......."},  LaneRow{2.0f, "o....O...s"},  LaneRow{4.0f, "...o....O."},
+    LaneRow{6.0f, "......G..."},  LaneRow{8.0f, ".O...s..o."},  LaneRow{10.0f, "o...O....s"},
+};
+constexpr std::array kLaneScrap{
+    LaneRow{0.0f, ".....G...."},  LaneRow{1.6f, "s.s....s.o"},  LaneRow{3.2f, ".o..s.s..s"},
+    LaneRow{4.8f, "s..o..s..."},  LaneRow{6.4f, ".......G.."},  LaneRow{8.0f, ".s.s.o...s"},
+    LaneRow{9.6f, "o....s.s.."},
+};
+constexpr std::array kLaneYard{
+    LaneRow{0.0f, "O.o.....oO"},  LaneRow{2.2f, "....G....."},  LaneRow{4.2f, ".O......O."},
+    LaneRow{6.2f, "o...O.O..."},  LaneRow{8.4f, ".G........"},  LaneRow{10.2f, "...O...o.s"},
+};
+constexpr std::array kLaneNeedle{
+    LaneRow{0.0f, "OO......OO"},  LaneRow{1.6f, ".Oo....oO."},  LaneRow{2.4f, "....G....."},
+    LaneRow{4.2f, "s..s..s..s"},  LaneRow{6.0f, "..OO...s.."},  LaneRow{7.6f, "......G..."},
+    LaneRow{9.4f, ".s..O..o.."},
+};
+constexpr std::array kLaneFirstWall{
+    LaneRow{0.0f, "####...###"},  LaneRow{2.4f, "....G....."},  LaneRow{4.6f, "##....####"},
+    LaneRow{6.8f, ".o..s....."},  LaneRow{8.0f, "......G..."},  LaneRow{10.2f, "#####...##"},
+};
+constexpr std::array kLanePosters{
+    LaneRow{0.0f, "###====###"},  LaneRow{2.6f, "....G....."},  LaneRow{5.0f, "==#####==="},
+    LaneRow{7.4f, ".......G.."},  LaneRow{9.6f, "#===##===#"},
+};
+constexpr std::array kLaneShortCut{  // straight on through the cloth, or the long way round
+    LaneRow{0.0f, "...##===##"},  LaneRow{2.2f, "......G..."},  LaneRow{4.6f, "##===##..."},
+    LaneRow{6.8f, "...G......"},  LaneRow{9.2f, "..##===###"},
+};
+constexpr std::array kLaneChicane{
+    LaneRow{0.0f, "######...."},  LaneRow{2.6f, "....######"},  LaneRow{4.2f, ".G........"},
+    LaneRow{6.2f, "#####....."},  LaneRow{8.8f, "...#######"},  LaneRow{10.2f, ".G........"},
+};
+constexpr std::array kLaneSwing{  // walls that slide from side to side
+    LaneRow{0.0f, "###....###", 70.0f},  LaneRow{2.6f, "....G.....", 60.0f}, LaneRow{5.0f, "##....####", -70.0f},
+    LaneRow{7.4f, "......G...", 60.0f},  LaneRow{9.8f, "###....###", 90.0f},
+};
+constexpr std::array kLaneTurnstile{
+    LaneRow{0.0f, "#===#===##", 60.0f},  LaneRow{2.4f, "...G......"},         LaneRow{4.6f, "##===#...#", -60.0f},
+    LaneRow{6.8f, "s..o...s.."},         LaneRow{8.2f, "......G...", 40.0f},  LaneRow{10.4f, "==##...###"},
+};
+constexpr std::array kLaneRubble{
+    LaneRow{0.0f, "O....s...O"},  LaneRow{1.8f, "####...###"},  LaneRow{3.6f, "....G....."},
+    LaneRow{5.2f, ".s.o..O..."},  LaneRow{6.8f, "##===#####"},  LaneRow{8.8f, "..G......."},
+    LaneRow{10.4f, "o.s...s..O"},
+};
+constexpr std::array kLaneHome{  // clear ahead, with the doors in sight
+    LaneRow{0.0f, "...G......"},  LaneRow{2.0f, "s....s...."},  LaneRow{4.0f, "......G..."},
+};
+constexpr LaneSection kSlalom{12.0f, kLaneSlalom};
+constexpr LaneSection kScrap{11.5f, kLaneScrap};
+constexpr LaneSection kYard{12.0f, kLaneYard};
+constexpr LaneSection kNeedle{11.0f, kLaneNeedle};
+constexpr LaneSection kFirstWall{12.5f, kLaneFirstWall};
+constexpr LaneSection kPosters{12.0f, kLanePosters};
+constexpr LaneSection kShortCut{11.5f, kLaneShortCut};
+constexpr LaneSection kChicane{12.0f, kLaneChicane};
+constexpr LaneSection kSwing{12.5f, kLaneSwing};
+constexpr LaneSection kTurnstile{12.5f, kLaneTurnstile};
+constexpr LaneSection kRubble{12.0f, kLaneRubble};
+constexpr LaneSection kHome{10.0f, kLaneHome};
+
+constexpr std::array kLaneOut{
+    LaneLeg{&kSlalom},       LaneLeg{&kScrap},      LaneLeg{&kYard},   LaneLeg{&kSlalom, true},
+    LaneLeg{&kNeedle},       LaneLeg{&kScrap, true}, LaneLeg{&kYard, true}, LaneLeg{&kNeedle, true},
+    LaneLeg{&kSlalom},       LaneLeg{&kScrap},      LaneLeg{&kNeedle}, LaneLeg{&kYard},
+};
+constexpr std::array kLaneClosed{
+    LaneLeg{&kFirstWall},    LaneLeg{&kPosters},        LaneLeg{&kSlalom},         LaneLeg{&kShortCut},
+    LaneLeg{&kChicane},      LaneLeg{&kPosters, true},  LaneLeg{&kNeedle},         LaneLeg{&kFirstWall, true},
+    LaneLeg{&kShortCut, true}, LaneLeg{&kChicane, true}, LaneLeg{&kPosters},       LaneLeg{&kScrap},
+};
+constexpr std::array kLaneLast{
+    LaneLeg{&kSwing},        LaneLeg{&kRubble},      LaneLeg{&kTurnstile},     LaneLeg{&kChicane},
+    LaneLeg{&kSwing, true},  LaneLeg{&kNeedle},      LaneLeg{&kTurnstile, true}, LaneLeg{&kRubble, true},
+    LaneLeg{&kShortCut},     LaneLeg{&kSwing},       LaneLeg{&kChicane, true}, LaneLeg{&kHome},
+};
+constexpr std::array kDinnerLane{LanePlan{kLaneOut}, LanePlan{kLaneClosed}, LanePlan{kLaneLast}};
+
+// Company on the way. There is enough to fly round, so it comes in small numbers, with pauses.
 constexpr std::array kDinner1{
-    after(0.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f),   after(1.5f, DroneVee, 300.0f),
-    after(1.5f, DartPair, 160.0f),    with(DartPair, 440.0f),      after(1.5f, DroneWall, 300.0f),
+    after(1.0f, DartPair, 160.0f),     after(4.0f, DroneColumn, 300.0f), after(5.0f, FighterPair, 300.0f),
+    after(5.0f, DartPair, 440.0f),     after(4.0f, DroneCross, 300.0f),
 };
 constexpr std::array kDinner2{
-    after(0.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),   after(1.5f, DroneVee, 300.0f),
-    after(1.5f, DartSweep, 300.0f),   after(1.5f, DroneWall, 300.0f), after(1.5f, DroneColumn, 300.0f),
+    after(0.5f, DroneVee, 300.0f),     after(5.0f, DartSweep, 300.0f),   after(5.0f, FighterPair, 180.0f),
+    after(4.0f, DroneColumn, 420.0f),
 };
 constexpr std::array kDinner3{
-    after(0.0f, TankEscort, 300.0f),  after(2.0f, DartPair, 120.0f),  with(DartPair, 480.0f),
-    after(1.5f, DroneWall, 300.0f),   after(1.5f, FighterPair, 300.0f), after(1.5f, DroneCross, 300.0f),
+    after(0.5f, SplitterDrop, 300.0f), after(5.0f, DroneCross, 300.0f),  after(4.0f, DartPair, 300.0f),
+    after(4.0f, FighterTrio, 300.0f),
 };
 constexpr std::array kDinner4{
-    after(0.0f, SplitterDrop, 160.0f), with(SplitterDrop, 440.0f),    after(2.0f, DartSweep, 300.0f),
-    after(1.5f, FighterTrio, 300.0f),  after(2.0f, DroneWall, 300.0f), after(1.5f, DroneSwarm, 300.0f),
+    after(0.5f, DroneSwarm, 300.0f),   after(5.0f, FighterPair, 420.0f), after(4.0f, DartSweep, 300.0f),
+    after(4.0f, TankEscort, 300.0f),
 };
+// They have all turned round: from the second act on some come from behind.
 constexpr std::array kDinner5{
-    after(0.0f, TankPair, 300.0f),    after(2.0f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
-    after(1.5f, FighterPair, 180.0f), with(FighterPair, 420.0f),        after(2.0f, DartSweep, 300.0f),
-    after(1.5f, FighterFlank, 300.0f),    after(1.5f, DroneWall, 300.0f),
+    after(1.0f, DartAmbush, 300.0f),   after(5.0f, FighterPair, 300.0f), after(5.0f, DroneCross, 300.0f),
+    after(5.0f, DartAmbush, 300.0f),
 };
 constexpr std::array kDinner6{
-    after(0.0f, DartSweep, 300.0f), after(1.25f, DartSweep, 300.0f), after(2.0f, FighterPair, 180.0f),
-    with(FighterPair, 420.0f), after(2.0f, DroneVee, 300.0f), after(1.5f, SplitterDrop, 300.0f),
-    after(1.5f, DartAmbush, 300.0f),
+    after(0.5f, FighterFlank, 300.0f), after(5.0f, DroneVee, 300.0f),    after(5.0f, DartPair, 300.0f),
+    after(4.0f, SplitterDrop, 300.0f),
 };
 constexpr std::array kDinner7{
-    after(0.0f, TankEscort, 160.0f), with(TankEscort, 440.0f), after(2.5f, DartPair, 300.0f),
-    after(1.5f, DroneWall, 300.0f), after(1.5f, FighterTrio, 300.0f), after(2.0f, DartAmbush, 300.0f),
-    after(1.5f, StrikeGroup, 300.0f),
+    after(0.5f, DartSweep, 300.0f),    after(4.0f, FighterTrio, 300.0f), after(6.0f, DartAmbush, 300.0f),
+    after(4.0f, DroneColumn, 300.0f),
 };
 constexpr std::array kDinner8{
-    after(0.0f, FighterTrio, 300.0f), after(1.5f, DroneWall, 300.0f), after(1.5f, SplitterDrop, 160.0f),
-    with(SplitterDrop, 440.0f), after(2.5f, TankPair, 300.0f), after(2.0f, DartSweep, 300.0f),
-    after(1.5f, DroneColumn, 120.0f), with(DroneColumn, 480.0f), after(1.5f, FighterPair, 300.0f),
-    after(1.5f, DroneWall, 300.0f),
+    after(0.5f, TankEscort, 300.0f),   after(6.0f, DartAmbush, 300.0f),  after(4.0f, FighterPair, 180.0f),
+    after(5.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kDinner9{
+    after(1.0f, DroneColumn, 300.0f),  after(5.0f, DartPair, 180.0f),    with(DartPair, 420.0f),
+    after(5.0f, DroneVee, 300.0f),     after(5.0f, DartAmbush, 300.0f),
+};
+constexpr std::array kDinner10{
+    after(0.5f, SplitterDrop, 180.0f), with(SplitterDrop, 420.0f),       after(6.0f, FighterPair, 300.0f),
+    after(5.0f, DartSweep, 300.0f),    after(4.0f, DroneCross, 300.0f),
+};
+constexpr std::array kDinner11{
+    after(0.5f, DartAmbush, 300.0f),   after(4.0f, FighterTrio, 300.0f), after(6.0f, DartPair, 300.0f),
+    after(4.0f, TankEscort, 300.0f),
+};
+constexpr std::array kDinner12{
+    after(0.5f, DartSweep, 300.0f),    after(3.0f, DroneCross, 300.0f),  after(5.0f, FighterFlank, 300.0f),
+    after(5.0f, DartAmbush, 300.0f),
 };
 constexpr std::array kDinner{
-    MissionWave{2, kDinner1}, MissionWave{3, kDinner2}, MissionWave{4, kDinner3}, MissionWave{5, kDinner4},
-    MissionWave{5, kDinner5}, MissionWave{6, kDinner6}, MissionWave{7, kDinner7}, MissionWave{8, kDinner8},
+    MissionWave{2, kDinner1}, MissionWave{2, kDinner2},  MissionWave{3, kDinner3},  MissionWave{3, kDinner4},
+    MissionWave{3, kDinner5}, MissionWave{4, kDinner6},  MissionWave{4, kDinner7},  MissionWave{5, kDinner8},
+    MissionWave{4, kDinner9}, MissionWave{5, kDinner10}, MissionWave{5, kDinner11}, MissionWave{6, kDinner12},
+};
+constexpr std::array kDinnerActs{
+    MissionAct{1, "THE SHORT WAY", "GATES ADD TIME. FLY HIGH TO GO FASTER"},
+    MissionAct{5, "ROAD CLOSED", "SHOOT THROUGH KANE'S POSTERS"},
+    MissionAct{9, "MIND THE GAP", "BE THROUGH THE DOORS BEFORE THEY SHUT"},
 };
 
 // ---------------------------------------------------------------- Victory Lap
@@ -475,9 +575,14 @@ constexpr std::array kMissions{
                 .chart = {350.0f, 212.0f},
                 .after = kAfterFillHerUp,
                 .waves = kDinner,
+                .acts = kDinnerActs,
+                .bonus = {"BE THERE BEFORE TANAKA", 30},
+                .place = {3, 1.7f, {512.0f, 300.0f}, {1.12f, 0.66f, 0.8f}},
                 .xp = 350,
                 .salvage = 60,
-                .clock = 180.0f},
+                .clock = 60.0f,
+                .par = 370.0f,
+                .lane = kDinnerLane},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -526,10 +631,7 @@ std::string mission_objective(const MissionSpec& spec) {
         case MissionKind::Defend: return std::format("KEEP THE PERCH STANDING FOR {} WAVES", spec.waves.size());
         case MissionKind::Catch: return std::format("CATCH {} PARCELS AND SAVE THE BIG ORDER", spec.parcels_needed);
         case MissionKind::Hold: return "STAY INSIDE EACH RING UNTIL IT FILLS";
-        case MissionKind::Race: {
-            const int seconds = static_cast<int>(spec.clock);
-            return std::format("CLEAR {} WAVES IN {}:{:02}", spec.waves.size(), seconds / 60, seconds % 60);
-        }
+        case MissionKind::Race: return "GATES ADD TIME. FLY HIGH TO GO FASTER";
         case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
     }
     return {};
@@ -551,6 +653,22 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
     }
     return "";
 }
+
+namespace {
+
+float whole_lane(const MissionSpec& spec) {
+    float total = 0.0f;
+    for (const LanePlan& plan : spec.lane) {
+        total += lane_seconds(plan);
+    }
+    return std::max(total, 1.0f);
+}
+
+}  // namespace
+
+float MissionState::lane_done() const { return std::clamp((lane.behind + lane.run) / whole_lane(*spec), 0.0f, 1.0f); }
+
+float MissionState::rival_done() const { return std::clamp(lane.time / std::max(spec->par, 1.0f), 0.0f, 1.0f); }
 
 int MissionState::parcels_to_come() const {
     int total = 0;

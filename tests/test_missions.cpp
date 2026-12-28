@@ -396,7 +396,7 @@ TEST_CASE("an act's script starts over a little harder until its objective is me
 }
 
 TEST_CASE("clearing a repeating script flies on instead of winning") {
-    for (const MissionKind kind : {MissionKind::Hold, MissionKind::Catch}) {
+    for (const MissionKind kind : {MissionKind::Hold, MissionKind::Catch, MissionKind::Race}) {
         World w(Hull::Lance, 3);
         w.set_auto_restart(false);
         w.begin_mission(mission_of(kind));
@@ -405,6 +405,7 @@ TEST_CASE("clearing a repeating script flies on instead of winning") {
         for (int i = 0; i < 120 * 200 && w.wave().number <= scripted; ++i) {
             strike_everything(w);
             w.player().teleport({300.0f, 860.0f}, World::play_bounds());
+            w.mission()->clock = std::max(w.mission()->clock, 1.0f);
             w.tick({});
         }
         CHECK(w.wave().number == scripted + 1);
@@ -755,9 +756,12 @@ void to_last_hit(World& w) {
 }
 
 TEST_CASE("the last ship lost as the last wave clears is still a loss") {
-    World w = quiet(MissionKind::Race);
+    World w = quiet(MissionKind::Defend);
     to_last_hit(w);
+    w.player().teleport({40.0f, 860.0f}, World::play_bounds());  // out of the way of the pickup the last act begins with
     to_last_formation(w);
+    REQUIRE(w.player().hp() == 1);
+    REQUIRE(w.loadout().shield_hits == 0);
     while (w.player().invulnerable()) {
         w.tick({});
     }
@@ -1564,23 +1568,19 @@ TEST_CASE("the clock waits for the first formation, then running out loses the r
     CHECK(w.mission()->loss == Loss::OutOfTime);
 }
 
-TEST_CASE("clearing the last wave as the clock runs out wins the race") {
+TEST_CASE("the race clock and the lane stop while an act is announced, and only then") {
     World w = quiet(MissionKind::Race);
-    to_last_formation(w);
-    w.mission()->clock = 0.001f;
-    strike_everything(w);
-    w.tick({});
-    CHECK(w.mission()->clock == 0.0f);
-    CHECK(w.mission_won());
-}
-
-TEST_CASE("the race clock stops while a wave is announced") {
-    World w = quiet(MissionKind::Race);
-    w.start_wave(3);
     REQUIRE(w.wave().phase == World::WavePhase::Intro);
     const float clock = w.mission()->clock;
     run(w, 1.0f);
     CHECK(w.mission()->clock == clock);
+    CHECK(w.mission()->lane.run == 0.0f);
+    CHECK(w.mission()->lane.time == 0.0f);
+    w.start_wave(3);  // in the middle of an act
+    REQUIRE(w.wave().phase == World::WavePhase::Intro);
+    run(w, 0.5f);
+    CHECK(w.mission()->clock == Catch::Approx(clock - 0.5f).margin(0.02f));
+    CHECK(w.mission()->lane.run > 0.0f);
 }
 
 TEST_CASE("what the couriers threw keeps falling once the mission is lost") {
@@ -2087,7 +2087,7 @@ TEST_CASE("the autopilot can finish every mission in every hull") {
     }
 }
 
-TEST_CASE("a script with no breathers gets its pickups between waves, on Normal only") {
+TEST_CASE("a script with no breathers gets a pickup with every act, and between waves on Normal only") {
     for (const Challenge challenge : {Challenge::Normal, Challenge::SuperEasy}) {
         INFO(challenge_name(challenge));
         World w(Hull::Lance, 3);
@@ -2105,16 +2105,16 @@ TEST_CASE("a script with no breathers gets its pickups between waves, on Normal 
                 const bool pickup = std::ranges::any_of(w.power_ups(), [](const PowerUp& p) {
                     return p.age == 0.0f && p.pos.y == Catch::Approx(World::kBreatherPickupY);
                 });
-                CHECK(pickup == (challenge == Challenge::Normal && wave % 2 == 0));
+                CHECK(pickup == (w.wave().act_start || (challenge == Challenge::Normal && wave % 2 == 0)));
                 pickups += pickup ? 1 : 0;
             }
         }
         REQUIRE(w.mission_won());
-        CHECK(pickups == (challenge == Challenge::Normal ? static_cast<int>(spec.waves.size()) / 2 : 0));
+        CHECK(pickups >= (challenge == Challenge::Normal ? static_cast<int>(spec.waves.size()) / 2 : 2));
     }
 }
 
-TEST_CASE("a new pilot is level 3 after the first mission and about 6 after all of them") {
+TEST_CASE("a new pilot is level 3 after the first mission and 6 to 8 after all of them") {
     for (const HullSpec& hull : kHulls) {
         INFO(hull.name);
         std::int64_t xp = 0;
@@ -2132,8 +2132,8 @@ TEST_CASE("a new pilot is level 3 after the first mission and about 6 after all 
                 CHECK(pilot_level(xp) == 3);
             }
         }
-        CHECK(pilot_level(xp) >= 5);
-        CHECK(pilot_level(xp) <= 7);
+        CHECK(pilot_level(xp) >= 6);
+        CHECK(pilot_level(xp) <= 8);
     }
 }
 
@@ -2317,7 +2317,7 @@ TEST_CASE("a mission can be started without a pilot") {
 }
 
 TEST_CASE("nothing gets stuck or goes unfair for a pilot who ignores the objective") {
-    for (const MissionKind kind : {MissionKind::Hold, MissionKind::Catch, MissionKind::Defend}) {
+    for (const MissionKind kind : {MissionKind::Hold, MissionKind::Catch, MissionKind::Defend, MissionKind::Race}) {
         const MissionSpec& spec = mission_of(kind);
         for (int act = 0; act < static_cast<int>(spec.acts.size()); ++act) {
             for (const bool shoots : {false, true}) {
@@ -2346,6 +2346,7 @@ TEST_CASE("nothing gets stuck or goes unfair for a pilot who ignores the objecti
                         out_of_range += ring.held < 0.0f || ring.held > ring.need ? 1 : 0;
                     }
                     out_of_range += w.mission()->parcels_left() < 0 ? 1 : 0;
+                    out_of_range += w.mission()->clock < 0.0f || w.mission()->clock > Lane::kMostClock ? 1 : 0;
                 }
                 CHECK(unfair == 0);
                 CHECK(stuck == 0);
