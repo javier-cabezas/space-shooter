@@ -274,7 +274,7 @@ its own, and the next starts only after Javier has played it.
     Each gets acts to try again from, a bonus, something that only it has, a backdrop of its own and shorter
     pauses, and lasts 6 to 8 minutes. That makes the region about an hour and a half shorter than planned.
     - [x] Home Field (PR 36): Wren's four guns, the raiders that go for them and three breakers.
-    - [ ] Fill Her Up and Special Delivery: thieves with hoses and a ring on tow, and drivers to look after, red
+    - [x] Fill Her Up and Special Delivery (PR 37): thieves with hoses and a ring on tow, and drivers to look after, red
       parcels that can be shot and the big order on a hauler.
     - [ ] Late for Dinner.
     - [ ] Tryouts and Victory Lap.
