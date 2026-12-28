@@ -1874,7 +1874,8 @@ void World::fire_rail_lance() {
         }
         if (mission_) {
             for (LaneThing& t : mission_->lane.things) {
-                if (t.pos.y > 0.0f && in_lane(t.pos, t.kind == LaneThing::Kind::Wreck ? t.radius : LaneThing::kCell * 0.5f)) {
+                if (t.pos.y > 0.0f && t.pos.y < kHeight &&
+                    in_lane(t.pos, t.kind == LaneThing::Kind::Wreck ? t.radius : LaneThing::kCell * 0.5f)) {
                     damage_lane_thing(t, dmg);
                 }
             }
@@ -1967,7 +1968,7 @@ void World::use_bomb() {
     }
     if (mission_) {
         for (LaneThing& t : mission_->lane.things) {
-            if (t.pos.y > 0.0f) {
+            if (t.pos.y > 0.0f && t.pos.y < kHeight) {
                 damage_lane_thing(t, dmg);
             }
         }
@@ -3061,7 +3062,7 @@ void World::fly_home(const MissionState& m, float dt) {
     constexpr float kMargin = 110.0f;
     const Vec2 at = player_.position();
     if (m.spec->kind == MissionKind::Race) {
-        player_.coast_to({at.x, 130.0f}, 0.0f, dt);  // it is through the doors already, and stays there
+        player_.coast_to({at.x, std::min(at.y, 130.0f)}, 0.0f, dt);  // through the doors already, and never back
         return;
     }
     Vec2 hold{std::clamp(at.x, kMargin, kWidth - kMargin), std::clamp(at.y, kHeight * 0.6f, kHeight * 0.8f)};

@@ -721,12 +721,16 @@ void Renderer::draw_objective_bar(const MissionState& m) {
             const bool stuck = m.lane.stuck > 0.0f && m.outcome == MissionState::Outcome::Flying;
             const std::string time = stuck ? std::string("THE DOORS STICK!") : std::format("{}:{:02}", seconds / 60, seconds % 60);
             // The time is what counts, so it is the largest thing up here.
-            constexpr float kPixel = 2.8f;
+            const float kPixel = stuck ? 2.3f : 2.8f;
             const float w = (static_cast<float>(time.size()) * 6.0f - 1.0f) * kPixel;
             // What comes down the lane passes behind all this.
             SDL_SetRenderDrawColor(sdl_, 8, 8, 16, 165);
-            const SDL_FRect back{kBarX - 8.0f, 74.0f, kBarW + 16.0f, kBarY + 14.0f - 74.0f};
-            SDL_RenderFillRect(sdl_, &back);
+            // The top of it is only as wide as the time, to keep off the experience bar at the left.
+            constexpr float kTop = 74.0f;
+            constexpr float kStep = 86.0f;
+            const std::array<SDL_FRect, 2> back{SDL_FRect{(kUiWidth - w) * 0.5f - 8.0f, kTop, w + 16.0f, kStep - kTop},
+                                                SDL_FRect{kBarX - 8.0f, kStep, kBarW + 16.0f, kBarY + 14.0f - kStep}};
+            SDL_RenderFillRects(sdl_, back.data(), static_cast<int>(back.size()));
             draw_text(time, {(kUiWidth - w) * 0.5f, 78.0f}, kPixel, color);
             // How far there is to go, and where Tanaka is while she can still be beaten.
             const float done = m.lane_done();

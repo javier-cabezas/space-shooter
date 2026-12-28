@@ -137,7 +137,7 @@ simulation reads it, and it has a random stream of its own, so effects never cha
 
 `shots.png` is at 4 pixels a unit. What is white or grey in it is tinted by the game. `fx_orb`, `fx_orb_big`
 and `fx_beam` are still in the atlas, but nothing draws them any more, and `fx_laser` is only drawn as the ship
-flies off after a win.
+flies off after a win and as the dust that goes by in a race.
 
 To render after a change (the five explosions take about two minutes on four cores):
 

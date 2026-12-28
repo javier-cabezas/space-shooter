@@ -314,7 +314,10 @@ struct MissionState {
     [[nodiscard]] float lane_done() const;
     [[nodiscard]] float rival_done() const;
     /// Whether it is ahead of her, or was as it got there.
-    [[nodiscard]] bool ahead() const { return rival_done() < 1.0f ? lane_done() >= rival_done() : !bonus_missed; }
+    [[nodiscard]] bool ahead() const {
+        const bool decided = outcome == Outcome::Won || rival_done() >= 1.0f;
+        return decided ? !bonus_missed : lane_done() >= rival_done();
+    }
     /// Whether the doors at the end of the lane are in this act.
     [[nodiscard]] bool last_leg() const { return static_cast<std::size_t>(act) + 1 >= spec->lane.size(); }
     /// Whether the big order still has to get across.

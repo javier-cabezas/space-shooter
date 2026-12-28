@@ -39,7 +39,7 @@ bool World::lane_stops(Bullet& b) {
     }
     if (mission_->last_leg()) {
         const float door = mission_->lane.door_y(mission_->spec->lane.back());
-        if (std::abs(b.pos.y - door) < Lane::kDoorHalf * 0.5f &&
+        if (std::abs(b.pos.y - door) < Lane::kDoorHalf &&
             std::abs(b.pos.x - kWidth * 0.5f) > mission_->lane.door_gap(mission_->clock) * 0.5f) {
             b.dead = true;
             effects_.hit(b);
@@ -74,8 +74,10 @@ void World::update_lane(MissionState& m, float dt) {
     if (!flying) {
         return;
     }
+    // Without a ship, a gate is only lost once it is past where the next one comes in.
+    const float line = player_.alive() ? before.y : player_start().y;
     for (LaneThing& t : lane.things) {
-        if (t.kind != LaneThing::Kind::Gate || t.passed || t.missed || t.pos.y < before.y) {
+        if (t.kind != LaneThing::Kind::Gate || t.passed || t.missed || t.pos.y < line) {
             continue;
         }
         if (player_.alive() && std::abs(before.x - t.pos.x) < LaneThing::kGateHalf - 4.0f) {
@@ -100,6 +102,9 @@ void World::update_lane(MissionState& m, float dt) {
             }
         }
     }
+    if (m.outcome != MissionState::Outcome::Flying) {
+        return;  // that was the last ship: the act it was about to finish doesn't count
+    }
     if (m.lane.time > m.spec->par) {
         m.bonus_missed = true;
     }
@@ -120,6 +125,7 @@ void World::update_lane(MissionState& m, float dt) {
         return;
     }
     if (m.clock > 0.0f) {
+        lane.stuck = 0.0f;  // an elite shot down at the doors frees them again
         m.clock = std::max(m.clock - dt, 0.0f);
         return;
     }

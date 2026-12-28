@@ -414,18 +414,19 @@ that one is beaten too.
     third act it goes back to the only ring there is. When an act ends, its thieves leave with nothing.
   - *Act 3:* the others are taken away, and the hauler tows a last one across the whole field in an eight.
 - **Race** (`Lane`, `LanePlan`). The lane rushes down the field and the ship has to get to its end. It is about
-  143 lane seconds an act, and what matters is how fast they go by: at 0.8 of the normal speed with the ship at the
+  140 lane seconds an act, and what matters is how fast they go by: at 0.8 of the normal speed with the ship at the
   bottom, up to 1.5 with it 380 units from the top. The clock starts at 60 seconds and stops only while an act is
   announced. At zero the mission is lost.
   - **Gates** add 4 seconds when flown through, an elite shot down 3, and each later act 15. The clock holds 90 at most.
   - **Walls and wrecks** cost 1 hull and give way when the ship flies into them. It drops to 35% of its speed and needs
-    1.6 seconds to pick up again. The Vanguard drops to 61% and needs one. They stop the shots of both sides. The **posters** in Kane's walls
+    1.6 seconds to pick up again. The Vanguard drops to 61% and needs one. They stop the shots of both sides,
+    but not the Rail Lance or a bomb. The **posters** in Kane's walls
     (9 hit points times the wave's scale) and the smallest wrecks (7) can be shot away. There is always a way through for
     the slowest ship at the highest speed, but in places only through a poster.
   - *Act 1:* wrecks. *Act 2:* walls, and some machines come from behind. *Act 3:* walls that slide from side to side,
     and then the **doors**. They stop 270 units from the top. The gap starts 330 units wide, or less with
     under 75 seconds left, and closes to 96 within 9 seconds. There the doors stick. At zero they do so for 5 seconds more,
-    and then the race is lost. A ship between them is pushed into the gap.
+    and then the race is lost, unless an elite shot down puts time back on the clock. A ship between them is pushed into the gap.
   - **Tanaka** is a mark on the bar that crosses it in 370 seconds. An act tried again has no Tanaka and no bonus, and
     starts with the clock as it was then, but with 45 seconds or more.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
@@ -446,8 +447,8 @@ that one is beaten too.
   step 5 of the campaign in [`docs/PLAN.md`](../PLAN.md)).
 - The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
   panel for each region's turning point.
-- The other three rebuilt as Home Field, Special Delivery and Fill Her Up have been, each 6 to 8 minutes long, with acts, a bonus, something in
-  it that no other mission has, and a backdrop of its own.
+- Tryouts and Victory Lap rebuilt as the other four have been, each 6 to 8 minutes long, with acts, a bonus, something
+  in it that no other mission has, and a backdrop of its own.
 
 ## Bosses
 

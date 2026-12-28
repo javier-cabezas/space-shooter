@@ -124,8 +124,16 @@ TEST_CASE("there is a way through every lane for every ship, however fast it goe
                 std::vector<char> can(kSpots, 1);
                 float carry = 0.0f;
                 int least = kSpots;
-                while (lane.run < lane_seconds(plan) - 0.01f) {
-                    lane.advance(plan, y, false, kDt);
+                // To the end of the lane, and on until the last of it is past the ship.
+                const auto coming = [&] {
+                    return std::ranges::any_of(lane.things, [&](const LaneThing& t) { return t.pos.y < y + 60.0f; });
+                };
+                while (lane.run < lane_seconds(plan) - 0.01f || coming()) {
+                    const bool on = lane.run < lane_seconds(plan) - 0.01f;
+                    lane.advance(on ? plan : LanePlan{}, y, !on, kDt);
+                    if (!on) {  // the next act has begun, at the same speed
+                        lane.speed = Lane::throttle(y);
+                    }
                     carry += w.player().max_speed() * 0.9f * kDt / kStep;
                     const int step = static_cast<int>(carry);
                     carry -= static_cast<float>(step);
@@ -221,6 +229,7 @@ TEST_CASE("cloth can be shot away and a wall can't, and both stop shots from eit
         REQUIRE(w.mission()->lane.things.size() == 1);
         shoot(w, w.mission()->lane.things.front().pos, BulletKind::Laser, 1000.0f);
         run(w, 2.0f * kTick);
+        CHECK(std::ranges::none_of(w.bullets(), [](const Bullet& b) { return !b.dead; }));
         const bool there = std::ranges::any_of(w.mission()->lane.things, [&](const LaneThing& t) { return t.kind == kind; });
         CHECK(there == (kind == Kind::Barrier));
     }
@@ -254,11 +263,99 @@ TEST_CASE("a later act is begun again with a fair clock, as far down the lane as
     CHECK(w.mission()->clock == 70.0f);
 }
 
+TEST_CASE("the last ship lost as an act ends is still a loss, and the next act isn't reached") {
+    World w = in_act(0);
+    w.player().teleport({40.0f, 600.0f}, World::play_bounds());
+    for (int guard = 0; guard < 120 * 60 && !(w.lives() == 1 && w.player().alive() && w.player().hp() == 1); ++guard) {
+        w.mission()->clock = 60.0f;
+        w.mission()->lane.run = 0.0f;
+        if (w.player().alive() && !w.player().invulnerable()) {
+            put(w, Kind::Barrier, 0.0f);
+        }
+        w.tick({});
+    }
+    while (w.player().invulnerable()) {
+        w.tick({});
+    }
+    REQUIRE(w.lives() == 1);
+    REQUIRE(w.player().hp() == 1);
+    w.mission()->lane.run = lane_seconds(race().lane[0]) - 0.0001f;
+    put(w, Kind::Barrier, 0.0f);
+    w.tick({});
+    CHECK(w.mission()->outcome == Outcome::Lost);
+    CHECK(w.mission()->act == 0);
+    CHECK_FALSE(w.checkpoint().has_value());
+}
+
+TEST_CASE("a gate that comes by while there is no ship is there for the next one") {
+    World w = in_act(0);
+    w.player().teleport({300.0f, 200.0f}, World::play_bounds());
+    const int lives = w.lives();
+    while (w.lives() == lives) {
+        if (!w.player().invulnerable()) {
+            put(w, Kind::Barrier, 0.0f);
+        }
+        w.tick({});
+    }
+    REQUIRE_FALSE(w.player().alive());
+    w.mission()->lane.things.clear();
+    put(w, Kind::Gate, 40.0f);
+    run(w, World::kRespawnDelay + 0.1f);
+    REQUIRE(w.player().alive());
+    REQUIRE(w.mission()->lane.things.size() == 1);
+    CHECK_FALSE(w.mission()->lane.things.front().missed);
+    run(w, 3.0f);
+    CHECK(w.mission()->lane.gates == 1);
+    CHECK(w.mission()->lane.gates_missed == 0);
+}
+
+TEST_CASE("a ship that got through near the top isn't pulled back through the doors") {
+    World w = at_the_doors(60.0f);
+    w.player().teleport({300.0f, 60.0f}, World::play_bounds());
+    w.tick({});
+    REQUIRE(w.mission_won());
+    for (int i = 0; i < 120 * 2; ++i) {
+        w.tick({});
+        REQUIRE(w.player().position().y <= 62.0f);
+    }
+}
+
+TEST_CASE("time won at the doors frees them, and they stick for as long the next time") {
+    World w = at_the_doors(0.01f);
+    run(w, Lane::kStickSeconds * 0.8f);
+    REQUIRE(w.mission()->lane.stuck > 0.0f);
+    w.mission()->clock = 1.0f;
+    w.tick({});
+    CHECK(w.mission()->lane.stuck == 0.0f);
+    run(w, 1.0f + Lane::kStickSeconds * 0.8f);
+    CHECK(w.mission()->outcome == Outcome::Flying);
+}
+
+TEST_CASE("a bomb leaves what is off the screen alone") {
+    World w = in_act(1);
+    w.player().teleport({300.0f, 700.0f}, World::play_bounds());
+    put(w, Kind::Poster, -(World::kHeight + 20.0f - 700.0f), 200.0f);
+    put(w, Kind::Poster, 300.0f, 200.0f);
+    const auto score = w.score();
+    PlayerInput in{};
+    in.bomb = true;
+    w.tick(in);
+    CHECK(w.score() == score + 50);
+}
+
 TEST_CASE("the bonus is for getting there before Tanaka, from the start") {
+    World again = at_the_doors(60.0f);
+    REQUIRE(again.mission()->retried);
+    PlayerInput on{};
+    on.move.y = -1.0f;
+    run(again, 3.0f, on);
+    REQUIRE(again.mission_won());
+    CHECK_FALSE(again.mission()->bonus_won);
     for (const bool late : {false, true}) {
         World w = at_the_doors(60.0f);
         w.mission()->retried = false;
-        w.mission()->lane.time = race().par + (late ? 0.0f : -5.0f);
+        w.mission()->lane.behind -= 4.0f;  // the ship can be through a little before the lane has come to rest
+        w.mission()->lane.time = race().par + (late ? 0.0f : -2.0f);
         PlayerInput up{};
         up.move.y = -1.0f;
         run(w, 3.0f, up);
