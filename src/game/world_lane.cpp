@@ -69,7 +69,12 @@ void World::update_lane(MissionState& m, float dt) {
     const bool announced = wave_.phase == WavePhase::Intro && wave_.intro == kMissionIntroSeconds;
     const bool flying = m.outcome == MissionState::Outcome::Flying;
     const Vec2 before = player_.position();
-    lane.advance(plan, player_.alive() ? before.y : Lane::kSlowY, announced || !flying, dt);
+    // Once it is won the doors still come down to where they stop, clear of the ship, before they shut.
+    const float time = lane.time;
+    lane.advance(plan, player_.alive() ? before.y : Lane::kSlowY, announced || m.outcome == MissionState::Outcome::Lost, dt);
+    if (!flying) {
+        lane.time = time;
+    }
     background_.set_rush(lane.pace());
     if (!flying) {
         return;

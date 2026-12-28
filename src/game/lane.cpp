@@ -73,7 +73,7 @@ void Lane::place(const LaneRow& from, bool mirrored) {
 }
 
 void Lane::advance(LanePlan plan, float ship_y, bool held, float dt) {
-    // It comes to rest at the doors, or wherever they were as the ship went through.
+    // It comes to rest at the doors, or wherever they were as the race was lost.
     const bool there = run >= lane_seconds(plan) || (held && leg >= plan.size());
     const float wanted = there ? 0.0f : throttle(ship_y);
     speed += std::clamp(wanted - speed, -kPickUp * dt, kPickUp * dt);

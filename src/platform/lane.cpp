@@ -73,7 +73,7 @@ void Renderer::draw_lane(const MissionState& m, float time_seconds) {
         const float y = lane.door_y(m.spec->lane.back());
         if (y > -60.0f) {
             // Shut behind the ship once it is through.
-            const float after = std::clamp((m.won_age() - 0.3f) / 0.35f, 0.0f, 1.0f);
+            const float after = std::clamp((m.won_age() - 0.85f) / 0.35f, 0.0f, 1.0f);
             const float half = lane.door_gap(m.clock) * 0.5f * (1.0f - after);
             const Vec2 middle{World::kWidth * 0.5f, y};
             constexpr float kDoorWidth = 160.0f;  // from the middle of a door to its edge

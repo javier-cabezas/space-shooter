@@ -311,13 +311,18 @@ TEST_CASE("a gate that comes by while there is no ship is there for the next one
 
 TEST_CASE("a ship that got through near the top isn't pulled back through the doors") {
     World w = at_the_doors(60.0f);
+    Lane& lane = w.mission()->lane;
+    lane.run -= (Lane::kDoorY - 90.0f) / Lane::kFlow;  // they have only just come in
     w.player().teleport({300.0f, 60.0f}, World::play_bounds());
     w.tick({});
     REQUIRE(w.mission_won());
-    for (int i = 0; i < 120 * 2; ++i) {
+    const float time = lane.time;
+    while (w.mission()->won_age() < 0.85f) {  // when they shut
         w.tick({});
         REQUIRE(w.player().position().y <= 62.0f);
     }
+    CHECK(lane.door_y(race().lane.back()) == Catch::Approx(Lane::kDoorY).margin(1.0));
+    CHECK(lane.time == time);
 }
 
 TEST_CASE("time won at the doors frees them, and they stick for as long the next time") {
@@ -341,6 +346,35 @@ TEST_CASE("a bomb leaves what is off the screen alone") {
     in.bomb = true;
     w.tick(in);
     CHECK(w.score() == score + 50);
+}
+
+TEST_CASE("the Rail Lance goes through walls, and leaves what is off the screen alone") {
+    World w = in_act(1);
+    w.player().teleport({300.0f, 500.0f}, World::play_bounds());
+    const auto fire = [&](Vec2 at, float below) {
+        w.mission()->lane.things.clear();
+        put(w, Kind::Poster, -below);
+        const auto score = w.score();
+        w.loadout().special_charge = 1.0f;
+        PlayerInput in{};
+        in.aim_at = at;
+        run(w, 0.5f, in);  // to turn round
+        w.mission()->lane.things.clear();
+        put(w, Kind::Poster, -below);
+        in.special = true;
+        for (int i = 0; i < static_cast<int>((World::kLanceChargeSeconds + 0.2f) / kTick); ++i) {
+            for (LaneThing& t : w.mission()->lane.things) {
+                t.pos.y = w.player().position().y + below;
+            }
+            w.tick(in);
+        }
+        in.special = false;
+        run(w, 2.0f * kTick, in);
+        REQUIRE(w.loadout().special_charge < 0.5f);
+        return w.score() - score;
+    };
+    CHECK(fire({300.0f, 0.0f}, -300.0f) == 50);
+    CHECK(fire({300.0f, 890.0f}, World::kHeight + 20.0f - 500.0f) == 0);
 }
 
 TEST_CASE("the bonus is for getting there before Tanaka, from the start") {
@@ -432,7 +466,7 @@ TEST_CASE("out of sight of the doors, running out of time is the end") {
 
 TEST_CASE("the doors stop shots, and the gap between them doesn't") {
     World w = at_the_doors(30.0f);
-    shoot(w, {60.0f, Lane::kDoorY}, BulletKind::EnemyOrb);
+    shoot(w, {60.0f, Lane::kDoorY - 30.0f}, BulletKind::EnemyOrb);  // well inside them, but not at their middle
     shoot(w, {300.0f, Lane::kDoorY}, BulletKind::EnemyOrb);
     w.tick({});
     CHECK(std::ranges::count_if(w.bullets(), [](const Bullet& b) { return !b.dead; }) == 1);
