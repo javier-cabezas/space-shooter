@@ -29,17 +29,39 @@ std::vector<float> beam_columns(const World& world, Vec2 pos) {
     return columns;
 }
 
-/// Where a mission's objective wants the ship to be, if it asks for a place: under a falling
-/// parcel, or in a ring that isn't full yet.
+/// Whoever is robbing the mission: a raider at a ship of Dov's, or a thief with fuel or a hose out. The
+/// closest one that can be shot at, or nullptr.
+const Enemy* robber(const World& world, Vec2 pos) {
+    const auto& m = world.mission();
+    if (!m || (m->spec->kind != MissionKind::Catch && m->spec->kind != MissionKind::Hold)) {
+        return nullptr;
+    }
+    const Enemy* best = nullptr;
+    for (const Enemy& e : world.enemies()) {
+        const bool raider = e.kind == EnemyKind::Raider && (!m->couriers.empty() || m->hauler);
+        const bool thief = e.kind == EnemyKind::Thief && (e.hose > 0.0f || e.stolen > 0.0f);
+        if ((raider || thief) && e.targetable() && (best == nullptr || (e.pos - pos).length() < (best->pos - pos).length())) {
+            best = &e;
+        }
+    }
+    return best;
+}
+
+/// Where a mission's objective wants the ship to be, if it asks for a place: under whoever is robbing it,
+/// under a falling parcel, or in a ring that isn't full.
 std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
     const auto& m = world.mission();
     if (!m || m->outcome != MissionState::Outcome::Flying) {
         return std::nullopt;
     }
+    if (const Enemy* e = robber(world, pos)) {
+        const float off = world.hull() == Hull::Aegis ? 95.0f : 170.0f;  // its flak spreads
+        return Vec2{e->pos.x, std::clamp(e->pos.y + off, World::kHeight - 440.0f, World::kHeight - 60.0f)};
+    }
     const Parcel* best = nullptr;
     for (const Parcel& t : m->parcels) {
         // Only what can be reached in time, the lowest first.
-        const float seconds = (World::kHeight - 60.0f - t.pos.y) / Parcel::kFallSpeed;
+        const float seconds = t.fuse > 0.0f ? t.fuse : (World::kHeight - 60.0f - t.pos.y) / Parcel::kFallSpeed;
         const bool reachable = std::abs(t.pos.x - pos.x) < seconds * world.player().max_speed() * 0.7f;
         if (!t.gift && reachable && (best == nullptr || t.pos.y > best->pos.y)) {
             best = &t;
@@ -48,17 +70,22 @@ std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
     if (best != nullptr) {
         return Vec2{best->pos.x, std::clamp(best->pos.y + 60.0f, World::kHeight - 320.0f, World::kHeight - 60.0f)};
     }
+    const HoldRing* next = nullptr;
     for (const HoldRing& ring : m->rings) {
-        if (!ring.full) {
-            return ring.pos;
+        // One that was full before first: it lacks the least.
+        if (!ring.full && ring.leaving <= 0.0f && ring.pos.y > 0.0f && (next == nullptr || (ring.sealed && !next->sealed))) {
+            next = &ring;
         }
     }
-    return std::nullopt;
+    return next != nullptr ? std::optional(next->pos) : std::nullopt;
 }
 
 /// Where a pilot who aims freely would point: at the closest enemy that can be hurt, whichever way
 /// it lies, or else the boss.
 std::optional<Vec2> demo_aim(const World& world, Vec2 pos) {
+    if (const Enemy* e = robber(world, pos)) {
+        return e->pos;
+    }
     std::optional<Vec2> best;
     for (const auto& e : world.enemies()) {
         if (e.targetable() && (!best || (e.pos - pos).length() < (*best - pos).length())) {

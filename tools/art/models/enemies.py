@@ -347,6 +347,29 @@ def breaker(m, p, fit):
     m.greeble((-1.5, -2.5, 1.5, -0.2), 0.93, 14, [p["steel"], p["dark"], p["black"]], seed=9, size=(0.14, 0.40), height=(0.06, 0.22))
 
 
+def thief(m, p, fit):
+    """A little pump with a stolen tank on its back, twice too big for it, and a reel of hose at its nose."""
+    skin = plating("skin", (120, 44, 96), panel=0.6, metallic=0.35, wear=1.2)
+    tank = plating("tank", (196, 184, 166), panel=0.8, metallic=0.55, wear=1.3)
+    fuel = light_mat("fuel", (255, 150, 20), 2.4)
+    m.loft([(1.55, 0, 0.0, 0.34, 0.24, 0.20, 2.6), (1.10, 0, 0.02, 0.62, 0.40, 0.28, 3.0), (-0.40, 0, 0.0, 0.74, 0.36, 0.30, 3.2),
+            (-1.60, 0, 0.0, 0.50, 0.30, 0.26, 3.2)], skin)
+    # The tank, strapped on, with a gauge down its middle.
+    m.lathe([(-1.55, 0.0), (-1.50, 0.42), (-1.20, 0.80), (0.10, 0.80), (0.42, 0.42), (0.46, 0.0)], tank, at=(0, 0, 0.52), n=40)
+    for y in (-1.05, -0.05):
+        m.lathe([(y - 0.09, 0.79), (y - 0.09, 0.88), (y + 0.09, 0.88), (y + 0.09, 0.79)], p["dark"], at=(0, 0, 0.52), n=40)
+    m.box((0, -0.55, 1.32), (0.20, 0.66, 0.10), fuel, bevel=0.02)
+    # The reel at the nose, the hose wound round it.
+    m.lathe([(-0.30, 0.0), (-0.30, 0.46), (-0.20, 0.46), (-0.20, 0.32), (0.20, 0.32), (0.20, 0.46), (0.30, 0.46), (0.30, 0.0)], p["steel"], axis="X",
+            at=(0, 1.35, 0.34), n=32)
+    m.lathe([(-0.18, 0.33), (-0.10, 0.42), (0.0, 0.42), (0.10, 0.42), (0.18, 0.33)], fuel, axis="X", at=(0, 1.35, 0.34), n=32)
+    for s in (-1, 1):
+        m.plate([(s * a, b) for a, b in [(0.60, 0.70), (1.80, 0.95), (1.95, 0.50), (1.50, -0.80), (0.62, -0.90)]], skin, thick=0.24, bevel=0.05)
+        m.plate([(s * a, b) for a, b in [(1.52, 0.90), (1.80, 0.95), (1.95, 0.50), (1.72, -0.16)]], p["dark"], thick=0.32, bevel=0.03)
+        sight(m, p, (s * 0.52, 0.72, 0.40), 0.17, p["red"], p["lens"], tilt=-20)
+        engine(m, p, s * 0.98, -1.25, 0.0, 0.34, light_mat("jet", (255, 120, 20), 6.0))
+
+
 def turn(ob, angle, to):
     """Turns a part that was made at the middle and moves it to where it goes."""
     ob.rotation_euler = (0, 0, math.radians(-angle))
@@ -354,7 +377,7 @@ def turn(ob, angle, to):
 
 
 KINDS = dict(drone=drone, dart=dart, tank=tank, splitter=splitter, sower=sower, mine=mine, warden=warden, lancer=lancer,
-             raider=raider, breaker=breaker)
+             raider=raider, breaker=breaker, thief=thief)
 
 
 def build(kind, fit=None):

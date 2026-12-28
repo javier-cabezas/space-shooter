@@ -136,6 +136,10 @@ private:
     void draw_mission_ground(const MissionState& m, float time_seconds);
     void draw_station_guns(const MissionState& m, float time_seconds);
     void draw_gun_lanes(const World& world, float time_seconds);
+    void draw_ship_bar(Vec2 at, float width, float left);
+    /// `guarded` shows how much of it is left.
+    void draw_hauler(const Hauler& hauler, bool guarded, float time_seconds);
+    void draw_hose(const Enemy& thief, float time_seconds);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
     /// Additive, tinted atlas region stretched into `dst` (the flames in the hangar, the stars rushing by).
     /// `angle_deg` turns it about its centre.

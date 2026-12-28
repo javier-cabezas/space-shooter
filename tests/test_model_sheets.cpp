@@ -145,7 +145,7 @@ TEST_CASE("the baked models have every ship in every paint, every enemy and ever
             CHECK(has(std::format("top_{}", look)));
         }
     }
-    for (const std::string_view name : {"station_perch", "perch_gun", "perch_gun_wreck", "ring", "ring_amber", "ring_green", "ring_collar", "comet", "supernova", "planet_gas",
+    for (const std::string_view name : {"station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "ring", "ring_amber", "ring_green", "ring_collar", "comet", "supernova", "planet_gas",
                                        "planet_gas_ring", "planet_terran", "planet_terran_glow", "planet_terran_clouds", "planet_ice",
                                        "planet_volcanic", "planet_volcanic_glow", "planet_moon"}) {
         INFO(name);

@@ -255,6 +255,7 @@ int run_app(const AppOptions& options) {
     game_options.start_hull =
         options.demo || options.mission != nullptr ? options.hull.value_or(Hull::Lance) : options.hull;
     game_options.start_mission = options.mission;
+    game_options.start_act = options.start_act;
     game_options.auto_restart = options.demo;
     game_options.start_wave = options.start_wave;
     game_options.settings = settings;

@@ -47,8 +47,8 @@ six so far are from the first region of the story:
 
 - Tryouts: survive ten waves
 - Home Field: keep the Perch, your station, standing behind you
-- Special Delivery: catch the parcels thrown to you and leave the red ones
-- Fill Her Up: fill two fuel rings by staying inside them
+- Special Delivery: guard the drivers, catch the parcels they throw, shoot the red ones and see the hauler across
+- Fill Her Up: fill the fuel rings by staying inside them, and stop the thieves who drain them
 - Late for Dinner: clear the lane before the clock runs out
 - Victory Lap: Viktor Kane, the first ace, once the first three and one of the other two are beaten
 
@@ -204,7 +204,7 @@ rumble and fullscreen can be changed in Options and are saved in the per-user se
 ### Command line
 
 ```
-space-shooter [--hull lance|aegis|wisp (skips the menus, flies a stock ship with no pilot)] [--wave N | --mission ID] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
+space-shooter [--hull lance|aegis|wisp (skips the menus, flies a stock ship with no pilot)] [--wave N | --mission ID [--act N]] [--seed N] [--fullscreen] [--frames N [--screenshot out.png]]
 ```
 
 `--mission ID` skips the menus and flies one mission, such as `--mission special_delivery`, in a stock Lance

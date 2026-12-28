@@ -80,11 +80,16 @@ for name, module, build, size in (
     ("warden_turret", "enemies", dict(kind="warden", fit="turret"), 72),
     ("raider", "enemies", dict(kind="raider"), 56),
     ("breaker", "enemies", dict(kind="breaker"), 130),
+    ("thief", "enemies", dict(kind="thief"), 58),
     ("lancer", "enemies", dict(kind="lancer"), 74),
     ("lancer_sweeper", "enemies", dict(kind="lancer", fit="sweeper"), 74),
 ):
     SHEETS[name] = Sheet(module, (size, size), build=build, headings=32, facing=180, samples=40)
 SHEETS["mine"] = Sheet("enemies", (32, 32), build=dict(kind="mine"), facing=180, samples=128)
+
+# Dov's: a van flies across to one side or the other, and the hauler wherever it is going.
+SHEETS["van"] = Sheet("dov", (64, 64), build=dict(kind="van"), headings=2, facing=90, samples=96)
+SHEETS["hauler"] = Sheet("dov", (164, 164), build=dict(kind="hauler"), headings=32, columns=8, samples=48)
 
 # The player's homing missile, and what flies off a wreck or a broken asteroid, tumbling.
 SHEETS["missile"] = Sheet("missile", (26, 26), headings=32, samples=64, scale=4)

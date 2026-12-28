@@ -16,6 +16,7 @@ struct AppOptions {
     bool fullscreen = false;
     bool demo = false;  // autopilot instead of keyboard/gamepad
     const MissionSpec* mission = nullptr;  // fly this mission straight away (--mission)
+    int start_act = 0;  // from this act of it, from 0 (--act, which counts from 1)
     int start_wave = 1;  // first wave of a run (--wave)
     std::filesystem::path screenshot;  // save the last frame as PNG (with max_frames)
     std::filesystem::path asset_dir;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -24,7 +25,7 @@ struct Speech;  // story.hpp
 enum class MissionKind {
     Waves,   // survive every scripted wave
     Defend,  // survive them with the station behind you still standing
-    Catch,   // collect enough of what the couriers throw, and leave the gifts alone
+    Catch,   // collect enough of what the couriers throw, and see the big order across
     Hold,    // stay inside each marked ring until it fills
     Race,    // clear every wave before the clock runs out
     Boss,    // beat the boss at the end of the script
@@ -54,6 +55,8 @@ struct MissionAct {
 
 /// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
 /// from the start.
+/// Defend asks that the station never falls low, Hold that no thief gets away with fuel, and Catch that no
+/// driver is lost.
 struct MissionBonus {
     static constexpr float kStationLeft = 1.0f / 3.0f;  // Defend: never less of the station than this
     std::string_view text;  // empty if the mission has none
@@ -66,6 +69,24 @@ struct MissionPlace {
     float planet_scale = 1.0f;
     Vec2 planet_at;   // where its centre is as the mission starts
     std::array<float, 3> sky{1.0f, 1.0f, 1.0f};  // the colour the sky is seen through
+};
+
+/// A ring to fill in a Hold mission.
+struct RingPlan {
+    int act = 0;       // the act it comes with, as an index
+    int last_act = 0;  // and the last one it has to be kept full in: then it is taken away
+    float seconds = 0.0f;  // to fill it
+    Vec2 at{};
+    bool towed = false;    // a hauler pulls it across the field instead
+};
+
+/// What Dov's drivers do in one act of a Catch mission.
+struct CourierRun {
+    int launches = 0;
+    int abreast = 1;   // 2 is one from each side
+    float gap = 9.5f;  // seconds between launches
+    int hunters = 0;   // raiders after each launch but the first of the mission, and one more in the second half
+    int order = 0;     // parcels on the hauler that brings the big order instead, with its gifts
 };
 
 inline constexpr float kChartWidth = 432.0f;
@@ -90,8 +111,8 @@ struct MissionSpec {
     int station_hp = 0;          // Defend: damage the station can take
     float gun_seconds = 0.0f;    // Defend: how long Wren needs to mend each gun, from the second act on; 0 for no guns
     int parcels_needed = 0;      // Catch: parcels to collect
-    int couriers = 0;            // Catch: ships that fly past throwing them
-    float ring_seconds = 0.0f;   // Hold: time to fill each ring
+    std::span<const CourierRun> couriers{};  // Catch: who throws them, one for each act
+    std::span<const RingPlan> rings{};       // Hold: what to fill
     float clock = 0.0f;          // Race: seconds to clear the lane
     BossKind boss = BossKind::Dreadnought;  // Boss: who is waiting at the end
 };
@@ -105,9 +126,9 @@ struct MissionSpec {
 [[nodiscard]] std::string_view region_name(int region);
 [[nodiscard]] std::string_view mission_kind_name(MissionKind kind);
 [[nodiscard]] std::string_view mission_role_name(MissionRole role);
-/// What the pilot has to do, in one line: "CATCH 75 PARCELS AND LEAVE THE RED ONES".
+/// What the pilot has to do, in one line: "CATCH 110 PARCELS AND SAVE THE BIG ORDER".
 [[nodiscard]] std::string mission_objective(const MissionSpec& spec);
-/// Whether the script starts over until the objective is met, rather than ending the mission.
+/// Whether the objective ends the acts and the mission. The script of an act starts over until it is met.
 [[nodiscard]] constexpr bool mission_repeats(MissionKind kind) {
     return kind == MissionKind::Catch || kind == MissionKind::Hold;
 }
@@ -162,42 +183,76 @@ struct Station {
     }
 };
 
+/// Dov's hauler. It tows a ring in a Hold mission and brings the big order in a Catch mission.
+struct Hauler {
+    static constexpr float kSpeed = 7.5f;     // crossing with the big order
+    static constexpr float kHeight = 250.0f;
+    static constexpr float kStart = -105.0f;  // from outside the left edge to outside the right one
+    static constexpr int kHp = 100;            // hits from the hunters it can take
+    static constexpr int kGiftEvery = 8;      // one of so many throws is a gift
+    static constexpr float kFlashSeconds = 0.12f;
+    Vec2 pos;
+    float heading = 90.0f;  // degrees, clockwise from up
+    int hp = kHp;
+    int thrown = 0;
+    int parcels = 0;     // still aboard
+    float flash = 0.0f;  // seconds of glow after a hit
+    [[nodiscard]] bool gone() const { return pos.x > kFieldWidth - kStart; }
+};
+
 /// A ring to stay inside in a Hold mission.
 struct HoldRing {
     static constexpr float kRadius = 60.0f;
     static constexpr float kSway = 92.0f;       // it drifts further than its radius, so parking loses it
     static constexpr float kIdleTurn = 14.0f;  // degrees a second
     static constexpr float kPumpTurn = 48.0f;
-    static constexpr float kDrainRate = 0.2f;  // an unfinished ring empties this fast when left
+    static constexpr float kDrainRate = 0.2f;  // one that hasn't been full yet empties this fast when left
+    static constexpr float kTowRope = 178.0f;  // from the middle of the hauler to the middle of its ring
     Vec2 anchor;
     Vec2 pos;
+    float need = 1.0f;  // seconds to fill it
     float held = 0.0f;  // seconds filled so far
+    int last_act = 0;
+    float age = 0.0f;   // seconds since it came
+    float leaving = 0.0f;  // how fast it is being taken away, or 0
+    bool towed = false;
+    bool sealed = false;  // it has been full once: only a thief gets anything out of it
+    bool hosed = false;   // which one is doing right now
     float turned = 0.0f;  // degrees its fuel arms have gone round: faster while they pump, until it is full
     bool occupied = false;
     bool full = false;
 };
 
-/// A courier flying past in a Catch mission, throwing our supplies out of the hatch.
+/// A driver flying past in a Catch mission, throwing our supplies out of the hatch.
 struct Courier {
-    static constexpr float kSpeed = 105.0f;
+    static constexpr float kSpeed = 66.0f;
+    static constexpr int kHp = 8;      // hits from a hunter it can take
+    static constexpr float kFlashSeconds = 0.12f;
     static constexpr int kThrows = 6;  // parcels and gifts each one throws
     static constexpr int kGifts = 1;   // how many of those are gifts
     Vec2 pos;
     float direction = 1.0f;
-    Hull hull = Hull::Lance;
-    int paint = 0;
+    int hp = kHp;
     int thrown = 0;
     int gift_at = 0;  // which throw is the gift
+    float flash = 0.0f;  // seconds of glow after a hit
 };
 
-/// Something a courier threw: a parcel to catch, or one of Kane's gifts to leave alone.
+/// Something a courier threw: a parcel to catch, or one of Kane's gifts to leave alone or to shoot, which
+/// blows up what is around it.
 struct Parcel {
     static constexpr float kRadius = 13.0f;
     static constexpr float kFallSpeed = 95.0f;
+    static constexpr float kBurnSeconds = 3.4f;   // what falls out of a wreck is on fire, and gone after this
+    static constexpr float kBurnFall = 150.0f;    // and falls faster
+    static constexpr float kBlastRadius = 95.0f;  // of a gift
+    static constexpr float kBlastDamage = 22.0f;  // times the wave's enemy hit point scale
     static constexpr float kSway = 14.0f;
     Vec2 pos;
     float anchor_x = 0.0f;
+    float drift = 0.0f;  // sideways speed
     float age = 0.0f;
+    float fuse = 0.0f;   // seconds until it has burnt up, or 0 if it isn't on fire
     bool gift = false;
     bool taken = false;
 };
@@ -206,7 +261,7 @@ struct Parcel {
 struct MissionState {
     enum class Outcome { Flying, Won, Lost };
     /// Why it was lost.
-    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime };
+    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost };
     static constexpr float kWonSeconds = 3.3f;       // from winning to the result: the ship flies off
     static constexpr float kWaggleAt = 0.5f;         // seconds into that, it waggles its wings,
     static constexpr float kBurnAt = 1.7f;           // and lights its engines and leaves
@@ -214,8 +269,9 @@ struct MissionState {
     static constexpr float kWonGrace = 0.1f;         // seconds of safety at a time once it is won
     static constexpr float kRadioSeconds = 6.0f;     // a line on the radio stays this long
     static constexpr float kBossRadioSeconds = 3.3f;  // and what the boss says as he backs away, this long
-    static constexpr float kFirstCourier = 3.0f;     // seconds into a Catch mission
-    static constexpr float kCourierInterval = 9.5f;  // between one courier and the next
+    static constexpr float kFirstCourier = 3.0f;     // seconds into each act of a Catch mission
+    static constexpr float kFirstHunters = 9.0f;     // and into the one with the big order
+    static constexpr float kHunterGap = 7.5f;        // between those who go for it
 
     const MissionSpec* spec = nullptr;
     Outcome outcome = Outcome::Flying;
@@ -227,14 +283,16 @@ struct MissionState {
     int act = 0;           // the one being flown, as an index into the mission's acts
     int first_act = 0;     // where this flight began
     bool retried = false;  // which was not the first act
+    int act_wave = 1;      // the number of its first wave, which goes on counting as a script starts over
     bool bonus_missed = false;
     bool bonus_won = false;
     Station station;
     std::vector<HoldRing> rings;
     std::vector<Courier> couriers;
     std::vector<Parcel> parcels;
-    int couriers_left = 0;       // still to come
-    float courier_timer = 0.0f;  // until the next one
+    std::optional<Hauler> hauler;
+    int launches = 0;            // of this act's couriers, so far
+    float courier_timer = 0.0f;  // until the next one, or the next hunters for the hauler
     int caught = 0;
     int most_caught = 0;  // a parcel pays once: winning back what a gift took pays nothing
     float clock = 0.0f;  // seconds left in a Race
@@ -246,6 +304,10 @@ struct MissionState {
     [[nodiscard]] float won_age() const { return outcome == Outcome::Won ? kWonSeconds - won_timer : 0.0f; }
     /// Parcels that could still be caught: falling, or not thrown yet.
     [[nodiscard]] int parcels_left() const;
+    /// The parcels the acts after this one bring.
+    [[nodiscard]] int parcels_to_come() const;
+    /// Whether the big order still has to get across.
+    [[nodiscard]] bool order_pending() const;
 };
 
 /// The act that starts with this wave of the script, as an index, or -1.

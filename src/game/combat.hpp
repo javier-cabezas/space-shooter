@@ -125,8 +125,9 @@ enum class EnemyKind {
     Mine,      // dropped by a sower: blinks, then bursts into a ring of shots
     Warden,    // its shield arc blocks shots for it and anything behind it
     Lancer,    // parks, shows an aiming line, then fires a beam straight down
-    Raider,    // goes for a station's guns and cuts at them until it is shot down
+    Raider,    // cuts at a station's guns, or at Dov's drivers and hauler, until it is shot down
     Breaker,   // a heavy ship that shells a station; only a station's guns get through its plates
+    Thief,     // hooks a hose to a fuel ring, fills its tank and makes off with it
 };
 
 struct EnemySpec {
@@ -137,7 +138,7 @@ struct EnemySpec {
     float radius;
 };
 
-inline constexpr std::array<EnemySpec, 11> kEnemySpecs{{
+inline constexpr std::array<EnemySpec, 12> kEnemySpecs{{
     {EnemyKind::Drone, "drone", 3.0f, 100, 17.0f},
     {EnemyKind::Dart, "dart", 2.0f, 150, 14.0f},
     {EnemyKind::Fighter, "fighter", 8.0f, 300, 20.0f},
@@ -149,6 +150,7 @@ inline constexpr std::array<EnemySpec, 11> kEnemySpecs{{
     {EnemyKind::Lancer, "lancer", 12.0f, 600, 17.0f},
     {EnemyKind::Raider, "raider", 20.0f, 350, 19.0f},
     {EnemyKind::Breaker, "breaker", 480.0f, 3000, 42.0f},
+    {EnemyKind::Thief, "thief", 22.0f, 350, 20.0f},
 }};
 static_assert([] {
     for (std::size_t i = 0; i < kEnemySpecs.size(); ++i) {
@@ -256,7 +258,12 @@ struct Enemy {
     float shield_flash = 0.0f;  // warden: seconds of glow after the shield stops a shot
     enum class Lance { Tracking, Aiming, Firing };
     Lance lance = Lance::Tracking;  // lancer: what it is doing (fire_timer counts down each step)
-    bool cutting = false;     // raider: at a gun, with its torch on
+    bool cutting = false;     // raider: at a gun or a ship of Dov's, with its torch on. Thief: fuel is coming through its hose
+    Vec2 grip;                // where that torch, or a thief's hose, is on what it is working on
+    float hose = 0.0f;        // thief: how far its hose is out, from 0 to 1, when it is hooked on
+    float stolen = 0.0f;      // thief: seconds of fuel in its tank
+    float dry = 0.0f;         // thief: seconds it has been waiting at a dry ring
+    bool fleeing = false;     // thief: off with it
     bool minion = false;      // launched by the boss: no score, no drops, destroyed with it
     bool dead = false;
 
@@ -321,6 +328,7 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
         case EnemyKind::Lancer: return 0.02f;
         case EnemyKind::Breaker: return 0.15f;
         case EnemyKind::Raider:
+        case EnemyKind::Thief:
         case EnemyKind::Fighter:
         case EnemyKind::Splitter:
         case EnemyKind::Sower: return 0.0075f;
@@ -343,7 +351,8 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
         case EnemyKind::Mine: return 0.0f;
         case EnemyKind::Warden: return 0.3f;
         case EnemyKind::Lancer: return 0.22f;
-        case EnemyKind::Raider: return 0.1f;
+        case EnemyKind::Raider:
+        case EnemyKind::Thief: return 0.1f;
         case EnemyKind::Breaker: return 1.0f;
     }
     return 0.0f;

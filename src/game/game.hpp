@@ -112,6 +112,7 @@ public:
         std::optional<Hull> start_hull{};  // skip the menus and fly a stock ship, with no pilot
         bool auto_restart = false;       // after game over, restart instead of showing the game-over menu
         const MissionSpec* start_mission = nullptr;  // with start_hull: fly this instead of the endless run
+        int start_act = 0;               // and from this act of it, from 0 (for trying out later acts)
         int start_wave = 1;              // first wave of each run (for trying out later waves and bosses)
         Settings settings{};
         Roster roster{};  // the pilots as saved
