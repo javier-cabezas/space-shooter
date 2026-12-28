@@ -28,8 +28,8 @@ void BackgroundSim::update(float dt) {
         scroll_[i] = wrap(scroll_[i] + kScrollSpeed[i] * dt, 2.0f * kHeight);  // 2x: mirrored layers
     }
 
-    planet_pos_.y += kPlanetSpeed * dt;
-    if (planet_pos_.y > kHeight + kPlanetMargin) {
+    planet_pos_.y += planet_speed_ * dt;
+    if (planet_pos_.y > kHeight + kPlanetMargin * planet_scale_) {
         // The next planet rises in from the top on the other side.
         planet_ = (planet_ + 1) % kPlanetCount;
         planet_pos_ = {planet_pos_.x > kWidth * 0.5f ? kWidth * 0.28f : kWidth * 0.72f, -kPlanetMargin};
@@ -61,6 +61,14 @@ void BackgroundSim::update(float dt) {
         spawn_asteroid();
         asteroid_timer_ = rng_.range(2.5f, 6.0f);
     }
+}
+
+void BackgroundSim::set_place(int planet, float scale, Vec2 at, const std::array<float, 3>& sky) {
+    set_planet(planet);
+    planet_scale_ = scale;
+    planet_speed_ = kPlaceSpeed;
+    planet_pos_ = at;
+    sky_ = sky;
 }
 
 void BackgroundSim::remove_destroyed_asteroids() {

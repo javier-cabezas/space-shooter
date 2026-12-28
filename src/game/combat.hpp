@@ -46,6 +46,7 @@ struct Bullet {
     float seek_cos = 0.0f;
     bool grazed = false;  // enemy shot that already charged the Wisp's meter by a near miss
     bool charges_special = true;  // false for shots made by a special, so specials can't refill themselves
+    bool station = false;  // fired by a station's gun, so it goes through a breaker's plates
     bool crit = false;    // primary shot rolled a critical hit
     float fuse = 0.0f;    // enemy shell: seconds until it bursts into a ring of shots (0: an ordinary shot)
     // Where a homing bolt has just been, the latest first, for the ribbon drawn behind it. Missiles leave smoke.
@@ -124,6 +125,8 @@ enum class EnemyKind {
     Mine,      // dropped by a sower: blinks, then bursts into a ring of shots
     Warden,    // its shield arc blocks shots for it and anything behind it
     Lancer,    // parks, shows an aiming line, then fires a beam straight down
+    Raider,    // goes for a station's guns and cuts at them until it is shot down
+    Breaker,   // a heavy ship that shells a station; only a station's guns get through its plates
 };
 
 struct EnemySpec {
@@ -134,7 +137,7 @@ struct EnemySpec {
     float radius;
 };
 
-inline constexpr std::array<EnemySpec, 9> kEnemySpecs{{
+inline constexpr std::array<EnemySpec, 11> kEnemySpecs{{
     {EnemyKind::Drone, "drone", 3.0f, 100, 17.0f},
     {EnemyKind::Dart, "dart", 2.0f, 150, 14.0f},
     {EnemyKind::Fighter, "fighter", 8.0f, 300, 20.0f},
@@ -144,6 +147,8 @@ inline constexpr std::array<EnemySpec, 9> kEnemySpecs{{
     {EnemyKind::Mine, "mine", 1.0f, 20, 9.0f},
     {EnemyKind::Warden, "warden", 22.0f, 700, 25.0f},
     {EnemyKind::Lancer, "lancer", 12.0f, 600, 17.0f},
+    {EnemyKind::Raider, "raider", 20.0f, 350, 19.0f},
+    {EnemyKind::Breaker, "breaker", 480.0f, 3000, 42.0f},
 }};
 static_assert([] {
     for (std::size_t i = 0; i < kEnemySpecs.size(); ++i) {
@@ -171,6 +176,9 @@ enum class EnemyVariant {
     Turret,    // warden whose shield turns to face the ship
     Sweeper,   // lancer whose beam follows the ship while it burns
 };
+
+/// What is left of a hit on a breaker's plates, from anything but a station's gun.
+inline constexpr float kBreakerArmour = 0.35f;
 
 struct VariantSpec {
     EnemyVariant variant;
@@ -248,6 +256,7 @@ struct Enemy {
     float shield_flash = 0.0f;  // warden: seconds of glow after the shield stops a shot
     enum class Lance { Tracking, Aiming, Firing };
     Lance lance = Lance::Tracking;  // lancer: what it is doing (fire_timer counts down each step)
+    bool cutting = false;     // raider: at a gun, with its torch on
     bool minion = false;      // launched by the boss: no score, no drops, destroyed with it
     bool dead = false;
 
@@ -310,6 +319,8 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
         case EnemyKind::Tank:
         case EnemyKind::Warden:
         case EnemyKind::Lancer: return 0.02f;
+        case EnemyKind::Breaker: return 0.15f;
+        case EnemyKind::Raider:
         case EnemyKind::Fighter:
         case EnemyKind::Splitter:
         case EnemyKind::Sower: return 0.0075f;
@@ -332,6 +343,8 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
         case EnemyKind::Mine: return 0.0f;
         case EnemyKind::Warden: return 0.3f;
         case EnemyKind::Lancer: return 0.22f;
+        case EnemyKind::Raider: return 0.1f;
+        case EnemyKind::Breaker: return 1.0f;
     }
     return 0.0f;
 }

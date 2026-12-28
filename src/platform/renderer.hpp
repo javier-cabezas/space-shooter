@@ -56,7 +56,7 @@ private:
     void draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet = true);
     /// Planet `kind` of BackgroundSim, turning: its maps wrapped round a sphere, lit from the upper left, `scale` times
     /// its size.
-    void draw_planet(int kind, Vec2 centre, float time_seconds, float scale = 1.0f, float alpha = 1.0f);
+    void draw_planet(int kind, Vec2 centre, float time_seconds, float scale = 1.0f, float alpha = 1.0f, float light = 1.0f);
     void draw_sprite(std::string_view name, Vec2 centre, float scale = 1.0f, float angle_deg = 0.0f,
                      float alpha = 1.0f, SDL_BlendMode blend = SDL_BLENDMODE_BLEND);
     void draw_region(const AtlasRegion& region, Vec2 centre, float scale, float angle_deg, float alpha,
@@ -134,6 +134,8 @@ private:
     /// What a mission puts on the field: under the ships (the station, the rings) or among them
     /// (the couriers and what they throw).
     void draw_mission_ground(const MissionState& m, float time_seconds);
+    void draw_station_guns(const MissionState& m, float time_seconds);
+    void draw_gun_lanes(const World& world, float time_seconds);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
     /// Additive, tinted atlas region stretched into `dst` (the flames in the hangar, the stars rushing by).
     /// `angle_deg` turns it about its centre.
@@ -250,6 +252,8 @@ private:
     void fill_circle(Vec2 c, float r, SDL_FColor color);
     void draw_ring(Vec2 c, float r, float width, SDL_FColor color);
     void thick_line(Vec2 a, Vec2 b, float width, SDL_FColor color);
+    /// A five-pointed star of radius `r`: the mark of a mission's bonus.
+    void draw_star(Vec2 centre, float r, SDL_FColor color);
     void draw_keycap(std::string_view text, float left, float y);
     void draw_pill(std::string_view text, float left, float y);
     void draw_text_centered(std::string_view text, float y, float pixel, SDL_Color color);

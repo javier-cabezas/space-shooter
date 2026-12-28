@@ -111,7 +111,7 @@ void trim_log(MissionLog& log) {
     }
 }
 
-WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t score, int seconds) {
+WinResult record_win(MissionLog& log, const MissionSpec& spec, const WinFlown& win) {
     WinResult result;
     std::vector<const MissionSpec*> shut;
     for (const MissionSpec& m : missions()) {
@@ -119,19 +119,24 @@ WinResult record_win(MissionLog& log, const MissionSpec& spec, std::uint64_t sco
             shut.push_back(&m);
         }
     }
-    score = std::min(score, kMaxBestScore);
-    seconds = std::clamp(seconds, 1, kMaxBestSeconds);
+    const std::uint64_t score = win.from_start ? std::min(win.score, kMaxBestScore) : 0;
+    const int seconds = win.from_start ? std::clamp(win.seconds, 1, kMaxBestSeconds) : 0;
     const auto it = std::ranges::find(log, spec.id, &MissionRecord::id);
     if (it == log.end()) {
         result.first = true;
-        log.push_back({std::string(spec.id), 1, score, seconds});
+        result.first_bonus = win.bonus;
+        log.push_back({std::string(spec.id), 1, score, seconds, win.bonus});
         trim_log(log);
     } else {
         it->wins = std::min(it->wins + 1, kMaxWins);
-        result.best_score = score > it->best_score;
-        result.best_time = seconds < it->best_seconds;
-        it->best_score = std::max(it->best_score, score);
-        it->best_seconds = std::min(it->best_seconds, seconds);
+        result.first_bonus = win.bonus && !it->bonus;
+        it->bonus = it->bonus || win.bonus;
+        if (win.from_start) {
+            result.best_score = score > it->best_score;
+            result.best_time = it->best_seconds == 0 || seconds < it->best_seconds;
+            it->best_score = std::max(it->best_score, score);
+            it->best_seconds = result.best_time ? seconds : it->best_seconds;
+        }
     }
     for (const MissionSpec* m : shut) {
         if (m->id != spec.id && mission_open(*m, log)) {

@@ -292,16 +292,74 @@ def lancer(m, p, fit):
             m.ball((s * 1.45, -0.55, 0.36), (0.24, 0.24, 0.22), p["amber"])
 
 
+def raider(m, p, fit):
+    """A wrecking tug: a stubby hull in hazard yellow behind two long claws, with a cutting torch between them."""
+    skin = plating("skin", (186, 132, 30), panel=0.6, metallic=0.3, wear=1.2)
+    stripe = plating("stripe", (30, 28, 32), panel=0.6)
+    torch = light_mat("torch", (60, 170, 255), 5.0)
+    m.loft([(0.95, 0, 0.0, 0.50, 0.26, 0.22, 2.8), (0.55, 0, 0.04, 0.78, 0.46, 0.30, 3.0), (-0.70, 0, 0.06, 0.86, 0.54, 0.34, 3.2),
+            (-1.35, 0, 0.04, 0.58, 0.40, 0.28, 3.2)], skin)
+    for y in (0.22, -0.22, -0.66):
+        m.box((0, y, 0.53), (1.30, 0.17, 0.14), stripe, rot=(0, 0, 24), bevel=0.02)
+    m.lathe([(0.7, 0.0), (0.7, 0.20), (1.25, 0.17), (1.28, 0.24), (1.62, 0.12), (1.62, 0.0)], p["steel"], at=(0, 0, 0.06), n=24)
+    m.ball((0, 1.72, 0.06), (0.13, 0.20, 0.13), torch)
+    sight(m, p, (0, 0.62, 0.36), 0.24, p["red"], p["lens"], tilt=-20)
+
+    def side(s):
+        # The arm: out from the shoulder, then ahead, with a hooked jaw at its end.
+        m.pipe([(s * 0.70, 0.10, 0.05), (s * 1.45, 0.35, 0.10), (s * 1.42, 1.05, 0.05)], 0.17, p["steel"])
+        m.lathe([(-0.24, 0.0), (-0.24, 0.27), (0.24, 0.27), (0.24, 0.0)], p["dark"], axis="Z", at=(s * 1.38, 0.42, 0.10), n=24)
+        m.plate([(s * a, b) for a, b in [(1.15, 0.92), (1.68, 0.88), (1.76, 1.60), (0.62, 2.28), (0.52, 2.06), (1.16, 1.56)]], skin, thick=0.30, bevel=0.05)
+        m.plate([(s * a, b) for a, b in [(1.00, 1.92), (0.62, 2.28), (0.52, 2.06), (0.92, 1.76)]], p["steel"], thick=0.38, bevel=0.03)
+        m.lathe([(-1.5, 0.0), (-1.5, 0.24), (-0.3, 0.27), (0.0, 0.16), (0.0, 0.0)], p["dark"], at=(s * 0.98, 0, 0.0), n=24)
+        engine(m, p, s * 0.98, -1.35, 0.0, 0.26, light_mat("jet", (255, 120, 20), 6.0))
+    m.both(side)
+
+
+def breaker(m, p, fit):
+    """A slab of a ship behind a ram as wide as itself: the ram is what no gun of ours gets through."""
+    hull = plating("hull", (58, 60, 72), panel=0.9, metallic=0.55, wear=1.2)
+    ram = plating("ram", (150, 34, 22), panel=1.2, metallic=0.4, wear=1.3)
+    bone = plating("bone", (182, 172, 150), panel=0.8, metallic=0.2, wear=1.2)
+    furnace = light_mat("furnace", (255, 84, 8), 2.6)
+    m.plate([(-2.5, 2.0), (2.5, 2.0), (3.5, 0.6), (3.3, -2.4), (1.9, -3.5), (-1.9, -3.5), (-3.3, -2.4), (-3.5, 0.6)], hull, thick=1.1, bevel=0.14)
+    m.plate([(-1.7, 1.2), (1.7, 1.2), (2.2, -0.2), (1.8, -2.6), (-1.8, -2.6), (-2.2, -0.2)], p["dark"], z=0.72, thick=0.42, bevel=0.08)
+    # The ram, in three plates with a gap that glows behind them.
+    m.box((0, 2.35, 0.05), (7.0, 0.30, 0.9), furnace, bevel=0.02)
+    for x, w, y, a in ((0.0, 2.9, 3.10, 0), (-2.75, 2.75, 2.72, 20), (2.75, 2.75, 2.72, -20)):
+        m.box((x, y, 0.12), (w, 0.95, 1.55), ram, rot=(-12, 0, a), bevel=0.12)
+        m.box((x, y + 0.10, 0.90), (w * 0.86, 0.34, 0.16), bone, rot=(-12, 0, a), bevel=0.03)
+    for x in (-3.4, -2.1, -0.95, 0.95, 2.1, 3.4):  # its teeth
+        y = 3.58 if abs(x) < 1.5 else 3.58 - (abs(x) - 1.2) * 0.38
+        m.lathe([(0.0, 0.30), (0.62, 0.05), (0.64, 0.0)], bone, at=(x, y - 0.12, 0.10), n=8)
+    # Three heavy guns looking over the ram.
+    for x in (-1.5, 0.0, 1.5):
+        m.lathe([(-0.1, 0.0), (-0.1, 0.52), (0.45, 0.46), (0.5, 0.0)], hull, axis="Z", at=(x, 0.55, 0.85), n=32)
+        gun(m, p, x, 0.75, 1.22, 2.5, 0.20, p["amber"])
+    # The bridge at the back, and the furnace's grilles.
+    m.box((0, -1.75, 1.15), (1.5, 1.0, 0.7), hull, taper=0.8, bevel=0.08)
+    m.box((0, -1.22, 1.28), (1.1, 0.12, 0.16), p["red"], bevel=0.0)
+    for s in (-1, 1):
+        for y in (-0.5, -0.9, -1.3, -1.7):
+            m.box((s * 2.65, y, 0.58), (0.80, 0.20, 0.08), furnace, bevel=0.0)
+        m.box((s * 3.32, -0.9, 0.2), (0.5, 2.4, 0.9), ram, bevel=0.10)
+        engine(m, p, s * 1.15, -3.55, 0.0, 0.52, light_mat("jet", (255, 120, 20), 6.0))
+    m.greeble((-1.5, -2.5, 1.5, -0.2), 0.93, 14, [p["steel"], p["dark"], p["black"]], seed=9, size=(0.14, 0.40), height=(0.06, 0.22))
+
+
 def turn(ob, angle, to):
     """Turns a part that was made at the middle and moves it to where it goes."""
     ob.rotation_euler = (0, 0, math.radians(-angle))
     ob.location = to
 
 
-KINDS = dict(drone=drone, dart=dart, tank=tank, splitter=splitter, sower=sower, mine=mine, warden=warden, lancer=lancer)
+KINDS = dict(drone=drone, dart=dart, tank=tank, splitter=splitter, sower=sower, mine=mine, warden=warden, lancer=lancer,
+             raider=raider, breaker=breaker)
 
 
 def build(kind, fit=None):
     m = Model(kind)
     KINDS[kind](m, parts(), fit)
+    if kind == "breaker":
+        m.size = 1.2  # to the size of its hit circle
     return m

@@ -29,7 +29,7 @@ inline constexpr std::string_view kNameChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
 [[nodiscard]] std::string_view class_name(Hull hull);
 
 struct Pilot {
-    static constexpr int kVersion = 7;  // 5: beaten missions, 6: the bounty, 7: slower levels, challenge
+    static constexpr int kVersion = 8;  // 5: beaten missions, 6: the bounty, 7: slower levels, challenge, 8: bonuses
     std::string name;
     Hull hull = Hull::Lance;
     Outfit outfit = stock_outfit(Hull::Lance);

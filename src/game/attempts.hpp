@@ -22,11 +22,12 @@ struct Attempt {
     MissionState::Loss loss = MissionState::Loss::None;  // with `won` false: None if it was left early
     int seconds = 0;  // in flight, until it was decided; time spent paused doesn't count
     int wave = 1;     // the last one reached
+    int act = 1;      // the one it was flown from: 1 is the start
     bool operator==(const Attempt&) const = default;
 };
 
 /// The first line of the file, which is comma-separated so that a spreadsheet opens it.
-inline constexpr std::string_view kAttemptHeader = "ended,pilot,class,level,mission,result,seconds,wave\n";
+inline constexpr std::string_view kAttemptHeader = "ended,pilot,class,level,mission,result,seconds,wave,from_act\n";
 
 /// The attempt as a line of the file. `ended` is when the flight ended, for the first column.
 [[nodiscard]] std::string format_attempt(const Attempt& attempt, std::string_view ended);

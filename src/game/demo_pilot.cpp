@@ -221,6 +221,14 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
         }
     }
     float want_x = target != nullptr ? target->pos.x : World::kWidth * 0.5f;
+    if (target != nullptr && target->kind == EnemyKind::Breaker && world.mission()) {
+        // Only the station's guns get through its plates, and it follows the ship: lead it to them.
+        for (const Station::Gun& gun : world.mission()->station.guns) {
+            if (gun.on() && (std::abs(gun.pos.x - pos.x) < std::abs(want_x - pos.x) || want_x == target->pos.x)) {
+                want_x = gun.pos.x;
+            }
+        }
+    }
     if (const auto& boss = world.boss(); boss && boss->targetable() && target == nullptr) {
         // Stay under what can be hurt, but off its centre line where the aimed fans are thickest.
         const std::optional<Vec2> weak = boss->armoured() ? boss->weak_point(pos) : std::nullopt;

@@ -26,8 +26,8 @@ std::string_view result_name(const Attempt& attempt) {
 
 std::string format_attempt(const Attempt& attempt, std::string_view ended) {
     // No column needs quotes: names have only the characters of kNameChars, and ids have no commas.
-    return std::format("{},{},{},{},{},{},{},{}\n", ended, attempt.pilot, class_name(attempt.hull), attempt.level,
-                       attempt.mission, result_name(attempt), attempt.seconds, attempt.wave);
+    return std::format("{},{},{},{},{},{},{},{},{}\n", ended, attempt.pilot, class_name(attempt.hull), attempt.level,
+                       attempt.mission, result_name(attempt), attempt.seconds, attempt.wave, attempt.act);
 }
 
 }  // namespace shooter

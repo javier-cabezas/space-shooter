@@ -14,6 +14,7 @@
 #include "game/game.hpp"
 #include "game/mission.hpp"
 #include "game/progress.hpp"
+#include "game/story.hpp"
 #include "game/world.hpp"
 
 using namespace shooter;
@@ -183,7 +184,7 @@ Game on_missions(MissionKind kind) {
     Pilot pilot = new_pilot(Hull::Lance, "TEST");
     for (const MissionSpec& m : missions()) {
         if (m.kind != kind) {
-            record_win(pilot.missions, m, 1, kMaxBestSeconds);
+            record_win(pilot.missions, m, {1, kMaxBestSeconds});
         }
     }
     Game game = in_hangar(pilot);
@@ -1061,6 +1062,455 @@ TEST_CASE("what the couriers threw keeps falling once the mission is lost") {
     const float y = w.mission()->parcels[0].pos.y;
     run(w, 1.0f);
     CHECK(w.mission()->parcels[0].pos.y > y + 50.0f);
+}
+
+// ---------------------------------------------------------------- acts, the bonus, and Home Field's guns
+
+namespace {
+
+const MissionSpec& home_field() { return *find_mission("home_field"); }
+
+/// Home Field with every gun working and nothing coming.
+World armed_perch() {
+    World w = quiet(MissionKind::Defend);
+    for (Station::Gun& gun : w.mission()->station.guns) {
+        gun.mended = 1.0f;
+    }
+    return w;
+}
+
+Enemy& put(World& w, EnemyKind kind, Vec2 pos) {
+    w.spawn_enemy(kind, pos, 0.0f);
+    Enemy& e = w.enemies().back();
+    e.target_y = pos.y;
+    e.hp = e.max_hp = 10'000.0f;
+    e.fire_timer = 1000.0f;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("acts begin at the first wave and go up, with something to say") {
+    for (const MissionSpec& m : missions()) {
+        INFO(m.id);
+        int last = 0;
+        for (const MissionAct& act : m.acts) {
+            CHECK(act.first_wave > last);
+            CHECK(act.first_wave <= static_cast<int>(m.waves.size()));
+            last = act.first_wave;
+            CHECK_FALSE(act.name.empty());
+            CHECK_FALSE(act.objective.empty());
+            CHECK(act.objective.size() <= 41);
+        }
+        if (!m.acts.empty()) {
+            CHECK(m.acts.size() >= 2);
+            CHECK(m.acts.front().first_wave == 1);
+        }
+        CHECK(m.bonus.text.empty() == (m.bonus.salvage == 0));
+        CHECK(m.bonus.text.size() <= 41);
+    }
+}
+
+TEST_CASE("a new act shows its name and marks where to try again") {
+    World w = quiet(MissionKind::Defend);
+    CHECK_FALSE(w.checkpoint());  // the first act is the start
+    CHECK_FALSE(w.wave().act_start);
+    w.set_spawning(true);
+    w.start_wave(home_field().acts[1].first_wave);
+    CHECK(w.wave().act_start);
+    CHECK(w.wave().banner == World::kMissionIntroSeconds);
+    CHECK(w.mission()->act == 1);
+    REQUIRE(w.checkpoint());
+    CHECK(w.checkpoint()->act == 1);
+    CHECK_FALSE(w.power_ups().empty());  // something to begin it with
+    w.start_wave(home_field().acts[1].first_wave + 1);
+    CHECK_FALSE(w.wave().act_start);
+    CHECK(w.checkpoint()->act == 1);
+}
+
+TEST_CASE("a mission is taken up again as the act began, the station no worse than half") {
+    World w = quiet(MissionKind::Defend);
+    w.set_spawning(true);
+    w.mission()->station.hp = 20;
+    w.mission()->station.guns[0].mended = 1.0f;
+    const World fresh = quiet(MissionKind::Defend);
+    w.loadout().weapon_level = fresh.loadout().weapon_level + 2;
+    w.loadout().bombs = fresh.loadout().bombs + 1;
+    w.player().add_thrust_level();
+    const int thrust = w.player().thrust_level();
+    REQUIRE(thrust > fresh.player().thrust_level());
+    w.start_wave(home_field().acts[2].first_wave);
+    const World::Checkpoint from = *w.checkpoint();
+
+    World again(Hull::Lance, 5);
+    again.set_auto_restart(false);
+    again.resume_mission(home_field(), from);
+    const MissionState& m = *again.mission();
+    CHECK(m.retried);
+    CHECK(m.first_act == 2);
+    CHECK(m.act == 2);
+    CHECK(again.wave().number == home_field().acts[2].first_wave);
+    CHECK(m.station.hp == m.station.max_hp / 2);
+    CHECK(m.station.guns[0].on());
+    CHECK_FALSE(m.station.guns[1].on());
+    CHECK(again.loadout().weapon_level == fresh.loadout().weapon_level + 2);
+    CHECK(again.loadout().bombs == fresh.loadout().bombs + 1);
+    CHECK(again.player().thrust_level() == thrust);
+    World::Checkpoint laden = from;
+    laden.bombs = 99;  // from a ship with more room for them
+    World small(Hull::Lance, 5);
+    small.resume_mission(home_field(), laden);
+    CHECK(small.loadout().bombs == small.max_bombs());
+    REQUIRE(again.checkpoint());  // and it can be tried once more
+    CHECK(again.checkpoint()->act == 2);
+}
+
+TEST_CASE("the bonus is for a station that never fell low, flown from the start") {
+    const auto finish = [](World& w) {
+        w.set_spawning(true);
+        w.start_wave(home_field().acts[2].first_wave);  // for its checkpoint
+        w.start_wave(static_cast<int>(home_field().waves.size()));
+        sweep_until_over(w);
+        REQUIRE(w.mission()->outcome == Outcome::Won);
+    };
+    World whole = quiet(MissionKind::Defend);
+    finish(whole);
+    CHECK(whole.mission()->bonus_won);
+
+    World close = quiet(MissionKind::Defend);
+    close.mission()->station.hp = close.mission()->station.max_hp * 2 / 5;  // low, but above a third
+    run(close, 0.1f);
+    CHECK_FALSE(close.mission()->bonus_missed);
+
+    World hurt = quiet(MissionKind::Defend);
+    Station& s = hurt.mission()->station;
+    s.hp = s.max_hp / 4;
+    run(hurt, 0.1f);
+    s.hp = s.max_hp;  // mended since, but it did fall
+    finish(hurt);
+    CHECK_FALSE(hurt.mission()->bonus_won);
+
+    World again(Hull::Lance, 5);
+    again.set_auto_restart(false);
+    again.resume_mission(home_field(), *whole.checkpoint());
+    finish(again);
+    CHECK_FALSE(again.mission()->bonus_won);
+}
+
+TEST_CASE("the bonus pays what the map says on top of the mission's salvage") {
+    const auto pay = [](bool missed) {
+        World w = quiet(MissionKind::Defend);
+        w.mission()->bonus_missed = missed;
+        w.set_spawning(true);
+        w.start_wave(static_cast<int>(home_field().waves.size()));
+        sweep_until_over(w);
+        REQUIRE(w.mission()->outcome == Outcome::Won);
+        return w.salvage();
+    };
+    CHECK(pay(false) == pay(true) + home_field().bonus.salvage);  // the same flight otherwise
+}
+
+TEST_CASE("what only a script calls never comes as an elite") {
+    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+        World w(Hull::Lance, seed);
+        w.begin_mission(home_field());
+        for (int wave = 1; wave <= static_cast<int>(home_field().waves.size()); ++wave) {
+            w.start_wave(wave);
+            for (const WaveGroup& g : w.wave().plan.groups) {
+                if (g.formation == Formation::RaidPair || g.formation == Formation::BreakerDrop) {
+                    CHECK_FALSE(g.elite);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("a mission's next formation doesn't wait once hardly anyone is left") {
+    // With everything shot down as it comes, the whole script is far shorter than its delays.
+    World w = quiet(MissionKind::Defend);
+    w.set_spawning(true);
+    w.start_wave(2);
+    float quiet_for = 0.0f;
+    float longest = 0.0f;
+    while (w.wave().number == 2) {
+        strike_everything(w);
+        w.tick({});
+        quiet_for = w.enemies().empty() ? quiet_for + static_cast<float>(World::kTickSeconds) : 0.0f;
+        longest = std::max(longest, quiet_for);
+    }
+    CHECK(longest < 1.0f);
+}
+
+TEST_CASE("two left bring the next formation, three or one still coming in don't") {
+    // Whether the second formation of the wave has come a second after the first was thinned out to these.
+    const auto next_comes = [](const std::vector<Vec2>& left, EnemyKind kind = EnemyKind::Tank) {
+        World w = quiet(MissionKind::Defend);
+        w.set_spawning(true);
+        w.start_wave(2);
+        while (w.wave().next_group == 0) {
+            w.tick({});
+        }
+        w.enemies().clear();
+        REQUIRE(w.wave().timer > 1.5f);
+        for (const Vec2 pos : left) {
+            put(w, kind, pos);
+        }
+        run(w, 1.0f);
+        return w.wave().next_group > 1;
+    };
+    CHECK(next_comes({}));
+    CHECK(next_comes({{200.0f, 200.0f}, {400.0f, 200.0f}}));
+    CHECK_FALSE(next_comes({{150.0f, 200.0f}, {300.0f, 200.0f}, {450.0f, 200.0f}}));
+    CHECK_FALSE(next_comes({{200.0f, 200.0f}, {400.0f, -500.0f}}));
+    CHECK(next_comes({{300.0f, World::kBreakerLine}}, EnemyKind::Breaker));  // it has reached its place
+}
+
+TEST_CASE("scripts that repeat and the way to a boss keep their pauses") {
+    CHECK(quiet(MissionKind::Defend).brisk());
+    CHECK(quiet(MissionKind::Waves).brisk());
+    CHECK(quiet(MissionKind::Race).brisk());
+    CHECK_FALSE(quiet(MissionKind::Hold).brisk());
+    CHECK_FALSE(quiet(MissionKind::Catch).brisk());
+    CHECK_FALSE(quiet(MissionKind::Boss).brisk());
+    CHECK_FALSE(World(Hull::Lance, 1).brisk());
+    const auto wait = [](MissionKind kind) {
+        World w = quiet(kind);
+        w.start_wave(2);
+        return w.wave().timer;
+    };
+    CHECK(wait(MissionKind::Defend) == World::kMissionWaveSeconds);
+    CHECK(wait(MissionKind::Hold) == World::kWaveIntroSeconds);
+    CHECK(wait(MissionKind::Boss) == World::kWaveIntroSeconds);
+}
+
+TEST_CASE("a breaker comes in alone") {
+    World w = quiet(MissionKind::Defend);
+    w.set_spawning(true);
+    w.start_wave(home_field().acts[2].first_wave);
+    const auto breaker = [&]() -> const Enemy* {
+        const auto it = std::ranges::find(w.enemies(), EnemyKind::Breaker, &Enemy::kind);
+        return it == w.enemies().end() ? nullptr : &*it;
+    };
+    while (breaker() == nullptr) {
+        w.tick({});
+    }
+    const std::size_t group = w.wave().next_group;
+    run(w, 2.0f);
+    CHECK(w.wave().next_group == group);
+    CHECK(breaker()->targetable());
+}
+
+TEST_CASE("Wren mends the guns one after another from the second act on") {
+    World w = quiet(MissionKind::Defend);
+    Station& s = w.mission()->station;
+    REQUIRE(s.guns.size() == 4);
+    run(w, 5.0f);
+    CHECK(s.guns[0].mended == 0.0f);
+    w.mission()->act = 1;
+    s.hp = 100;
+    run(w, home_field().gun_seconds * 0.5f);
+    CHECK(s.guns[0].mended > 0.4f);
+    CHECK(s.guns[1].mended == 0.0f);
+    run(w, home_field().gun_seconds * 0.5f + 0.5f);
+    CHECK(s.guns[0].on());
+    CHECK(s.guns[1].mended > 0.0f);
+    CHECK(s.hp == 100 + Station::Gun::kRepair);
+    REQUIRE(w.mission()->radio != nullptr);
+    CHECK(w.mission()->radio->who == Speaker::Wren);
+}
+
+TEST_CASE("a raider holds up the mending until it is shot") {
+    World w = quiet(MissionKind::Defend);
+    MissionState& m = *w.mission();
+    m.act = 1;
+    m.station.guns[0].mended = 0.6f;
+    const int hull = m.station.hp;
+    Enemy& e = put(w, EnemyKind::Raider, m.station.guns[0].pos + Vec2{24.0f, -World::kRaiderHeight});
+    e.phase = 1.0f;
+    e.fire_timer = World::kRaiderCutSeconds;
+    w.player().make_invulnerable(60.0f);
+    run(w, 4.0f);
+    REQUIRE(w.enemies().size() == 1);
+    CHECK(w.enemies()[0].cutting);
+    CHECK(m.station.guns[0].held);  // for the renderer, which turns the bar red
+    CHECK(m.station.guns[0].mended < 0.5f);
+    CHECK(m.station.hp < hull);
+    w.enemies().clear();
+    const float left = m.station.guns[0].mended;
+    run(w, 2.0f);
+    CHECK_FALSE(m.station.guns[0].held);
+    CHECK(m.station.guns[0].mended > left);
+}
+
+TEST_CASE("raiders come in low from the side after a warning") {
+    World w = quiet(MissionKind::Defend);
+    w.mission()->act = 1;
+    w.spawn_formation(Formation::RaidPair, 120.0f);
+    run(w, 0.1f);
+    REQUIRE(w.enemies().size() == 2);
+    for (const Enemy& e : w.enemies()) {
+        CHECK(e.inbound);
+        CHECK(e.pos.x < 0.0f);
+        CHECK(e.pos.y > World::kHeight * 0.5f);
+    }
+    const std::vector<Enemy> before = w.enemies();
+    run(w, World::kRaiderWarnSeconds - 0.2f);
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        CHECK(w.enemies()[i].pos.x == before[i].pos.x);  // the edge blinks, and nothing comes yet
+    }
+    run(w, 1.0f);
+    CHECK(std::ranges::all_of(w.enemies(), [](const Enemy& e) { return e.pos.x > 0.0f; }));
+}
+
+TEST_CASE("the ship hardly scratches a breaker and a gun of the Perch does not miss it") {
+    const auto dent = [](bool station) {
+        World w = quiet(MissionKind::Defend);
+        put(w, EnemyKind::Breaker, {300.0f, World::kBreakerLine});
+        Bullet b;
+        b.pos = {300.0f, World::kBreakerLine};
+        b.radius = 5.0f;
+        b.damage = 100.0f;
+        b.station = station;
+        w.add_bullet(b);
+        w.tick({});
+        return 10'000.0f - w.enemies()[0].hp;
+    };
+    CHECK(dent(true) == Catch::Approx(100.0f));
+    CHECK(dent(false) == Catch::Approx(100.0f * kBreakerArmour));
+}
+
+TEST_CASE("the guns fire on a breaker only once it is led in front of one") {
+    World w = armed_perch();
+    const float gun_x = w.mission()->station.guns[0].pos.x;
+    w.player().make_invulnerable(60.0f);
+    put(w, EnemyKind::Breaker, {World::kWidth - 60.0f, World::kBreakerLine});  // the last gun is 112 away
+    run(w, 0.5f);
+    CHECK(w.bullets().empty());
+    w.enemies()[0].pos.x = gun_x;
+    run(w, 0.8f);
+    CHECK_FALSE(w.bullets().empty());
+    CHECK(std::ranges::all_of(w.bullets(), &Bullet::station));
+}
+
+TEST_CASE("the guns shoot at what comes near, but not at raiders, nor while one cuts at them") {
+    const auto fires = [](EnemyKind kind, Vec2 off, bool raider_at_work = false) {
+        World w = armed_perch();
+        const Station::Gun& gun = w.mission()->station.guns[1];
+        w.player().make_invulnerable(60.0f);
+        put(w, kind, gun.pos + off).phase = 1.0f;
+        if (raider_at_work) {
+            for (const Station::Gun& g : w.mission()->station.guns) {
+                put(w, EnemyKind::Raider, g.pos + Vec2{24.0f, -World::kRaiderHeight}).phase = 1.0f;
+            }
+        }
+        for (int i = 0; i < 72; ++i) {
+            w.background().asteroids().clear();
+            w.tick({});
+            if (std::ranges::any_of(w.bullets(), &Bullet::station)) {
+                return true;  // looked for every tick, since a shot at something close lands at once
+            }
+        }
+        return false;
+    };
+    CHECK(fires(EnemyKind::Tank, {0.0f, -250.0f}));
+    CHECK_FALSE(fires(EnemyKind::Tank, {0.0f, -600.0f}));
+    CHECK(fires(EnemyKind::Tank, {-224.0f, -210.0f}));       // only within the arc of the one furthest left,
+    CHECK(fires(EnemyKind::Tank, {0.0f, -410.0f}));          // and only just within reach
+    CHECK_FALSE(fires(EnemyKind::Tank, {-200.0f, -60.0f}));  // near, but too far to the side of all of them
+    CHECK_FALSE(fires(EnemyKind::Raider, {24.0f, -World::kRaiderHeight}));
+    CHECK_FALSE(fires(EnemyKind::Tank, {0.0f, -250.0f}, true));
+}
+
+TEST_CASE("a breaker follows the ship") {
+    World w = quiet(MissionKind::Defend);
+    put(w, EnemyKind::Breaker, {300.0f, World::kBreakerLine});
+    w.player().make_invulnerable(60.0f);
+    PlayerInput in;
+    in.move.x = -1.0f;
+    run(w, 3.0f, in);
+    CHECK(w.enemies()[0].pos.x < 200.0f);
+}
+
+TEST_CASE("the last wave isn't over while a breaker is left") {
+    World w = quiet(MissionKind::Defend);
+    w.set_spawning(true);
+    w.start_wave(home_field().acts[2].first_wave);
+    const int number = w.wave().number;
+    w.player().make_invulnerable(600.0f);
+    w.set_spawning(false);
+    put(w, EnemyKind::Breaker, {300.0f, 200.0f});
+    w.set_spawning(true);
+    for (int i = 0; i < 120 * 90; ++i) {
+        w.mission()->station.hp = w.mission()->station.max_hp;
+        w.player().make_invulnerable(1.0f);
+        w.tick({});
+    }
+    CHECK(w.wave().number == number);
+}
+
+TEST_CASE("a mission's place keeps its planet and its sky") {
+    World w = quiet(MissionKind::Defend);
+    const MissionPlace& place = home_field().place;
+    REQUIRE(place.planet >= 0);
+    CHECK(w.background().planet() == place.planet);
+    CHECK(w.background().planet_scale() == place.planet_scale);
+    CHECK(w.background().sky() == place.sky);
+    const Vec2 before = w.background().planet_position();
+    run(w, 60.0f);
+    CHECK(w.background().planet() == place.planet);
+    CHECK((w.background().planet_position() - before).length() < 200.0f);
+}
+
+TEST_CASE("a mission lost past its first act is offered again from there") {
+    Pilot pilot = new_pilot(Hull::Lance, "TEST");
+    record_win(pilot.missions, *find_mission("tryouts"), {1, 1});
+    Game game = in_hangar(pilot);
+    while (game.hangar_row() != Row::Missions) {
+        press(game, &PlayerInput::up_pressed);
+    }
+    tap(game, fire());
+    step_to(game, home_field());
+    tap(game, fire());
+    for (int i = 0; i < 60; ++i) {
+        game.tick({});
+    }
+    press(game, &PlayerInput::start_pressed);
+    REQUIRE(game.screen() == Screen::Playing);
+    const auto lose = [&] {
+        game.world().mission()->station.hp = 0;
+        for (int guard = 0; guard < 2000 && game.screen() == Screen::Playing; ++guard) {
+            game.tick({});
+        }
+        for (int i = 0; i < 240; ++i) {
+            game.tick({});
+        }
+        REQUIRE(game.screen() == Screen::GameOver);
+    };
+    SECTION("in the first act there is only the start") {
+        lose();
+        CHECK_FALSE(std::ranges::contains(game.menu(), Action::RetryAct));
+        CHECK(game.menu().front() == Action::Retry);
+    }
+    SECTION("after that, the act comes first") {
+        game.world().start_wave(home_field().acts[1].first_wave);
+        game.tick({});
+        lose();
+        REQUIRE(game.menu().front() == Action::RetryAct);
+        tap(game, fire());
+        REQUIRE(game.screen() == Screen::Playing);
+        CHECK(game.world().mission()->retried);
+        CHECK(game.world().wave().number == home_field().acts[1].first_wave);
+
+        // And from the pause menu it starts over.
+        press(game, &PlayerInput::pause_pressed);
+        REQUIRE(game.screen() == Screen::Paused);
+        while (game.menu()[static_cast<std::size_t>(game.cursor())] != Action::Restart) {
+            press(game, &PlayerInput::down_pressed);
+        }
+        tap(game, fire());
+        CHECK_FALSE(game.world().mission()->retried);
+        CHECK(game.world().wave().number == 1);
+    }
 }
 
 // ---------------------------------------------------------------- flying them for real

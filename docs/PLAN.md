@@ -271,6 +271,13 @@ its own, and the next starts only after Javier has played it.
   - [x] The new story (PR 26), *The Ninth*, in the six missions so far: Tryouts, Home Field, Special
     Delivery, Fill Her Up, Late for Dinner and Victory Lap, with the pilot's rank on the Board,
     notices that answer how a win was flown, and the old names and faces gone.
+  - [ ] The six missions so far, rebuilt. Javier chose on 2026-12-27 to do this before the nine that are missing.
+    Each gets acts to try again from, a bonus, something that only it has, a backdrop of its own and shorter
+    pauses, and lasts 6 to 8 minutes. That makes the region about an hour and a half shorter than planned.
+    - [x] Home Field (PR 36): Wren's four guns, the raiders that go for them and three breakers.
+    - [ ] Fill Her Up and Special Delivery.
+    - [ ] Late for Dinner.
+    - [ ] Tryouts and Victory Lap.
   - [ ] Five missions on the kinds already built: Fan Club, The Empty Table, Keeping Count, Both
     Wings and The Ninth Seat.
   - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)

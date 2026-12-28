@@ -101,7 +101,7 @@ void next_line(Game& game) {
 /// On the map of a pilot who has only beaten the first mission, at Fill Her Up.
 Game on_fill_up() {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("tryouts"), 1, 1);
+    record_win(pilot.missions, mission("tryouts"), {1, 1});
     Game game = on_map(pilot);
     for (int guard = 0; guard < 6 && game.highlighted_mission().id != "fill_her_up"; ++guard) {
         press(game, &PlayerInput::right_pressed);
@@ -180,6 +180,9 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
         for (const RadioCall& call : s.radio) {
             once(call.line.text);
         }
+        for (const Speech& line : s.guns) {
+            once(line.text);
+        }
         check_text(s.charge, kChargeRow, 1);
         once(s.charge);
         CHECK(s.amount > 0);
@@ -199,6 +202,19 @@ TEST_CASE("a boss has a line for each of its cues, that fits on the radio") {
     CHECK(boss_call("victory_lap", BossCue::SecondPhase) != nullptr);
     CHECK(boss_call("tryouts", BossCue::FirstGun) == nullptr);
     CHECK(boss_call("nowhere", BossCue::FirstGun) == nullptr);
+}
+
+TEST_CASE("Wren has a line for each gun she mends, that fits on the radio") {
+    const std::size_t count = Station::kGunX.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        const Speech* line = gun_call("home_field", static_cast<int>(i));
+        REQUIRE(line != nullptr);
+        CHECK(line->who == Speaker::Wren);
+        check_text(line->text, kRadioRow, kRadioRows);
+    }
+    CHECK(gun_call("home_field", static_cast<int>(count)) == nullptr);
+    CHECK(gun_call("tryouts", 0) == nullptr);
+    CHECK(gun_call("home_field", -1) == nullptr);
 }
 
 TEST_CASE("the radio calls once at most as a wave starts, and never over a boss") {
@@ -271,9 +287,9 @@ TEST_CASE("the notice for a win after the first answers how the ship was flown")
     // hits on the hull until only `left` of it is left.
     const auto amount = [](int before, int shielded, int left) {
         Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-        record_win(pilot.missions, mission("tryouts"), 1, 1);
+        record_win(pilot.missions, mission("tryouts"), {1, 1});
         for (int i = 0; i < before; ++i) {
-            record_win(pilot.missions, mission("fill_her_up"), 1, 1);
+            record_win(pilot.missions, mission("fill_her_up"), {1, 1});
         }
         Game game = on_map(pilot);
         for (int guard = 0; guard < 6 && game.highlighted_mission().id != "fill_her_up"; ++guard) {
@@ -441,7 +457,7 @@ TEST_CASE("skipping a debrief, also with Back, goes to the result") {
 
 TEST_CASE("a mission just lost is flown again without its briefing, and the loss is charged") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("tryouts"), 1, 1);
+    record_win(pilot.missions, mission("tryouts"), {1, 1});
     Game game = on_map(pilot);
     fire(game);
     wait(game, 0.5f);
@@ -475,7 +491,7 @@ TEST_CASE("the story can be read again from the map: all of it once the mission 
     CHECK(fresh.refused() < 0.1f);
 
     for (const MissionSpec& m : missions()) {
-        record_win(pilot.missions, m, 1, 1);
+        record_win(pilot.missions, m, {1, 1});
     }
     Game done = on_map(pilot);
     const MissionStory* story = find_story(done.highlighted_mission().id);
@@ -585,14 +601,14 @@ TEST_CASE("a pilot's bounty is saved, and a damaged amount is clamped") {
     CHECK(parse_pilot(head + "owed=-99999999999999999999\n")->bounty == 0);
 
     // A pilot from before the bounty has none yet and keeps what they have beaten.
-    record_win(p.missions, mission("tryouts"), 100, 90);
+    record_win(p.missions, mission("tryouts"), {100, 90});
     std::string old = format_pilot(p);
     const auto drop = [&](std::string_view from, std::string_view to) {
         const auto at = old.find(from);
         REQUIRE(at != std::string::npos);
         old.replace(at, from.size(), to);
     };
-    drop("version=7\n", "version=5\n");
+    drop("version=8\n", "version=5\n");
     drop("owed=1234\n", "");
     const auto loaded = parse_pilot(old);
     REQUIRE(loaded.has_value());

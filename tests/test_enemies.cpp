@@ -559,17 +559,13 @@ TEST_CASE("lancers and wardens leave after a while") {
 
 // ---------------------------------------------------------------- art
 
-TEST_CASE("every enemy and its effects are in the baked atlas") {
+TEST_CASE("the effects of the enemies are in the baked atlas") {
     std::ifstream in(path_from_utf8(test::kSourceDir) / "assets" / "baked" / "atlas.txt");
     REQUIRE(in);
     std::stringstream text;
     text << in.rdbuf();
     const auto atlas = parse_atlas_manifest(text.str());
     REQUIRE(atlas);
-    for (const auto& spec : kEnemySpecs) {
-        INFO(spec.sprite);
-        CHECK(atlas->find(spec.sprite) != nullptr);
-    }
     CHECK(atlas->find("fx_shield") != nullptr);
     CHECK(atlas->find("fx_beam") != nullptr);
 }

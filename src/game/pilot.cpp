@@ -42,7 +42,7 @@ std::optional<std::pair<std::size_t, std::string_view>> spare_field(std::string_
 /// Reads the "mission.<id>.<field>" lines, in any order. Only a win makes a record, so the wins are
 /// read first and lines for missions without one never take up room. A mission renamed since can be
 /// there under both names, and then the two records are one.
-MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>& fields) {
+MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>& fields, std::int64_t version) {
     MissionLog log;
     std::size_t unknown = 0;
     const auto each = [&](auto&& use) {
@@ -79,11 +79,16 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
         if (what == "score") {
             it->best_score = std::min(static_cast<std::uint64_t>(std::max(number, std::int64_t{0})), kMaxBestScore);
         } else if (what == "seconds") {
-            it->best_seconds = static_cast<int>(std::clamp(number, std::int64_t{1}, std::int64_t{kMaxBestSeconds}));
+            // 0 is no win from the start yet, which is written from version 8 on; before, it was damage.
+            const std::int64_t least = version >= 8 ? 0 : 1;
+            it->best_seconds = static_cast<int>(std::clamp(number, least, std::int64_t{kMaxBestSeconds}));
+        } else if (what == "bonus") {
+            it->bonus = number > 0;
         }
     });
     MissionLog merged;
     for (MissionRecord& r : log) {
+        r.best_score = r.best_seconds == 0 ? 0 : r.best_score;  // they come from the same wins
         r.id = std::string(current_mission_id(r.id));
         const auto it = std::ranges::find(merged, r.id, &MissionRecord::id);
         if (it == merged.end()) {
@@ -92,7 +97,9 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
         }
         it->wins = std::min(it->wins + r.wins, kMaxWins);
         it->best_score = std::max(it->best_score, r.best_score);
-        it->best_seconds = std::min(it->best_seconds, r.best_seconds);
+        it->best_seconds = it->best_seconds == 0 || r.best_seconds == 0 ? std::max(it->best_seconds, r.best_seconds)
+                                                                        : std::min(it->best_seconds, r.best_seconds);
+        it->bonus = it->bonus || r.bonus;
     }
     trim_log(merged);
     return merged;
@@ -256,7 +263,7 @@ std::optional<Pilot> parse_pilot(std::string_view text) {
             p.spares.push_back(std::move(*part));
         }
     }
-    p.missions = read_missions(fields);
+    p.missions = read_missions(fields, version);
     p.challenge = challenge;
     if (version < 7) {
         p.xp = xp_from_old_curve(p.xp);  // keeps the level, and so the skills
@@ -278,8 +285,8 @@ std::string format_pilot(const Pilot& pilot) {
         }
     }
     for (const MissionRecord& r : pilot.missions) {
-        out += std::format("mission.{0}.wins={1}\nmission.{0}.score={2}\nmission.{0}.seconds={3}\n", r.id, r.wins,
-                           r.best_score, r.best_seconds);
+        out += std::format("mission.{0}.wins={1}\nmission.{0}.score={2}\nmission.{0}.seconds={3}\n{4}", r.id, r.wins,
+                           r.best_score, r.best_seconds, r.bonus ? std::format("mission.{}.bonus=1\n", r.id) : std::string());
     }
     for (std::size_t i = 0; i < pilot.spares.size() && i < static_cast<std::size_t>(kMaxSpares); ++i) {
         out += format_part(pilot.spares[i], std::format("spare{}", i + 1), true);

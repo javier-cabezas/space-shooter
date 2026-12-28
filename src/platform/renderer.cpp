@@ -147,7 +147,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
         }
         models_.push_back(std::move(model));
     }
-    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "asteroid_a", "asteroid_b", "comet",
+    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
@@ -682,6 +682,12 @@ void Renderer::draw_objective_bar(const MissionState& m) {
             const SDL_Color color = left > 0.5f ? kGood : (left > 0.25f ? kWarn : kBad);
             labels("THE PERCH", std::format("{}/{}", m.station.hp, m.station.max_hp), color);
             bar(kBarX, kBarW, left, color);
+            if (!m.spec->bonus.text.empty() && !m.bonus_missed && !m.retried) {
+                // How far it may fall with the bonus still to be had.
+                SDL_SetRenderDrawColor(sdl_, 255, 214, 100, 255);
+                const SDL_FRect mark{kBarX + kBarW * MissionBonus::kStationLeft - 1.0f, kBarY - 3.0f, 2.0f, 14.0f};
+                SDL_RenderFillRect(sdl_, &mark);
+            }
             break;
         }
         case MissionKind::Catch: {
@@ -906,17 +912,27 @@ void Renderer::draw_banners(const World& world) {
         }
         return;  // over: no more wave banners
     }
-    if (w.phase == World::WavePhase::Intro) {
+    if (w.banner > 0.0f) {
         // Fade in quickly, hold, fade out.
-        const float shown = w.intro - w.timer;
-        const float a = std::clamp(std::min(shown / 0.3f, w.timer / 0.4f), 0.0f, 1.0f);
-        if (mission && w.number == 1) {
-            // The mission's name, as large as fits, and what to do.
-            const std::string_view name = mission->spec->name;
+        const float shown = w.intro - w.banner;
+        const float a = std::clamp(std::min(shown / 0.3f, w.banner / 0.4f), 0.0f, 1.0f);
+        if (mission && (w.number == 1 || w.act_start)) {
+            // The name of the mission or of the act that begins, as large as fits, and what to do.
+            const MissionSpec& spec = *mission->spec;
+            const MissionAct* act = w.act_start ? &spec.acts[static_cast<std::size_t>(mission->act)] : nullptr;
+            const std::string_view name = act != nullptr ? act->name : spec.name;
             const float pixel = std::min(5.0f, (kUiWidth - 40.0f) / (static_cast<float>(name.size()) * 6.0f));
-            draw_text_centered(name, kUiHeight * 0.36f, pixel, {255, 214, 160, to_byte(a)});
-            draw_text_centered(mission_objective(*mission->spec), kUiHeight * 0.36f + 7.0f * pixel + 18.0f, 1.9f,
+            const float top = kUiHeight * 0.36f;
+            if (act != nullptr) {
+                draw_text_centered(std::format("ACT {}", mission->act + 1), top - 26.0f, 2.2f, {165, 220, 255, to_byte(a)});
+            }
+            draw_text_centered(name, top, pixel, {255, 214, 160, to_byte(a)});
+            draw_text_centered(act != nullptr ? act->objective : mission_objective(spec), top + 7.0f * pixel + 18.0f, 1.9f,
                                {240, 228, 205, to_byte(a)});
+            if (act == nullptr && !spec.bonus.text.empty()) {
+                draw_text_centered(std::format("BONUS: {}", spec.bonus.text), top + 7.0f * pixel + 42.0f, 1.6f,
+                                   {255, 214, 100, to_byte(a)});
+            }
             return;
         }
         draw_text_centered(std::format("WAVE {}", w.number), kUiHeight * 0.36f, 6.0f,
@@ -925,7 +941,7 @@ void Renderer::draw_banners(const World& world) {
             draw_text_centered("DREADNOUGHT DESTROYED", kUiHeight * 0.36f + 56.0f, 2.5f,
                                {255, 190, 120, to_byte(a)});
         }
-    } else if (w.phase == World::WavePhase::Breather && w.calm) {
+    } else if (w.phase == World::WavePhase::Breather && w.calm && !world.brisk()) {
         // The second half is about to come in.
         const float a = std::clamp(std::min((World::kBreatherSeconds - w.timer) / 0.3f, w.timer / 0.4f), 0.0f, 1.0f);
         draw_text_centered("INCOMING", kUiHeight * 0.36f, 4.0f, {255, 200, 140, to_byte(a)});
@@ -1032,6 +1048,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     if (world.mission()) {
         draw_mission_ground(*world.mission(), time_seconds);
     }
+    draw_gun_lanes(world, time_seconds);
     draw_blasts(world, false);
     draw_dock_beacon(world);
     draw_power_ups(world);
@@ -1201,9 +1218,75 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
         } else {
             draw_model("station_perch", at, 0.0f, {.tint = {0.32f, 0.3f, 0.32f}});  // lights out
         }
+        draw_station_guns(m, time_seconds);
     }
     for (const HoldRing& ring : m.rings) {
         draw_fuel_ring(ring, ring.full ? 1.0f : ring.held / m.spec->ring_seconds, time_seconds);
+    }
+}
+
+void Renderer::draw_station_guns(const MissionState& m, float time_seconds) {
+    const bool dark = m.station.hp <= 0;
+    const Station::Gun* const next = m.act > 0 && !dark ? m.station.mending() : nullptr;
+    for (const Station::Gun& gun : m.station.guns) {
+        if (dark || (!gun.on() && gun.mended < 0.5f)) {
+            draw_model("perch_gun_wreck", gun.pos, 0.0f, {.tint = dark ? Tint3{0.35f, 0.33f, 0.35f} : Tint3{1.0f, 1.0f, 1.0f}});
+        } else {
+            // Whole again well before it has power.
+            const float lit = gun.on() ? 1.0f : 0.45f;
+            draw_model("perch_gun", gun.pos, gun.facing * 180.0f / std::numbers::pi_v<float>, {.tint = {lit, lit, lit}});
+        }
+        if (gun.on() && !dark) {
+            const Vec2 ahead{std::sin(gun.facing), -std::cos(gun.facing)};
+            draw_tinted("fx_glow", gun.pos, 0.7f, {0.3f, 1.0f, 0.55f}, 0.35f);
+            if (gun.flash > 0.0f) {
+                draw_tinted("fx_glow", gun.pos + ahead * 24.0f, 1.6f, {1.0f, 0.8f, 0.4f}, std::min(gun.flash / 0.1f, 1.0f));
+            }
+        }
+        if (&gun != next) {
+            continue;
+        }
+        // Wren at work: the flicker of the welding, and how far along it is.
+        if (!gun.held) {
+            const float flicker = std::sin(time_seconds * 61.0f) * std::sin(time_seconds * 23.0f);
+            draw_tinted("fx_glow", gun.pos + Vec2{7.0f, -4.0f}, 0.8f + 0.5f * std::max(flicker, 0.0f), {0.5f, 0.8f, 1.0f},
+                        0.35f + 0.65f * std::max(flicker, 0.0f));
+        }
+        const SDL_FRect back{gun.pos.x - 22.0f, gun.pos.y + 17.0f, 44.0f, 6.0f};
+        SDL_SetRenderDrawColor(sdl_, 8, 8, 12, 210);
+        SDL_RenderFillRect(sdl_, &back);
+        const SDL_FRect fill{back.x + 1.0f, back.y + 1.0f, 42.0f * gun.mended, 4.0f};
+        if (gun.held) {
+            SDL_SetRenderDrawColor(sdl_, 240, 80, 70, 255);
+        } else {
+            SDL_SetRenderDrawColor(sdl_, 120, 215, 255, 255);
+        }
+        SDL_RenderFillRect(sdl_, &fill);
+    }
+}
+
+void Renderer::draw_gun_lanes(const World& world, float time_seconds) {
+    const auto breaker = [](const Enemy& e) { return e.kind == EnemyKind::Breaker && !e.dead; };
+    if (!world.mission() || world.mission()->station.hp <= 0 || std::ranges::none_of(world.enemies(), breaker)) {
+        return;
+    }
+    // Where to lead it: chevrons running up from each gun that works, bright while it has one in its sights.
+    for (const Station::Gun& gun : world.mission()->station.guns) {
+        if (!gun.on() || gun.held) {
+            continue;
+        }
+        const bool caught = std::ranges::any_of(world.enemies(), [&](const Enemy& e) {
+            return breaker(e) && e.targetable() && std::abs(e.pos.x - gun.pos.x) <= Station::Gun::kBreakerLane;
+        });
+        const float bottom = gun.pos.y - 40.0f;
+        const float top = World::kBreakerLine + 60.0f;
+        for (float up = wrap(time_seconds * 90.0f, 56.0f); up < bottom - top; up += 56.0f) {
+            const float ends = std::min({up / 60.0f, (bottom - top - up) / 60.0f, 1.0f});
+            const Vec2 tip{gun.pos.x, bottom - up};
+            const SDL_FColor c{0.4f, 1.0f, 0.6f, ends * (caught ? 0.55f : 0.2f)};
+            thick_line(tip + Vec2{-12.0f, 9.0f}, tip, 3.0f, c);
+            thick_line(tip + Vec2{12.0f, 9.0f}, tip, 3.0f, c);
+        }
     }
 }
 

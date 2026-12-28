@@ -141,7 +141,7 @@ TEST_CASE("a new pilot has one way to start, and every mission can be reached fr
         REQUIRE(mission_open(next, log));
         REQUIRE_FALSE(mission_beaten(next, log));
         CHECK(mission_lock_text(next, log).empty());
-        record_win(log, next, 100, 60);
+        record_win(log, next, {100, 60});
     }
     CHECK(log.size() == missions().size());
     CHECK(next_mission(log) == 0);  // nothing left: back to the first
@@ -165,7 +165,7 @@ TEST_CASE("beating a mission opens the ones after it, and says which") {
     const MissionSpec& home = mission("home_field");
     CHECK_FALSE(mission_open(home, log));
     CHECK(mission_lock_text(home, log) == "BEAT TRYOUTS FIRST");
-    const WinResult win = record_win(log, tryouts, 5000, 200);
+    const WinResult win = record_win(log, tryouts, {5000, 200});
     CHECK(win.first);
     CHECK_FALSE(win.best_score);  // a first win has nothing to beat
     CHECK_FALSE(win.best_time);
@@ -174,7 +174,7 @@ TEST_CASE("beating a mission opens the ones after it, and says which") {
     CHECK(win.opened[1] == &mission("fill_her_up"));
     CHECK(mission_open(home, log));
     CHECK_FALSE(mission_open(mission("special_delivery"), log));
-    CHECK(record_win(log, tryouts, 5000, 200).opened.empty());  // flying it again opens nothing
+    CHECK(record_win(log, tryouts, {5000, 200}).opened.empty());  // flying it again opens nothing
 }
 
 TEST_CASE("a boss opens after every story mission of its region and some of the others") {
@@ -201,7 +201,7 @@ TEST_CASE("a boss opens after every story mission of its region and some of the 
         for (const MissionSpec* later : story) {
             CHECK(mission_open(*later, log) == (later == m || mission_beaten(*later, log)));
         }
-        record_win(log, *m, 1, 1);
+        record_win(log, *m, {1, 1});
     }
     // Then any of the others will do, and the win that makes it enough says so.
     for (const MissionSpec* skipped : others) {
@@ -211,7 +211,7 @@ TEST_CASE("a boss opens after every story mission of its region and some of the 
         for (const MissionSpec* m : others) {
             if (m != skipped) {
                 CHECK(mission_open(boss, mine) == (beaten >= needs));
-                const WinResult win = record_win(mine, *m, 1, 1);
+                const WinResult win = record_win(mine, *m, {1, 1});
                 ++beaten;
                 CHECK((std::ranges::find(win.opened, &boss) != win.opened.end()) == (beaten == needs));
             }
@@ -223,19 +223,19 @@ TEST_CASE("a boss opens after every story mission of its region and some of the 
     // All of the others don't make up for one of the story.
     MissionLog aside;
     for (const MissionSpec* m : others) {
-        record_win(aside, *m, 1, 1);
+        record_win(aside, *m, {1, 1});
     }
     CHECK_FALSE(mission_open(boss, aside));
     // With enough of them beaten first, the last story mission is the one that opens it.
     MissionLog backwards;
     for (const MissionSpec* m : others) {
-        record_win(backwards, *m, 1, 1);
+        record_win(backwards, *m, {1, 1});
     }
     for (const MissionSpec* m : story) {
         INFO(m->id);
         CHECK_FALSE(mission_open(boss, backwards));
         CHECK(mission_lock_text(boss, backwards) == "BEAT " + std::string(m->name) + " FIRST");
-        const WinResult win = record_win(backwards, *m, 1, 1);
+        const WinResult win = record_win(backwards, *m, {1, 1});
         CHECK((std::ranges::find(win.opened, &boss) != win.opened.end()) == (m == story.back()));
     }
     CHECK(mission_open(boss, backwards));
@@ -247,24 +247,24 @@ TEST_CASE("every win in the first region moves the pilot up the Board, and beati
     int last = kFirstRank;
     for (const MissionSpec& m : missions()) {
         if (m.region == 1 && m.kind != MissionKind::Boss) {
-            record_win(log, m, 1, 1);
+            record_win(log, m, {1, 1});
             CHECK(board_rank(log) < last);
             last = board_rank(log);
-            record_win(log, m, 2, 1);  // winning it again doesn't
+            record_win(log, m, {2, 1});  // winning it again doesn't
             CHECK(board_rank(log) == last);
         }
     }
     CHECK(last > kTopRank);
     log.push_back({"from_a_later_game", 1, 0, 1});
     CHECK(board_rank(log) == last);
-    record_win(log, boss_of(1), 1, 1);
+    record_win(log, boss_of(1), {1, 1});
     CHECK(board_rank(log) == kTopRank);
 
     // Whatever was left for after Kane, ninth is ninth.
     MissionLog hurried;
-    record_win(hurried, boss_of(1), 1, 1);
+    record_win(hurried, boss_of(1), {1, 1});
     CHECK(board_rank(hurried) == kTopRank);
-    record_win(hurried, mission("late_for_dinner"), 1, 1);
+    record_win(hurried, mission("late_for_dinner"), {1, 1});
     CHECK(board_rank(hurried) == kTopRank);
 }
 
@@ -317,6 +317,18 @@ TEST_CASE("a file with both names of a mission keeps the best of each, in any or
         REQUIRE(p->missions.size() == 1);
         CHECK(p->missions[0] == MissionRecord{"tryouts", 4, 50'000, 120});
     }
+    // A bonus under either name stays, and a time that is missing doesn't count as the best.
+    const std::string later = "mission.tryouts.wins=1\nmission.tryouts.score=99999\nmission.tryouts.seconds=0\nmission.tryouts.bonus=1\n";
+    for (const std::string& text : {before + later, later + before}) {
+        const auto p = parse_pilot("version=8\n" + head + text);
+        REQUIRE(p.has_value());
+        REQUIRE(p->missions.size() == 1);
+        CHECK(p->missions[0] == MissionRecord{"tryouts", 4, 50'000, 200, true});
+    }
+    // No best time, so no best score either: both come from wins flown from the start.
+    const auto odd = parse_pilot("version=8\n" + head + "mission.tryouts.wins=1\nmission.tryouts.score=500\nmission.tryouts.seconds=0\n");
+    REQUIRE(odd.has_value());
+    CHECK(odd->missions[0] == MissionRecord{"tryouts", 1, 0, 0});
     // A name without a win is nothing beaten, so its score and time don't count for the other.
     const auto p = parse_pilot(head + before + "mission.tryouts.wins=0\nmission.tryouts.score=99999\nmission.tryouts.seconds=1\n");
     REQUIRE(p.has_value());
@@ -333,12 +345,12 @@ TEST_CASE("a mission can come after several, and a boss can ask for one in parti
     both.id = "after_both";
     both.after = kBoth;
     MissionLog log;
-    record_win(log, mission("tryouts"), 1, 1);
+    record_win(log, mission("tryouts"), {1, 1});
     CHECK(mission_lock_text(both, log) == "BEAT HOME FIELD FIRST");
-    record_win(log, mission("home_field"), 1, 1);
+    record_win(log, mission("home_field"), {1, 1});
     CHECK_FALSE(mission_open(both, log));
     CHECK(mission_lock_text(both, log) == "BEAT FILL HER UP FIRST");
-    record_win(log, mission("fill_her_up"), 1, 1);
+    record_win(log, mission("fill_her_up"), {1, 1});
     CHECK(mission_open(both, log));
 
     // A boss can ask for one of the others by name, on top of the story.
@@ -347,37 +359,37 @@ TEST_CASE("a mission can come after several, and a boss can ask for one in parti
     boss.id = "picky_boss";
     boss.after = kMust;
     CHECK(mission_lock_text(boss, log) == "BEAT LATE FOR DINNER FIRST");
-    record_win(log, mission("special_delivery"), 1, 1);
+    record_win(log, mission("special_delivery"), {1, 1});
     CHECK_FALSE(mission_open(boss, log));  // enough of the others beaten, but not the one it asks for
-    record_win(log, mission("late_for_dinner"), 1, 1);
+    record_win(log, mission("late_for_dinner"), {1, 1});
     CHECK(mission_open(boss, log));
 }
 
 TEST_CASE("a beaten mission stays open even if its way there isn't beaten") {
     MissionLog log;
-    record_win(log, mission("special_delivery"), 1, 1);  // a save from before the routes changed
+    record_win(log, mission("special_delivery"), {1, 1});  // a save from before the routes changed
     CHECK(mission_open(mission("special_delivery"), log));
 }
 
 TEST_CASE("a record keeps the best score and the fastest win") {
     MissionLog log;
     const MissionSpec& m = missions().front();
-    record_win(log, m, 5000, 200);
-    WinResult win = record_win(log, m, 4000, 180);
+    record_win(log, m, {5000, 200});
+    WinResult win = record_win(log, m, {4000, 180});
     CHECK_FALSE(win.first);
     CHECK_FALSE(win.best_score);
     CHECK(win.best_time);
-    win = record_win(log, m, 9000, 300);
+    win = record_win(log, m, {9000, 300});
     CHECK(win.best_score);
     CHECK_FALSE(win.best_time);
     const MissionRecord* r = find_record(log, m.id);
     REQUIRE(r != nullptr);
     CHECK(*r == MissionRecord{std::string(m.id), 3, 9000, 180});
     CHECK(log.size() == 1);
-    win = record_win(log, m, 9000, 180);  // a tie is no new best
+    win = record_win(log, m, {9000, 180});  // a tie is no new best
     CHECK_FALSE(win.best_score);
     CHECK_FALSE(win.best_time);
-    win = record_win(log, m, 9001, 179);
+    win = record_win(log, m, {9001, 179});
     CHECK(win.best_score);
     CHECK(win.best_time);
 }
@@ -385,10 +397,10 @@ TEST_CASE("a record keeps the best score and the fastest win") {
 TEST_CASE("a win is kept within what a save can hold") {
     const MissionSpec& m = missions().front();
     MissionLog log;
-    record_win(log, m, kMaxBestScore + 1, kMaxBestSeconds + 1);
+    record_win(log, m, {kMaxBestScore + 1, kMaxBestSeconds + 1});
     CHECK(log.front() == MissionRecord{std::string(m.id), 1, kMaxBestScore, kMaxBestSeconds});
     log.front().wins = kMaxWins;
-    record_win(log, m, 0, 0);
+    record_win(log, m, {0, 0});
     CHECK(log.front() == MissionRecord{std::string(m.id), kMaxWins, kMaxBestScore, 1});
 }
 
@@ -398,7 +410,7 @@ TEST_CASE("a log full of missions this build doesn't know still takes a win") {
         p.missions.push_back({"later_" + std::to_string(i), 1, 0, 1});
     }
     const MissionSpec& m = missions().front();
-    CHECK(record_win(p.missions, m, 5, 5).first);
+    CHECK(record_win(p.missions, m, {5, 5}).first);
     CHECK(p.missions.size() == kMaxRecords);
     CHECK(find_record(p.missions, "later_0") != nullptr);
     const auto back = parse_pilot(format_pilot(p));
@@ -446,9 +458,9 @@ TEST_CASE("every marker can be reached with the stick from any other, and a step
 
 TEST_CASE("a pilot's beaten missions are saved and read back") {
     Pilot p = new_pilot(Hull::Aegis, "NOVA");
-    record_win(p.missions, mission("tryouts"), 61'550, 245);
-    record_win(p.missions, mission("tryouts"), 50'000, 201);
-    record_win(p.missions, mission("fill_her_up"), 0, 199);
+    record_win(p.missions, mission("tryouts"), {61'550, 245});
+    record_win(p.missions, mission("tryouts"), {50'000, 201});
+    record_win(p.missions, mission("fill_her_up"), {0, 199});
     const std::string text = format_pilot(p);
     CHECK(text.find("mission.tryouts.wins=2\n") != std::string::npos);
     CHECK(text.find("mission.tryouts.score=61550\n") != std::string::npos);
@@ -552,7 +564,7 @@ TEST_CASE("a locked mission can be looked at but not flown") {
 
 TEST_CASE("winning a mission is saved with the pilot and points at what it opened") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("tryouts"), 1, 1);
+    record_win(pilot.missions, mission("tryouts"), {1, 1});
     Game game = on_map(pilot);
     REQUIRE(&game.highlighted_mission() == &mission("home_field"));  // the next one to beat
     to_hold(game);
@@ -576,8 +588,8 @@ TEST_CASE("winning a mission is saved with the pilot and points at what it opene
 
 TEST_CASE("a beaten mission can be flown again from the map, for a better record") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("tryouts"), 1, 1);
-    record_win(pilot.missions, mission("fill_her_up"), 0, 300);
+    record_win(pilot.missions, mission("tryouts"), {1, 1});
+    record_win(pilot.missions, mission("fill_her_up"), {0, 300});
     Game game = on_map(pilot);
     to_hold(game);
     const auto version = game.pilot_version(0);
@@ -599,8 +611,8 @@ TEST_CASE("a beaten mission can be flown again from the map, for a better record
 
 TEST_CASE("losing a mission records nothing and leads back to it") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("tryouts"), 1, 1);
-    record_win(pilot.missions, mission("home_field"), 1, 1);
+    record_win(pilot.missions, mission("tryouts"), {1, 1});
+    record_win(pilot.missions, mission("home_field"), {1, 1});
     Game game = on_map(pilot);
     REQUIRE(&game.highlighted_mission() == &mission("special_delivery"));  // next, but not what is flown
     press(game, &PlayerInput::left_pressed);
@@ -625,7 +637,7 @@ TEST_CASE("losing a mission records nothing and leads back to it") {
 
 TEST_CASE("the endless run records no mission, even when it is cleared") {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
-    record_win(pilot.missions, mission("tryouts"), 1, 1);
+    record_win(pilot.missions, mission("tryouts"), {1, 1});
     Game game = on_map(pilot);
     press(game, &PlayerInput::back_pressed);
     REQUIRE(game.screen() == Screen::Hangar);
@@ -652,4 +664,41 @@ TEST_CASE("a mission flown without a pilot ignores the map and records nothing")
     for (const auto& pilot : game.roster().pilots) {
         CHECK((!pilot || pilot->missions.empty()));
     }
+}
+
+TEST_CASE("a win from a later act counts, but sets no best score or time") {
+    const MissionSpec& m = missions()[1];
+    MissionLog log;
+    const WinResult first = record_win(log, m, {.score = 900, .seconds = 60, .from_start = false});
+    CHECK(first.first);
+    CHECK(mission_beaten(m, log));
+    CHECK(log[0].best_score == 0);
+    CHECK(log[0].best_seconds == 0);
+    // The first one from the start sets both, however slow it is.
+    const WinResult whole = record_win(log, m, {.score = 500, .seconds = 400});
+    CHECK(whole.best_score);
+    CHECK(whole.best_time);
+    const WinResult later = record_win(log, m, {.score = 900, .seconds = 60, .from_start = false});
+    CHECK_FALSE(later.best_score);
+    CHECK_FALSE(later.best_time);
+    CHECK(log[0].best_score == 500);
+    CHECK(log[0].best_seconds == 400);
+    CHECK(log[0].wins == 3);
+}
+
+TEST_CASE("a bonus is won once and stays, also in the pilot's file") {
+    const MissionSpec& m = missions()[1];
+    Pilot p = new_pilot(Hull::Lance, "NOVA");
+    CHECK_FALSE(record_win(p.missions, m, {500, 400}).first_bonus);
+    CHECK_FALSE(parse_pilot(format_pilot(p))->missions[0].bonus);
+    CHECK(record_win(p.missions, m, {.score = 500, .seconds = 400, .bonus = true}).first_bonus);
+    CHECK_FALSE(record_win(p.missions, m, {.score = 500, .seconds = 400, .bonus = true}).first_bonus);
+    record_win(p.missions, m, {500, 400});
+    CHECK(p.missions[0].bonus);
+    CHECK(parse_pilot(format_pilot(p))->missions == p.missions);
+
+    // One that has only been won from a later act has no best time, and that is read back as such.
+    Pilot q = new_pilot(Hull::Lance, "NOVA");
+    record_win(q.missions, m, {.score = 500, .seconds = 400, .from_start = false});
+    CHECK(parse_pilot(format_pilot(q))->missions == q.missions);
 }

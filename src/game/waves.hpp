@@ -28,7 +28,13 @@ enum class Formation {
     DartAmbush,    // darts from the lower corners, behind the ship
     FighterFlank,  // a fighter from each side, holding level with the ship
     StrikeGroup,   // a tank led in by drones, with a fighter on each wing
+    // Only in the scripts of missions, never drawn for the endless run.
+    RaidPair,      // two raiders who go for a station's guns
+    BreakerDrop,   // one breaker
 };
+
+/// Whether a formation belongs to the scripts: it is never drawn, and never given a variant or an elite.
+[[nodiscard]] constexpr bool scripted_only(Formation f) { return f == Formation::RaidPair || f == Formation::BreakerDrop; }
 
 /// The wave table: when a formation is unlocked, what it costs from a wave's budget,
 /// and how often it is picked among the affordable ones.

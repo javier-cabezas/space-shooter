@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <span>
 #include <string>
 #include <string_view>
@@ -42,6 +44,30 @@ struct MissionWave {
     bool boss = false;
 };
 
+/// A part of a mission that asks for something of its own. It starts with a pause and the name of what is
+/// next, and a mission lost later can be tried again from here.
+struct MissionAct {
+    int first_wave = 1;
+    std::string_view name;
+    std::string_view objective;  // one line, shown under the name
+};
+
+/// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
+/// from the start.
+struct MissionBonus {
+    static constexpr float kStationLeft = 1.0f / 3.0f;  // Defend: never less of the station than this
+    std::string_view text;  // empty if the mission has none
+    int salvage = 0;        // paid each time it is done
+};
+
+/// What the backdrop shows where a mission is flown, in place of a planet chosen by the flight's seed.
+struct MissionPlace {
+    int planet = -1;  // one of BackgroundSim's, or -1 for any
+    float planet_scale = 1.0f;
+    Vec2 planet_at;   // where its centre is as the mission starts
+    std::array<float, 3> sky{1.0f, 1.0f, 1.0f};  // the colour the sky is seen through
+};
+
 inline constexpr float kChartWidth = 432.0f;
 inline constexpr float kChartHeight = 356.0f;
 
@@ -55,10 +81,14 @@ struct MissionSpec {
     Vec2 chart;  // where it is on its region's chart, kChartWidth x kChartHeight
     std::span<const std::string_view> after{};  // ids of the missions to beat before this one opens
     std::span<const MissionWave> waves;
+    std::span<const MissionAct> acts{};  // in order, the first from wave 1; or none
+    MissionBonus bonus{};
+    MissionPlace place{};
     int xp = 0;       // paid for finishing it, on top of what the flight earned
     int salvage = 0;  // likewise
     // Only what the kind needs is set.
     int station_hp = 0;          // Defend: damage the station can take
+    float gun_seconds = 0.0f;    // Defend: how long Wren needs to mend each gun, from the second act on; 0 for no guns
     int parcels_needed = 0;      // Catch: parcels to collect
     int couriers = 0;            // Catch: ships that fly past throwing them
     float ring_seconds = 0.0f;   // Hold: time to fill each ring
@@ -94,6 +124,36 @@ struct Station {
     int hp = 0;
     int max_hp = 0;
     float flash = 0.0f;  // seconds of glow after a hit
+
+    /// One of the Perch's guns. They start in pieces, and Wren mends them one after another.
+    struct Gun {
+        static constexpr float kReach = 420.0f;        // how far it shoots at anything but a breaker,
+        static constexpr float kArcDeg = 40.0f;        // this far either side of straight up
+        static constexpr float kBreakerLane = 78.0f;   // a breaker has to come this close to being in front of it
+        static constexpr float kFireSeconds = 0.6f;
+        static constexpr float kDamage = 3.0f;         // times the wave's enemy hit point scale
+        static constexpr float kShotSpeed = 620.0f;
+        static constexpr float kTurnRate = 5.0f;       // radians a second
+        static constexpr int kRepair = 30;             // hull Wren patches up as she finishes one
+        Vec2 pos;
+        float mended = 0.0f;  // 0 is in pieces, 1 is working
+        float facing = 0.0f;  // heading of its barrels
+        float cooldown = 0.0f;
+        float flash = 0.0f;   // seconds of glow after a shot, or after it comes on
+        bool held = false;    // a raider is cutting at it: it is neither mended nor fired
+        [[nodiscard]] bool on() const { return mended >= 1.0f; }
+    };
+    /// Where they stand, from the middle of the field.
+    static constexpr std::array<float, 4> kGunX{-126.0f, -62.0f, 64.0f, 128.0f};
+    static constexpr float kGunY = 64.0f;  // up from the bottom edge
+    std::vector<Gun> guns;  // empty if the mission has none
+
+    [[nodiscard]] int guns_on() const { return static_cast<int>(std::ranges::count_if(guns, &Gun::on)); }
+    /// The gun Wren is working on: the first that isn't on, or nullptr.
+    [[nodiscard]] const Gun* mending() const {
+        const auto it = std::ranges::find_if(guns, [](const Gun& g) { return !g.on(); });
+        return it == guns.end() ? nullptr : &*it;
+    }
 
     /// Whether something of this size at `pos` has reached the station.
     [[nodiscard]] static constexpr bool touches(Vec2 pos, float radius) {
@@ -164,6 +224,11 @@ struct MissionState {
     int seconds = 0;  // how long it took to win or lose
     int hull_hits = 0;  // hits that got through to the hull
     int hull_left = 0;  // as it was won
+    int act = 0;           // the one being flown, as an index into the mission's acts
+    int first_act = 0;     // where this flight began
+    bool retried = false;  // which was not the first act
+    bool bonus_missed = false;
+    bool bonus_won = false;
     Station station;
     std::vector<HoldRing> rings;
     std::vector<Courier> couriers;
@@ -182,6 +247,9 @@ struct MissionState {
     /// Parcels that could still be caught: falling, or not thrown yet.
     [[nodiscard]] int parcels_left() const;
 };
+
+/// The act that starts with this wave of the script, as an index, or -1.
+[[nodiscard]] int act_starting(const MissionSpec& spec, int wave);
 
 [[nodiscard]] std::string_view mission_loss_text(MissionState::Loss loss);
 

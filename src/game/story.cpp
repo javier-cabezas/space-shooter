@@ -42,7 +42,7 @@ constexpr std::array kTryoutsRadio{
 
 constexpr std::array kHomeFieldBrief{
     Speech{Wren, "BEFORE ANYONE SHOUTS, THE PERCH'S GUNS ARE ON THE FLOOR. ALL OF THEM. IN ORDER OF SIZE."},
-    Speech{Hale, "KANE HAS NOTICED. HE'S SENDING EIGHT WAVES. WREN NEEDS EIGHT WAVES TO PUT THEM BACK. I'M CALLING THAT GOOD NEWS."},
+    Speech{Hale, "KANE HAS NOTICED. HE'S SENDING THIRTEEN WAVES. WREN NEEDS TEN TO PUT THEM BACK. I'M CALLING THAT GOOD NEWS."},
     Speech{Bear, "THERE'S BREAD IN THE OVEN. IF THIS STATION SHAKES, IT SINKS, AND YOU'LL ALL EAT IT ANYWAY."},
     Speech{Hale, "STAY BETWEEN THEM AND THE PERCH. WHATEVER GETS PAST YOU HITS US."},
 };
@@ -60,8 +60,15 @@ constexpr std::array kHomeFieldDebrief{
 constexpr std::array kHomeFieldRadio{
     RadioCall{1, {Bear, "THE BREAD'S RISING. NOBODY SLAM ANYTHING."}},
     RadioCall{3, {Kane, "KNOCK KNOCK, MARCUS. DON'T GET UP. YOU WON'T BE NEEDING THE DOOR."}},
-    RadioCall{5, {Finch, "THIS IS THE BOARD. THREE HEAVY SHIPS ARE DUE. COMPLAINTS MUST BE IN WRITING."}},
-    RadioCall{7, {Wren, "ONE GUN'S BACK ON! IT'S POINTING AT THE KITCHEN! NOBODY TOUCH ANYTHING!"}},
+    RadioCall{5, {Wren, "I'M OUTSIDE WITH THE FIRST GUN. IF THEY GET TO ME, SHOUT. I'LL BE HUMMING."}},
+    RadioCall{11, {Finch, "THIS IS THE BOARD. THREE HEAVY SHIPS ARE DUE. COMPLAINTS MUST BE IN WRITING."}},
+    RadioCall{12, {Hale, "YOU CAN'T DENT THOSE. OUR GUNS CAN. IT FOLLOWS YOU, SO TAKE IT TO THEM."}},
+};
+constexpr std::array kHomeFieldGuns{
+    Speech{Wren, "ONE GUN'S BACK ON! IT'S POINTING AT THE KITCHEN! NOBODY TOUCH ANYTHING!"},
+    Speech{Wren, "THAT'S TWO! THE SECOND ONE HAS A SPOON IN IT. IT'S HOLDING. DON'T ASK FOR THE SPOON."},
+    Speech{Wren, "THREE! I'VE FOUND OUT WHAT THE LITTLE SPRING WAS FOR!"},
+    Speech{Wren, "FOUR! ALL FOUR! AND ONLY SIX BITS LEFT OVER!"},
 };
 
 // ---------------------------------------------------------------- Special Delivery
@@ -174,7 +181,7 @@ constexpr std::array kStories{
     MissionStory{"tryouts", {kTryoutsBrief, kTryoutsReplies}, {kTryoutsDebrief}, kTryoutsRadio,
                  "SHOWING OFF WITHOUT A LICENCE.", 310},
     MissionStory{"home_field", {kHomeFieldBrief, kHomeFieldReplies}, {kHomeFieldDebrief}, kHomeFieldRadio,
-                 "BEING AT HOME WHEN WE CALLED.", 640},
+                 "BEING AT HOME WHEN WE CALLED.", 640, {}, kHomeFieldGuns},
     MissionStory{"special_delivery", {kDeliveryBrief, kDeliveryReplies}, {kDeliveryDebrief}, kDeliveryRadio,
                  "HANDLING EGGS AT SPEED.", 375},
     MissionStory{"fill_her_up", {kFillUpBrief, kFillUpReplies}, {kFillUpDebrief}, kFillUpRadio,
@@ -241,6 +248,12 @@ const Speech* boss_call(std::string_view mission_id, BossCue cue) {
     const MissionStory* story = find_story(mission_id);
     const auto at = static_cast<std::size_t>(cue);
     return story == nullptr || at >= story->boss.size() ? nullptr : &story->boss[at];
+}
+
+const Speech* gun_call(std::string_view mission_id, int gun) {
+    const MissionStory* story = find_story(mission_id);
+    const auto at = static_cast<std::size_t>(gun);
+    return story == nullptr || at >= story->guns.size() ? nullptr : &story->guns[at];
 }
 
 Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {

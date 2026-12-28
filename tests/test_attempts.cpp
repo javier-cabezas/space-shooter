@@ -46,7 +46,7 @@ void wait(Game& game, float seconds) {
 /// In flight on Home Field, with a level 1 pilot who has beaten what comes before it.
 Game in_flight() {
     Pilot pilot = new_pilot(Hull::Aegis, "NOVA 2");
-    record_win(pilot.missions, *find_mission("tryouts"), 1, 1);
+    record_win(pilot.missions, *find_mission("tryouts"), {1, 1});
     pilot.xp = xp_for_level(2) - 10;  // so that a win brings a level
     Game::Options options;
     options.roster.pilots[0] = pilot;
@@ -103,7 +103,7 @@ void choose(Game& game, Game::Action action) {
 
 TEST_CASE("an attempt is one line, with as many columns as the header") {
     const Attempt won{.pilot = "NOVA", .hull = Hull::Wisp, .level = 4, .mission = "special_delivery", .won = true, .seconds = 312, .wave = 6};
-    CHECK(format_attempt(won, "2026-12-22T03:24:06Z") == "2026-12-22T03:24:06Z,NOVA,PHANTOM,4,special_delivery,won,312,6\n");
+    CHECK(format_attempt(won, "2026-12-22T03:24:06Z") == "2026-12-22T03:24:06Z,NOVA,PHANTOM,4,special_delivery,won,312,6,1\n");
     const auto commas = [](std::string_view line) { return std::ranges::count(line, ','); };
     CHECK(commas(format_attempt(won, "now")) == commas(kAttemptHeader));
 
@@ -114,7 +114,7 @@ TEST_CASE("an attempt is one line, with as many columns as the header") {
                                        std::pair{Loss::OutOfParcels, "out_of_parcels"},
                                        std::pair{Loss::OutOfTime, "out_of_time"}}) {
         lost.loss = loss;
-        CHECK(format_attempt(lost, "now") == std::format("now,NOVA,PHANTOM,4,special_delivery,{},312,6\n", result));
+        CHECK(format_attempt(lost, "now") == std::format("now,NOVA,PHANTOM,4,special_delivery,{},312,6,1\n", result));
     }
     CHECK(kNameChars.find_first_of(",\"\n") == std::string_view::npos);  // so nothing needs quotes
 }
@@ -154,6 +154,25 @@ TEST_CASE("a won mission is noted with the time of the win") {
     REQUIRE(game.last_result().level_after > 1);
     CHECK(ended[0].level == 1);  // the level it was flown at, not the one it earned
     CHECK(ended[0].wave == static_cast<int>(find_mission("home_field")->waves.size()));
+}
+
+TEST_CASE("an attempt says which act it was flown from, not which it reached") {
+    Game game = in_flight();
+    const auto lose_in_act = [&](std::size_t act) {
+        World& world = game.world();
+        world.start_wave(world.mission()->spec->acts[act].first_wave);
+        wait(game, 1.0f);
+        world.mission()->station.hp = 0;
+        fly_out(game);
+        wait(game, 3.0f);
+        const std::vector<Attempt> ended = game.take_attempts();
+        REQUIRE(ended.size() == 1);
+        return ended[0].act;
+    };
+    CHECK(lose_in_act(1) == 1);
+    choose(game, Game::Action::RetryAct);
+    REQUIRE(game.screen() == Screen::Playing);
+    CHECK(lose_in_act(2) == 2);
 }
 
 TEST_CASE("leaving a mission early is noted, without the time spent paused") {
