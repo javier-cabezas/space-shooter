@@ -214,7 +214,7 @@ void World::resume_mission(const MissionSpec& spec, const Checkpoint& from) {
     mission_->station.hp = std::max(from.station.hp, from.station.max_hp / 2);
     loadout_.weapon_level = std::max(loadout_.weapon_level, from.weapon_level);
     loadout_.bombs = std::min(std::max(loadout_.bombs, from.bombs), max_bombs());  // the ship may have been refitted
-    while (player_.thrust_level() < from.thrust_level) {
+    while (player_.thrust_level() < std::min(from.thrust_level, Player::kMaxThrust)) {
         player_.add_thrust_level();
     }
     start_wave(spec.acts[static_cast<std::size_t>(from.act)].first_wave);

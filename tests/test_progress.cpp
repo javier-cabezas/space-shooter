@@ -318,7 +318,7 @@ TEST_CASE("a file with both names of a mission keeps the best of each, in any or
         CHECK(p->missions[0] == MissionRecord{"tryouts", 4, 50'000, 120});
     }
     // A bonus under either name stays, and a time that is missing doesn't count as the best.
-    const std::string later = "mission.tryouts.wins=1\nmission.tryouts.score=0\nmission.tryouts.seconds=0\nmission.tryouts.bonus=1\n";
+    const std::string later = "mission.tryouts.wins=1\nmission.tryouts.score=99999\nmission.tryouts.seconds=0\nmission.tryouts.bonus=1\n";
     for (const std::string& text : {before + later, later + before}) {
         const auto p = parse_pilot("version=8\n" + head + text);
         REQUIRE(p.has_value());

@@ -1262,6 +1262,7 @@ TEST_CASE("two left bring the next formation, three or one still coming in don't
     CHECK(next_comes({{200.0f, 200.0f}, {400.0f, 200.0f}}));
     CHECK_FALSE(next_comes({{150.0f, 200.0f}, {300.0f, 200.0f}, {450.0f, 200.0f}}));
     CHECK_FALSE(next_comes({{200.0f, 200.0f}, {400.0f, -500.0f}}));
+    CHECK(next_comes({{300.0f, World::kBreakerLine}}, EnemyKind::Breaker));  // it has reached its place
 }
 
 TEST_CASE("scripts that repeat and the way to a boss keep their pauses") {
@@ -1272,6 +1273,14 @@ TEST_CASE("scripts that repeat and the way to a boss keep their pauses") {
     CHECK_FALSE(quiet(MissionKind::Catch).brisk());
     CHECK_FALSE(quiet(MissionKind::Boss).brisk());
     CHECK_FALSE(World(Hull::Lance, 1).brisk());
+    const auto wait = [](MissionKind kind) {
+        World w = quiet(kind);
+        w.start_wave(2);
+        return w.wave().timer;
+    };
+    CHECK(wait(MissionKind::Defend) == World::kMissionWaveSeconds);
+    CHECK(wait(MissionKind::Hold) == World::kWaveIntroSeconds);
+    CHECK(wait(MissionKind::Boss) == World::kWaveIntroSeconds);
 }
 
 TEST_CASE("a breaker comes in alone") {
@@ -1405,7 +1414,8 @@ TEST_CASE("the guns shoot at what comes near, but not at raiders, nor while one 
     };
     CHECK(fires(EnemyKind::Tank, {0.0f, -250.0f}));
     CHECK_FALSE(fires(EnemyKind::Tank, {0.0f, -600.0f}));
-    CHECK(fires(EnemyKind::Tank, {-250.0f, -330.0f}));       // 37 degrees from straight up, for this gun
+    CHECK(fires(EnemyKind::Tank, {-224.0f, -210.0f}));       // only within the arc of the one furthest left,
+    CHECK(fires(EnemyKind::Tank, {0.0f, -410.0f}));          // and only just within reach
     CHECK_FALSE(fires(EnemyKind::Tank, {-200.0f, -60.0f}));  // near, but too far to the side of all of them
     CHECK_FALSE(fires(EnemyKind::Raider, {24.0f, -World::kRaiderHeight}));
     CHECK_FALSE(fires(EnemyKind::Tank, {0.0f, -250.0f}, true));

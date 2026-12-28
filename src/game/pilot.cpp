@@ -88,6 +88,7 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
     });
     MissionLog merged;
     for (MissionRecord& r : log) {
+        r.best_score = r.best_seconds == 0 ? 0 : r.best_score;  // they come from the same wins
         r.id = std::string(current_mission_id(r.id));
         const auto it = std::ranges::find(merged, r.id, &MissionRecord::id);
         if (it == merged.end()) {
@@ -99,9 +100,6 @@ MissionLog read_missions(const std::vector<std::pair<std::string, std::string>>&
         it->best_seconds = it->best_seconds == 0 || r.best_seconds == 0 ? std::max(it->best_seconds, r.best_seconds)
                                                                         : std::min(it->best_seconds, r.best_seconds);
         it->bonus = it->bonus || r.bonus;
-    }
-    for (MissionRecord& r : merged) {
-        r.best_score = r.best_seconds == 0 ? 0 : r.best_score;  // they come from the same wins
     }
     trim_log(merged);
     return merged;

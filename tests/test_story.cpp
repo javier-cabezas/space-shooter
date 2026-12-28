@@ -210,7 +210,7 @@ TEST_CASE("Wren has a line for each gun she mends, that fits on the radio") {
         const Speech* line = gun_call("home_field", static_cast<int>(i));
         REQUIRE(line != nullptr);
         CHECK(line->who == Speaker::Wren);
-        check_text(line->text, 44, 2);
+        check_text(line->text, kRadioRow, kRadioRows);
     }
     CHECK(gun_call("home_field", static_cast<int>(count)) == nullptr);
     CHECK(gun_call("tryouts", 0) == nullptr);
