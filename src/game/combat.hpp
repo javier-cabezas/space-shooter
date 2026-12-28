@@ -262,6 +262,7 @@ struct Enemy {
     Vec2 grip;                // where that torch, or a thief's hose, is on what it is working on
     float hose = 0.0f;        // thief: how far its hose is out, from 0 to 1, when it is hooked on
     float stolen = 0.0f;      // thief: seconds of fuel in its tank
+    float dry = 0.0f;         // thief: seconds it has been waiting at a dry ring
     bool fleeing = false;     // thief: off with it
     bool minion = false;      // launched by the boss: no score, no drops, destroyed with it
     bool dead = false;

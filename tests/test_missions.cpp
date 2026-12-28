@@ -1199,6 +1199,12 @@ TEST_CASE("a thief leaves a dry ring for one with fuel, and with every ring dry 
     }
     REQUIRE(dry.enemies().size() == 1);
     CHECK_FALSE(dry.enemies()[0].fleeing);  // it waits for the first of it
+    for (int i = 0; i < 120 * 15; ++i) {
+        dry.player().make_invulnerable(1.0f);
+        dry.tick({});
+    }
+    CHECK(dry.enemies().empty());  // but not for ever
+    CHECK_FALSE(dry.mission()->bonus_missed);
 }
 
 TEST_CASE("won back fuel fills the ring that is short of the least first, and none of it goes to the next act") {
@@ -2308,4 +2314,43 @@ TEST_CASE("a mission can be started without a pilot") {
     REQUIRE(game.screen() == Screen::Playing);
     REQUIRE(game.world().mission().has_value());
     CHECK(game.world().mission()->spec == &spec);
+}
+
+TEST_CASE("nothing gets stuck or goes unfair for a pilot who ignores the objective") {
+    for (const MissionKind kind : {MissionKind::Hold, MissionKind::Catch, MissionKind::Defend}) {
+        const MissionSpec& spec = mission_of(kind);
+        for (int act = 0; act < static_cast<int>(spec.acts.size()); ++act) {
+            for (const bool shoots : {false, true}) {
+                INFO(spec.id << " act " << act << (shoots ? " shooting" : " idle"));
+                World w(Hull::Aegis, 3);
+                w.set_auto_restart(false);
+                if (act > 0) {
+                    w.resume_mission(spec, {.act = act});
+                } else {
+                    w.begin_mission(spec);
+                }
+                PlayerInput in{};
+                in.fire = shoots;
+                int unfair = 0;
+                int stuck = 0;
+                int out_of_range = 0;
+                for (int i = 0; i < 120 * 150 && w.mission()->outcome == Outcome::Flying; ++i) {
+                    in.move.x = (i / 200) % 2 == 0 ? 1.0f : -1.0f;
+                    w.player().make_invulnerable(1.0f);  // so that all there is to come does
+                    w.tick(in);
+                    for (const Enemy& e : w.enemies()) {
+                        unfair += e.cutting && !e.targetable() ? 1 : 0;
+                        stuck += e.kind == EnemyKind::Thief && e.age > 60.0f ? 1 : 0;
+                    }
+                    for (const HoldRing& ring : w.mission()->rings) {
+                        out_of_range += ring.held < 0.0f || ring.held > ring.need ? 1 : 0;
+                    }
+                    out_of_range += w.mission()->parcels_left() < 0 ? 1 : 0;
+                }
+                CHECK(unfair == 0);
+                CHECK(stuck == 0);
+                CHECK(out_of_range == 0);
+            }
+        }
+    }
 }

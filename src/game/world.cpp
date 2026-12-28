@@ -1079,7 +1079,8 @@ void World::update_thief(Enemy& e, float dt) {
         if (ring != nullptr && e.hose > 0.0f && (ring->pos - e.grip).length() > HoldRing::kRadius * 1.5f) {
             e.hose = 0.0f;  // off to another one
         }
-        if (ring != nullptr && ring->held <= 0.0f && e.stolen >= kThiefEnough) {
+        e.dry = ring != nullptr && ring->held <= 0.0f ? e.dry + dt : 0.0f;
+        if (e.dry > 0.0f && (e.stolen >= kThiefEnough || e.dry > kThiefPatience)) {
             ring = nullptr;  // nothing left anywhere: what it has will do
             e.fleeing = true;
         }
