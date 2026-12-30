@@ -55,6 +55,10 @@ enum class Cue {
     Captain,         // the raiders' captain is coming in
     LightsOut,       // Kane has no light left
     LightsLeft,      // or he has some, and turns them on you
+    HouseDown,       // the crowd goes wild for the first time
+    PhotoStuck,      // a photograph is on the ship's nose
+    Presidents,      // both presidents are here
+    OnePresident,    // and now there is one
 };
 struct CueLine {
     Cue cue;

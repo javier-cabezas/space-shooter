@@ -14,6 +14,7 @@ add_executable(shooter_tests
     test_missions.cpp
     test_model_sheets.cpp
     test_progress.cpp
+    test_fans.cpp
     test_squad.cpp
     test_story.cpp
     test_attempts.cpp

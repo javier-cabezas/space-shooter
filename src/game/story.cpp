@@ -172,6 +172,38 @@ constexpr std::array kDinnerRadio{
     RadioCall{9, {Finch, "TRAFFIC NOTICE. THE DOORS ARE DUE TO CLOSE. THEY ALWAYS STICK A LITTLE. THANK YOU."}},
 };
 
+// ---------------------------------------------------------------- Fan Club
+
+constexpr std::array kFansBrief{
+    Speech{Dov, "KANE HAS A FAN CLUB. I SOLD IT THREE HUNDRED TRIGGER KITS. SHOOT LIKE VIKTOR, TWICE THE SHOTS. NOBODY'S PAID."},
+    Speech{Tanaka, "HE HAS THREE HUNDRED FANS?"},
+    Speech{Dov, "TWO. THE REST ARE MACHINES. THEY SIGNED THEM UP TO MAKE THE HALL LOOK FULL."},
+    Speech{Wren, "I'VE FITTED YOU THE LAST KIT. IT LISTENS FOR APPLAUSE AND SPEEDS UP. I DIDN'T DESIGN IT. I'D HAVE GIVEN IT A SWITCH."},
+};
+constexpr std::array kFansReplies{
+    Reply{"DO THEY GIVE AUTOGRAPHS?", {Dov, "THEY HAND OUT HIS. I SIGN THEM. I'M CHEAPER THAN HE IS, AND I CAN SPELL IT."}},
+    Reply{"WHO RUNS THIS CLUB?", {Dov, "THEY BOTH SAY THEY DO. SO THE BILL GOES ROUND AND ROUND."}},
+};
+constexpr std::array kFansDebrief{
+    Speech{Dov, "THEY'VE PAID. TWICE. EACH OF THEM PAID THE LOT, SO THE OTHER ONE COULDN'T."},
+    Speech{Wren, "THE KIT'S OUT OF YOUR SHIP. IT'S IN A DRAWER. IT GOES OFF WHEN SOMEBODY LAUGHS."},
+    Speech{Kane, "I HAVE A FAN CLUB? SINCE WHEN? WHAT DO THEY SAY? NO, DON'T TELL ME. WRITE IT DOWN."},
+    Speech{Tanaka, "THERE'S A LETTER FOR YOU, ROOKIE. THEY'D LIKE TO START A CLUB FOR YOU. THERE ARE TWO LETTERS."},
+};
+constexpr std::array kFansRadio{
+    RadioCall{1, {Wren, "THEY'RE SET TO CLAP WHEN ANYTHING BLOWS UP. THEY AREN'T FUSSY WHAT."}},
+    RadioCall{3, {Dov, "EVERY SHOT THEY FIRE IS ONE I HAVEN'T BEEN PAID FOR. I'M KEEPING A LIST."}},
+    RadioCall{6, {Tanaka, "FANS. THEY CROWD YOU AND HOLD HIS PICTURE UP. PUT A HOLE IN IT. THAT'S MY AUTOGRAPH."}},
+    RadioCall{8, {Finch, "THE BOARD REMINDS MEMBERS THAT A PHOTOGRAPH IS NOT A SHIELD. IT MERELY WORKS AS ONE."}},
+    RadioCall{10, {Dov, "THAT'S THE COMMITTEE. DON'T BREAK THE ONES WITH WALLETS."}},
+};
+constexpr std::array kFansCues{
+    CueLine{Cue::HouseDown, {Wren, "THEY'RE ON THEIR FEET! YOUR TRIGGER'S GOING MAD! LET IT! IT'S HAPPY!"}},
+    CueLine{Cue::PhotoStuck, {Bear, "YOU'VE GOT KANE ON YOUR WINDSCREEN, ROOKIE. KEEP SHOOTING. HE'LL COME OFF."}},
+    CueLine{Cue::Presidents, {Hale, "TWO PRESIDENTS, ONE CLUB. GET ONE BEHIND THE OTHER AND LET THEM TALK IT OVER."}},
+    CueLine{Cue::OnePresident, {Dov, "ONE PRESIDENT LEFT. THAT'S A SPEECH THEY'RE FIRING. IT WAS WRITTEN YEARS AGO."}},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLapBrief{
@@ -221,6 +253,8 @@ constexpr std::array kStories{
                  "LOITERING WITH INTENT TO REFUEL.", 420, {}, {}, kFillUpMishap},
     MissionStory{"late_for_dinner", {kDinnerBrief, kDinnerReplies}, {kDinnerDebrief}, kDinnerRadio,
                  "SPEEDING. WE KNOW ABOUT THE STEW.", 265},
+    MissionStory{"fan_club", {kFansBrief, kFansReplies}, {kFansDebrief}, kFansRadio,
+                 "DISTURBING A FAN CLUB. TWO COMPLAINTS.", 480, {}, {}, {}, kFansCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
                  "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };

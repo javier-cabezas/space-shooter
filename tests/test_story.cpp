@@ -12,6 +12,7 @@
 #include "game/pilot.hpp"
 #include "game/progress.hpp"
 #include "game/story.hpp"
+#include "map_steps.hpp"
 
 using namespace shooter;
 
@@ -103,11 +104,7 @@ Game on_fill_up() {
     Pilot pilot = new_pilot(Hull::Lance, "NOVA");
     record_win(pilot.missions, mission("tryouts"), {1, 1});
     Game game = on_map(pilot);
-    for (int guard = 0; guard < 6 && game.highlighted_mission().id != "fill_her_up"; ++guard) {
-        press(game, &PlayerInput::right_pressed);
-        press(game, &PlayerInput::down_pressed);
-    }
-    REQUIRE(&game.highlighted_mission() == &mission("fill_her_up"));
+    go_to(game, "fill_her_up");
     return game;
 }
 
@@ -306,10 +303,7 @@ TEST_CASE("the notice for a win after the first answers how the ship was flown")
             record_win(pilot.missions, mission("fill_her_up"), {1, 1});
         }
         Game game = on_map(pilot);
-        for (int guard = 0; guard < 6 && game.highlighted_mission().id != "fill_her_up"; ++guard) {
-            press(game, &PlayerInput::right_pressed);
-            press(game, &PlayerInput::down_pressed);
-        }
+        go_to(game, "fill_her_up");
         fire(game);
         REQUIRE(game.screen() == Screen::Playing);
         World& w = game.world();

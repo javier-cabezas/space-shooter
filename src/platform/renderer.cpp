@@ -49,7 +49,7 @@ bool has_objective_bar(const World& world) {
     }
     // Those two show the count of their waves, and a bar only while an act asks for more.
     const ActTask& task = mission->task();
-    return !world.boss() && (task.targets > 0 || mission->escorted() != nullptr || task.contest || task.lights > 0 || captain(world) != nullptr);
+    return !world.boss() && (task.targets > 0 || mission->escorted() != nullptr || task.contest || task.lights > 0 || captain(world) != nullptr || mission->spec->applause.points > 0);
 }
 
 }  // namespace
@@ -601,6 +601,9 @@ void Renderer::draw_hud(const World& world) {
     if (mission && !world.boss()) {
         draw_objective_bar(world);
     }
+    if (mission) {
+        draw_encore(mission->applause);
+    }
     if (!world.game_over()) {
         draw_banners(world);
     }
@@ -713,6 +716,15 @@ void Renderer::draw_objective_bar(const World& world) {
                 for (int i = 0; i < task.lights; ++i) {
                     bar(kBarX + (w + 6.0f) * static_cast<float>(i), w, i < m.lights_out ? 1.0f : 0.0f, kGood);
                 }
+            } else if (const ApplausePlan& plan = m.spec->applause; plan.points > 0) {
+                const Applause& a = m.applause;
+                const bool down = a.house > 0.0f;
+                const bool enough = a.houses >= plan.houses;
+                labels(down ? "THEY LOVE YOU" : a.booed > 0.0f ? "BOO!" : "APPLAUSE",
+                       // From the middle there is no bonus to be had.
+                       m.retried ? std::format("HOUSE DOWN {}", a.houses) : std::format("HOUSE DOWN {}/{}", a.houses, plan.houses),
+                       enough && !m.retried ? kGood : kWarn);
+                bar(kBarX, kBarW, a.level, down ? SDL_Color{255, 224, 120, 255} : a.booed > 0.0f ? kBad : kWarn);
             } else if (const Enemy* e = captain(world)) {
                 labels("RAIDER CAPTAIN", "", kBad);
                 bar(kBarX, kBarW, e->hp_fraction(), {255, 200, 64, 255});
@@ -1150,11 +1162,15 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     }
     if (world.mission()) {
         draw_show_lights(*world.mission(), time_seconds);
+        draw_presidents(world, time_seconds);
     }
     draw_enemies(world, time_seconds);
     draw_life_bars(world);
 
     if (world.mission()) {
+        draw_president_names(world);
+        draw_confetti(world.mission()->applause);
+        draw_photos(*world.mission());
         draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a parcel or a gift
     }
 
@@ -1201,6 +1217,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     }
     if (p.alive() && !world.game_over()) {
         const Tint3 accent = hull_accent(p.hull());
+        if (world.mission() && world.mission()->applause.house > 0.0f) {
+            draw_tinted("fx_glow", p.position(), 3.6f + 0.4f * std::sin(time_seconds * 18.0f), {1.0f, 0.78f, 0.3f}, 0.4f * std::min(world.mission()->applause.house / 0.5f, 1.0f));
+        }
         if (world.loadout().shield_hits > 0) {
             const float strength = 0.15f + 0.08f * static_cast<float>(world.loadout().shield_hits);
             draw_tinted("fx_glow", p.position(), 3.4f, {0.45f, 0.85f, 1.0f}, strength);
@@ -1307,6 +1326,9 @@ void Renderer::draw_power_ups(const World& world) {
 void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
     if (m.spec->show) {
         draw_show_ground(m, time_seconds);
+    }
+    if (m.spec->applause.points > 0) {
+        draw_club_ground(m);
     }
     draw_targets(m, time_seconds);
     if (m.spec->kind == MissionKind::Defend) {

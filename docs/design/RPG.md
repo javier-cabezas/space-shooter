@@ -163,8 +163,9 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
   | Enemy | Base crate chance (scaled by Item Find) |
   | --- | --- |
-  | Breaker, raider captain | 15% |
+  | Breaker, raider captain, club president | 15% |
   | Any elite | 10% |
+  | Fan with a camera | 3% |
   | Tank, warden, lancer | 2% |
   | Fighter, splitter, sower, raider, thief | 0.75% |
   | Drone, dart, mine | 0.2% |
@@ -180,7 +181,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   | --- | --- | --- |
   | Kills | 2.5% (drone) to 30% (tank, warden) | A fifth of that |
   | Elites | 35% | 35% |
-  | Breaker, raider captain | 100% | 20% |
+  | Breaker, raider captain, club president | 100% | 20% |
   | Asteroids | 8% | 1.6% |
   | The middle of a wave | 1, of any kind | 1, a weapon until the guns are at level 3 |
   | The start of an act | 1, likewise | 1, likewise |
@@ -295,6 +296,7 @@ region's story or a contract on the side, which decides what it opens.
 | Special Delivery | Story | Catch | Catch 110 of the 206 parcels that 30 drivers and a hauler throw, in three acts, and see the hauler across. Bonus: lose no driver | 300 | 1 a parcel, and 30 for the bonus |
 | Fill Her Up | Contract | Hold | Fill two rings, 54 seconds each, then a third in 62 while thieves drain them, then a towed one in 105. Bonus: no thief gets away with fuel | 300 | 50, and 30 for the bonus |
 | Late for Dinner | Contract | Race | Fly the whole lane in three acts, starting with a minute on the clock, and be through the doors before they shut. Bonus: get there before Tanaka, who takes 6:10 | 350 | 60, and 30 for the bonus |
+| Fan Club | Contract | Waves | Survive 13 waves in three acts, with everything firing twice as fast. Bonus: bring the house down 12 times | 350 | 60, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -360,8 +362,8 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery and Fill Her Up one for the
-  first time the bonus slips away. In Tryouts and Victory Lap some lines (`Cue`) answer what happens instead, each once
-  a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out. These are heard out when the
+  first time the bonus slips away. In Tryouts, Fan Club and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first photograph that sticks. These are heard out when the
   next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
@@ -407,6 +409,21 @@ that one is beaten too.
     beams follow the ship at 86 units a second. After 1.25 seconds in one a volley lands there that costs 1 hull and throws ten shots
     outwards, and that light is dark for 2.4 seconds. Hale and Tanaka are with you.
   - *Act 3, the star* (7): Kane, alone. Of the lights left on, one or two bring one more spotlight to his, three or four bring two, and five or six bring three.
+- **Fan Club** (`fans.hpp`, `world_fans.cpp`). Everything fires twice as fast here (`MissionSpec::tempo`): the ship's guns, its missiles and
+  every machine. Specials, and how fast shots fly, are as they are elsewhere.
+  - *The applause.* The bar at the top fills with 45 points: 1 for a drone or a dart, 2 for most others, 4 for a tank or a warden and
+    12 for a president, twice that for an elite and nothing for a mine. Nothing shot down for 1.7 seconds, with something there to shoot
+    at, and it goes down 12% a second. A hit to the hull halves it. When it is full the house comes down: for 5 seconds the ship fires
+    another half as fast, and then the bar starts from nothing.
+  - *Fans* (from wave 2) come up to 205 units above the ship, 50 degrees apart, and back off if it comes within 125. They have no guns.
+    Every 6 seconds, times the wave's fire scale, each holds up a **signed photograph** of Kane, and after 15 they leave.
+    A photograph is 25 units across from its middle and drifts at the ship at 105 units a second. It stops every shot, theirs too, and has 24 hit points times the
+    wave's scale. If it reaches the ship it sticks to its nose for 6 seconds and stops what the ship fires, until it is
+    shot through. It does no damage. There are at most 7 at once, a bomb tears them all up and the Aegis's dome burns them.
+  - *The two presidents* (act 3) have 1000 hit points times the wave's scale each. They throw fans of five and of three and rings of twelve at the
+    ship, and after every four volleys each turns on the other: a line between them for 0.9 seconds, then nine shots along it. Whatever
+    one fires takes 11 times the wave's scale off the other if it hits, so the quick way is to stand where one is behind the other. The one that is left
+    calls in the rest of the club, once, and throws rings of eighteen.
 - **Pauses.** A wave's first formation comes in under its banner, half a second after the last wave is
   cleared. The calm in the middle of a wave lasts 0.8 seconds, and once two enemies or fewer are left the
   next formation comes 0.4 seconds later, unless one of them is still on its way in. The start of an act has 4 seconds of quiet. The way to a boss

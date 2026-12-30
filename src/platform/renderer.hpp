@@ -155,6 +155,18 @@ private:
     /// The grandstands, and Kane going by over them.
     void draw_show_ground(const MissionState& m, float time_seconds);
     void draw_show_lights(const MissionState& m, float time_seconds);
+    // Kane's fan club (fans.cpp).
+    /// A flat card, turned by `angle` radians.
+    void fill_card(Vec2 at, float w, float h, float angle, SDL_FColor color);
+    /// His portraits, going by behind everything.
+    void draw_club_ground(const MissionState& m);
+    void draw_confetti(const Applause& a);
+    void draw_photos(const MissionState& m);
+    void draw_fan_flash(const Enemy& fan);
+    /// The line between the two presidents while one turns on the other, and what each of them claims to be.
+    void draw_presidents(const World& world, float time_seconds);
+    void draw_president_names(const World& world);
+    void draw_encore(const Applause& a);
     /// The column that the captain of the raiders is about to come down.
     void draw_captain_dive(const Enemy& captain, float time_seconds);
     /// Additive, tinted atlas region stretched into `dst` (the flames in the hangar, the stars rushing by).

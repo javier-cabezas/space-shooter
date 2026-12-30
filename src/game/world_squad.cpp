@@ -472,6 +472,11 @@ void World::strike_props(const std::function<bool(Vec2, float)>& struck, float d
             damage_light(*mission_, light, damage);
         }
     }
+    for (Photo& p : mission_->photos) {
+        if (p.pos.y > 0.0f && struck(p.pos, Photo::kRadius)) {
+            hurt_photo(p, damage);
+        }
+    }
 }
 
 }  // namespace shooter

@@ -489,6 +489,98 @@ constexpr std::array kDinnerActs{
     MissionAct{9, "MIND THE GAP", "BE THROUGH THE DOORS BEFORE THEY SHUT"},
 };
 
+// ---------------------------------------------------------------- Fan Club
+
+// Everything fires twice as fast, so nearly all of it is small and quick, and there is a lot of it: that is what
+// keeps the crowd going.
+constexpr std::array kFans1{
+    after(0.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f), after(3.0f, DroneVee, 300.0f),
+    after(2.5f, DroneSwarm, 200.0f), after(2.5f, DartPair, 440.0f), after(2.0f, DroneSwarm, 400.0f),
+    after(2.5f, DroneCross, 300.0f), after(2.5f, DroneWall, 300.0f), after(2.0f, DartPair, 160.0f),
+    after(2.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kFans2{
+    after(0.0f, DroneSwarm, 180.0f), after(2.0f, DartPair, 460.0f), after(2.0f, DroneCross, 300.0f),
+    after(2.5f, DartSweep, 300.0f), after(2.5f, DroneWall, 270.0f), after(2.0f, DroneVee, 220.0f),
+    with(DartPair, 480.0f), after(2.5f, DroneSwarm, 400.0f), after(2.0f, DartAmbush, 300.0f),
+    after(2.0f, DartSweep, 300.0f),
+};
+constexpr std::array kFans3{
+    after(0.0f, FighterPair, 300.0f), after(2.0f, DroneSwarm, 160.0f), with(DroneColumn, 460.0f),
+    after(2.5f, FighterPair, 420.0f), after(2.0f, DroneCross, 300.0f), after(2.0f, FighterFlank, 300.0f),
+    after(2.5f, DroneWall, 330.0f), after(2.0f, FighterTrio, 300.0f), after(2.0f, DartSweep, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kFans4{
+    after(0.0f, SplitterDrop, 160.0f), with(SplitterDrop, 440.0f), after(2.5f, DroneSwarm, 300.0f),
+    after(2.0f, DroneVee, 200.0f), with(DartPair, 460.0f), after(2.0f, SowerRun, 300.0f),
+    after(2.0f, DroneCross, 300.0f), after(2.0f, FighterPair, 300.0f), after(2.0f, DroneWall, 300.0f),
+    after(2.0f, DroneSwarm, 200.0f), after(2.0f, DartAmbush, 300.0f),
+};
+constexpr std::array kFans5{
+    after(0.0f, TankEscort, 180.0f), with(DartPair, 460.0f), after(2.0f, TankEscort, 420.0f),
+    after(2.5f, DroneSwarm, 300.0f), after(2.0f, SplitterDrop, 300.0f), after(2.0f, DroneWall, 300.0f),
+    after(2.0f, FighterTrio, 300.0f), after(2.0f, DartAmbush, 300.0f), after(2.0f, TankPair, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kFans6{
+    after(0.0f, FanCrowd, 300.0f), after(3.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f),
+    after(2.0f, DroneVee, 300.0f), after(2.0f, DartPair, 160.0f), with(DartPair, 440.0f),
+    after(2.0f, FanCrowd, 300.0f), after(2.0f, DroneSwarm, 200.0f), after(2.0f, DroneSwarm, 400.0f),
+    after(2.0f, DroneWall, 300.0f), after(2.0f, FanCrowd, 300.0f), after(2.0f, DartSweep, 300.0f),
+};
+constexpr std::array kFans7{
+    after(0.0f, FanCrowd, 300.0f), after(2.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),
+    after(2.0f, DroneCross, 300.0f), after(2.0f, FanCrowd, 300.0f), after(2.0f, FighterFlank, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f), after(2.0f, FanCrowd, 300.0f), after(2.0f, FighterTrio, 300.0f),
+    after(2.0f, DroneWall, 300.0f), after(2.0f, DartSweep, 300.0f),
+};
+constexpr std::array kFans8{
+    after(0.0f, SowerRun, 300.0f), after(1.5f, FanCrowd, 300.0f), after(2.0f, DroneSwarm, 300.0f),
+    after(2.0f, DroneVee, 200.0f), with(DartPair, 460.0f), after(2.0f, FanCrowd, 300.0f),
+    after(2.0f, SowerRun, 300.0f), after(2.0f, DroneCross, 300.0f), after(2.0f, SplitterDrop, 300.0f),
+    after(2.0f, FanCrowd, 300.0f), after(2.0f, DroneSwarm, 200.0f), after(2.0f, DartAmbush, 300.0f),
+};
+constexpr std::array kFans9{
+    after(0.0f, FanCrowd, 300.0f), after(1.5f, FanCrowd, 300.0f), after(2.5f, TankEscort, 300.0f),
+    after(2.0f, DartSweep, 300.0f), after(2.0f, FanCrowd, 300.0f), after(2.0f, LancerPair, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f), after(2.0f, FighterTrio, 300.0f), after(2.0f, FanCrowd, 300.0f),
+    after(2.0f, DroneWall, 300.0f), after(2.0f, StrikeGroup, 300.0f),
+};
+constexpr std::array kFans10{
+    after(0.0f, StrikeGroup, 300.0f), after(2.0f, DroneSwarm, 160.0f), with(DartPair, 440.0f),
+    after(2.0f, FighterFlank, 300.0f), after(2.0f, DroneWall, 300.0f), after(2.0f, FanCrowd, 300.0f),
+    after(2.0f, SplitterDrop, 180.0f), with(SplitterDrop, 420.0f), after(2.0f, DartSweep, 300.0f),
+    after(2.0f, WardenScreen, 300.0f), after(2.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kFans11{
+    after(0.0f, TankPair, 300.0f), after(2.0f, DroneSwarm, 200.0f), with(DartPair, 480.0f),
+    after(2.0f, FighterTrio, 300.0f), after(2.0f, SowerRun, 300.0f), after(2.0f, FanCrowd, 300.0f),
+    after(2.0f, DroneCross, 300.0f), after(2.0f, StrikeGroup, 300.0f), after(2.0f, DartAmbush, 300.0f),
+    after(2.0f, DroneSwarm, 400.0f), after(2.0f, DartSweep, 300.0f),
+};
+constexpr std::array kFans12{
+    after(0.0f, WardenScreen, 300.0f), after(2.0f, DroneSwarm, 160.0f), with(DroneColumn, 460.0f),
+    after(2.0f, FighterFlank, 300.0f), after(2.0f, FanCrowd, 300.0f), after(2.0f, TankEscort, 300.0f),
+    after(2.0f, DartSweep, 300.0f), after(2.0f, SplitterDrop, 300.0f), after(2.0f, DroneWall, 300.0f),
+    after(2.0f, StrikeGroup, 300.0f),
+};
+constexpr std::array kFans13{
+    after(0.0f, DroneSwarm, 200.0f), after(1.5f, DroneSwarm, 400.0f), after(2.0f, FanCrowd, 300.0f),
+    after(2.0f, FighterTrio, 300.0f), after(2.0f, DartSweep, 300.0f), rest(PresidentPair, 300.0f),
+};
+constexpr std::array kFans{
+    MissionWave{2, kFans1}, MissionWave{3, kFans2}, MissionWave{3, kFans3}, MissionWave{4, kFans4},
+    MissionWave{5, kFans5}, MissionWave{4, kFans6}, MissionWave{5, kFans7}, MissionWave{5, kFans8},
+    MissionWave{6, kFans9}, MissionWave{6, kFans10}, MissionWave{7, kFans11}, MissionWave{7, kFans12},
+    MissionWave{7, kFans13},
+};
+constexpr std::array kFansActs{
+    MissionAct{1, "OPENING NIGHT", "KEEP HITTING THINGS TO KEEP THEM CLAPPING"},
+    MissionAct{6, "FRONT ROW", "SHOOT THROUGH THE SIGNED PHOTOGRAPHS"},
+    MissionAct{10, "TWO PRESIDENTS", "LET THEM HIT EACH OTHER"},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
@@ -550,6 +642,7 @@ constexpr std::array kLapSquad{
 constexpr std::array<std::string_view, 1> kAfterTryouts{"tryouts"};
 constexpr std::array<std::string_view, 1> kAfterHomeField{"home_field"};
 constexpr std::array<std::string_view, 1> kAfterFillHerUp{"fill_her_up"};
+constexpr std::array<std::string_view, 1> kAfterDelivery{"special_delivery"};
 
 constexpr std::array kMissions{
     MissionSpec{.id = "tryouts",
@@ -623,6 +716,21 @@ constexpr std::array kMissions{
                 .clock = 60.0f,
                 .par = 370.0f,
                 .lane = kDinnerLane},
+    MissionSpec{.id = "fan_club",
+                .name = "FAN CLUB",
+                .kind = MissionKind::Waves,
+                .role = MissionRole::Contract,
+                .briefing = "KANE HAS A FAN CLUB. IT HAS TWO PRESIDENTS AND OWES DOV MONEY.",
+                .chart = {290.0f, 158.0f},
+                .after = kAfterDelivery,
+                .waves = kFans,
+                .acts = kFansActs,
+                .tempo = 2.0f,
+                .applause = {.points = 45, .houses = 12},
+                .bonus = {"BRING THE HOUSE DOWN TWELVE TIMES", 30},
+                .place = {2, 2.2f, {520.0f, 560.0f}, {1.2f, 0.74f, 1.02f}},
+                .xp = 350,
+                .salvage = 60},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,

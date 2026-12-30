@@ -113,6 +113,19 @@ public:
     static constexpr float kCaptainDiveSpeed = 520.0f;
     static constexpr float kCaptainClimbSpeed = 230.0f;
     static constexpr float kCaptainBottom = 765.0f;
+    static constexpr float kFanSpeed = 165.0f;
+    static constexpr float kFanDistance = 205.0f;  // from the ship, above it,
+    static constexpr float kFanSpread = 50.0f;     // this many degrees apart
+    static constexpr float kFanClosest = 125.0f;   // they back off from a ship that comes closer
+    static constexpr float kFanPhotoSeconds = 6.0f;  // times the fire scale, between two photographs of one fan
+    static constexpr float kFanStaySeconds = 15.0f;
+    static constexpr float kFanArriveSeconds = 2.0f;  // it is on the screen by then, and stays there
+    static constexpr float kPresidentLine = 305.0f;        // below the radio, with their names over them
+    static constexpr float kPresidentFireSeconds = 2.6f;  // times the fire scale
+    static constexpr float kPresidentHit = 11.0f;         // what a shot of one takes off the other, times the wave's hit points
+    static constexpr float kQuarrelWarnSeconds = 0.9f;    // the line between them is marked this long
+    static constexpr float kQuarrelGapSeconds = 0.11f;
+    static constexpr int kQuarrelShots = 9;
     static constexpr float kFlankerInset = 42.0f;       // flankers hold this far from their side
     static constexpr float kFlankerStaySeconds = 10.0f;
     static constexpr float kSeekerMineSpeed = 48.0f;    // sideways, towards the ship
@@ -298,6 +311,8 @@ public:
     /// The mission being flown, or nothing in the endless run.
     [[nodiscard]] const std::optional<MissionState>& mission() const { return mission_; }
     [[nodiscard]] std::optional<MissionState>& mission() { return mission_; }
+    /// How many times as often as usual the ship fires.
+    [[nodiscard]] float fire_tempo() const;
     [[nodiscard]] bool mission_won() const {
         return mission_ && mission_->outcome == MissionState::Outcome::Won;
     }
@@ -567,6 +582,20 @@ private:
     void strike_props(const std::function<bool(Vec2, float)>& struck, float damage);
     /// Has whoever it is say what they have to say about it, once in a flight.
     void cue(Cue c);
+    // Kane's fan club (world_fans.cpp).
+    /// Something was shot down in front of the crowd, or the ship was hit.
+    void applaud(const Enemy& e);
+    void boo();
+    void update_applause(MissionState& m, float dt);
+    void throw_photo(const Enemy& e);
+    void update_photos(MissionState& m, float dt);
+    void hurt_photo(Photo& p, float damage);
+    /// Whether a photograph stops this shot, from either side, which is used up if so.
+    bool photo_stops(Bullet& b);
+    void update_fan(Enemy& e, float dt);
+    void update_president(Enemy& e, float dt);
+    /// Whether it is a president's shot that hits the other one, which is used up if so.
+    bool rival_stops(Bullet& b);
     void win_mission();
     /// The ship on its own once a mission is won: it waggles its wings and flies off.
     void fly_home(const MissionState& m, float dt);
