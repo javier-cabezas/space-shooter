@@ -284,8 +284,9 @@ void World::furnish_act(MissionState& m) {
         }
         if (ring.towed) {
             ring.age = 0.0f;
-            m.hauler.emplace();
-            tow(m, ring, 0.0f);
+            // In line, on their way in from above.
+            m.hauler = Hauler{.pos = {tow_course(0.0f).x, kTowEntryY}, .heading = 180.0f};
+            ring.pos = m.hauler->hook() - Vec2{0.0f, HoldRing::kTowRope};
         }
         m.rings.push_back(ring);
     }
@@ -2733,30 +2734,36 @@ void World::update_station(MissionState& m, float dt) {
         m.bonus_missed || static_cast<float>(s.hp) < static_cast<float>(s.max_hp) * MissionBonus::kStationLeft;
 }
 
-Vec2 World::tow_path(float age) {
-    // Down from the top at the start, then round in an eight that crosses the whole field.
-    const float t = age - kTowEntrySeconds;
-    constexpr float kTurn = 0.2f;  // radians a second
-    constexpr float kWide = 185.0f;
-    constexpr float kTall = 150.0f;
-    if (t < 0.0f) {
-        return {kWidth * 0.5f - kWide, kTowMiddle + 2.0f * kTurn * kTall * t - 12.0f * t * t};
-    }
-    return {kWidth * 0.5f - kWide * std::cos(kTurn * t), kTowMiddle + kTall * std::sin(2.0f * kTurn * t)};
+Vec2 World::tow_course(float turn) {
+    // Round the whole field, a little higher and lower each time.
+    constexpr float kWide = 220.0f;
+    const float tall = 190.0f + 15.0f * std::sin(0.37f * turn);
+    return {kWidth * 0.5f - kWide * std::cos(turn), kTowMiddle + tall * std::sin(turn)};
 }
 
 void World::tow(MissionState& m, HoldRing& ring, float dt) {
+    // The hauler drives, and the ring goes where the rope pulls it: never the other way round.
     ring.age += dt;
-    ring.pos = tow_path(ring.age);
-    // As far ahead on the same path as the rope is long.
-    float ahead = ring.age;
-    while ((tow_path(ahead) - ring.pos).length() < HoldRing::kTowRope && ahead < ring.age + 12.0f) {
-        ahead += 0.05f;
+    Hauler& h = *m.hauler;
+    const Vec2 before = h.pos;
+    float way = Hauler::kTowSpeed * dt;
+    if (h.turn == 0.0f) {  // down the left side to where its round begins
+        const float straight = std::min(way, kTowMiddle - h.pos.y);
+        h.pos.y += straight;
+        way -= straight;
     }
-    const Vec2 to = tow_path(ahead);
-    const float wanted = heading_of(tow_path(ahead + 0.2f) - to);
-    m.hauler->pos = to;
-    m.hauler->heading = wanted / kDegToRad;
+    if (way > 0.0f) {
+        constexpr float kStep = 0.01f;
+        h.turn += kStep * way / (tow_course(h.turn + kStep) - tow_course(h.turn)).length();
+        h.pos = tow_course(h.turn);
+    }
+    if (dt > 0.0f) {
+        h.heading = heading_of(h.pos - before) / kDegToRad;
+    }
+    const Vec2 pull = h.hook() - ring.pos;
+    if (const float length = pull.length(); length > HoldRing::kTowRope) {
+        ring.pos += pull * ((length - HoldRing::kTowRope) / length);
+    }
 }
 
 void World::drift_rings(MissionState& m, float dt) {
