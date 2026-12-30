@@ -3143,7 +3143,7 @@ void World::win_mission() {
         return;
     }
     m.outcome = MissionState::Outcome::Won;
-    m.radio = nullptr;
+    m.radio = m.radio_next = nullptr;
     m.won_timer = MissionState::kWonSeconds;
     m.seconds = static_cast<int>(run_time());
     m.hull_left = player_.hp();
@@ -3226,7 +3226,7 @@ void World::lose_mission(MissionState::Loss loss) {
         return;
     }
     mission_->outcome = MissionState::Outcome::Lost;
-    mission_->radio = nullptr;
+    mission_->radio = mission_->radio_next = nullptr;
     mission_->loss = loss;
     mission_->seconds = static_cast<int>(run_time());
     game_over_timer_ = kGameOverDelay;

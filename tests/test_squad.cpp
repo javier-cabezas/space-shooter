@@ -404,6 +404,24 @@ TEST_CASE("an answer on the radio is heard out as the next wave begins, and what
     CHECK(lap.mission()->radio == cue_call("victory_lap", Cue::LightsOut));
 }
 
+TEST_CASE("a line that waits its turn on the radio isn't said once the mission is lost") {
+    World w = with_bear();
+    w.mission()->radio = cue_call("tryouts", Cue::ShieldDown);
+    w.mission()->radio_age = MissionState::kRadioSeconds - 1.0f;
+    w.mission()->radio_cue = true;
+    w.start_wave(5);
+    REQUIRE(w.mission()->radio_next != nullptr);
+    wing(w, Wing::Bear).shield_down = true;
+    wing(w, Wing::Bear).hull = 1;
+    enemy_shot(w, wing(w, Wing::Bear).pos);
+    tick(w);
+    REQUIRE(w.mission()->outcome == Outcome::Lost);
+    for (int i = 0; i < 120 * 4; ++i) {
+        CHECK(w.mission()->radio == nullptr);
+        tick(w);
+    }
+}
+
 TEST_CASE("nothing gets at the ship at the edge of Bear's shield, even if it moves fast") {
     World w = with_bear();
     const Wingman& bear = wing(w, Wing::Bear);

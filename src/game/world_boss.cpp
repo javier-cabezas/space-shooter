@@ -106,6 +106,7 @@ void World::boss_says(BossCue cue) {
     if (const Speech* line = boss_call(mission_->spec->id, cue)) {
         mission_->radio = line;
         mission_->radio_age = 0.0f;
+        mission_->radio_cue = false;
         mission_->radio_seconds = MissionState::kBossRadioSeconds;
     }
 }
