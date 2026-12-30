@@ -90,8 +90,8 @@ public:
     static constexpr float kRaiderCutSeconds = 0.8f;    // between one hit on the station and the next
     static constexpr float kRaiderSetback = 0.05f;      // of a gun's mending that each hit undoes
     static constexpr float kRingArriveSeconds = 2.5f;   // a new ring takes to come down
-    static constexpr float kTowEntrySeconds = 8.0f;     // and a towed one to be on its round
-    static constexpr float kTowMiddle = 550.0f;         // the height its round is centred on
+    static constexpr float kTowEntryY = -90.0f;         // where a towed one's hauler starts from
+    static constexpr float kTowMiddle = 590.0f;         // the height its round is centred on
     static constexpr float kThiefEntryY = 470.0f;       // they come in from a side, after the same warning
     static constexpr float kThiefSpeed = 150.0f;
     static constexpr float kThiefFlee = 105.0f;         // slower with a full tank
@@ -517,7 +517,8 @@ private:
     void throw_from_hauler(MissionState& m);
     void lose_courier(MissionState& m, Courier& r);
     void set_off(Parcel& gift);
-    [[nodiscard]] static Vec2 tow_path(float age);
+    /// Where the hauler's round takes it, this many radians into it.
+    [[nodiscard]] static Vec2 tow_course(float turn);
     void tow(MissionState& m, HoldRing& ring, float dt);
     void drift_rings(MissionState& m, float dt);
     void update_rings(MissionState& m, float dt);

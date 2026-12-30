@@ -412,7 +412,8 @@ that one is beaten too.
     it leaves with 3 seconds or more, and with less after waiting 10 seconds. Shot down before it is away, all it took goes back to
     the rings that were full before, the one that is short of the least first, and what is over is lost. In the
     third act it goes back to the only ring there is. When an act ends, its thieves leave with nothing.
-  - *Act 3:* the others are taken away, and the hauler tows a last one across the whole field in an eight.
+  - *Act 3:* the others are taken away, and the hauler comes in on the left and tows a last one round the whole field, at 92 units a
+    second. It drives, and the ring goes where 112 units of rope pull it.
 - **Race** (`Lane`, `LanePlan`). The lane rushes down the field and the ship has to get to its end. It is about
   140 lane seconds an act, and what matters is how fast they go by: at 0.8 of the normal speed with the ship at the
   bottom, up to 1.5 with it 380 units from the top. The clock starts at 60 seconds and stops only while an act is

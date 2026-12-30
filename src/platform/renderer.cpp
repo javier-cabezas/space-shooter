@@ -1262,8 +1262,8 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
     }
     for (const HoldRing& ring : m.rings) {
         if (ring.towed && m.hauler) {
-            const Vec2 way = Vec2{ring.pos.x - m.hauler->pos.x, ring.pos.y - m.hauler->pos.y}.normalized();
-            const Vec2 hook = m.hauler->pos + way * 62.0f;
+            const Vec2 hook = m.hauler->hook();
+            const Vec2 way = (ring.pos - hook).normalized();
             thick_line(hook, ring.pos - way * 70.0f, 5.0f, {0.05f, 0.05f, 0.07f, 1.0f});
             thick_line(hook, ring.pos - way * 70.0f, 2.4f, {0.55f, 0.56f, 0.6f, 1.0f});
         }

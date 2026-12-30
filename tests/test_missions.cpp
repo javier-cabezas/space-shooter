@@ -1079,26 +1079,39 @@ TEST_CASE("the third act of a Hold mission takes the old rings away and tows a n
     w.tick({});
     REQUIRE(w.mission()->act == 2);
     CHECK(std::ranges::count_if(w.mission()->rings, [](const HoldRing& r) { return r.leaving > 0.0f; }) == 3);
-    run(w, 12.0f);
-    REQUIRE(w.mission()->rings.size() == 1);
     REQUIRE(w.mission()->hauler);
     const Rect area = World::play_bounds();
-    Vec2 lo = w.mission()->rings[0].pos;
-    Vec2 hi = lo;
-    for (int i = 0; i < 120 * 60; ++i) {
-        const Vec2 before = w.mission()->rings[0].pos;
+    Vec2 lo{World::kWidth, World::kHeight};
+    Vec2 hi;
+    w.tick({});
+    Vec2 hauler = w.mission()->hauler->pos;
+    float heading = w.mission()->hauler->heading;
+    for (int i = 0; i < 120 * 110; ++i) {
+        w.player().make_invulnerable(1.0f);
+        const Vec2 before = w.mission()->rings.back().pos;
         w.tick({});
-        const Vec2 at = w.mission()->rings[0].pos;
-        lo = {std::min(lo.x, at.x), std::min(lo.y, at.y)};
+        const Vec2 at = w.mission()->rings.back().pos;
+        const bool in = i > 120 * 12;  // it comes in from above, and is on its round by then
+        lo = {std::min(lo.x, at.x), in ? std::min(lo.y, at.y) : lo.y};
         hi = {std::max(hi.x, at.x), std::max(hi.y, at.y)};
         CHECK((at - before).length() * 120.0f < 110.0f);  // every ship can keep up
-        const float rope = (w.mission()->hauler->pos - at).length();
-        CHECK(rope > HoldRing::kTowRope - 1.0f);
-        CHECK(rope < HoldRing::kTowRope + 6.0f);
+        // The hauler drives at one speed, nose first and without a jolt, and the ring hangs behind it.
+        const Hauler& h = *w.mission()->hauler;
+        const Vec2 moved = h.pos - hauler;
+        const Vec2 nose = from_angle(h.heading * kDegToRad, 1.0f);
+        CHECK(moved.length() * 120.0f == Catch::Approx(Hauler::kTowSpeed).margin(1.0));
+        CHECK(moved.x * nose.x + moved.y * nose.y > moved.length() * 0.99f);
+        CHECK(std::abs(std::remainder(h.heading - heading, 360.0f)) * 120.0f < 45.0f);
+        const Vec2 rope = h.hook() - at;
+        CHECK(rope.length() == Catch::Approx(HoldRing::kTowRope).margin(0.5));
+        CHECK(rope.x * nose.x + rope.y * nose.y > rope.length() * 0.4f);
+        hauler = h.pos;
+        heading = h.heading;
     }
+    CHECK(w.mission()->rings.size() == 1);
     CHECK(lo.x - HoldRing::kRadius >= area.x);
     CHECK(hi.x + HoldRing::kRadius <= area.x + area.w);
-    CHECK(lo.y > 330.0f);
+    CHECK(lo.y > 290.0f);
     CHECK(hi.y + HoldRing::kRadius <= area.y + area.h);
     CHECK(hi.x - lo.x > 300.0f);  // right across the field
 }

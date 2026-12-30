@@ -194,13 +194,17 @@ struct Hauler {
     static constexpr int kHp = 100;            // hits from the hunters it can take
     static constexpr int kGiftEvery = 8;      // one of so many throws is a gift
     static constexpr float kFlashSeconds = 0.12f;
+    static constexpr float kTowSpeed = 92.0f;  // with a ring behind it
+    static constexpr float kHook = 66.0f;      // from its middle back to where the rope is tied
     Vec2 pos;
     float heading = 90.0f;  // degrees, clockwise from up
+    float turn = 0.0f;      // how far round it has towed a ring, in radians
     int hp = kHp;
     int thrown = 0;
     int parcels = 0;     // still aboard
     float flash = 0.0f;  // seconds of glow after a hit
     [[nodiscard]] bool gone() const { return pos.x > kFieldWidth - kStart; }
+    [[nodiscard]] Vec2 hook() const { return pos - from_angle(heading * kDegToRad, kHook); }
 };
 
 /// A ring to stay inside in a Hold mission.
@@ -210,7 +214,7 @@ struct HoldRing {
     static constexpr float kIdleTurn = 14.0f;  // degrees a second
     static constexpr float kPumpTurn = 48.0f;
     static constexpr float kDrainRate = 0.2f;  // one that hasn't been full yet empties this fast when left
-    static constexpr float kTowRope = 178.0f;  // from the middle of the hauler to the middle of its ring
+    static constexpr float kTowRope = 112.0f;  // from the hauler's hook to the middle of the ring
     Vec2 anchor;
     Vec2 pos;
     float need = 1.0f;  // seconds to fill it
