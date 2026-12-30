@@ -2736,7 +2736,7 @@ void World::update_station(MissionState& m, float dt) {
 
 Vec2 World::tow_course(float turn) {
     // Round the whole field, a little higher and lower each time.
-    constexpr float kWide = 220.0f;
+    constexpr float kWide = 214.0f;
     const float tall = 190.0f + 15.0f * std::sin(0.37f * turn);
     return {kWidth * 0.5f - kWide * std::cos(turn), kTowMiddle + tall * std::sin(turn)};
 }

@@ -1079,20 +1079,20 @@ TEST_CASE("the third act of a Hold mission takes the old rings away and tows a n
     w.tick({});
     REQUIRE(w.mission()->act == 2);
     CHECK(std::ranges::count_if(w.mission()->rings, [](const HoldRing& r) { return r.leaving > 0.0f; }) == 3);
-    run(w, 12.0f);
-    REQUIRE(w.mission()->rings.size() == 1);
     REQUIRE(w.mission()->hauler);
     const Rect area = World::play_bounds();
-    Vec2 lo = w.mission()->rings[0].pos;
-    Vec2 hi = lo;
+    Vec2 lo{World::kWidth, World::kHeight};
+    Vec2 hi;
+    w.tick({});
     Vec2 hauler = w.mission()->hauler->pos;
     float heading = w.mission()->hauler->heading;
     for (int i = 0; i < 120 * 110; ++i) {
         w.player().make_invulnerable(1.0f);
-        const Vec2 before = w.mission()->rings[0].pos;
+        const Vec2 before = w.mission()->rings.back().pos;
         w.tick({});
-        const Vec2 at = w.mission()->rings[0].pos;
-        lo = {std::min(lo.x, at.x), std::min(lo.y, at.y)};
+        const Vec2 at = w.mission()->rings.back().pos;
+        const bool in = i > 120 * 12;  // it comes in from above, and is on its round by then
+        lo = {std::min(lo.x, at.x), in ? std::min(lo.y, at.y) : lo.y};
         hi = {std::max(hi.x, at.x), std::max(hi.y, at.y)};
         CHECK((at - before).length() * 120.0f < 110.0f);  // every ship can keep up
         // The hauler drives at one speed, nose first and without a jolt, and the ring hangs behind it.
@@ -1108,6 +1108,7 @@ TEST_CASE("the third act of a Hold mission takes the old rings away and tows a n
         hauler = h.pos;
         heading = h.heading;
     }
+    CHECK(w.mission()->rings.size() == 1);
     CHECK(lo.x - HoldRing::kRadius >= area.x);
     CHECK(hi.x + HoldRing::kRadius <= area.x + area.w);
     CHECK(lo.y > 290.0f);
