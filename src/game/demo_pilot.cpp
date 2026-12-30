@@ -58,6 +58,9 @@ std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
         const float off = world.hull() == Hull::Aegis ? 95.0f : 170.0f;  // its flak spreads
         return Vec2{e->pos.x, std::clamp(e->pos.y + off, World::kHeight - 440.0f, World::kHeight - 60.0f)};
     }
+    if (const Wingman* bear = m->escorted()) {
+        return Vec2{bear->pos.x + std::clamp(pos.x - bear->pos.x, -45.0f, 45.0f), bear->pos.y + 40.0f};  // inside his shield
+    }
     const Parcel* best = nullptr;
     for (const Parcel& t : m->parcels) {
         // Only what can be reached in time, the lowest first.
@@ -87,6 +90,22 @@ std::optional<Vec2> demo_aim(const World& world, Vec2 pos) {
         return e->pos;
     }
     std::optional<Vec2> best;
+    if (const auto& m = world.mission(); m && m->outcome == MissionState::Outcome::Flying) {
+        // Kane's lights first, and Wren's targets while they are wanted.
+        for (const ShowLight& light : m->lights) {
+            if (light.there() && (!best || (light.pos - pos).length() < (*best - pos).length())) {
+                best = light.pos;
+            }
+        }
+        for (const Target& t : m->targets) {
+            if (m->targets_wanted() && t.on_screen() && (!best || (t.pos - pos).length() < (*best - pos).length())) {
+                best = t.pos;
+            }
+        }
+        if (best) {
+            return best;
+        }
+    }
     for (const auto& e : world.enemies()) {
         if (e.targetable() && (!best || (e.pos - pos).length() < (*best - pos).length())) {
             best = e.pos;
@@ -134,6 +153,28 @@ std::optional<Vec2> boss_escape(const World& world, Vec2 pos) {
         }
     }
     return push.length() > 0.05f ? std::optional(push.clamped(1.0f)) : std::nullopt;
+}
+
+/// Which way to go to get clear of the column that the captain of the raiders dives down, of a show light that
+/// has the ship, or of him.
+std::optional<Vec2> show_escape(const World& world, Vec2 pos) {
+    const float ship = world.player().spec().hitbox_radius;
+    for (const Enemy& e : world.enemies()) {
+        if (e.kind == EnemyKind::Captain && e.dive != Enemy::Dive::None && std::abs(pos.x - e.anchor_x) < e.radius() + ship + 16.0f) {
+            const float way = pos.x >= e.anchor_x ? 1.0f : -1.0f;
+            const float to = e.anchor_x + way * 90.0f;
+            return Vec2{to < 24.0f || to > World::kWidth - 24.0f ? -way : way, 0.0f};
+        }
+    }
+    if (const auto& m = world.mission()) {
+        for (const ShowLight& light : m->lights) {
+            if (light.lit() && light.held > ShowLight::kHoldSeconds * 0.35f) {
+                const float way = pos.x < World::kWidth * 0.5f ? 1.0f : -1.0f;
+                return Vec2{way, pos.y < 640.0f ? 0.4f : -0.4f};
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 /// How to fly down a lane: across to the column that has the least in it for the next moment, and a gate if
@@ -276,6 +317,11 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
         return in;
     }
 
+    if (const auto away = show_escape(world, pos)) {
+        in.move = *away;
+        return in;
+    }
+
     if (const auto course = lane_course(world, pos)) {
         in.move = *course;
         return in;
@@ -341,6 +387,24 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
         // Stay under what can be hurt, but off its centre line where the aimed fans are thickest.
         const std::optional<Vec2> weak = boss->armoured() ? boss->weak_point(pos) : std::nullopt;
         want_x = weak ? weak->x : boss->pos.x + (pos.x < boss->pos.x ? -30.0f : 30.0f);
+    }
+    if (const auto& m = world.mission(); m && aim != DemoAim::Free) {
+        // Without a free aim, line up under a target or a light instead.
+        const auto line_up = [&](Vec2 at) {
+            if (at.y < pos.y - 40.0f) {
+                want_x = at.x;
+            }
+        };
+        for (const Target& t : m->targets) {
+            if (m->targets_wanted() && t.on_screen()) {
+                line_up(t.pos);
+            }
+        }
+        for (const ShowLight& light : m->lights) {
+            if (light.there()) {
+                line_up(light.pos);
+            }
+        }
     }
     const float want_y = World::kHeight - 140.0f;
     in.move.x = std::clamp((want_x - pos.x) / 40.0f, -1.0f, 1.0f);

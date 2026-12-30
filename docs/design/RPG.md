@@ -163,7 +163,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
   | Enemy | Base crate chance (scaled by Item Find) |
   | --- | --- |
-  | Breaker | 15% |
+  | Breaker, raider captain | 15% |
   | Any elite | 10% |
   | Tank, warden, lancer | 2% |
   | Fighter, splitter, sower, raider, thief | 0.75% |
@@ -290,12 +290,12 @@ region's story or a contract on the side, which decides what it opens.
 
 | Mission | Part | Kind | Objective | XP | Salvage |
 | --- | --- | --- | --- | --- | --- |
-| Tryouts | Story | Waves | Survive 10 waves | 250 | 40 |
+| Tryouts | Story | Waves | Survive 10 waves in four acts: hit 20 targets, bring Bear through, count kills with Tanaka, and beat the raiders' captain. Bonus: shoot down more than Tanaka in her act | 250 | 40, and 30 for the bonus |
 | Home Field | Story | Defend | Survive 13 waves, in three acts, with the Perch (360 hull) still standing. Bonus: keep it above a third | 300 | 50, and 30 for the bonus |
 | Special Delivery | Story | Catch | Catch 110 of the 206 parcels that 30 drivers and a hauler throw, in three acts, and see the hauler across. Bonus: lose no driver | 300 | 1 a parcel, and 30 for the bonus |
 | Fill Her Up | Contract | Hold | Fill two rings, 54 seconds each, then a third in 62 while thieves drain them, then a towed one in 105. Bonus: no thief gets away with fuel | 300 | 50, and 30 for the bonus |
 | Late for Dinner | Contract | Race | Fly the whole lane in three acts, starting with a minute on the clock, and be through the doors before they shut. Bonus: get there before Tanaka, who takes 6:10 | 350 | 60, and 30 for the bonus |
-| Victory Lap | Story | Boss | Clear 5 waves, then beat Kane in the Victory | 500 | 80 |
+| Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
 missions are beaten, the pilot's rank and their bounty. Each mission is a marker with a glyph for its kind: amber when it is open,
@@ -338,7 +338,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -360,10 +360,11 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery and Fill Her Up one for the
-  first time the bonus slips away. The boss has lines of his own (see Bosses).
+  first time the bonus slips away. In Tryouts and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
-  running out of parcels, 130 for losing the big order and 45 for running out of time. A win after the first is judged by how it was
+  running out of parcels, 130 for losing the big order, 170 for losing Bear and 45 for running out of time. A win after the first is judged by how it was
   flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
   one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
@@ -385,6 +386,26 @@ that one is beaten too.
   all four work, the one a raider cuts at stops shooting.
   **Breakers** take 35% of the damage of the ship's own weapons and all of a gun's. They follow the ship, so
   the way to beat one is to lead it to within 78 units of the line above a gun, which green arrows mark.
+- **The squadron** (`squad.hpp`, `world_squad.cpp`) flies beside you in Tryouts and Victory Lap, and leaves with you
+  when you win. Tanaka is quick and shoots at what is closest, Bear is slow and throws flak, and Hale stays further up and hits
+  hardest. Their shots are teal and fainter than yours, scale with the wave and don't charge your special. They
+  leave targets and show lights to you, keep 64 units out of your way where there is room, and nothing hits
+  them, except Bear in his act.
+- **Tryouts.** *Act 1, Wren's targets* (waves 1 and 2): painted scrap comes down, across and up from behind the ship every 2.6
+  seconds, and where it comes from below the edge blinks for a second first. Any hit counts, and the act goes on until 20 are hit.
+  - *Act 2, Bear's shield* (3 to 5): it is 92 units across from him to its edge, stops every shot and breaks up small machines.
+    It holds 16 hits and charges 2.2 a second, but only with you inside it. Once it is down his 36 hull take
+    the hits, until it is back at a third. Machines closer to him than to you aim at him, and the mission is lost with him.
+  - *Act 3, Tanaka's count* (6): she shoots faster and further to the sides, and both counts are on the bar at the top.
+  - *Act 4, the real thing* (7 to 10): with Tanaka and Bear, and Hale for the last wave. It ends with the **raider captain**: 520 hit points times
+    the wave's scale. He sways across the top with fans of five and rings of sixteen, and every fifth time dives: a
+    column follows the ship for 0.6 seconds, stands still for half a second, and he comes straight down it. Closer than 110 units to
+    him he dives at once. At two thirds and at one third of his hull he calls in darts, then fighters. He never leaves.
+- **Victory Lap.** *Act 1, the opening act* (waves 1 to 3): Kane goes by over the grandstands, trailing fireworks, with Tanaka and Bear beside you.
+  - *Act 2, the lights* (4 to 6): two show lights come with each wave, one to a side, 46 hit points times the wave's scale each. Their
+    beams follow the ship at 86 units a second. After 1.25 seconds in one a volley lands there that costs 1 hull and throws ten shots
+    outwards, and that light is dark for 2.4 seconds. Hale and Tanaka are with you.
+  - *Act 3, the star* (7): Kane, alone. Of the lights left on, every two bring one more spotlight to his, three at most.
 - **Pauses.** A wave's first formation comes in under its banner, half a second after the last wave is
   cleared. The calm in the middle of a wave lasts 0.8 seconds, and once two enemies or fewer are left the
   next formation comes 0.4 seconds later, unless one of them is still on its way in. The start of an act has 4 seconds of quiet. The way to a boss
@@ -448,8 +469,6 @@ that one is beaten too.
   step 5 of the campaign in [`docs/PLAN.md`](../PLAN.md)).
 - The mess at the Perch as the backdrop of the map and the scenes, filling up as the story goes on, and a painted
   panel for each region's turning point.
-- Tryouts and Victory Lap rebuilt as the other four have been, each 6 to 8 minutes long, with acts, a bonus, something
-  in it that no other mission has, and a backdrop of its own.
 
 ## Bosses
 

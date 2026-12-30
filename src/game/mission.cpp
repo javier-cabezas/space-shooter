@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
+#include <numbers>
 
 namespace shooter {
 
@@ -20,40 +22,41 @@ constexpr WaveGroup rest(Formation f, float x) { return {f, 0.0f, x, true}; }
 
 // ---------------------------------------------------------------- Tryouts
 
+// Four acts, one for each of those who test you. In the first the targets are what matters, so little else comes.
 constexpr std::array kTryouts1{
-    after(0.0f, DroneColumn, 300.0f), after(2.5f, DroneColumn, 150.0f), after(2.0f, DroneColumn, 450.0f),
-    rest(DroneVee, 300.0f),           after(2.25f, DroneColumn, 220.0f), after(1.5f, DroneColumn, 380.0f),
-    after(2.5f, DroneVee, 300.0f),
+    after(3.0f, DroneColumn, 300.0f), after(4.5f, DroneColumn, 170.0f), after(4.0f, DroneColumn, 430.0f),
+    rest(DroneVee, 300.0f),           after(4.0f, DartPair, 220.0f),    after(3.0f, DroneColumn, 380.0f),
 };
 constexpr std::array kTryouts2{
-    after(0.0f, DartPair, 180.0f),    after(1.5f, DartPair, 420.0f), after(1.5f, DroneColumn, 300.0f),
-    after(2.0f, DartPair, 300.0f),    rest(DartSweep, 300.0f),       after(2.25f, DroneVee, 220.0f),
-    after(1.5f, DartPair, 480.0f),
-    after(2.5f, DroneCross, 300.0f), after(3.0f, DroneSwarm, 300.0f),
+    after(0.0f, DartPair, 180.0f),    after(3.0f, DartPair, 420.0f),    after(3.0f, DroneColumn, 300.0f),
+    after(3.5f, DroneVee, 220.0f),    rest(DartSweep, 300.0f),          after(4.0f, DroneCross, 300.0f),
+    after(3.5f, DartPair, 480.0f),    after(3.0f, DroneVee, 380.0f),
 };
+// Those who shoot, because there is a shield to shoot at.
 constexpr std::array kTryouts3{
     after(0.0f, FighterPair, 300.0f), after(2.5f, DroneColumn, 130.0f), with(DroneColumn, 470.0f),
-    after(2.5f, DartPair, 300.0f),    rest(FighterPair, 180.0f),        after(1.5f, DroneVee, 400.0f),
-    after(2.0f, DartSweep, 300.0f),
-    after(2.0f, DroneCross, 300.0f), after(3.0f, FighterPair, 420.0f),
+    after(2.5f, DartPair, 300.0f),    rest(FighterPair, 180.0f),        after(2.0f, FighterPair, 420.0f),
+    after(2.5f, DartSweep, 300.0f),   after(2.0f, DroneCross, 300.0f),
 };
 constexpr std::array kTryouts4{
-    after(0.0f, DroneWall, 300.0f),   after(2.0f, DroneWall, 260.0f), after(2.0f, DroneWall, 340.0f),
-    after(2.0f, FighterPair, 300.0f), rest(TankEscort, 300.0f),       after(2.5f, DartPair, 120.0f),
-    with(DartPair, 480.0f),
-    after(2.0f, DroneSwarm, 300.0f), after(2.5f, DartAmbush, 300.0f),
+    after(0.0f, DroneWall, 300.0f),   after(2.0f, FighterPair, 150.0f), after(2.0f, FighterPair, 450.0f),
+    after(2.5f, DartPair, 300.0f),    rest(TankEscort, 300.0f),         after(2.5f, DartPair, 120.0f),
+    with(DartPair, 480.0f),           after(2.5f, FighterFlank, 300.0f), after(2.5f, DroneSwarm, 300.0f),
 };
 constexpr std::array kTryouts5{
-    after(0.0f, SplitterDrop, 300.0f), after(2.25f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
-    after(2.0f, FighterPair, 220.0f),  after(2.0f, DartSweep, 300.0f),   rest(TankEscort, 200.0f),
-    after(2.0f, DroneVee, 400.0f),     after(2.0f, FighterPair, 400.0f),
-    after(2.0f, FighterFlank, 300.0f), after(2.0f, DroneSwarm, 300.0f),
+    after(0.0f, FighterTrio, 300.0f), after(2.5f, DroneColumn, 120.0f), with(DroneColumn, 480.0f),
+    after(2.5f, SplitterDrop, 300.0f), after(2.5f, FighterPair, 420.0f), rest(TankEscort, 180.0f),
+    after(2.5f, TankEscort, 420.0f),  after(3.0f, DartSweep, 300.0f),   after(2.0f, FighterPair, 200.0f),
+    after(2.0f, FighterFlank, 300.0f),
 };
+// Tanaka's wave: plenty of everything that counts for one.
 constexpr std::array kTryouts6{
-    after(0.0f, DroneWall, 300.0f),   after(1.5f, FighterPair, 160.0f), with(FighterPair, 440.0f),
-    after(2.5f, DartSweep, 300.0f),   after(2.0f, DroneVee, 300.0f),    rest(TankPair, 300.0f),
-    after(2.5f, DroneColumn, 100.0f), with(DroneColumn, 500.0f),        after(2.0f, FighterTrio, 300.0f),
-    after(2.0f, DartAmbush, 300.0f), after(2.0f, DroneSwarm, 300.0f),
+    after(0.0f, DroneWall, 300.0f),   after(1.5f, DroneVee, 200.0f),    after(1.5f, DroneVee, 400.0f),
+    after(2.0f, DartSweep, 300.0f),   after(2.0f, DroneSwarm, 300.0f),  after(2.0f, FighterPair, 160.0f),
+    with(FighterPair, 440.0f),        after(2.5f, DroneCross, 300.0f),  after(2.0f, DroneWall, 270.0f),
+    rest(DroneSwarm, 200.0f),         with(DartPair, 480.0f),           after(2.0f, DroneCross, 300.0f),
+    after(2.0f, DartSweep, 300.0f),   after(2.0f, FighterTrio, 300.0f), after(2.0f, DroneWall, 330.0f),
+    after(2.0f, DroneSwarm, 400.0f),  after(2.0f, DroneVee, 300.0f),    after(2.0f, DartAmbush, 300.0f),
 };
 constexpr std::array kTryouts7{
     after(0.0f, SowerRun, 300.0f), after(2.0f, DroneColumn, 300.0f), after(2.25f, DartPair, 160.0f),
@@ -73,17 +76,31 @@ constexpr std::array kTryouts9{
     after(2.5f, DroneVee, 200.0f), after(1.5f, DroneVee, 400.0f),
     after(2.0f, WardenScreen, 300.0f), after(3.0f, DartAmbush, 300.0f), after(2.0f, DroneSwarm, 300.0f),
 };
+// All of them, and then the one who leads them.
 constexpr std::array kTryouts10{
-    after(0.0f, FighterTrio, 300.0f), after(2.0f, DroneWall, 300.0f), after(2.0f, DroneWall, 300.0f),
-    after(2.0f, SplitterDrop, 300.0f), rest(TankPair, 300.0f), after(2.0f, DartSweep, 300.0f),
-    after(2.0f, FighterPair, 140.0f), with(FighterPair, 460.0f), after(2.5f, DroneColumn, 200.0f),
-    with(DroneColumn, 400.0f), after(2.0f, DroneVee, 300.0f),
-    after(2.0f, FighterFlank, 300.0f), after(2.0f, StrikeGroup, 300.0f), after(3.0f, LancerPair, 300.0f),
+    after(0.0f, FighterTrio, 300.0f), after(2.0f, DroneWall, 300.0f), after(2.0f, SplitterDrop, 300.0f),
+    after(2.5f, StrikeGroup, 300.0f), after(3.0f, DartSweep, 300.0f), after(2.0f, FighterFlank, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f), rest(CaptainDrop, 300.0f),
 };
 constexpr std::array kTryouts{
     MissionWave{1, kTryouts1}, MissionWave{2, kTryouts2}, MissionWave{3, kTryouts3}, MissionWave{4, kTryouts4},
-    MissionWave{4, kTryouts5}, MissionWave{5, kTryouts6}, MissionWave{5, kTryouts7}, MissionWave{6, kTryouts8},
-    MissionWave{7, kTryouts9}, MissionWave{8, kTryouts10},
+    MissionWave{5, kTryouts5}, MissionWave{5, kTryouts6}, MissionWave{6, kTryouts7}, MissionWave{7, kTryouts8},
+    MissionWave{8, kTryouts9}, MissionWave{9, kTryouts10},
+};
+constexpr std::array kTryoutsActs{
+    MissionAct{1, "WREN'S TARGETS", "HIT 20 PAINTED TARGETS. LOOK BEHIND YOU"},
+    MissionAct{3, "BEAR'S SHIELD", "STAY BY BEAR AND BRING HIM THROUGH"},
+    MissionAct{6, "TANAKA'S COUNT", "SHOOT DOWN MORE THAN SHE DOES"},
+    MissionAct{7, "THE REAL THING", "FOUR WAVES, AND THE ONE WHO LEADS THEM"},
+};
+constexpr std::array kTryoutsTasks{
+    ActTask{.targets = 20},
+    ActTask{.escort = true},
+    ActTask{.contest = true},
+    ActTask{},
+};
+constexpr std::array kTryoutsSquad{
+    WingPlan{Wing::Bear, 3, 5}, WingPlan{Wing::Tanaka, 6, 10}, WingPlan{Wing::Bear, 7, 10}, WingPlan{Wing::Hale, 10, 10},
 };
 
 // ---------------------------------------------------------------- Home Field
@@ -504,9 +521,27 @@ constexpr std::array kLap5{
     after(2.5f, DroneVee, 200.0f), with(DartPair, 480.0f), after(2.0f, DroneWall, 300.0f),
     after(2.0f, WardenScreen, 300.0f), after(2.0f, LancerPair, 300.0f), after(2.0f, DroneSwarm, 300.0f),
 };
+constexpr std::array kLap6{
+    after(0.0f, DroneCross, 300.0f), after(2.0f, FighterTrio, 300.0f), after(2.5f, SplitterDrop, 300.0f),
+    after(2.0f, DartSweep, 300.0f), rest(StrikeGroup, 300.0f), after(3.0f, SowerRun, 300.0f),
+    after(2.0f, FighterFlank, 300.0f), after(2.5f, DroneWall, 300.0f), after(2.0f, DartAmbush, 300.0f),
+};
 constexpr std::array kLap{
-    MissionWave{4, kLap1}, MissionWave{5, kLap2}, MissionWave{6, kLap3}, MissionWave{6, kLap4},
-    MissionWave{7, kLap5}, MissionWave{5, {}, true},
+    MissionWave{5, kLap1}, MissionWave{6, kLap2}, MissionWave{7, kLap3}, MissionWave{6, kLap4},
+    MissionWave{7, kLap6}, MissionWave{8, kLap5}, MissionWave{5, {}, true},
+};
+constexpr std::array kLapActs{
+    MissionAct{1, "THE OPENING ACT", "KANE'S RAIDERS, IN FRONT OF A CROWD"},
+    MissionAct{4, "THE LIGHTS", "SHOOT OUT HIS SIX SHOW LIGHTS"},
+    MissionAct{7, "THE STAR", "BEAT THE VICTORY"},
+};
+constexpr std::array kLapTasks{
+    ActTask{},
+    ActTask{.lights = 6},
+    ActTask{},
+};
+constexpr std::array kLapSquad{
+    WingPlan{Wing::Tanaka, 1, 6}, WingPlan{Wing::Bear, 1, 3}, WingPlan{Wing::Hale, 4, 6},
 };
 
 // ---------------------------------------------------------------- the list
@@ -523,6 +558,11 @@ constexpr std::array kMissions{
                 .briefing = "BEAT TEN WAVES OF RAIDERS AND YOU'RE IN THE NINTH. TANAKA'S MONEY IS ON WAVE SIX.",
                 .chart = {86.0f, 290.0f},
                 .waves = kTryouts,
+                .acts = kTryoutsActs,
+                .tasks = kTryoutsTasks,
+                .squad = kTryoutsSquad,
+                .bonus = {"SHOOT DOWN MORE THAN TANAKA", 30},
+                .place = {2, 1.7f, {96.0f, 300.0f}, {0.72f, 0.88f, 1.2f}},
                 .xp = 250,
                 .salvage = 40},
     MissionSpec{.id = "home_field",
@@ -589,6 +629,12 @@ constexpr std::array kMissions{
                 .briefing = "KANE IN THE VICTORY, HIS FLAGSHIP. HE HAS INVITED PEOPLE.",
                 .chart = {356.0f, 74.0f},
                 .waves = kLap,
+                .acts = kLapActs,
+                .tasks = kLapTasks,
+                .squad = kLapSquad,
+                .show = true,
+                .bonus = {"LEAVE NO SHOW LIGHT ON", 30},
+                .place = {4, 2.4f, {300.0f, 250.0f}, {1.25f, 0.98f, 0.62f}},
                 .xp = 500,
                 .salvage = 80,
                 .boss = BossKind::Victory},
@@ -650,6 +696,7 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
         case MissionState::Loss::OutOfParcels: return "NOT ENOUGH PARCELS CAUGHT";
         case MissionState::Loss::OutOfTime: return "OUT OF TIME";
         case MissionState::Loss::OrderLost: return "THE BIG ORDER IS LOST";
+        case MissionState::Loss::BearDown: return "BEAR WAS SHOT DOWN";
     }
     return "";
 }
@@ -669,6 +716,15 @@ float whole_lane(const MissionSpec& spec) {
 float MissionState::lane_done() const { return std::clamp((lane.behind + lane.run) / whole_lane(*spec), 0.0f, 1.0f); }
 
 float MissionState::rival_done() const { return std::clamp(lane.time / std::max(spec->par, 1.0f), 0.0f, 1.0f); }
+
+std::optional<Vec2> MissionState::flyby() const {
+    const float t = (show_time - kFlybyStart) / kFlybySeconds;
+    if (!spec->show || t <= 0.0f || t >= 1.0f) {
+        return std::nullopt;
+    }
+    constexpr float kOut = 170.0f;  // from well outside one side to well outside the other
+    return Vec2{lerp(-kOut, kFieldWidth + kOut, t), 250.0f - 26.0f * std::sin(t * std::numbers::pi_v<float>)};
+}
 
 int MissionState::parcels_to_come() const {
     int total = 0;

@@ -277,7 +277,8 @@ its own, and the next starts only after Javier has played it.
     - [x] Fill Her Up and Special Delivery (PR 37): thieves with hoses and a ring on tow, and drivers to look after, red
       parcels that can be shot and the big order on a hauler.
     - [x] Late for Dinner (PR 38): a race down a lane with gates, Kane's walls and doors that close, against Tanaka.
-    - [ ] Tryouts and Victory Lap.
+    - [ ] Tryouts and Victory Lap: the squadron flies beside you, and Wren, Bear and Tanaka each set a test. Then Kane's
+      show, with lights to shoot out before the fight.
   - [ ] Five missions on the kinds already built: Fan Club, The Empty Table, Keeping Count, Both
     Wings and The Ninth Seat.
   - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)

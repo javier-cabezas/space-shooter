@@ -100,6 +100,18 @@ SHEETS["lane_door_right"] = Sheet("lane", (330, 90), build=dict(kind="door", sid
 for name, room, seed, size in (("a", 136, 3, (9.6, 6.6, 3.6)), ("b", 96, 8, (6.6, 4.8, 2.8)), ("c", 60, 21, (3.8, 2.9, 1.9))):
     SHEETS["lane_wreck_" + name] = Sheet("lane", (room, room), build=dict(kind="wreck", seed=seed, size=size), headings=16, columns=8, samples=48)
 
+# The squadron beside you. They keep their noses up the screen and only lean.
+for who, room in (("tanaka", 72), ("bear", 76), ("hale", 76)):
+    SHEETS["wing_" + who] = Sheet("squad", (room, room), build=dict(who=who), banks=5, max_bank=32, columns=5, samples=96)
+SHEETS["captain"] = Sheet("captain", (100, 100), headings=32, facing=180, columns=8, samples=48)
+
+# Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
+SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)
+SHEETS["target_face"] = Sheet("show", (54, 54), build=dict(kind="target", face=True), headings=16, columns=8, samples=64)
+SHEETS["show_light"] = Sheet("show", (62, 62), build=dict(kind="light"), samples=128)
+SHEETS["show_stand_left"] = Sheet("show", (84, 150), build=dict(kind="stand", side=-1), tilt=0, samples=96)
+SHEETS["show_stand_right"] = Sheet("show", (84, 150), build=dict(kind="stand", side=1), tilt=0, samples=96)
+
 # The player's homing missile, and what flies off a wreck or a broken asteroid, tumbling.
 SHEETS["missile"] = Sheet("missile", (26, 26), headings=32, samples=64, scale=4)
 for piece, lean in (("plate", 25.0), ("wing", -35.0), ("strut", 40.0), ("rock", 15.0)):

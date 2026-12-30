@@ -45,6 +45,22 @@ struct RadioCall {
 enum class BossCue { FirstGun, FirstPhase, SecondPhase };
 inline constexpr std::size_t kBossCues = 3;
 
+/// What else somebody has something to say about, whenever it happens.
+enum class Cue {
+    HalfTheTargets,  // half of Wren's painted targets are hit
+    ShieldDown,      // Bear's shield has gone for the first time
+    TanakaCounts,    // she has shot down ten
+    CountWon,        // you shot down more than she did
+    CountLost,       // or not
+    Captain,         // the raiders' captain is coming in
+    LightsOut,       // Kane has no light left
+    LightsLeft,      // or he has some, and turns them on you
+};
+struct CueLine {
+    Cue cue;
+    Speech line;
+};
+
 /// A notice from the Board: what the pilot is wanted for, and what it adds to their bounty.
 struct Charge {
     std::string text;  // empty if nothing was charged
@@ -61,6 +77,7 @@ struct MissionStory {
     std::span<const Speech> boss{};  // one line for each BossCue, or none
     std::span<const Speech> guns{};  // one as each of the station's guns comes back on, or none
     std::span<const Speech> mishap{};  // one as the bonus is missed for the first time, or none
+    std::span<const CueLine> cues{};
 };
 
 // What fits on the screens these are drawn on, in characters (see draw_scene and draw_radio).
@@ -81,6 +98,9 @@ inline constexpr std::int64_t kMaxBounty = 999'999'999;
 
 /// What the boss of a mission says at `cue`, or nullptr.
 [[nodiscard]] const Speech* boss_call(std::string_view mission_id, BossCue cue);
+
+/// What is said about `cue` in a mission, or nullptr.
+[[nodiscard]] const Speech* cue_call(std::string_view mission_id, Cue cue);
 
 /// What is said as gun `gun` (from 0) of the station is mended, or nullptr.
 [[nodiscard]] const Speech* gun_call(std::string_view mission_id, int gun);

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -13,6 +14,7 @@
 #include "game/field.hpp"
 #include "game/player.hpp"
 #include "game/lane.hpp"
+#include "game/squad.hpp"
 #include "game/waves.hpp"
 
 namespace shooter {
@@ -57,11 +59,27 @@ struct MissionAct {
 /// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
 /// from the start.
 /// Defend asks that the station never falls low, Hold that no thief gets away with fuel, Catch that no
-/// driver is lost, and Race that the ship is there before Tanaka.
+/// driver is lost, and Race that the ship is there before Tanaka. An act with a count or with lights asks to
+/// beat Tanaka's count, or to leave no light on.
 struct MissionBonus {
     static constexpr float kStationLeft = 1.0f / 3.0f;  // Defend: never less of the station than this
     std::string_view text;  // empty if the mission has none
     int salvage = 0;        // paid each time it is done
+};
+
+/// What an act has to ask for besides what its kind of mission does.
+struct ActTask {
+    int targets = 0;       // of Wren's painted ones to hit: the act isn't over before that
+    bool escort = false;   // Bear is shot at, and has to come through
+    bool contest = false;  // what you shoot down is counted against what Tanaka does
+    int lights = 0;        // of Kane's to shoot out. They come over the waves of the act, in pairs
+};
+
+/// One of the squadron, and the waves of the script that they fly with you.
+struct WingPlan {
+    Wing who = Wing::Tanaka;
+    int first_wave = 1;
+    int last_wave = 1;
 };
 
 /// What the backdrop shows where a mission is flown, in place of a planet chosen by the flight's seed.
@@ -104,6 +122,9 @@ struct MissionSpec {
     std::span<const std::string_view> after{};  // ids of the missions to beat before this one opens
     std::span<const MissionWave> waves;
     std::span<const MissionAct> acts{};  // in order, the first from wave 1; or none
+    std::span<const ActTask> tasks{};  // one for each act, or none
+    std::span<const WingPlan> squad{};  // who flies beside you, and when
+    bool show = false;  // it is flown between Kane's grandstands, and he goes by first
     MissionBonus bonus{};
     MissionPlace place{};
     int xp = 0;       // paid for finishing it, on top of what the flight earned
@@ -268,7 +289,7 @@ struct Parcel {
 struct MissionState {
     enum class Outcome { Flying, Won, Lost };
     /// Why it was lost.
-    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost };
+    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown };
     static constexpr float kWonSeconds = 3.3f;       // from winning to the result: the ship flies off
     static constexpr float kWaggleAt = 0.5f;         // seconds into that, it waggles its wings,
     static constexpr float kBurnAt = 1.7f;           // and lights its engines and leaves
@@ -304,6 +325,17 @@ struct MissionState {
     int most_caught = 0;  // a parcel pays once: winning back what a gift took pays nothing
     float clock = 0.0f;  // seconds left in a Race
     Lane lane;
+    std::vector<Wingman> squad;
+    std::vector<Target> targets;
+    int targets_hit = 0;
+    int target_patterns = 0;    // that have come so far
+    float target_timer = 0.0f;  // until the next one
+    int own_kills = 0;          // while they are being counted
+    std::vector<ShowLight> lights;
+    int lights_out = 0;
+    int lights_left = 0;  // that got away and shine on you in the fight with Kane
+    float show_time = 0.0f;  // seconds since the start of a show
+    std::uint32_t said = 0;  // a bit for each Cue that has been spoken about
     const Speech* radio = nullptr;  // what is being said over the radio
     float radio_age = 0.0f;       // for how long so far
     float radio_seconds = kRadioSeconds;  // and how long it stays
@@ -324,6 +356,24 @@ struct MissionState {
     }
     /// Whether the doors at the end of the lane are in this act.
     [[nodiscard]] bool last_leg() const { return static_cast<std::size_t>(act) + 1 >= spec->lane.size(); }
+    /// What the act being flown asks for, on top of the rest.
+    [[nodiscard]] const ActTask& task() const {
+        static constexpr ActTask kNone{};
+        const auto now = static_cast<std::size_t>(act);
+        return now < spec->tasks.size() ? spec->tasks[now] : kNone;
+    }
+    /// Whether there are targets left to hit before the act can end.
+    [[nodiscard]] bool targets_wanted() const { return targets_hit < task().targets; }
+    [[nodiscard]] const Wingman* wingman(Wing who) const {
+        const auto it = std::ranges::find_if(squad, [who](const Wingman& w) { return w.who == who && !w.leaving; });
+        return it == squad.end() ? nullptr : &*it;
+    }
+    /// Bear while he is the one they shoot at, or nullptr.
+    [[nodiscard]] const Wingman* escorted() const { return task().escort ? wingman(Wing::Bear) : nullptr; }
+    /// Where Kane's ship is as it goes by over the stands, or nothing before and after.
+    [[nodiscard]] std::optional<Vec2> flyby() const;
+    static constexpr float kFlybyStart = 0.6f;
+    static constexpr float kFlybySeconds = 5.2f;
     /// Whether the big order still has to get across.
     [[nodiscard]] bool order_pending() const;
 };

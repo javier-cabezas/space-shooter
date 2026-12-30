@@ -190,6 +190,11 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
             check_text(line.text, kRadioRow, kRadioRows);
             once(line.text);
         }
+        for (const CueLine& c : s.cues) {
+            check_text(c.line.text, kRadioRow, kRadioRows);
+            once(c.line.text);
+            CHECK(cue_call(s.id, c.cue) == &c.line);
+        }
         check_text(s.charge, kChargeRow, 1);
         once(s.charge);
         CHECK(s.amount > 0);

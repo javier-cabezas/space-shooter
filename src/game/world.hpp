@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -104,6 +105,14 @@ public:
     static constexpr float kBreakerLine = 330.0f;       // a breaker comes down to here
     static constexpr float kBreakerDrift = 46.0f;       // and drifts after the ship this fast
     static constexpr float kBreakerFireSeconds = 2.4f;  // times the wave's fire scale
+    static constexpr float kCaptainLine = 240.0f;       // the captain of the raiders sways this high, clear of the radio
+    static constexpr float kCaptainSway = 190.0f;
+    static constexpr float kCaptainFireSeconds = 1.25f;  // times the wave's fire scale
+    static constexpr float kCaptainWarnSeconds = 1.1f;  // the column is marked this long before the dive
+    static constexpr float kCaptainTrackSeconds = 0.6f;  // and follows the ship for the first part of it
+    static constexpr float kCaptainDiveSpeed = 520.0f;
+    static constexpr float kCaptainClimbSpeed = 230.0f;
+    static constexpr float kCaptainBottom = 765.0f;
     static constexpr float kFlankerInset = 42.0f;       // flankers hold this far from their side
     static constexpr float kFlankerStaySeconds = 10.0f;
     static constexpr float kSeekerMineSpeed = 48.0f;    // sideways, towards the ship
@@ -277,6 +286,7 @@ public:
         Station station{};
         int caught = 0;  // parcels
         float clock = 0.0f;  // of a Race
+        int lights_left = 0;  // of Kane's
     };
     /// The same from `from`, with all ships, instead of the first wave.
     void resume_mission(const MissionSpec& spec, const Checkpoint& from);
@@ -472,17 +482,20 @@ private:
     void add_charge(float amount);
     /// Applies damage through the shield. Returns true if the ship was destroyed.
     bool damage_player(int damage);
-    /// `armed_for_it`: the hit comes from a station's gun, which a breaker's plates don't stop.
-    void damage_enemy(Enemy& e, float damage, bool armed_for_it = false);
+    /// `shot` is what did it, unless it was something of the ship's other than a shot. A breaker's plates
+    /// don't stop those of a station's gun, and the kills of the squadron are their own.
+    void damage_enemy(Enemy& e, float damage, const Bullet* shot = nullptr);
     void update_raider(Enemy& e, float dt);
     void hunt_courier(Enemy& e, float dt);
     void update_thief(Enemy& e, float dt);
     void update_breaker(Enemy& e, float dt);
+    void update_captain(Enemy& e, float dt);
     void destroy_asteroid(BackgroundSim::Asteroid& a);
     void update_bullets(float dt);
     void update_enemies(float dt);
-    /// What enemies aim at: the holo decoy while one is up, else the ship, or nothing if it is dead.
-    [[nodiscard]] std::optional<Vec2> enemy_target() const;
+    /// What enemies aim at: the holo decoy while one is up, else the ship, or nothing if it is dead. While
+    /// Bear is looked after, one at `from` aims at him if he is closer.
+    [[nodiscard]] std::optional<Vec2> enemy_target(std::optional<Vec2> from = std::nullopt) const;
     void enemy_fire(Enemy& e);
     void update_guns(Enemy& e, float dt);
     void update_dart(Enemy& e, float dt);
@@ -532,6 +545,26 @@ private:
     void damage_lane_thing(LaneThing& t, float damage);
     /// Whether something in the lane stops this shot, which is used up if so.
     bool lane_stops(Bullet& b);
+    // The squadron, Wren's targets and Kane's lights (world_squad.cpp).
+    /// Who joins or leaves with wave `wave` of the script, and the lights that come with it.
+    void muster(MissionState& m, int wave);
+    /// Settles what the act that ends asked for: the count against Tanaka, or the lights still on.
+    void settle_act(MissionState& m);
+    void update_squad(MissionState& m, float dt);
+    void steer_wingman(const MissionState& m, Wingman& w, float dt);
+    void wingman_fires(Wingman& w, float dt);
+    void guard_with_shield(MissionState& m, Wingman& bear, float dt);
+    void update_targets(MissionState& m, float dt);
+    void throw_targets(MissionState& m);
+    void hit_target(MissionState& m, Target& t);
+    void update_show(MissionState& m, float dt);
+    void damage_light(MissionState& m, ShowLight& light, float damage);
+    /// Whether a target or a light stops this shot, which is used up if so.
+    bool props_stop(Bullet& b);
+    /// Hits every target and light that `struck` says is reached: by a beam, a bomb or a blast.
+    void strike_props(const std::function<bool(Vec2, float)>& struck, float damage);
+    /// Has whoever it is say what they have to say about it, once in a flight.
+    void cue(Cue c);
     void win_mission();
     /// The ship on its own once a mission is won: it waggles its wings and flies off.
     void fly_home(const MissionState& m, float dt);
@@ -547,8 +580,8 @@ private:
     void boss_attack(Boss& b, float dt);
     void light_spotlights(Boss& b, int count);
     void update_spotlights(Boss& b, float dt);
-    /// The volley that lands in a spotlight.
-    void land_volley(const Spotlight& light);
+    /// The volley that lands in a spotlight, whoever holds it.
+    void land_volley(Vec2 pos, float radius, int damage);
     /// Says over the radio what the boss has to say about it, in a mission.
     void boss_says(BossCue cue);
     /// Whether something at `pos` is stopped by the boss: its hull or a gun still working.
@@ -574,7 +607,7 @@ private:
     void burst_shells(float dt);
     void clear_enemy_shots();
     void explode(Vec2 pos, float size, int sparks, Blast kind = Blast::Wreck);
-    void kill_enemy(Enemy& e);
+    void kill_enemy(Enemy& e, const Bullet* shot = nullptr);
     void player_destroyed();
     void start_run();
     /// Where a homing shot at `from` should steer: the nearest visible enemy or the boss ahead.

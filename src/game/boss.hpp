@@ -67,6 +67,9 @@ struct Spotlight {
     static constexpr float kApart = 0.3f;          // seconds between one lighting up and the next
     static constexpr int kDamage = 2;
     static constexpr int kShots = 10;  // thrown outwards as the volley lands
+    static constexpr int kMostExtra = 3;  // from the show lights that got away: one for every two of them
+    static constexpr float kExtraWait = 1.5f;   // seconds after the others,
+    static constexpr float kExtraApart = 0.9f;  // and between them
     Vec2 pos;
     Vec2 offset;       // from the player: the second and third cut off a way out
     float age = 0.0f;  // below zero until it is lit

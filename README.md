@@ -45,13 +45,13 @@ Each new mission you beat moves you up the Board, which ranks all pilots, and ev
 a little more on your bounty. The
 six so far are from the first region of the story:
 
-- Tryouts: survive ten waves
+- Tryouts: pass Wren's, Bear's and Tanaka's tests with the squadron beside you, then beat the raiders and their captain
 - Home Field: keep the Perch, your station, standing behind you
 - Special Delivery: guard the drivers, catch the parcels they throw, shoot the red ones and see the hauler across
 - Fill Her Up: fill the fuel rings by staying inside them, and stop the thieves who drain them
 - Late for Dinner: race down the lane. Fly high to go faster, take the gates for more time, shoot through Kane's posters
   and be through the doors before they shut
-- Victory Lap: Viktor Kane, the first ace, once the first three and one of the other two are beaten
+- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and one of the other two are beaten
 
 Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
 Special Delivery pays for each parcel caught instead. The rest of this section

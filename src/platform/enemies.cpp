@@ -119,8 +119,9 @@ void Renderer::draw_life_bars(const World& world) {
         SDL_RenderFillRect(sdl_, &full);
     };
     for (const Enemy& e : world.enemies()) {
-        if (e.kind == EnemyKind::Mine || !e.targetable()) {
-            continue;  // any hit defuses a mine
+        // Any hit defuses a mine, and the captain has a bar at the top of the screen.
+        if (e.kind == EnemyKind::Mine || e.kind == EnemyKind::Captain || !e.targetable()) {
+            continue;
         }
         const float w = std::clamp(e.radius() * 1.7f, 24.0f, 72.0f);
         const float h = e.elite ? 5.0f : 3.0f;

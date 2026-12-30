@@ -31,11 +31,22 @@ constexpr std::array kTryoutsDebrief{
     Speech{Hale, "HE FLEW ELEVEN YEARS ON MY WING. THEN ONE DAY HE WANTED THE KILL MORE THAN HE WANTED US HOME. WE'RE TAKING HIS LANE."},
 };
 constexpr std::array kTryoutsRadio{
-    RadioCall{1, {Tanaka, "THE LEFT IS MINE, ROOKIE. SO IS THE RIGHT. YOU CAN HAVE WHAT I MISS."}},
-    RadioCall{3, {Wren, "YOUR ENGINE'S HOT. IT'S FINE. I'M FINE. DON'T LOOK AT THE GAUGE."}},
+    RadioCall{1, {Wren, "I PAINTED TARGETS ON SCRAP. SOME COME UP BEHIND YOU. THAT'S WAVE ONE, NOT A FAULT."}},
+    RadioCall{2, {Wren, "YOUR ENGINE'S HOT. IT'S FINE. I'M FINE. DON'T LOOK AT THE GAUGE."}},
+    RadioCall{3, {Bear, "SIT IN MY SHIELD, ROOKIE. IT CHARGES OFF YOUR ENGINE. I ONLY BROUGHT THE SANDWICHES."}},
     RadioCall{5, {Bear, "THREE OF THEM ARE SHOOTING AT ME. GOOD. THAT'S THREE NOT SHOOTING AT YOU."}},
-    RadioCall{7, {Kane, "STILL TEACHING CHILDREN, MARCUS? THIS LANE IS MINE NOW. I HAD SIGNS MADE."}},
+    RadioCall{6, {Tanaka, "THE LEFT IS MINE, ROOKIE. SO IS THE RIGHT. YOU CAN HAVE WHAT I MISS."}},
+    RadioCall{8, {Kane, "STILL TEACHING CHILDREN, MARCUS? THIS LANE IS MINE NOW. I HAD SIGNS MADE."}},
     RadioCall{9, {Hale, "THAT WAS KANE. HE TALKS WHEN HE'S WORRIED. KEEP HIM WORRIED."}},
+    RadioCall{10, {Hale, "ROOM, ROOKIE. I'M COMING OUT. TANAKA, READ ME MY GAUGES."}},
+};
+constexpr std::array kTryoutsCues{
+    CueLine{Cue::HalfTheTargets, {Wren, "YOU HIT THE ONE WITH THE FACE. I'D GIVEN IT A NAME. KEEP GOING."}},
+    CueLine{Cue::ShieldDown, {Bear, "SHIELD'S OUT. COME BACK HERE, IT RUNS ON COMPANY."}},
+    CueLine{Cue::TanakaCounts, {Tanaka, "TEN. I'M COUNTING OUT LOUD SO YOU CAN PICK IT UP."}},
+    CueLine{Cue::CountWon, {Tanaka, "YOU OUTSHOT ME, AND I HAD MONEY ON YOU BEING HOME BY NOW. NOBODY TELLS BEAR."}},
+    CueLine{Cue::CountLost, {Tanaka, "I WIN THE COUNT AND LOSE THE BET. I HAD YOU DOWN BY WAVE SIX. INCONSIDERATE."}},
+    CueLine{Cue::Captain, {Bear, "THAT'S THEIR CAPTAIN. GOLD TRIM. KANE ONLY PAINTS THE ONES HE'D MISS."}},
 };
 
 // ---------------------------------------------------------------- Home Field
@@ -183,7 +194,13 @@ constexpr std::array kLapDebrief{
 constexpr std::array kLapRadio{
     RadioCall{1, {Kane, "MY OPENING ACT, EVERYBODY! THEY CAN'T HEAR YOU, BUT CLAP ANYWAY!"}},
     RadioCall{3, {Finch, "THIS IS THE BOARD. I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT."}},
-    RadioCall{5, {Hale, "MOVE. KANE'S NEXT, AND HE AIMS AT WHERE YOU ARE. SO BE SOMEWHERE ELSE."}},
+    RadioCall{4, {Hale, "LIGHTS. SHOOT THEM OUT, ROOKIE. ANY YOU LEAVE HIM, HE'LL FIGHT YOU WITH."}},
+    RadioCall{5, {Tanaka, "I COULD HIT THOSE LIGHTS FROM HERE. HALE SAYS THEY'RE YOURS. I SAID IT ANYWAY."}},
+    RadioCall{6, {Hale, "MOVE. KANE'S NEXT, AND HE AIMS AT WHERE YOU ARE. SO BE SOMEWHERE ELSE."}},
+};
+constexpr std::array kLapCues{
+    CueLine{Cue::LightsOut, {Kane, "WHO TURNED OFF MY LIGHTS? THE CROWD CAN'T SEE ME! THIS IS A SAFETY MATTER!"}},
+    CueLine{Cue::LightsLeft, {Kane, "THERE'S STILL A LIGHT ON! POINT IT AT THE ROOKIE! THE OTHER ROOKIE! THAT ONE!"}},
 };
 
 // What he says as a gun breaks and as each phase ends. Above all he wants Hale to be watching.
@@ -195,7 +212,7 @@ constexpr std::array<Speech, kBossCues> kLapBoss{
 
 constexpr std::array kStories{
     MissionStory{"tryouts", {kTryoutsBrief, kTryoutsReplies}, {kTryoutsDebrief}, kTryoutsRadio,
-                 "SHOWING OFF WITHOUT A LICENCE.", 310},
+                 "SHOWING OFF WITHOUT A LICENCE.", 310, {}, {}, {}, kTryoutsCues},
     MissionStory{"home_field", {kHomeFieldBrief, kHomeFieldReplies}, {kHomeFieldDebrief}, kHomeFieldRadio,
                  "BEING AT HOME WHEN WE CALLED.", 640, {}, kHomeFieldGuns},
     MissionStory{"special_delivery", {kDeliveryBrief, kDeliveryReplies}, {kDeliveryDebrief}, kDeliveryRadio,
@@ -205,7 +222,7 @@ constexpr std::array kStories{
     MissionStory{"late_for_dinner", {kDinnerBrief, kDinnerReplies}, {kDinnerDebrief}, kDinnerRadio,
                  "SPEEDING. WE KNOW ABOUT THE STEW.", 265},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
-                 "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss},
+                 "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };
 
 // What winning a mission again is wanted for, in turn.
@@ -277,6 +294,15 @@ const Speech* mishap_call(std::string_view mission_id) {
     return story == nullptr || story->mishap.empty() ? nullptr : &story->mishap.front();
 }
 
+const Speech* cue_call(std::string_view mission_id, Cue cue) {
+    const MissionStory* story = find_story(mission_id);
+    if (story == nullptr) {
+        return nullptr;
+    }
+    const auto it = std::ranges::find(story->cues, cue, &CueLine::cue);
+    return it == story->cues.end() ? nullptr : &it->line;
+}
+
 Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
     if (flight.wins == 1) {
         if (const MissionStory* story = find_story(spec.id)) {
@@ -303,6 +329,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::OutOfParcels: return {"REFUSING DELIVERY. REPEATEDLY.", 60};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
         case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
+        case MissionState::Loss::BearDown: return {"RETURNING A BEAR IN PIECES.", 170};
     }
     return {};
 }
