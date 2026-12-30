@@ -44,9 +44,9 @@ wing_hale 152 152 2 5 1 360 5
 captain 200 200 2 8 32 360 1
 target 108 108 2 8 16 360 1
 target_face 108 108 2 8 16 360 1
-show_light 124 124 2 1 1 360 1
-show_stand_left 168 300 2 1 1 360 1
-show_stand_right 168 300 2 1 1 360 1
+lap_light 124 124 2 1 1 360 1
+lap_stand_left 168 300 2 1 1 360 1
+lap_stand_right 168 300 2 1 1 360 1
 missile 104 104 4 16 32 360 1
 debris_plate 72 72 4 8 16 360 1
 debris_wing 72 72 4 8 16 360 1

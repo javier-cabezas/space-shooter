@@ -158,7 +158,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
         }
         models_.push_back(std::move(model));
     }
-    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "show_light", "show_stand_left", "show_stand_right", "lane_post", "lane_barrier", "lane_poster",
+    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile"};
     for (const std::string_view piece : kDebrisModels) {
@@ -700,8 +700,9 @@ void Renderer::draw_objective_bar(const World& world) {
                 const bool ahead = m.own_kills > hers;
                 labels(std::format("YOU {}", m.own_kills), std::format("TANAKA {}", hers), ahead ? kGood : kWarn);
                 const int all = std::max(m.own_kills + hers, 1);
-                bar(kBarX, kBarW, 1.0f, {150, 60, 60, 240});
-                bar(kBarX, kBarW, static_cast<float>(m.own_kills) / static_cast<float>(all), ahead ? kGood : kWarn);
+                const float mine = kBarW * static_cast<float>(m.own_kills) / static_cast<float>(all);
+                bar(kBarX, mine, 1.0f, ahead ? kGood : kWarn);
+                bar(kBarX + mine, kBarW - mine, hers > 0 ? 1.0f : 0.0f, {190, 66, 66, 240});
                 SDL_SetRenderDrawColor(sdl_, 255, 214, 100, 255);
                 const SDL_FRect half{kBarX + kBarW * 0.5f - 1.0f, kBarY - 3.0f, 2.0f, 14.0f};
                 SDL_RenderFillRect(sdl_, &half);
@@ -1011,7 +1012,7 @@ void Renderer::draw_banners(const World& world) {
                 draw_text_centered(std::format("ACT {}", mission->act + 1), top - 26.0f, 2.2f, {165, 220, 255, to_byte(a)});
             }
             draw_text_centered(name, top, pixel, {255, 214, 160, to_byte(a)});
-            draw_text_centered(act != nullptr ? act->objective : mission_objective(spec), top + 7.0f * pixel + 18.0f, 1.9f,
+            draw_text_centered(act != nullptr ? act->objective : opening_objective(spec), top + 7.0f * pixel + 18.0f, 1.9f,
                                {240, 228, 205, to_byte(a)});
             if (act == nullptr && !spec.bonus.text.empty()) {
                 draw_text_centered(std::format("BONUS: {}", spec.bonus.text), top + 7.0f * pixel + 42.0f, 1.6f,

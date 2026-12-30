@@ -108,9 +108,9 @@ SHEETS["captain"] = Sheet("captain", (100, 100), headings=32, facing=180, column
 # Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
 SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)
 SHEETS["target_face"] = Sheet("show", (54, 54), build=dict(kind="target", face=True), headings=16, columns=8, samples=64)
-SHEETS["show_light"] = Sheet("show", (62, 62), build=dict(kind="light"), samples=128)
-SHEETS["show_stand_left"] = Sheet("show", (84, 150), build=dict(kind="stand", side=-1), tilt=0, samples=96)
-SHEETS["show_stand_right"] = Sheet("show", (84, 150), build=dict(kind="stand", side=1), tilt=0, samples=96)
+SHEETS["lap_light"] = Sheet("show", (62, 62), build=dict(kind="light"), samples=128)
+SHEETS["lap_stand_left"] = Sheet("show", (84, 150), build=dict(kind="stand", side=-1), tilt=0, samples=96)
+SHEETS["lap_stand_right"] = Sheet("show", (84, 150), build=dict(kind="stand", side=1), tilt=0, samples=96)
 
 # The player's homing missile, and what flies off a wreck or a broken asteroid, tumbling.
 SHEETS["missile"] = Sheet("missile", (26, 26), headings=32, samples=64, scale=4)

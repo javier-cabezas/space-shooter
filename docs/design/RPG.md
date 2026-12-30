@@ -180,7 +180,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   | --- | --- | --- |
   | Kills | 2.5% (drone) to 30% (tank, warden) | A fifth of that |
   | Elites | 35% | 35% |
-  | Breaker | 100% | 20% |
+  | Breaker, raider captain | 100% | 20% |
   | Asteroids | 8% | 1.6% |
   | The middle of a wave | 1, of any kind | 1, a weapon until the guns are at level 3 |
   | The start of an act | 1, likewise | 1, likewise |
@@ -361,7 +361,8 @@ that one is beaten too.
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery and Fill Her Up one for the
   first time the bonus slips away. In Tryouts and Victory Lap some lines (`Cue`) answer what happens instead, each once
-  a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out. The boss has lines of his own (see Bosses).
+  a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out. These are heard out when the
+  next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
   running out of parcels, 130 for losing the big order, 170 for losing Bear and 45 for running out of time. A win after the first is judged by how it was
@@ -389,13 +390,13 @@ that one is beaten too.
 - **The squadron** (`squad.hpp`, `world_squad.cpp`) flies beside you in Tryouts and Victory Lap, and leaves with you
   when you win. Tanaka is quick and shoots at what is closest, Bear is slow and throws flak, and Hale stays further up and hits
   hardest. Their shots are teal and fainter than yours, scale with the wave and don't charge your special. They
-  leave targets and show lights to you, keep 64 units out of your way where there is room, and nothing hits
+  leave targets and show lights to you, keep 84 units out of your way where there is room, and nothing hits
   them, except Bear in his act.
 - **Tryouts.** *Act 1, Wren's targets* (waves 1 and 2): painted scrap comes down, across and up from behind the ship every 2.6
-  seconds, and where it comes from below the edge blinks for a second first. Any hit counts, and the act goes on until 20 are hit.
+  seconds, and where it comes from below the edge blinks for a second first. Any hit counts, and wave 2 goes on until 20 are hit.
   - *Act 2, Bear's shield* (3 to 5): it is 92 units across from him to its edge, stops every shot and breaks up small machines.
     It holds 16 hits and charges 2.2 a second, but only with you inside it. Once it is down his 36 hull take
-    the hits, until it is back at a third. Machines closer to him than to you aim at him, and the mission is lost with him.
+    the hits, until it is back at 35%. Machines closer to him than to you aim at him, and the mission is lost with him.
   - *Act 3, Tanaka's count* (6): she shoots faster and further to the sides, and both counts are on the bar at the top.
   - *Act 4, the real thing* (7 to 10): with Tanaka and Bear, and Hale for the last wave. It ends with the **raider captain**: 520 hit points times
     the wave's scale. He sways across the top with fans of five and rings of sixteen, and every fifth time dives: a
@@ -405,7 +406,7 @@ that one is beaten too.
   - *Act 2, the lights* (4 to 6): two show lights come with each wave, one to a side, 46 hit points times the wave's scale each. Their
     beams follow the ship at 86 units a second. After 1.25 seconds in one a volley lands there that costs 1 hull and throws ten shots
     outwards, and that light is dark for 2.4 seconds. Hale and Tanaka are with you.
-  - *Act 3, the star* (7): Kane, alone. Of the lights left on, every two bring one more spotlight to his, three at most.
+  - *Act 3, the star* (7): Kane, alone. Of the lights left on, one or two bring one more spotlight to his, three or four bring two, and five or six bring three.
 - **Pauses.** A wave's first formation comes in under its banner, half a second after the last wave is
   cleared. The calm in the middle of a wave lasts 0.8 seconds, and once two enemies or fewer are left the
   next formation comes 0.4 seconds later, unless one of them is still on its way in. The start of an act has 4 seconds of quiet. The way to a boss

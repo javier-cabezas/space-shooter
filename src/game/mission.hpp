@@ -152,6 +152,8 @@ struct MissionSpec {
 [[nodiscard]] std::string_view mission_role_name(MissionRole role);
 /// What the pilot has to do, in one line: "CATCH 110 PARCELS AND SAVE THE BIG ORDER".
 [[nodiscard]] std::string mission_objective(const MissionSpec& spec);
+/// What to do first, for the banner it begins under: what its first act asks for, if that is something else.
+[[nodiscard]] std::string opening_objective(const MissionSpec& spec);
 /// Whether the objective ends the acts and the mission. The script of an act starts over until it is met.
 [[nodiscard]] constexpr bool mission_repeats(MissionKind kind) {
     return kind == MissionKind::Catch || kind == MissionKind::Hold || kind == MissionKind::Race;
@@ -339,6 +341,8 @@ struct MissionState {
     const Speech* radio = nullptr;  // what is being said over the radio
     float radio_age = 0.0f;       // for how long so far
     float radio_seconds = kRadioSeconds;  // and how long it stays
+    bool radio_cue = false;               // whether it answers something that has just happened: it is heard out,
+    const Speech* radio_next = nullptr;   // and what the next wave opens with waits for it
 
     /// Seconds since it was won.
     [[nodiscard]] float won_age() const { return outcome == Outcome::Won ? kWonSeconds - won_timer : 0.0f; }
@@ -364,6 +368,11 @@ struct MissionState {
     }
     /// Whether there are targets left to hit before the act can end.
     [[nodiscard]] bool targets_wanted() const { return targets_hit < task().targets; }
+    /// Whether wave `wave` of the script is the last of the act being flown.
+    [[nodiscard]] bool ends_act(int wave) const {
+        const auto next = static_cast<std::size_t>(act) + 1;
+        return wave + 1 >= (next < spec->acts.size() ? spec->acts[next].first_wave : static_cast<int>(spec->waves.size()) + 1);
+    }
     [[nodiscard]] const Wingman* wingman(Wing who) const {
         const auto it = std::ranges::find_if(squad, [who](const Wingman& w) { return w.who == who && !w.leaving; });
         return it == squad.end() ? nullptr : &*it;

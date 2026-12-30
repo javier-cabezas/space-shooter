@@ -553,6 +553,8 @@ private:
     void update_squad(MissionState& m, float dt);
     void steer_wingman(const MissionState& m, Wingman& w, float dt);
     void wingman_fires(Wingman& w, float dt);
+    /// Bear in his act: what his shield stops, before it can hit the ship, and what gets through to him.
+    void shelter_with_bear(MissionState& m, float dt);
     void guard_with_shield(MissionState& m, Wingman& bear, float dt);
     void update_targets(MissionState& m, float dt);
     void throw_targets(MissionState& m);

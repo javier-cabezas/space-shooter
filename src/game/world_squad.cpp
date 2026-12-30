@@ -30,7 +30,10 @@ void World::cue(Cue c) {
         return;
     }
     mission_->said |= bit;
-    say(cue_call(mission_->spec->id, c));
+    if (const Speech* line = cue_call(mission_->spec->id, c)) {
+        say(line);
+        mission_->radio_cue = true;
+    }
 }
 
 void World::muster(MissionState& m, int wave) {
@@ -103,7 +106,10 @@ void World::update_squad(MissionState& m, float dt) {
         }
     }
     std::erase_if(m.squad, [](const Wingman& w) { return w.pos.y < -80.0f; });
-    if (!flying || !m.task().escort) {
+}
+
+void World::shelter_with_bear(MissionState& m, float dt) {
+    if (m.outcome != MissionState::Outcome::Flying || !m.task().escort) {
         return;
     }
     const auto bear = std::ranges::find_if(m.squad, [](const Wingman& w) { return w.who == Wing::Bear && !w.leaving; });

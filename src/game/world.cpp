@@ -335,6 +335,7 @@ void World::say(const Speech* line) {
         mission_->radio = line;
         mission_->radio_age = 0.0f;
         mission_->radio_seconds = MissionState::kRadioSeconds;
+        mission_->radio_cue = false;
     }
 }
 
@@ -523,6 +524,9 @@ void World::tick(const PlayerInput& raw_input) {
     update_bullets(dt);
     update_enemies(dt);
     update_boss(dt);
+    if (mission_) {
+        shelter_with_bear(*mission_, dt);
+    }
     resolve_collisions();
     update_power_ups(dt);
     update_crates(dt);
@@ -2352,10 +2356,14 @@ void World::start_wave(int n) {
         wave_.plan = {wave_.number, scripted.boss, {scripted.groups.begin(), scripted.groups.end()}};
         script_wave = turn < count ? first + turn + 1 : 0;
         const Speech* call = radio_call(mission_->spec->id, script_wave);
-        if (wave_.plan.boss || mission_->radio != mishap_call(mission_->spec->id)) {
-            mission_->radio = nullptr;  // only what was said about a mishap is heard out
+        const bool answering = mission_->radio != nullptr && mission_->radio_cue;
+        mission_->radio_next = answering ? call : nullptr;
+        if (!answering) {
+            if (wave_.plan.boss || mission_->radio != mishap_call(mission_->spec->id)) {
+                mission_->radio = nullptr;  // only answers and what was said about a mishap are heard out
+            }
+            say(call);
         }
-        say(call);
     } else {
         wave_.threat = wave_.number;
         wave_.plan = make_wave(wave_.number, rng_);
@@ -2458,9 +2466,9 @@ void World::update_waves(float dt) {
             }
             break;
         case WavePhase::Clearing: {
-            // A breaker or a captain holds the wave up until it is beaten, and so do targets still to be hit.
+            // A breaker or a captain holds the wave up until it is beaten, and so do targets still to be hit at the end of an act.
             const bool held_up = std::ranges::any_of(enemies_, [](const Enemy& e) { return !e.dead && e.stays(); });
-            if (mission_ && mission_->targets_wanted()) {
+            if (mission_ && mission_->targets_wanted() && mission_->ends_act(w.number)) {
                 break;
             }
             if (left == 0 || (w.timer <= 0.0f && !held_up)) {
@@ -2716,6 +2724,7 @@ void World::update_mission(float dt, bool skip) {
     m.radio_age += dt;
     if (m.radio_age >= m.radio_seconds) {
         m.radio = nullptr;
+        say(std::exchange(m.radio_next, nullptr));
     }
     drift_traffic(m, dt);
     update_squad(m, dt);

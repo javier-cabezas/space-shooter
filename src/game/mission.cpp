@@ -683,6 +683,11 @@ std::string mission_objective(const MissionSpec& spec) {
     return {};
 }
 
+std::string opening_objective(const MissionSpec& spec) {
+    const bool targets = !spec.tasks.empty() && spec.tasks.front().targets > 0;
+    return targets ? std::string(spec.acts.front().objective) : mission_objective(spec);
+}
+
 int act_starting(const MissionSpec& spec, int wave) {
     const auto it = std::ranges::find(spec.acts, wave, &MissionAct::first_wave);
     return it == spec.acts.end() ? -1 : static_cast<int>(it - spec.acts.begin());

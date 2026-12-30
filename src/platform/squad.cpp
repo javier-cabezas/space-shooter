@@ -37,12 +37,11 @@ std::span<const Vec2> wing_engines(Wing who) {
 void Renderer::draw_show_ground(const MissionState& m, float time_seconds) {
     // The stands go by on both sides, dimmed so that whatever flies over them stands out.
     const float scroll = wrap(m.show_time * 46.0f, kStandLong);
-    int row = 0;
-    for (float y = scroll - kStandLong; y < World::kHeight + kStandLong; y += kStandLong, ++row) {
+    for (float y = scroll - kStandLong; y < World::kHeight + kStandLong; y += kStandLong) {
         const Vec2 at{kStandWide * 0.5f - 6.0f, y + kStandLong * 0.5f};
         const Tint3 dimmed{0.46f, 0.44f, 0.5f};
-        draw_model("show_stand_left", at, 0.0f, {.scale = kStandScale, .tint = dimmed});
-        draw_model("show_stand_right", {World::kWidth - at.x, at.y}, 0.0f, {.scale = kStandScale, .tint = dimmed});
+        draw_model("lap_stand_left", at, 0.0f, {.scale = kStandScale, .tint = dimmed});
+        draw_model("lap_stand_right", {World::kWidth - at.x, at.y}, 0.0f, {.scale = kStandScale, .tint = dimmed});
     }
     // Cameras going off in the crowd.
     for (int i = 0; i < 12; ++i) {
@@ -93,12 +92,12 @@ void Renderer::draw_show_lights(const MissionState& m, float time_seconds) {
     }
     for (const ShowLight& light : m.lights) {
         const float dim = light.lit() || light.leaving || !light.there() ? 1.0f : 0.5f;
-        draw_model("show_light", light.pos, 0.0f, {.tint = {dim, dim, dim}});
+        draw_model("lap_light", light.pos, 0.0f, {.tint = {dim, dim, dim}});
         if (dim == 1.0f) {
             draw_tinted("fx_glow", light.pos + Vec2{0.0f, -4.0f}, 2.4f + 0.2f * std::sin(time_seconds * 9.0f + light.home.y), {1.0f, 0.86f, 0.55f}, 0.7f);
         }
         if (light.flash > 0.0f) {
-            draw_model("show_light", light.pos, 0.0f, {.alpha = 0.7f * light.flash / ShowLight::kFlashSeconds, .blend = SDL_BLENDMODE_ADD});
+            draw_model("lap_light", light.pos, 0.0f, {.alpha = 0.7f * light.flash / ShowLight::kFlashSeconds, .blend = SDL_BLENDMODE_ADD});
         }
         if (!light.leaving && light.age >= ShowLight::kArriveSeconds * 0.6f) {
             draw_ship_bar(light.pos + Vec2{0.0f, 30.0f}, 44.0f, light.hp / std::max(light.max_hp, 1.0f));
@@ -110,7 +109,7 @@ void Renderer::draw_targets(const MissionState& m, float time_seconds) {
     for (const Target& t : m.targets) {
         if (t.wait > 0.0f) {
             if (t.rising && t.wait < Target::kWarnSeconds && std::fmod(time_seconds * 5.0f, 1.0f) < 0.6f) {
-                const Vec2 at{t.pos.x, World::kHeight - 26.0f};
+                const Vec2 at{t.pos.x, World::kHeight - 74.0f};  // clear of the special's meter and the bombs
                 draw_tinted("fx_glow", at, 2.0f, kTeal, 0.5f);
                 thick_line(at + Vec2{-10.0f, 6.0f}, at + Vec2{0.0f, -5.0f}, 3.5f, {kTeal.r, kTeal.g, kTeal.b, 1.0f});
                 thick_line(at + Vec2{10.0f, 6.0f}, at + Vec2{0.0f, -5.0f}, 3.5f, {kTeal.r, kTeal.g, kTeal.b, 1.0f});

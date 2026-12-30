@@ -334,6 +334,92 @@ TEST_CASE("only the ship's own shots, beams and bombs hit a target") {
     shoot(w, {300.0f, 300.0f});
     tick(w);
     CHECK(w.mission()->targets_hit == 2);
+    // The Rail Lance, straight up at one and with another beside it.
+    put();
+    w.mission()->targets[0].pos = {180.0f, 300.0f};  // away from the shot that is still there
+    w.mission()->targets.emplace_back().pos = {420.0f, 300.0f};
+    w.player().teleport({180.0f, 800.0f}, World::play_bounds());
+    w.loadout().special_charge = 1.0f;
+    PlayerInput lance;
+    lance.special = true;
+    for (int i = 0; i < static_cast<int>(w.lance_charge_seconds() * 120.0f) + 5; ++i) {
+        w.tick(lance);
+    }
+    tick(w);
+    REQUIRE(w.specials().beam_timer > 0.0f);
+    CHECK(w.mission()->targets_hit == 3);
+    REQUIRE(w.mission()->targets.size() == 1);
+    CHECK(w.mission()->targets[0].pos.x == 420.0f);
+}
+
+TEST_CASE("the targets last for both waves of their act, and only the second one waits for them") {
+    World w = scene("tryouts", 0);
+    until_clearing(w);
+    REQUIRE(w.wave().number == 1);
+    REQUIRE(w.mission()->targets_wanted());
+    w.enemies().clear();
+    run(w, 1.0f);
+    CHECK(w.wave().number == 2);
+    CHECK(w.mission()->act == 0);
+    CHECK(w.mission()->targets_wanted());
+    until_clearing(w);
+    w.enemies().clear();
+    run(w, 20.0f);
+    CHECK(w.wave().number == 2);
+    CHECK_FALSE(w.mission()->targets.empty());
+}
+
+TEST_CASE("the banner of Tryouts asks for the targets, and the map for the ten waves") {
+    CHECK(opening_objective(spec_of("tryouts")) == spec_of("tryouts").acts[0].objective);
+    CHECK(mission_objective(spec_of("tryouts")) == "SURVIVE 10 WAVES");
+    for (const std::string_view id : {"home_field", "special_delivery", "fill_her_up", "late_for_dinner", "victory_lap"}) {
+        CHECK(opening_objective(spec_of(id)) == mission_objective(spec_of(id)));
+    }
+}
+
+TEST_CASE("an answer on the radio is heard out as the next wave begins, and what that opens with follows") {
+    World w = scene("tryouts", 1);
+    w.mission()->squad.clear();
+    w.mission()->radio = cue_call("tryouts", Cue::ShieldDown);
+    w.mission()->radio_age = 0.0f;
+    w.mission()->radio_cue = true;
+    w.start_wave(5);
+    CHECK(w.mission()->radio == cue_call("tryouts", Cue::ShieldDown));
+    run(w, MissionState::kRadioSeconds + 0.1f);
+    CHECK(w.mission()->radio == radio_call("tryouts", 5));
+    w.start_wave(4);  // and what isn't an answer isn't
+    CHECK(w.mission()->radio == nullptr);
+    run(w, 7.0f);
+    CHECK(w.mission()->radio == nullptr);
+
+    World lap = scene("victory_lap", 1);
+    lap.start_wave(5);
+    lap.start_wave(6);
+    run(lap, ShowLight::kArriveSeconds + 0.1f);
+    for (int i = 0; i < 6; ++i) {
+        shoot(lap, lap.mission()->lights[0].pos);
+        tick(lap);
+    }
+    lap.start_wave(7);  // even as Kane comes
+    CHECK(lap.mission()->radio == cue_call("victory_lap", Cue::LightsOut));
+}
+
+TEST_CASE("nothing gets at the ship at the edge of Bear's shield, even if it moves fast") {
+    World w = with_bear();
+    const Wingman& bear = wing(w, Wing::Bear);
+    run(w, 0.1f, false);  // nothing else protects the ship
+    // Right at the edge, and a shot that would be past it in one tick.
+    w.player().teleport(bear.pos + Vec2{0.0f, -Wingman::kShieldRadius + 1.0f}, World::play_bounds());
+    Bullet b;
+    b.kind = BulletKind::EnemyOrb;
+    b.radius = 5.0f;
+    b.pos = w.player().position() + Vec2{0.0f, -12.0f};
+    b.vel = {0.0f, 1200.0f};
+    w.add_bullet(b);
+    tick(w);
+    CHECK(w.mission()->hull_hits == 0);
+    CHECK(w.lives() == 3);
+    CHECK(bear.shield < Wingman::kShield);
 }
 
 // ---------------------------------------------------------------- Bear's shield
@@ -630,6 +716,7 @@ TEST_CASE("only the ship puts the lights out, and the last one is noticed") {
 
 TEST_CASE("the lights left on go off with Kane and join in his spotlights, on a retry too") {
     // Every two of them bring one more spotlight, and three are the most.
+    std::size_t without = 0;
     for (const auto& [left, extra] : {std::pair{0, 0}, std::pair{1, 1}, std::pair{2, 1}, std::pair{3, 2}, std::pair{6, 3}}) {
         INFO(left << " left on");
         World w = scene("victory_lap", 1);
@@ -657,15 +744,10 @@ TEST_CASE("the lights left on go off with Kane and join in his spotlights, on a 
                 most = std::max(most, again.boss()->spotlights.size());
             }
         }
-        const std::size_t own = most - static_cast<std::size_t>(extra);
-        CHECK(most >= static_cast<std::size_t>(extra) + 1);
-        CHECK(own <= 3);
-        if (left == 0) {
-            CHECK(most == own);
-        }
-        static std::size_t without = 0;
         if (left == 0) {
             without = most;
+            CHECK(without >= 1);
+            CHECK(without <= 3);
         }
         CHECK(most == without + static_cast<std::size_t>(extra));
     }

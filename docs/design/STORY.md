@@ -625,7 +625,7 @@ elites.
 | Raider captain | Leads the raiders at the end of Tryouts: fans, rings and a dive straight down a marked column, and twice calls for help | Lead the dive to one side, then shoot while the captain climbs back | A black and red ship with gold claws, and a name on the bar at the top |
 
 **Life bars.** Every enemy but the mines has a small bar over it that goes from green to amber to red. A
-warden's shield has a second one. Bosses keep their own bar.
+warden's shield has a second one. Bosses and the raider captain have a bar at the top of the screen instead.
 
 **Planned**
 
