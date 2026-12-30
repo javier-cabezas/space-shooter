@@ -1221,7 +1221,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     if (p.alive() && !world.game_over()) {
         const Tint3 accent = hull_accent(p.hull());
         if (world.mission() && world.mission()->applause.house > 0.0f) {
-            draw_tinted("fx_glow", p.position(), 3.6f + 0.4f * std::sin(time_seconds * 18.0f), {1.0f, 0.78f, 0.3f}, 0.4f * std::min(world.mission()->applause.house / 0.5f, 1.0f));
+            draw_tinted("fx_glow", p.position(), 3.6f + 0.4f * std::sin(time_seconds * 18.0f), {1.0f, 0.78f, 0.3f}, 0.4f * std::min(world.mission()->applause.house / 0.5f, 1.0f) * world.mission()->applause.sweep);
         }
         if (world.loadout().shield_hits > 0) {
             const float strength = 0.15f + 0.08f * static_cast<float>(world.loadout().shield_hits);

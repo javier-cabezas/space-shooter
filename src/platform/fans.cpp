@@ -59,8 +59,8 @@ void Renderer::draw_confetti(const Applause& a) {
         return;
     }
     // Thrown up from both sides as the house comes down, and fluttering after that.
-    const float age = Applause::kHouseSeconds - a.house;
-    const float fade = std::min(a.house / 0.8f, 1.0f);
+    const float age = a.party;
+    const float fade = std::min(a.house / 0.8f, 1.0f) * a.sweep;
     static constexpr std::array<SDL_FColor, 5> kPaper{SDL_FColor{1.0f, 0.82f, 0.3f, 1.0f}, SDL_FColor{0.95f, 0.3f, 0.45f, 1.0f}, SDL_FColor{0.4f, 0.75f, 1.0f, 1.0f},
                                                      SDL_FColor{0.95f, 0.92f, 0.85f, 1.0f}, SDL_FColor{0.5f, 0.9f, 0.55f, 1.0f}};
     for (int i = 0; i < 64; ++i) {
@@ -167,11 +167,11 @@ void Renderer::draw_president_names(const World& world) {
 }
 
 void Renderer::draw_encore(const Applause& a) {
-    const float age = Applause::kHouseSeconds - a.house;
+    const float age = a.party;
     if (a.house <= 0.0f || age > 1.3f) {
         return;
     }
-    const float alpha = std::clamp(std::min(age / 0.12f, (1.3f - age) / 0.4f), 0.0f, 1.0f);
+    const float alpha = std::clamp(std::min(age / 0.12f, (1.3f - age) / 0.4f), 0.0f, 1.0f) * a.sweep;
     const float pixel = 4.2f + 1.6f * std::exp(-9.0f * age);
     draw_text_centered("ENCORE!", kUiHeight * 0.30f - 3.5f * pixel, pixel, {255, 214, 100, to_byte(alpha)});
 }

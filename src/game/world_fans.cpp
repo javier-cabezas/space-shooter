@@ -53,6 +53,7 @@ void World::applaud(const Enemy& e) {
     }
     a.level = 1.0f;
     a.house = Applause::kHouseSeconds;
+    a.party = 0.0f;
     ++a.houses;
     rumble({0.3f, 0.5f, 0.3f});
     cue(Cue::HouseDown);
@@ -68,9 +69,12 @@ void World::boo() {
 void World::update_applause(MissionState& m, float dt) {
     Applause& a = m.applause;
     a.age += dt;
+    a.party += dt;
     a.booed = std::max(a.booed - dt, 0.0f);
     if (m.outcome != MissionState::Outcome::Flying) {
-        a.house = std::max(std::min(a.house, Applause::kSweepSeconds) - dt, 0.0f);  // the show is over
+        a.sweep = std::max(a.sweep - dt / Applause::kSweepSeconds, 0.0f);
+        a.level = std::min(a.level, a.sweep);
+        a.house = a.sweep > 0.0f ? a.house : 0.0f;
         return;
     }
     if (a.house > 0.0f) {

@@ -125,10 +125,11 @@ TEST_CASE("the chart is laid out so that every marker can be read") {
                 // Its name, below it, stays clear of the other's marker and of the corners round that.
                 INFO(other.id);
                 const float size = m.kind == MissionKind::Boss ? 1.25f : 1.0f;
-                const float reach = other.kind == MissionKind::Boss ? 34.0f : 27.0f;
+                const float reach = other.kind == MissionKind::Boss ? 35.0f : 28.0f;
                 const float half = (static_cast<float>(m.name.size()) * 6.0f - 1.0f) * 1.3f * 0.5f + 4.0f;
                 const float top = m.chart.y + 29.0f * size;
-                CHECK((std::abs(other.chart.x - m.chart.x) >= half + reach || top >= other.chart.y + reach || top + 15.0f <= other.chart.y - reach));
+                const float middle = std::clamp(m.chart.x, 4.0f + half, kChartWidth - 4.0f - half);  // names stay on the chart
+                CHECK((std::abs(other.chart.x - middle) >= half + reach || top >= other.chart.y + reach || top + 15.0f <= other.chart.y - reach));
             }
         }
     }

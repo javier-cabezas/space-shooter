@@ -184,6 +184,7 @@ TEST_CASE("the applause grows with what is shot down, and brings the house down"
     shoot_down(w, 2);
     CHECK(a.houses == 1);
     CHECK(a.house > Applause::kHouseSeconds - 0.1f);
+    CHECK(a.party < 0.1f);
     CHECK(w.fire_tempo() == 2.0f * Applause::kHouseRate);
     REQUIRE(w.mission()->radio != nullptr);
     CHECK(w.mission()->radio == cue_call("fan_club", Cue::HouseDown));
@@ -306,9 +307,16 @@ TEST_CASE("the bonus of Fan Club is for bringing the house down often enough") {
         }
         REQUIRE(w.mission_won());
         CHECK(w.mission()->photos.empty());
-        w.mission()->applause.house = Applause::kHouseSeconds;
-        run(w, Applause::kSweepSeconds + 0.1f);
-        CHECK(w.mission()->applause.house == 0.0f);
+        Applause& a = w.mission()->applause;
+        a.house = Applause::kHouseSeconds;
+        a.level = a.sweep = 1.0f;
+        const float party = a.party;
+        run(w, Applause::kSweepSeconds * 0.5f);
+        CHECK(a.party == Catch::Approx(party + Applause::kSweepSeconds * 0.5f).margin(0.02));  // the confetti falls on
+        CHECK(a.level == Catch::Approx(0.5f).margin(0.03));
+        run(w, Applause::kSweepSeconds * 0.5f + 0.1f);
+        CHECK(a.house == 0.0f);
+        CHECK(a.level == 0.0f);
         return w.mission()->bonus_won;
     };
     CHECK(fly(fan_club().applause.houses));
