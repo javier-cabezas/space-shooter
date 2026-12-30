@@ -287,7 +287,7 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 
 A mission is flown from `MISSIONS` in the Hangar. It has a kind, scripted waves, an objective and
 an end. The story around them is in [`STORY.md`](STORY.md). Each is part of the
-region's story or a contract on the side, which decides what it opens.
+region's story, about one of the squadron, or a contract on the side, which decides what it opens.
 
 | Mission | Part | Kind | Objective | XP | Salvage |
 | --- | --- | --- | --- | --- | --- |
@@ -297,6 +297,7 @@ region's story or a contract on the side, which decides what it opens.
 | Fill Her Up | Contract | Hold | Fill two rings, 54 seconds each, then a third in 62 while thieves drain them, then a towed one in 105. Bonus: no thief gets away with fuel | 300 | 50, and 30 for the bonus |
 | Late for Dinner | Contract | Race | Fly the whole lane in three acts, starting with a minute on the clock, and be through the doors before they shut. Bonus: get there before Tanaka, who takes 6:10 | 350 | 60, and 30 for the bonus |
 | Crossfire | Contract | Waves | Survive 13 waves in three acts, with everything firing twice as fast. Bonus: charge the guns full 12 times | 350 | 60, and 30 for the bonus |
+| Roll Call | Character | Catch | Catch the flight recorders of nine squadrons that Kane throws out, 9 of each, in three acts. Bonus: lose none of the Ninth's | 350 | 60, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -309,9 +310,9 @@ amber while the one it leads to is still locked, and bright once that is open. I
 that one is beaten too.
 
 - **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
-  Up; Home Field opens Special Delivery, Special Delivery opens Crossfire, and Fill Her Up opens Late for Dinner. The story missions of
+  Up; Home Field opens Special Delivery, Special Delivery opens Crossfire, Fill Her Up opens Late for Dinner, and that opens Roll Call. The story missions of
   a region open in order. Its boss opens after all of them and any three of the other nine, or
-  the same share of those built so far, rounded up: with the three there are now that is any one.
+  the same share of those built so far, rounded up: with the four there are now that is any two.
   A locked mission can be looked at but not flown.
 - **Rank** (`board_rank`). A new pilot is 912th on the Board. Each mission beaten in the first region
   moves them up, to 655th, 471st, 338th, 243rd, 174th and so on to 10th with all 14, whichever they are.
@@ -340,7 +341,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `table_bare` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -362,7 +363,7 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery and Fill Her Up one for the
-  first time the bonus slips away. In Tryouts, Crossfire and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  first time the bonus slips away. In Tryouts, Crossfire, Roll Call and Victory Lap some lines (`Cue`) answer what happens instead, each once
   a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
   next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
@@ -442,6 +443,19 @@ that one is beaten too.
     7.5 seconds, and later up to four. It has 100 hull, and the mission is lost with it. The win comes when
     it is across and enough has been caught.
   - An act tried again starts with at least enough parcels for three in four of the rest to do.
+- **Roll Call** (`roll_call.hpp`, `world_roll_call.cpp`) is a Catch too, with flight recorders in place of parcels. Kane's scow flies in,
+  sways across the field above the middle and throws them out. Each of nine squadrons has a colour and 9 recorders to find. The bar at
+  the top shows all nine and how many can still be lost. The scow holds only so many, and the mission is lost once too few are left.
+  A recorder that is caught pays 50 points, and a whole squadron 500.
+  - The scow can't be shot down, but 34 damage times the wave's scale shakes the next throw loose, no sooner than 55% of the usual time after
+    the last. It stops the ship's shots.
+  - A machine's shot breaks a recorder that it hits near the middle. The ship's own go by.
+  - One throw in every 4 to 6 is a **mine**: caught, it blows up two recorders of the squadron that has the most without being complete. Shot, or left to fall, it does no harm.
+  - *Act 1:* three squadrons from 46 recorders, one every 4 seconds.
+  - *Act 2:* four squadrons from 62 recorders, in bundles of five every 11 seconds. The strap holds for 3.2 seconds, shaking harder and harder.
+    Caught before that, all five count; later they fly apart into a fan, and a shot breaks one and frees the rest.
+  - *Act 3:* the Eighth's and the Ninth's from 46 recorders, one every 5 seconds, the Ninth's falling a third faster. They have been hit
+    before: the first shot only cracks one, and the second breaks it. A machine aims at a recorder within 240 units of it, if the ship isn't closer. Kane's own comes last, and again if it is lost.
 - **Hold** (`RingPlan`). A ring fills while the ship is inside it and drains at a fifth of that speed when it
   leaves. One that has been full doesn't drain by itself any more. The rings drift further than their own
   radius, so the ship has to follow them. An act ends when all its rings are full at once.

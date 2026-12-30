@@ -16,6 +16,7 @@
 #include "game/player.hpp"
 #include "game/lane.hpp"
 #include "game/squad.hpp"
+#include "game/roll_call.hpp"
 #include "game/waves.hpp"
 
 namespace shooter {
@@ -39,6 +40,7 @@ enum class MissionKind {
 enum class MissionRole {
     Story,     // told in order, and all of them come before the boss
     Contract,  // work on the side: the boss asks for some of it, whichever it is
+    Character,  // about one of the squadron. It counts for the boss like a contract
 };
 
 /// One scripted wave. `threat` is the wave of the endless run it is as hard as: it sets enemy
@@ -60,7 +62,7 @@ struct MissionAct {
 /// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
 /// from the start.
 /// Defend asks that the station never falls low, Hold that no thief gets away with fuel, Catch that no
-/// driver is lost, and Race that the ship is there before Tanaka. The raid on the depot asks to
+/// driver is lost or none of the Ninth's recorders is, and Race that the ship is there before Tanaka. The raid on the depot asks to
 /// charge the guns full so many times. An act with a count or with lights asks to
 /// beat Tanaka's count, or to leave no light on.
 struct MissionBonus {
@@ -138,6 +140,7 @@ struct MissionSpec {
     float gun_seconds = 0.0f;    // Defend: how long Wren needs to mend each gun, from the second act on; 0 for no guns
     int parcels_needed = 0;      // Catch: parcels to collect
     std::span<const CourierRun> couriers{};  // Catch: who throws them, one for each act
+    std::span<const RollPlan> rolls{};       // Catch: or flight recorders, one plan for each act
     std::span<const RingPlan> rings{};       // Hold: what to fill
     float clock = 0.0f;          // Race: seconds to start with
     float par = 0.0f;            // Race: how long Tanaka takes
@@ -295,7 +298,7 @@ struct Parcel {
 struct MissionState {
     enum class Outcome { Flying, Won, Lost };
     /// Why it was lost.
-    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown };
+    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown, RecordersLost };
     static constexpr float kWonSeconds = 3.3f;       // from winning to the result: the ship flies off
     static constexpr float kWaggleAt = 0.5f;         // seconds into that, it waggles its wings,
     static constexpr float kBurnAt = 1.7f;           // and lights its engines and leaves
@@ -342,6 +345,7 @@ struct MissionState {
     int lights_left = 0;  // that got away and shine on you in the fight with Kane
     Overdrive overdrive;
     std::vector<Patch> patches;
+    RollCall roll;
     float show_time = 0.0f;  // seconds since the start of a show
     std::uint32_t said = 0;  // a bit for each Cue that has been spoken about
     const Speech* radio = nullptr;  // what is being said over the radio
@@ -371,6 +375,11 @@ struct MissionState {
         static constexpr ActTask kNone{};
         const auto now = static_cast<std::size_t>(act);
         return now < spec->tasks.size() ? spec->tasks[now] : kNone;
+    }
+    /// The recorders that the act being flown brings back, or nullptr.
+    [[nodiscard]] const RollPlan* roll_plan() const {
+        const auto now = static_cast<std::size_t>(act);
+        return now < spec->rolls.size() ? &spec->rolls[now] : nullptr;
     }
     /// Whether there are targets left to hit before the act can end.
     [[nodiscard]] bool targets_wanted() const { return targets_hit < task().targets; }

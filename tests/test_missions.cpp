@@ -300,10 +300,11 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK_FALSE(mission_kind_name(m.kind).empty());
         CHECK(m.xp > 0);
         CHECK((m.kind == MissionKind::Defend) == (m.station_hp > 0));
-        CHECK((m.kind == MissionKind::Catch) == (m.parcels_needed > 0));
+        CHECK((m.kind == MissionKind::Catch) == (m.parcels_needed > 0 || !m.rolls.empty()));
+        CHECK((m.parcels_needed == 0 || m.rolls.empty()));  // one or the other
         CHECK((m.kind == MissionKind::Hold) == !m.rings.empty());
         CHECK((m.kind == MissionKind::Race) == (m.clock > 0.0f));
-        if (m.kind == MissionKind::Catch) {
+        if (m.parcels_needed > 0) {
             // Enough is thrown that a good third can be missed.
             REQUIRE(m.couriers.size() == m.acts.size());
             World w(Hull::Lance, 1);

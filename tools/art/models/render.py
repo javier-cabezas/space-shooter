@@ -112,6 +112,12 @@ for colour in ("red", "blue"):
     SHEETS["sentry_" + colour] = Sheet("depot", (96, 96), build=dict(kind="sentry", colour=colour), headings=32, facing=180, columns=8, samples=48)
 SHEETS["depot_rack"] = Sheet("depot", (140, 172), build=dict(kind="rack"), tilt=0, samples=96)
 
+# The flight recorders of Roll Call, pale for the game to tint and tumbling, with Kane's own, his mines and his scow.
+for what, room in (("box", 36), ("drum", 36), ("ball", 36), ("kane", 42)):
+    SHEETS["recorder_" + what] = Sheet("recorders", (room, room), build=dict(kind="recorder", what=what), headings=16, tumble=20.0, columns=8, samples=64, scale=3)
+SHEETS["scrap_mine"] = Sheet("recorders", (44, 44), build=dict(kind="mine"), samples=128, scale=3)
+SHEETS["scow"] = Sheet("recorders", (132, 80), build=dict(kind="scow"), facing=180, samples=128, scale=3)
+
 # Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
 SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)
 SHEETS["target_face"] = Sheet("show", (54, 54), build=dict(kind="target", face=True), headings=16, columns=8, samples=64)
@@ -121,7 +127,7 @@ SHEETS["lap_stand_right"] = Sheet("show", (84, 150), build=dict(kind="stand", si
 
 # The player's homing missile, and what flies off a wreck or a broken asteroid, tumbling.
 SHEETS["missile"] = Sheet("missile", (26, 26), headings=32, samples=64, scale=4)
-for piece, lean in (("plate", 25.0), ("wing", -35.0), ("strut", 40.0), ("rock", 15.0)):
+for piece, lean in (("plate", 25.0), ("wing", -35.0), ("strut", 40.0), ("rock", 15.0), ("shard", -20.0)):
     SHEETS["debris_" + piece] = Sheet("debris", (18, 18), build=dict(piece=piece), headings=16, tumble=lean, columns=8, samples=48, scale=4, bloom=0.0)
 
 # The bosses, with both wing guns and with either or both shot off: 0 is the gun on the left of the

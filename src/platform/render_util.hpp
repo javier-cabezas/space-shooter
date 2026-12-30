@@ -20,7 +20,7 @@ namespace shooter {
 [[nodiscard]] Uint8 to_byte(float v);
 [[nodiscard]] SDL_Color to_color(Renderer::Tint3 t, Uint8 alpha = 255);
 /// The models of Debris::Piece, in its order.
-inline constexpr std::array<std::string_view, 4> kDebrisModels{"debris_plate", "debris_wing", "debris_strut", "debris_rock"};
+inline constexpr std::array<std::string_view, 5> kDebrisModels{"debris_plate", "debris_wing", "debris_strut", "debris_rock", "debris_shard"};
 /// One line on what a hull's special does.
 [[nodiscard]] std::string_view special_blurb(Hull hull);
 

@@ -296,6 +296,9 @@ void World::furnish_act(MissionState& m) {
         }
         m.rings.push_back(ring);
     }
+    if (m.roll_plan() != nullptr) {
+        restock_scow(m);
+    }
     if (static_cast<std::size_t>(m.act) < m.spec->couriers.size()) {
         const CourierRun& run = m.spec->couriers[static_cast<std::size_t>(m.act)];
         m.launches = 0;
@@ -906,6 +909,9 @@ std::optional<Vec2> World::enemy_target(std::optional<Vec2> from) const {
         bear != nullptr && bear->pos.y < kHeight &&
         (!player_.alive() || (bear->pos - *from).length() < (player_.position() - *from).length())) {
         return bear->pos;
+    }
+    if (const auto recorder = from ? recorder_target(*from) : std::nullopt) {
+        return recorder;
     }
     return player_.alive() ? std::optional(player_.position()) : std::nullopt;
 }
@@ -1731,7 +1737,7 @@ void World::resolve_collisions() {
     // invulnerable (or dead), and later shots must then pass through rather than be consumed.
 
     for (auto& b : bullets_) {
-        if (b.dead || lane_stops(b) || patch_stops(b)) {
+        if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b)) {
             continue;
         }
         if (b.from_player()) {
@@ -2849,6 +2855,9 @@ void World::update_mission(float dt, bool skip) {
     update_show(m, dt);
     update_overdrive(m, dt);
     update_patches(m, dt);
+    if (m.roll_plan() != nullptr) {
+        drift_recorders(m, dt);
+    }
     if (m.spec->kind == MissionKind::Hold) {
         drift_rings(m, dt);
     } else if (m.spec->kind == MissionKind::Race) {
@@ -2877,7 +2886,13 @@ void World::update_mission(float dt, bool skip) {
         case MissionKind::Boss: break;  // the end of the script wins these
         case MissionKind::Defend: update_station(m, dt); break;
         case MissionKind::Hold: update_rings(m, dt); break;
-        case MissionKind::Catch: update_parcels(m, dt); break;
+        case MissionKind::Catch:
+            if (m.roll_plan() != nullptr) {
+                update_roll_call(m, dt);
+            } else {
+                update_parcels(m, dt);
+            }
+            break;
         case MissionKind::Race: break;  // update_lane does it all
     }
 }
@@ -3290,6 +3305,7 @@ void World::win_mission() {
     m.targets.clear();
     m.lights.clear();
     m.patches.clear();
+    m.roll.recorders.clear();
     m.bonus_missed = m.bonus_missed || m.overdrive.surges < m.spec->overdrive.surges;
     earn_xp(m.spec->xp);
     earn_salvage(m.spec->salvage);

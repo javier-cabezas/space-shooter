@@ -26,6 +26,10 @@ SoundCue blast_sound(Vec2 pos, float size, Blast kind) {
             cue.gain = 0.6f;
             cue.pitch = 0.8f;
             break;
+        case Blast::Casing:  // small and sharp
+            cue.gain = 0.5f;
+            cue.pitch = 1.6f;
+            break;
         case Blast::Wreck:
         case Blast::Fire:
             if (size >= kHugeBlast) {
@@ -52,6 +56,8 @@ float blast_seconds(float size, Blast kind) {
             return 0.65f + 0.0038f * size;
         case Blast::Rock:
             return 0.7f;
+        case Blast::Casing:
+            return 0.5f;
         case Blast::Shield:
         case Blast::Plasma:
         case Blast::Refuel:
@@ -81,6 +87,7 @@ SparkHue spark_hue(Blast kind) {
         case Blast::Wreck:
         case Blast::Fire:
         case Blast::Rock:
+        case Blast::Casing:
         case Blast::Bomb: break;
     }
     return SparkHue::Fire;
@@ -156,18 +163,18 @@ void Effects::update(float dt) {
 void Effects::explode(Vec2 pos, float size, Blast kind) {
     sounds_.add(blast_sound(pos, size, kind));
     explosions_.push_back({pos, size, 0.0f, blast_seconds(size, kind), kind, rng_.next_u32()});
-    if (kind != Blast::Wreck && kind != Blast::Rock) {
+    if (kind != Blast::Wreck && kind != Blast::Rock && kind != Blast::Casing) {
         return;
     }
     // The bigger it was, the more of it flies about, and the bigger the pieces.
-    const int pieces = std::clamp(static_cast<int>(size / 14.0f), 2, 14);
+    const int pieces = kind == Blast::Casing ? 6 : std::clamp(static_cast<int>(size / 14.0f), 2, 14);
     const float start = rng_.range(0.0f, kTau);
     for (int i = 0; i < pieces; ++i) {
         // One statement each, so every compiler makes the draws in this order.
         Debris d;
         const float angle = start + kTau * (static_cast<float>(i) + rng_.range(-0.4f, 0.4f)) / static_cast<float>(pieces);
         const float speed = rng_.range(35.0f, 110.0f) + size * 0.35f;
-        d.piece = kind == Blast::Rock ? Debris::Piece::Rock : static_cast<Debris::Piece>(rng_.next_u32() % 3);
+        d.piece = kind == Blast::Rock ? Debris::Piece::Rock : kind == Blast::Casing ? Debris::Piece::Shard : static_cast<Debris::Piece>(rng_.next_u32() % 3);
         d.vel = from_angle(angle, speed);
         d.pos = pos + from_angle(angle, size * 0.12f);
         d.size = rng_.range(0.5f, 0.9f) * std::clamp(size / 60.0f, 0.85f, 1.6f);

@@ -53,7 +53,9 @@ seven so far are from the first region of the story:
   and be through the doors before they shut
 - Crossfire: burn down a depot from the war with its own ammunition, which fires twice as fast on both sides. Keep shooting things down to
   charge your guns, and let the depot's two sentries shoot each other
-- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and one of the other three are beaten
+- Roll Call: catch the flight recorders of nine squadrons that Kane throws out as scrap. Get to a bundle before its strap gives, and shoot
+  the red mines among them
+- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and two of the other four are beaten
 
 Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
 Special Delivery pays for each parcel caught instead. The rest of this section

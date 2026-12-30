@@ -222,6 +222,8 @@ TEST_CASE("a boss opens after every story mission of its region and some of the 
         CHECK(mission_open(boss, mine) == (beaten >= needs));
     }
     CHECK_FALSE(mission_open(boss, log));
+    CHECK(mission_lock_text(boss, log) == "BEAT " + std::to_string(needs) + " MORE MISSIONS HERE FIRST");
+    record_win(log, *others.front(), {1, 1});
     CHECK(mission_lock_text(boss, log) == "BEAT 1 MORE MISSION HERE FIRST");
     // All of the others don't make up for one of the story.
     MissionLog aside;

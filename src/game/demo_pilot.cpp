@@ -61,6 +61,20 @@ std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
     if (const Wingman* bear = m->escorted()) {
         return Vec2{bear->pos.x + std::clamp(pos.x - bear->pos.x, -45.0f, 45.0f), bear->pos.y + 40.0f};  // inside his shield
     }
+    // A bundle before its strap gives, or else the lowest recorder that can be reached.
+    const Recorder* catching = nullptr;
+    for (const Recorder& d : m->roll.recorders) {
+        const float seconds = d.pieces > 1 ? Recorder::kStrapSeconds - d.age : (World::kHeight - 60.0f - d.pos.y) / d.fall;
+        const float way = d.pieces > 1 ? (d.pos - pos).length() : std::abs(d.pos.x - pos.x);
+        if (way < seconds * world.player().max_speed() * 0.8f &&
+            (catching == nullptr || d.pieces > catching->pieces || (d.pieces == catching->pieces && d.pos.y > catching->pos.y))) {
+            catching = &d;
+        }
+    }
+    if (catching != nullptr) {
+        const bool bundle = catching->pieces > 1;
+        return Vec2{catching->pos.x, std::clamp(catching->pos.y + (bundle ? 20.0f : 60.0f), World::kHeight - (bundle ? 600.0f : 340.0f), World::kHeight - 60.0f)};
+    }
     const Parcel* best = nullptr;
     for (const Parcel& t : m->parcels) {
         // Only what can be reached in time, the lowest first.

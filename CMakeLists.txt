@@ -36,6 +36,7 @@ add_library(shooter_core STATIC
     src/game/world_boss.cpp
     src/game/world_lane.cpp
     src/game/world_crossfire.cpp
+    src/game/world_roll_call.cpp
     src/game/world_squad.cpp
     src/game/lane.cpp
     src/game/boss.cpp
@@ -73,6 +74,7 @@ add_executable(space_shooter
     src/platform/enemies.cpp
     src/platform/lane.cpp
     src/platform/crossfire.cpp
+    src/platform/roll_call.cpp
     src/platform/squad.cpp
     src/platform/effects.cpp
     src/platform/menus.cpp
@@ -134,7 +136,7 @@ if(SPACE_SHOOTER_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
     # The missions that draw things of their own: a station, parcels and gifts, rings, a lane,
     # painted targets, and a show with its stands.
-    foreach(mission tryouts victory_lap home_field special_delivery fill_her_up late_for_dinner crossfire)
+    foreach(mission tryouts victory_lap home_field special_delivery fill_her_up late_for_dinner crossfire roll_call)
         add_test(NAME smoke_${mission}
                  COMMAND space_shooter --demo --mission ${mission} --frames 420 --seed 7)
         set_tests_properties(smoke_${mission} PROPERTIES
@@ -145,7 +147,8 @@ if(SPACE_SHOOTER_BUILD_TESTS)
     # and armour patches.
     foreach(act "tryouts 2 600" "tryouts 3 600" "victory_lap 2 600" "victory_lap 3 900"
                 "special_delivery 2 360" "special_delivery 3 900" "fill_her_up 2 720" "fill_her_up 3 240"
-                "late_for_dinner 2 900" "late_for_dinner 3 900" "crossfire 2 900" "crossfire 3 900")
+                "late_for_dinner 2 900" "late_for_dinner 3 900" "crossfire 2 900" "crossfire 3 900"
+                "roll_call 2 900" "roll_call 3 900")
         separate_arguments(act)
         list(GET act 0 mission)
         list(GET act 1 number)

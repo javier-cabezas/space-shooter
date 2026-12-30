@@ -1,4 +1,4 @@
-"""Pieces that fly off: of the enemies' hulls, and of an asteroid."""
+"""Pieces that fly off: of the enemies' hulls, of an asteroid, and of a recorder's casing."""
 
 import random
 
@@ -32,6 +32,10 @@ def build(piece):
         m.box((0, 0, 0), (0.16, 1.10, 0.16), steel)
         m.box((0.18, 0.34, 0.0), (0.46, 0.14, 0.14), steel, rot=(0, 0, 28))
         m.pipe([(-0.16, -0.50, 0.05), (-0.18, 0.0, 0.10), (-0.30, 0.42, 0.0)], 0.05, dark)
+    elif piece == "shard":  # a third of a casing, bent
+        white = plating("white", (214, 208, 198), panel=0.9, metallic=0.2, roughness=0.4, wear=0.9, grime=1.0)
+        m.plate([(-0.56, 0.30), (-0.30, 0.52), (0.08, 0.58), (0.42, 0.46), (0.52, 0.32), (0.18, 0.02), (0.10, -0.46), (-0.12, -0.10)],
+                white, thick=0.09, lift=lambda x, y: 0.35 * max(y, 0.0) ** 2)
     else:
         rng = random.Random(4)
         stone = m.ball((0, 0, 0), (0.56, 0.44, 0.40), _rock())

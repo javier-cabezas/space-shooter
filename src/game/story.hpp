@@ -59,6 +59,10 @@ enum class Cue {
     PatchStuck,      // an armour patch is on the ship's nose
     Sentries,        // both sentries are here
     OneSentry,       // and now there is one
+    SquadronFound,   // every recorder of a squadron has been found, for the first time
+    ScowShaken,      // shooting Kane's scow has shaken more out of it
+    BundleBroke,     // a bundle of recorders came apart before anybody caught it
+    LastThrown,      // Kane's own is on its way down
 };
 struct CueLine {
     Cue cue;
