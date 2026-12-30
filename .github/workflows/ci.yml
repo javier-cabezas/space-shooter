@@ -26,7 +26,7 @@ jobs:
           - preset: linux-clang-release
             compiler: clang-20 libstdc++-14-dev  # noble-updates; <print> needs libstdc++ 14
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install toolchain and SDL build dependencies
         run: |
@@ -59,7 +59,7 @@ jobs:
       matrix:
         preset: [windows-msvc-release, windows-clang-release]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
 
 
