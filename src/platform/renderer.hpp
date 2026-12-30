@@ -161,7 +161,7 @@ private:
     /// His portraits, going by behind everything.
     void draw_club_ground(const MissionState& m);
     void draw_confetti(const Applause& a);
-    void draw_photos(const MissionState& m);
+    void draw_photos(const MissionState& m, bool stuck);  // those on the ship's nose, or the others
     void draw_fan_flash(const Enemy& fan);
     /// The line between the two presidents while one turns on the other, and what each of them claims to be.
     void draw_presidents(const World& world, float time_seconds);

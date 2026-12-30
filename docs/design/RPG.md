@@ -309,9 +309,9 @@ amber while the one it leads to is still locked, and bright once that is open. I
 that one is beaten too.
 
 - **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
-  Up; Home Field opens Special Delivery, and Fill Her Up opens Late for Dinner. The story missions of
+  Up; Home Field opens Special Delivery, Special Delivery opens Fan Club, and Fill Her Up opens Late for Dinner. The story missions of
   a region open in order. Its boss opens after all of them and any three of the other nine, or
-  the same share of those built so far, rounded up: with two contracts that is either one.
+  the same share of those built so far, rounded up: with the three there are now that is any one.
   A locked mission can be looked at but not flown.
 - **Rank** (`board_rank`). A new pilot is 912th on the Board. Each mission beaten in the first region
   moves them up, to 655th, 471st, 338th, 243rd, 174th and so on to 10th with all 14, whichever they are.
@@ -415,7 +415,7 @@ that one is beaten too.
     12 for a president, twice that for an elite and nothing for a mine. Nothing shot down for 1.7 seconds, with something there to shoot
     at, and it goes down 12% a second. A hit to the hull halves it. When it is full the house comes down: for 5 seconds the ship fires
     another half as fast, and then the bar starts from nothing.
-  - *Fans* (from wave 2) come up to 205 units above the ship, 50 degrees apart, and back off if it comes within 125. They have no guns.
+  - *Fans* (from the second act on) come up to 205 units above the ship, 50 degrees apart, and back off if it comes within 125. They have no guns.
     Every 6 seconds, times the wave's fire scale, each holds up a **signed photograph** of Kane, and after 15 they leave.
     A photograph is 25 units across from its middle and drifts at the ship at 105 units a second. It stops every shot, theirs too, and has 24 hit points times the
     wave's scale. If it reaches the ship it sticks to its nose for 6 seconds and stops what the ship fires, until it is
@@ -537,7 +537,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and between 6 and 8 after the six there are, by class. Each
+  all). The demo pilot is level 3 after the first mission and between 6 and 9 after the seven there are, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

@@ -228,7 +228,7 @@ as it holds the ship.
 
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
 Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
-right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Fan Club the cratered one under a violet sky, and Victory Lap the moon again,
+right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Fan Club the same one under a violet sky, and Victory Lap the moon again,
 larger and under a gold one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 

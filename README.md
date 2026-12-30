@@ -53,7 +53,7 @@ seven so far are from the first region of the story:
   and be through the doors before they shut
 - Fan Club: fly in front of Viktor Kane's fans, with everything firing twice as fast, you included. Keep the applause up, and
   let the club's two presidents shoot each other
-- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and one of the other two are beaten
+- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and one of the other three are beaten
 
 Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
 Special Delivery pays for each parcel caught instead. The rest of this section

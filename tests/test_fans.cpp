@@ -214,6 +214,8 @@ TEST_CASE("larger things are worth more to the crowd, and a mine nothing") {
     CHECK(worth(EnemyKind::Dart, true) == Catch::Approx(2.0f));
     CHECK(worth(EnemyKind::Fighter, false) == Catch::Approx(2.0f));
     CHECK(worth(EnemyKind::Tank, false) == Catch::Approx(4.0f));
+    CHECK(worth(EnemyKind::Warden, false) == Catch::Approx(4.0f));
+    CHECK(worth(EnemyKind::President, false) == Catch::Approx(12.0f));
 }
 
 TEST_CASE("the applause dies down while there is something to shoot at and nobody does") {
@@ -229,8 +231,25 @@ TEST_CASE("the applause dies down while there is something to shoot at and nobod
     CHECK(a.level == 0.8f);
     run(w, 2.1f);
     CHECK(a.level == Catch::Approx(0.8f - 2.0f * Applause::kFade).margin(0.01));
+    // One more shot down, and it waits again.
+    const float left = a.level;
+    w.spawn_enemy(EnemyKind::Drone, {500.0f, 200.0f});
+    shoot(w, {500.0f, 200.0f});
+    run(w, Applause::kPatience - 0.1f);
+    CHECK(a.level == Catch::Approx(left + 1.0f / static_cast<float>(points())));
     run(w, 30.0f);
     CHECK(a.level >= 0.0f);
+
+    // Something that is not on the screen yet is no reason either.
+    World out = scene();
+    out.mission()->applause.level = 0.8f;
+    for (int i = 0; i < 120 * 4; ++i) {
+        out.enemies().clear();
+        out.spawn_enemy(EnemyKind::Tank, {300.0f, -60.0f});
+        out.player().make_invulnerable(0.05f);
+        tick(out);
+    }
+    CHECK(out.mission()->applause.level == 0.8f);
 }
 
 TEST_CASE("a hit on the hull halves the applause, and one on the shield doesn't") {
@@ -244,6 +263,16 @@ TEST_CASE("a hit on the hull halves the applause, and one on the shield doesn't"
     CHECK(w.mission()->hull_hits == 1);
     CHECK(a.level == Catch::Approx(0.4f));
     CHECK(a.booed > 0.0f);
+
+    // With the house down there is no booing.
+    World loud = scene();
+    expose(loud);
+    loud.mission()->applause.house = Applause::kHouseSeconds;
+    enemy_shot(loud, loud.player().position());
+    tick(loud);
+    CHECK(loud.mission()->hull_hits == 1);
+    CHECK(loud.mission()->applause.booed == 0.0f);
+    CHECK(loud.mission()->applause.level > 0.9f);
 
     World safe = scene();
     safe.add_power_up(PowerUpKind::Shield, safe.player().position());
@@ -271,15 +300,27 @@ TEST_CASE("the bonus of Fan Club is for bringing the house down often enough") {
             }
             w.mission()->applause.level = 0.0f;  // none of this counts
             w.mission()->photos.clear();
+            hang_photo(w, {570.0f, 870.0f});  // out of the way, and still there at the end
             w.player().make_invulnerable(0.05f);
             tick(w);
         }
         REQUIRE(w.mission_won());
         CHECK(w.mission()->photos.empty());
+        w.mission()->applause.house = Applause::kHouseSeconds;
+        run(w, Applause::kSweepSeconds + 0.1f);
+        CHECK(w.mission()->applause.house == 0.0f);
         return w.mission()->bonus_won;
     };
     CHECK(fly(fan_club().applause.houses));
     CHECK_FALSE(fly(fan_club().applause.houses - 1));
+}
+
+TEST_CASE("the crowd goes home once the mission is decided") {
+    World lost = scene();
+    lost.mission()->applause.house = Applause::kHouseSeconds;
+    lost.mission()->outcome = Outcome::Lost;
+    run(lost, Applause::kSweepSeconds + 0.1f);
+    CHECK(lost.mission()->applause.house == 0.0f);
 }
 
 TEST_CASE("there is a crowd nowhere else") {
@@ -291,6 +332,11 @@ TEST_CASE("there is a crowd nowhere else") {
     tick(w);
     CHECK(w.mission()->applause.level == 0.0f);
     CHECK_FALSE(w.mission()->bonus_missed);
+    expose(w);
+    enemy_shot(w, w.player().position());
+    tick(w);
+    CHECK(w.mission()->hull_hits == 1);
+    CHECK(w.mission()->applause.booed == 0.0f);
 }
 
 // ---------------------------------------------------------------- photographs
@@ -371,6 +417,64 @@ TEST_CASE("a photograph blows off by itself in the end, and doesn't come back") 
     CHECK(w.mission()->photos.empty());
 }
 
+TEST_CASE("a photograph that is shot to pieces as it arrives doesn't stick") {
+    World w = scene();
+    expose(w);
+    w.player().teleport({300.0f, 600.0f}, World::play_bounds());
+    hang_photo(w, {300.0f, 570.0f}).hp = 0.0f;
+    tick(w);
+    CHECK(w.mission()->photos.empty());
+    CHECK((w.mission()->said & (1u << static_cast<unsigned>(Cue::PhotoStuck))) == 0);
+}
+
+TEST_CASE("a photograph is as tough as the wave, and pays a little") {
+    World w = scene(2);
+    w.spawn_enemy(EnemyKind::Fan, {300.0f, 300.0f}, 0.0f);
+    w.enemies().front().fire_timer = 0.0f;
+    tick(w);
+    REQUIRE(w.mission()->photos.size() == 1);
+    CHECK(w.wave().difficulty.enemy_hp > 1.0f);
+    CHECK(w.mission()->photos.front().hp == Catch::Approx(Photo::kHp * w.wave().difficulty.enemy_hp));
+    const auto score = w.score();
+    shoot(w, w.mission()->photos.front().pos);
+    tick(w);
+    CHECK(w.mission()->photos.empty());
+    CHECK(w.score() == score + 50);
+}
+
+TEST_CASE("a photograph comes off a ship that is lost") {
+    World w = scene();
+    expose(w);
+    w.player().take_hit(w.player().hp() - 1);
+    expose(w);
+    w.player().teleport({300.0f, 500.0f}, World::play_bounds());
+    hang_photo(w, {300.0f, 500.0f}, 1000.0f);
+    tick(w);
+    tick(w);
+    REQUIRE(w.mission()->photos.front().stuck > 0.0f);
+    enemy_shot(w, w.player().position());
+    tick(w);
+    REQUIRE_FALSE(w.player().alive());
+    tick(w);
+    CHECK(w.mission()->photos.front().fallen);
+}
+
+TEST_CASE("the Rail Lance goes through a photograph") {
+    World w = scene();
+    hang_photo(w, {300.0f, 300.0f});
+    hang_photo(w, {100.0f, 300.0f});
+    w.player().teleport({300.0f, 700.0f}, World::play_bounds());
+    w.loadout().special_charge = 1.0f;
+    PlayerInput in;
+    in.special = in.special_pressed = true;
+    tick(w, in);
+    in.special_pressed = false;
+    run(w, w.lance_charge_seconds() + 0.2f, true, in);
+    run(w, 0.3f);
+    REQUIRE(w.mission()->photos.size() == 1);
+    CHECK(w.mission()->photos.front().pos.x == 100.0f);
+}
+
 TEST_CASE("a photograph passes a ship that can't be hit") {
     World w = scene();
     w.player().make_invulnerable(1.0f);
@@ -401,6 +505,26 @@ TEST_CASE("the Bulwark burns a photograph up") {
     REQUIRE(w.specials().dome_timer > 1.0f);
     run(w, 1.0f);
     CHECK(w.mission()->photos.empty());
+}
+
+TEST_CASE("the Bulwark burns the photograph on its own nose, and lets no other stick") {
+    World w = scene(0, Hull::Aegis);
+    expose(w);
+    hang_photo(w, w.player().position());
+    tick(w);
+    REQUIRE(w.mission()->photos.front().stuck > 0.0f);
+    w.loadout().special_charge = 1.0f;
+    PlayerInput in;
+    in.special = in.special_pressed = true;
+    tick(w, in);
+    REQUIRE(w.specials().dome_timer > 1.0f);
+    run(w, 1.0f, false);
+    CHECK(w.mission()->photos.empty());
+    REQUIRE(w.specials().dome_timer > 0.1f);
+    hang_photo(w, w.player().position());
+    tick(w);
+    REQUIRE(w.mission()->photos.size() == 1);
+    CHECK(w.mission()->photos.front().stuck == 0.0f);
 }
 
 // ---------------------------------------------------------------- the fans
@@ -456,6 +580,12 @@ TEST_CASE("a photograph bends towards the ship at first, and is gone once it is 
     run(w, 1.0f);
     CHECK(w.mission()->photos.front().vel.x > 10.0f);
     CHECK(w.mission()->photos.front().vel.length() == Catch::Approx(Photo::kSpeed));
+    run(w, Photo::kBendSeconds - 1.0f);
+    // From then on it goes straight, wherever the ship is.
+    const Vec2 way = w.mission()->photos.front().vel;
+    w.player().teleport({40.0f, 800.0f}, World::play_bounds());
+    run(w, 1.0f);
+    CHECK((w.mission()->photos.front().vel - way).length() < 0.5f);
     run(w, 12.0f);
     CHECK(w.mission()->photos.empty());
 }
@@ -500,6 +630,51 @@ TEST_CASE("the presidents turn on each other, after a warning, and it shows") {
     CHECK(w.enemies()[0].hp < whole);
     CHECK(w.enemies()[1].hp < whole);
     CHECK(w.enemies()[0].hp > whole * 0.3f);  // but the ship isn't let off
+}
+
+TEST_CASE("whatever a president fires is marked as its own, and the last one fires more") {
+    // How many shots each of its volleys has, and how long the shortest wait between two of them is.
+    struct Watched {
+        std::vector<int> volleys;
+        float wait = 100.0f;
+    };
+    const auto watch = [](World& w, float phase) {
+        Watched seen;
+        int last = -1;
+        for (int i = 0; i < 120 * 12; ++i) {
+            std::erase_if(w.enemies(), [](const Enemy& e) { return e.kind != EnemyKind::President; });
+            w.mission()->photos.clear();
+            w.player().make_invulnerable(0.05f);
+            tick(w);
+            int own = 0;
+            for (const Bullet& b : w.bullets()) {
+                if (b.from_player() || b.age > 1.5f / 120.0f) {
+                    continue;
+                }
+                REQUIRE(b.rival != 0);
+                own += b.rival == (phase < 0.0f ? -1 : 1) ? 1 : 0;
+            }
+            if (own > 1 && (last < 0 || i - last > 5)) {
+                seen.volleys.push_back(own);
+                seen.wait = last < 0 ? seen.wait : std::min(seen.wait, static_cast<float>(i - last) / 120.0f);
+                last = i;
+            }
+        }
+        REQUIRE(seen.volleys.size() >= 3);
+        return seen;
+    };
+    World both = with_presidents();
+    const float every = World::kPresidentFireSeconds * both.enemies()[0].fire_scale;
+    const Watched usual = watch(both, both.enemies()[0].phase);
+    CHECK(std::ranges::max(usual.volleys) == 12);
+    CHECK(usual.wait == Catch::Approx(every).margin(0.02));
+    World w = with_presidents();
+    const float phase = w.enemies()[1].phase;
+    shoot(w, w.enemies()[0].pos, 100000.0f);
+    tick(w);
+    const Watched alone = watch(w, phase);
+    CHECK(std::ranges::max(alone.volleys) == 18);
+    CHECK(alone.wait == Catch::Approx(every * 0.8f).margin(0.02));
 }
 
 TEST_CASE("the last president calls the club and stops quarrelling") {

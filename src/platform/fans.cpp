@@ -82,8 +82,11 @@ void Renderer::draw_confetti(const Applause& a) {
     }
 }
 
-void Renderer::draw_photos(const MissionState& m) {
+void Renderer::draw_photos(const MissionState& m, bool stuck) {
     for (const Photo& p : m.photos) {
+        if ((p.stuck > 0.0f) != stuck) {
+            continue;
+        }
         const float angle = p.turn * kDegToRad;
         const float grow = std::min(0.4f + p.age * 3.0f, 1.0f);
         const float w = 50.0f * grow;

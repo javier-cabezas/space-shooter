@@ -160,7 +160,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     }
     std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
-                                    "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile"};
+                                    "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "president_blue", "fan_frame"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
     }
@@ -1170,7 +1170,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     if (world.mission()) {
         draw_president_names(world);
         draw_confetti(world.mission()->applause);
-        draw_photos(*world.mission());
+        draw_photos(*world.mission(), false);
         draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a parcel or a gift
     }
 
@@ -1214,6 +1214,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
             draw_afterburner(p, burn, time_seconds);
         }
         draw_model(paint_sprite(p.hull(), world.outfit().paint), p.position(), degrees(p.facing()), {.bank = p.bank()});
+    }
+    if (world.mission()) {
+        draw_photos(*world.mission(), true);
     }
     if (p.alive() && !world.game_over()) {
         const Tint3 accent = hull_accent(p.hull());

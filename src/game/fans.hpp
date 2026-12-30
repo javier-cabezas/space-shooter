@@ -20,6 +20,7 @@ struct Applause {
     static constexpr float kFade = 0.12f;     // of the whole bar, a second
     static constexpr float kBoo = 0.5f;       // what is left of it after a hit on the hull
     static constexpr float kHouseSeconds = 5.0f;
+    static constexpr float kSweepSeconds = 0.8f;  // and at most this much of it once the mission is decided
     static constexpr float kHouseRate = 1.5f;  // times as many shots meanwhile
     float level = 0.0f;  // from 0 to 1
     float quiet = 0.0f;  // seconds since something was shot down

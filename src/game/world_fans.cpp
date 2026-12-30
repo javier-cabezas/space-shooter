@@ -70,6 +70,7 @@ void World::update_applause(MissionState& m, float dt) {
     a.age += dt;
     a.booed = std::max(a.booed - dt, 0.0f);
     if (m.outcome != MissionState::Outcome::Flying) {
+        a.house = std::max(std::min(a.house, Applause::kSweepSeconds) - dt, 0.0f);  // the show is over
         return;
     }
     if (a.house > 0.0f) {
@@ -106,6 +107,10 @@ void World::update_photos(MissionState& m, float dt) {
     for (Photo& p : m.photos) {
         p.age += dt;
         p.flash = std::max(p.flash - dt, 0.0f);
+        const bool domed = specials_.dome_timer > 0.0f && player_.alive();
+        if (domed && circles_overlap(p.pos, Photo::kRadius, player_.position(), specials_.dome_radius)) {
+            hurt_photo(p, 90.0f * wave_.difficulty.enemy_hp * dt);  // it burns up on the dome, or under it
+        }
         if (p.stuck > 0.0f) {
             p.stuck += dt;
             if (!player_.alive() || p.stuck > Photo::kStuckSeconds || m.outcome == MissionState::Outcome::Won) {
@@ -127,14 +132,11 @@ void World::update_photos(MissionState& m, float dt) {
         p.pos += p.vel * dt;
         p.turn += p.spin * dt;
         const auto on_nose = [](const Photo& other) { return other.stuck > 0.0f; };
-        if (!p.fallen && player_hittable() && circles_overlap(p.pos, Photo::kRadius, player_.position(), player_.spec().hitbox_radius + 8.0f) &&
+        if (!p.fallen && p.hp > 0.0f && !domed && player_hittable() && circles_overlap(p.pos, Photo::kRadius, player_.position(), player_.spec().hitbox_radius + 8.0f) &&
             std::ranges::none_of(m.photos, on_nose)) {
             p.stuck = dt;
             rumble({0.15f, 0.25f, 0.12f});
             cue(Cue::PhotoStuck);
-        }
-        if (specials_.dome_timer > 0.0f && player_.alive() && circles_overlap(p.pos, Photo::kRadius, player_.position(), specials_.dome_radius)) {
-            hurt_photo(p, 90.0f * wave_.difficulty.enemy_hp * dt);  // it burns up on the dome
         }
     }
     std::erase_if(m.photos, [](const Photo& p) {
