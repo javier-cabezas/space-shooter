@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "game/hangar.hpp"
 #include "game/pilot.hpp"
 #include "game/settings.hpp"
+#include "game/sound.hpp"
 #include "game/story.hpp"
 #include "game/world.hpp"
 
@@ -104,6 +106,7 @@ public:
         OpenHangar,   // game over: to the same pilot's hangar
         Fullscreen,   // options: toggle
         Rumble,       // options: toggle
+        SoundVolume,  // options: louder or quieter
         Back,         // options, controls
     };
 
@@ -243,6 +246,11 @@ public:
     /// The strongest rumble the run asked for since the last call, if rumble is on.
     [[nodiscard]] std::optional<World::Rumble> take_rumble();
 
+    /// How much one step of the volume is, in percent.
+    static constexpr int kSoundStep = 10;
+    /// The sounds the run and the menus asked for since the last call.
+    [[nodiscard]] std::vector<SoundCue> take_sounds();
+
     /// The mission attempts that have ended since the last call, for the file kept of them.
     [[nodiscard]] std::vector<Attempt> take_attempts() { return std::exchange(attempts_, {}); }
 
@@ -300,6 +308,25 @@ private:
     /// Left/right waits while up/down steps, and a step up or down restarts its repeat.
     [[nodiscard]] std::pair<int, int> nav(const PlayerInput& input, float dt);
     void tick_menu(const PlayerInput& input, float dt);
+    void set_sound(int percent);
+    /// Does what the input asks for on the current screen.
+    void step(const PlayerInput& input);
+    /// What of the menus a press can change, to tell from before and after what it did.
+    struct MenuState {
+        Screen screen = Screen::Title;
+        std::array<int, 3> at{};  // the cursor, the key and the spare part
+        std::array<bool, 4> open{};  // naming, choosing a spare and the two questions
+        const Speech* line = nullptr;
+        std::uint32_t settings = 0;
+        std::array<std::uint32_t, kPilotSlots> pilots{};
+        std::array<int, 3> draft{};
+        std::string name;
+        std::size_t bought = 0;
+        bool operator==(const MenuState&) const = default;
+    };
+    [[nodiscard]] MenuState menu_state() const;
+    /// Asks for the sound of what has changed since `before`.
+    void sound_menus(const MenuState& before, const PlayerInput& input);
     [[nodiscard]] bool confirm_pressed(const PlayerInput& input) const;
 
     Options options_;
@@ -341,6 +368,7 @@ private:
     const Speech* scene_answer_ = nullptr;  // what the chosen reply got back
     std::optional<World> world_;
     BackgroundSim menu_background_;
+    SoundQueue menu_sounds_;
     PlayerInput prev_;
     float screen_time_ = 0.0f;
     float repeat_x_ = 0.0f;  // left and right
@@ -351,6 +379,6 @@ private:
     bool quit_ = false;
 };
 
-[[nodiscard]] std::string_view action_label(Game::Action action, const Settings& settings);
+[[nodiscard]] std::string action_label(Game::Action action, const Settings& settings);
 
 }  // namespace shooter

@@ -4,8 +4,8 @@ An original vertical space shoot 'em up written in C++26 for Windows and Linux.
 All artwork, music and sound are made for this project; the 3D portraits start from the public-domain
 (CC0) MakeHuman head and skins, and the 3D ships are modelled in code (`tools/art/models/`).
 
-**Status: Phase 5, menus and gamepad polish done; sound, music and high scores next.** The art
-is locked ([style guide](docs/art/STYLE.md)).
+**Status: Phase 5, menus, gamepad polish and sound effects done; music and high scores next.** The art
+is locked ([style guide](docs/art/STYLE.md)), and so is the direction of the sound ([style guide](docs/audio/STYLE.md)).
 
 The game opens on a title menu (start, options, controls, quit). Start goes to your pilots:
 up to six characters, each kept in a save slot of their own. A new pilot gets a class, a name
@@ -199,7 +199,7 @@ Buttons are named by position: on a Nintendo pad "A" above means the bottom face
 a PlayStation pad the cross. The menus and prompts show the buttons of the pad in use, and any
 connected pad takes over when you press one of its buttons. The game pauses when the window
 loses focus or the pad in use is unplugged. Pads rumble on hits, deaths, bombs and boss kills;
-rumble and fullscreen can be changed in Options and are saved in the per-user settings folder
+rumble, fullscreen and how loud the sound is can be changed in Options and are saved in the per-user settings folder
 (`settings.cfg`).
 
 ### Command line

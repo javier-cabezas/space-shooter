@@ -9,7 +9,39 @@ namespace shooter {
 namespace {
 
 constexpr float kTau = 2.0f * std::numbers::pi_v<float>;
+constexpr float kLargeBlast = 70.0f;   // from this size on it sounds like more than a fighter
+constexpr float kHugeBlast = 200.0f;   // and from this one like a boss
 constexpr float kDrift = 14.0f;  // smoke is left behind as the ships fly on up the field
+
+/// What an explosion sounds like: the bigger, the louder and deeper.
+SoundCue blast_sound(Vec2 pos, float size, Blast kind) {
+    SoundCue cue{.sound = Sound::SmallBlast, .pan = pos.x / (kFieldWidth * 0.5f) - 1.0f};
+    switch (kind) {
+        case Blast::Bomb: cue.sound = Sound::Bomb; cue.pan = 0.0f; break;  // it is everywhere
+        case Blast::Shield: cue.sound = Sound::Shield; break;
+        case Blast::Refuel: cue.sound = Sound::Refuel; break;
+        case Blast::Shell: cue.sound = Sound::Firework; break;
+        case Blast::Plasma: cue.pitch = 1.4f; break;
+        case Blast::Rock:
+            cue.gain = 0.6f;
+            cue.pitch = 0.8f;
+            break;
+        case Blast::Wreck:
+        case Blast::Fire:
+            if (size >= kHugeBlast) {
+                cue.sound = Sound::HugeBlast;
+            } else if (size >= kLargeBlast) {
+                cue.sound = Sound::LargeBlast;
+                cue.gain = std::min(0.65f + size / 350.0f, 1.0f);
+                cue.pitch = size < 100.0f ? 1.15f : 0.95f;
+            } else {
+                cue.gain = std::min(0.55f + size / 120.0f, 1.0f);
+                cue.pitch = std::clamp(1.35f - size / 130.0f, 0.85f, 1.25f);
+            }
+            break;
+    }
+    return cue;
+}
 
 /// How long an explosion shows: a big one burns longer.
 float blast_seconds(float size, Blast kind) {
@@ -66,6 +98,18 @@ SparkHue spark_hue(BulletKind kind) {
     return SparkHue::Fire;
 }
 
+Sound gun_sound(BulletKind kind) {
+    switch (kind) {
+        case BulletKind::Laser: return Sound::Laser;
+        case BulletKind::Flak: return Sound::Flak;
+        case BulletKind::Bolt: return Sound::Bolt;
+        case BulletKind::Missile: return Sound::Missile;
+        case BulletKind::EnemyOrb:
+        case BulletKind::EnemyOrbBig: break;
+    }
+    return Sound::EnemyShot;
+}
+
 void Effects::clear() {
     explosions_.clear();
     sparks_.clear();
@@ -73,6 +117,7 @@ void Effects::clear() {
     hits_.clear();
     smoke_.clear();
     debris_.clear();
+    sounds_.clear();
 }
 
 void Effects::update(float dt) {
@@ -109,6 +154,7 @@ void Effects::update(float dt) {
 }
 
 void Effects::explode(Vec2 pos, float size, Blast kind) {
+    sounds_.add(blast_sound(pos, size, kind));
     explosions_.push_back({pos, size, 0.0f, blast_seconds(size, kind), kind, rng_.next_u32()});
     if (kind != Blast::Wreck && kind != Blast::Rock) {
         return;
@@ -141,11 +187,14 @@ void Effects::enemy_fires(BulletKind kind, Vec2 pos) {
     const auto same = [&](const MuzzleFlash& f) { return !f.on_ship && f.age == 0.0f && f.at == pos; };
     if (std::ranges::none_of(flashes_, same)) {
         flashes_.push_back({.kind = kind, .at = pos});
+        const bool big = kind == BulletKind::EnemyOrbBig;
+        sound(Sound::EnemyShot, pos.x, big ? 1.5f : 1.0f, big ? 0.62f : 1.0f);
     }
 }
 
 void Effects::hit(BulletKind kind, Vec2 pos, float heading, float size) {
     hits_.push_back({.kind = kind, .pos = pos, .size = size, .look = rng_.next_u32()});
+    sound(Sound::Hit, pos.x, std::clamp(0.4f + 0.3f * size, 0.5f, 1.0f), 1.15f - 0.12f * size);
     const float back = heading + std::numbers::pi_v<float>;
     for (int i = 0; i < 3; ++i) {
         const float angle = back + rng_.range(-1.1f, 1.1f);

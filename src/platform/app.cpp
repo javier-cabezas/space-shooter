@@ -25,6 +25,7 @@
 #include "game/saves.hpp"
 #include "game/settings.hpp"
 #include "game/world.hpp"
+#include "platform/audio.hpp"
 #include "platform/input.hpp"
 #include "platform/renderer.hpp"
 #include "platform/texture.hpp"
@@ -268,6 +269,8 @@ int run_app(const AppOptions& options) {
     }
     game_options.roster = pilots.roster;
     Game game(game_options);
+    Audio audio(options.asset_dir / "sounds", !headless);
+    audio.set_volume(settings.sound);
     std::uint32_t settings_seen = game.settings_version();
     // Each pilot's file is written when that pilot changes, and removed when the pilot is
     // deleted. A failed write is not retried every frame (that would only repeat the warning)
@@ -406,10 +409,13 @@ int run_app(const AppOptions& options) {
                 input.stop_rumble();
             }
             saved.rumble = game.settings().rumble;
+            saved.sound = game.settings().sound;
+            audio.set_volume(saved.sound);
             if (loaded_settings.can_save && saved != before) {
                 save_settings(prefs, saved);
             }
         }
+        audio.play(game.take_sounds());  // at the volume just set
         save_pilots(false);
         log_attempts(false);
         const bool playing = game.screen() == Game::Screen::Playing;
