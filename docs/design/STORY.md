@@ -326,12 +326,12 @@ first lane.
 
 | Mission | Kind | What happens |
 | --- | --- | --- |
-| **Story:** Tryouts | Waves | Ten waves of Kane's raiders. You are in, and there is a price on you |
+| **Story:** Tryouts | Waves | Everyone sets a test: Wren's painted targets, a place in Bear's shield, a count against Tanaka. Then Kane's raiders and their captain are not a test. You are in, and there is a price on you |
 | **Story:** Home Field | Defend | Kane goes for the Perch while Wren has its guns in pieces on the floor. You hold them off alone, then cover her while she puts four guns back one by one, then lead three heavy ships in front of them |
 | **Story:** Special Delivery | Catch | Dov's drivers throw our supplies on the move, with raiders after them. The red ones are from Kane, with his compliments: do not catch those, shoot them. The eggs come last, on the hauler |
 | **Story:** Bring It Back | Tow | Tow Bear home, for once. He gives directions |
 | **Story:** Name in Lights | Crack | Take down the forty-metre sign that powers Kane's defences, letter by letter |
-| **Boss:** Victory Lap | Boss | Kane in the Victory. He has invited people |
+| **Boss:** Victory Lap | Boss | Kane in the Victory. He has invited people, with grandstands, fireworks and show lights. Shoot the lights out, or he fights you with them |
 | **Character:** The Empty Table | Catch | The mess is laid for nine squadrons. Kane took the plates when he left. Catch them as he dumps them, and dodge the exploding souvenirs |
 | **Character:** Keeping Count | Race | Tanaka wants to know exactly how much better she is |
 | **Character:** Sunday Lunch | Escort | Get Bear's shopping home. He is flying it himself and will not go round |
@@ -614,7 +614,7 @@ never elites.
 from the lower corners, and flankers come in level with the ship. The edge blinks for about a second where
 any of them is about to come in, once for a line of drones. Nothing comes from below in Home Field, where the station is.
 
-**Three that come only where a mission's script calls them** (Home Field, Special Delivery and Fill Her Up so far). They have no variants and no
+**Four that come only where a mission's script calls them** (Home Field, Special Delivery, Fill Her Up and Tryouts so far). They have no variants and no
 elites.
 
 | Machine | What it does | Answer | How you see it |
@@ -622,9 +622,10 @@ elites.
 | Raider | Comes in low from a side, stops above the gun Wren is mending, or below one of Dov's ships, and cuts at it with a torch | Turn round and shoot it, it is weak | A yellow wrecking tug with two claws and a blue torch |
 | Breaker | Comes down to a third of the field, throws shells at the Perch and fans at you, and shrugs off two thirds of what you hit it with | It follows you, so lead it in front of the Perch's guns | A broad dark hull behind a red ram, and green arrows above each gun that works |
 | Thief | Comes in from a side, hooks a hose to a fuel ring and makes off with a full tank | Shoot it before it is gone and the fuel goes back | A small purple pump under a tank twice too big for it |
+| Raider captain | Leads the raiders at the end of Tryouts: fans, rings and a dive straight down a marked column, and twice calls for help | Lead the dive to one side, then shoot while the captain climbs back | A black and red ship with gold claws, and a name on the bar at the top |
 
 **Life bars.** Every enemy but the mines has a small bar over it that goes from green to amber to red. A
-warden's shield has a second one. Bosses keep their own bar.
+warden's shield has a second one. Bosses and the raider captain have a bar at the top of the screen instead.
 
 **Planned**
 

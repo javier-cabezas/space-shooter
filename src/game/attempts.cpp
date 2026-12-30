@@ -19,6 +19,7 @@ std::string_view result_name(const Attempt& attempt) {
         case MissionState::Loss::OutOfParcels: return "out_of_parcels";
         case MissionState::Loss::OutOfTime: return "out_of_time";
         case MissionState::Loss::OrderLost: return "order_lost";
+        case MissionState::Loss::BearDown: return "bear_down";
     }
     return "";
 }

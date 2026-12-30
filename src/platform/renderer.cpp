@@ -35,10 +35,21 @@ namespace {
 /// Where a line on the radio goes while a boss is at its station: just below it.
 constexpr float kUnderBoss = (Boss::kStationY + 88.0f) / Renderer::kUiScale;
 
+/// The captain of the raiders, or nullptr while they have none here.
+const Enemy* captain(const World& world) {
+    const auto it = std::ranges::find_if(world.enemies(), [](const Enemy& e) { return e.kind == EnemyKind::Captain && !e.dead; });
+    return it == world.enemies().end() ? nullptr : &*it;
+}
+
 /// Whether the mission in flight shows how its objective is going, under the counters.
 bool has_objective_bar(const World& world) {
     const auto& mission = world.mission();
-    return mission && mission->spec->kind != MissionKind::Waves && mission->spec->kind != MissionKind::Boss;
+    if (!mission || (mission->spec->kind != MissionKind::Waves && mission->spec->kind != MissionKind::Boss)) {
+        return mission.has_value();
+    }
+    // Those two show the count of their waves, and a bar only while an act asks for more.
+    const ActTask& task = mission->task();
+    return !world.boss() && (task.targets > 0 || mission->escorted() != nullptr || task.contest || task.lights > 0 || captain(world) != nullptr);
 }
 
 }  // namespace
@@ -147,7 +158,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
         }
         models_.push_back(std::move(model));
     }
-    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "lane_post", "lane_barrier", "lane_poster",
+    std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile"};
     for (const std::string_view piece : kDebrisModels) {
@@ -155,6 +166,9 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     }
     for (const EnemySpec& e : kEnemySpecs) {
         needed.emplace_back(e.sprite);
+    }
+    for (const WingSpec& w : kWings) {
+        needed.emplace_back(w.sprite);
     }
     for (const VariantSpec& v : kVariants) {
         needed.emplace_back(v.sprite);
@@ -585,7 +599,7 @@ void Renderer::draw_hud(const World& world) {
     }
     draw_boss_bar(world);
     if (mission && !world.boss()) {
-        draw_objective_bar(*mission);
+        draw_objective_bar(world);
     }
     if (!world.game_over()) {
         draw_banners(world);
@@ -645,7 +659,8 @@ void Renderer::draw_radio(const MissionState& m, float top) {
     draw_text_wrapped(call.text, {x, box.y + 18.0f}, kTextWidth + 1.0f, kPixel, {240, 228, 205, to_byte(a)}, 14.0f);
 }
 
-void Renderer::draw_objective_bar(const MissionState& m) {
+void Renderer::draw_objective_bar(const World& world) {
+    const MissionState& m = *world.mission();
     constexpr float kBarW = 300.0f;
     constexpr float kBarX = (kUiWidth - kBarW) * 0.5f;
     constexpr float kBarY = 104.0f;
@@ -667,7 +682,43 @@ void Renderer::draw_objective_bar(const MissionState& m) {
     };
     switch (m.spec->kind) {
         case MissionKind::Waves:
-        case MissionKind::Boss: break;  // the wave counter and the boss's own bar say it all
+        case MissionKind::Boss: {
+            // The wave counter and the boss's own bar say the rest.
+            const ActTask& task = m.task();
+            if (task.targets > 0) {
+                const bool done = !m.targets_wanted();
+                labels("TARGETS", std::format("{}/{}", m.targets_hit, task.targets), done ? kGood : kWarn);
+                bar(kBarX, kBarW, static_cast<float>(m.targets_hit) / static_cast<float>(task.targets), done ? kGood : kWarn);
+            } else if (const Wingman* bear = m.escorted()) {
+                const float left = static_cast<float>(bear->hull) / static_cast<float>(Wingman::kHull);
+                const SDL_Color color = left > 0.5f ? kGood : (left > 0.25f ? kWarn : kBad);
+                labels("BEAR", bear->shield_down ? "SHIELD DOWN. FLY CLOSE" : "SHIELD UP", bear->shield_down ? kBad : kGood);
+                bar(kBarX, kBarW, left, color);
+            } else if (task.contest) {
+                const Wingman* tanaka = m.wingman(Wing::Tanaka);
+                const int hers = tanaka != nullptr ? tanaka->kills : 0;
+                const bool ahead = m.own_kills > hers;
+                labels(std::format("YOU {}", m.own_kills), std::format("TANAKA {}", hers), ahead ? kGood : kWarn);
+                const int all = std::max(m.own_kills + hers, 1);
+                const float mine = kBarW * static_cast<float>(m.own_kills) / static_cast<float>(all);
+                bar(kBarX, mine, 1.0f, ahead ? kGood : kWarn);
+                bar(kBarX + mine, kBarW - mine, hers > 0 ? 1.0f : 0.0f, {190, 66, 66, 240});
+                SDL_SetRenderDrawColor(sdl_, 255, 214, 100, 255);
+                const SDL_FRect half{kBarX + kBarW * 0.5f - 1.0f, kBarY - 3.0f, 2.0f, 14.0f};
+                SDL_RenderFillRect(sdl_, &half);
+            } else if (task.lights > 0) {
+                const bool done = m.lights_out >= task.lights;
+                labels("SHOW LIGHTS OUT", std::format("{}/{}", m.lights_out, task.lights), done ? kGood : kWarn);
+                const float w = (kBarW - 6.0f * static_cast<float>(task.lights - 1)) / static_cast<float>(task.lights);
+                for (int i = 0; i < task.lights; ++i) {
+                    bar(kBarX + (w + 6.0f) * static_cast<float>(i), w, i < m.lights_out ? 1.0f : 0.0f, kGood);
+                }
+            } else if (const Enemy* e = captain(world)) {
+                labels("RAIDER CAPTAIN", "", kBad);
+                bar(kBarX, kBarW, e->hp_fraction(), {255, 200, 64, 255});
+            }
+            break;
+        }
         case MissionKind::Defend: {
             const float left = static_cast<float>(m.station.hp) / static_cast<float>(std::max(m.station.max_hp, 1));
             const SDL_Color color = left > 0.5f ? kGood : (left > 0.25f ? kWarn : kBad);
@@ -961,7 +1012,7 @@ void Renderer::draw_banners(const World& world) {
                 draw_text_centered(std::format("ACT {}", mission->act + 1), top - 26.0f, 2.2f, {165, 220, 255, to_byte(a)});
             }
             draw_text_centered(name, top, pixel, {255, 214, 160, to_byte(a)});
-            draw_text_centered(act != nullptr ? act->objective : mission_objective(spec), top + 7.0f * pixel + 18.0f, 1.9f,
+            draw_text_centered(act != nullptr ? act->objective : opening_objective(spec), top + 7.0f * pixel + 18.0f, 1.9f,
                                {240, 228, 205, to_byte(a)});
             if (act == nullptr && !spec.bonus.text.empty()) {
                 draw_text_centered(std::format("BONUS: {}", spec.bonus.text), top + 7.0f * pixel + 42.0f, 1.6f,
@@ -1094,6 +1145,12 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     if (world.boss() && !world.game_over()) {
         draw_boss_marks(*world.boss(), time_seconds);
     }
+    if (const Enemy* e = captain(world)) {
+        draw_captain_dive(*e, time_seconds);
+    }
+    if (world.mission()) {
+        draw_show_lights(*world.mission(), time_seconds);
+    }
     draw_enemies(world, time_seconds);
     draw_life_bars(world);
 
@@ -1122,6 +1179,10 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         draw_blasts(world, true);
     }
 
+    if (world.mission()) {
+        draw_squad(*world.mission(), time_seconds);
+        draw_callsigns(*world.mission());
+    }
     const Player& p = world.player();
     // Blink while invulnerable (8 Hz), but not while a run is ending. A mission can also be lost
     // with the ship still flying.
@@ -1244,6 +1305,10 @@ void Renderer::draw_power_ups(const World& world) {
 }
 
 void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
+    if (m.spec->show) {
+        draw_show_ground(m, time_seconds);
+    }
+    draw_targets(m, time_seconds);
     if (m.spec->kind == MissionKind::Defend) {
         const Vec2 at{World::kWidth * 0.5f, World::kHeight - 36.0f};  // the station itself is 72 tall
         if (m.station.hp > 0) {

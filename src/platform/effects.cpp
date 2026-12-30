@@ -352,12 +352,16 @@ void Renderer::draw_player_shots(const World& world) {
     for (const Bullet& b : world.bullets()) {
         const float heading = heading_of(b.vel);
         const float size = b.crit ? 1.25f : 1.0f;
+        // Those of the squadron are teal and fainter, so the ship's own stay easy to follow.
+        const bool ours = b.wing < 0;
+        const Tint3 tint = ours ? Tint3{1.0f, 1.0f, 1.0f} : Tint3{0.3f, 1.0f, 0.85f};
+        const float alpha = ours ? 1.0f : 0.75f;
         switch (b.kind) {
             case BulletKind::Laser:
-                draw_fx("laser", b.pos, {.scale = {0.8f * size, 0.72f * size}, .angle = heading});
+                draw_fx("laser", b.pos, {.scale = {0.8f * size, 0.72f * size}, .angle = heading, .tint = tint, .alpha = alpha});
                 break;
             case BulletKind::Flak:
-                draw_fx("flak", b.pos, {.scale = both(0.85f * size), .angle = heading});
+                draw_fx("flak", b.pos, {.scale = both(0.85f * size), .angle = heading, .tint = tint, .alpha = alpha});
                 break;
             case BulletKind::Bolt:
                 draw_fx("bolt", b.pos, {.scale = both(0.85f * size), .angle = heading});

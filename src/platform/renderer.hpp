@@ -146,6 +146,17 @@ private:
     void draw_gate(const LaneThing& gate, float time_seconds);
     void draw_lane_notes(const Lane& lane);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
+    // Who flies beside the ship, Wren's targets and Kane's show (squad.cpp).
+    void draw_squad(const MissionState& m, float time_seconds);
+    void draw_bear_shield(const Wingman& bear, float time_seconds);
+    /// Their callsigns, for a moment after they join.
+    void draw_callsigns(const MissionState& m);
+    void draw_targets(const MissionState& m, float time_seconds);
+    /// The grandstands, and Kane going by over them.
+    void draw_show_ground(const MissionState& m, float time_seconds);
+    void draw_show_lights(const MissionState& m, float time_seconds);
+    /// The column that the captain of the raiders is about to come down.
+    void draw_captain_dive(const Enemy& captain, float time_seconds);
     /// Additive, tinted atlas region stretched into `dst` (the flames in the hangar, the stars rushing by).
     /// `angle_deg` turns it about its centre.
     void draw_region_stretched(std::string_view name, const SDL_FRect& dst, Tint3 tint, float alpha,
@@ -157,7 +168,7 @@ private:
     /// What is being said over the radio, `top` units down the screen.
     void draw_radio(const MissionState& m, float top);
     /// The mission's objective as a labelled bar, where the boss's health bar goes.
-    void draw_objective_bar(const MissionState& m);
+    void draw_objective_bar(const World& world);
     void draw_pickup_flashes(const World& world);
 
     // ---- shots and explosions (effects.cpp), from assets/baked/effects

@@ -58,7 +58,7 @@ void World::fire_ring(Vec2 pos, int count, float offset, float speed, bool big) 
 }
 
 void World::fire_fan(Vec2 pos, int count, float spread_deg, float speed, bool big) {
-    const auto target = enemy_target();
+    const auto target = enemy_target(pos);
     const Vec2 aim = target ? aim_direction(pos, *target) : Vec2{0.0f, 1.0f};
     const float base = heading_of(aim);
     const float centre = static_cast<float>(count - 1) * 0.5f;
@@ -106,6 +106,7 @@ void World::boss_says(BossCue cue) {
     if (const Speech* line = boss_call(mission_->spec->id, cue)) {
         mission_->radio = line;
         mission_->radio_age = 0.0f;
+        mission_->radio_cue = false;
         mission_->radio_seconds = MissionState::kBossRadioSeconds;
     }
 }
@@ -345,6 +346,12 @@ void World::light_spotlights(Boss& b, int count) {
         b.spotlights.push_back({b.pos + Vec2{0.0f, 60.0f}, offsets[static_cast<std::size_t>(i)],
                                 -Spotlight::kApart * static_cast<float>(i)});
     }
+    // The show lights that got away join in, one after another and each straight at the ship, so there is
+    // always a way out of the next one.
+    const int extra = mission_ ? std::min((mission_->lights_left + 1) / 2, Spotlight::kMostExtra) : 0;
+    for (int i = 0; i < extra; ++i) {
+        b.spotlights.push_back({b.pos + Vec2{0.0f, 60.0f}, {}, -Spotlight::kExtraWait - Spotlight::kExtraApart * static_cast<float>(i)});
+    }
 }
 
 void World::update_spotlights(Boss& b, float dt) {
@@ -358,23 +365,22 @@ void World::update_spotlights(Boss& b, float dt) {
             s.pos += to.clamped(Spotlight::kSpeed * dt);
         }
         if (s.age >= Spotlight::kStrikeSeconds) {
-            land_volley(s);
+            land_volley(s.pos, Spotlight::kRadius, Spotlight::kDamage);
         }
     }
     std::erase_if(b.spotlights, [](const Spotlight& s) { return s.age >= Spotlight::kStrikeSeconds; });
 }
 
-void World::land_volley(const Spotlight& light) {
-    explode(light.pos, Spotlight::kRadius * 1.9f, 16, Blast::Fire);
+void World::land_volley(Vec2 pos, float radius, int damage) {
+    explode(pos, radius * 1.9f, 16, Blast::Fire);
     rumble({0.4f, 0.2f, 0.15f});
-    fire_ring(light.pos, Spotlight::kShots, 0.3f, 135.0f, false);
-    if (!player_hittable() ||
-        !circles_overlap(light.pos, Spotlight::kRadius, player_.position(), player_.spec().hitbox_radius)) {
+    fire_ring(pos, Spotlight::kShots, 0.3f, 135.0f, false);
+    if (!player_hittable() || !circles_overlap(pos, radius, player_.position(), player_.spec().hitbox_radius)) {
         return;
     }
     if (specials_.dome_timer > 0.0f) {
         record_block();  // the Bulwark takes it
-    } else if (damage_player(Spotlight::kDamage)) {
+    } else if (damage_player(damage)) {
         player_destroyed();
     }
 }

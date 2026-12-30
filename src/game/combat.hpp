@@ -47,6 +47,7 @@ struct Bullet {
     bool grazed = false;  // enemy shot that already charged the Wisp's meter by a near miss
     bool charges_special = true;  // false for shots made by a special, so specials can't refill themselves
     bool station = false;  // fired by a station's gun, so it goes through a breaker's plates
+    int wing = -1;         // which of the squadron fired it (a Wing), or -1
     bool crit = false;    // primary shot rolled a critical hit
     float fuse = 0.0f;    // enemy shell: seconds until it bursts into a ring of shots (0: an ordinary shot)
     // Where a homing bolt has just been, the latest first, for the ribbon drawn behind it. Missiles leave smoke.
@@ -128,6 +129,7 @@ enum class EnemyKind {
     Raider,    // cuts at a station's guns, or at Dov's drivers and hauler, until it is shot down
     Breaker,   // a heavy ship that shells a station; only a station's guns get through its plates
     Thief,     // hooks a hose to a fuel ring, fills its tank and makes off with it
+    Captain,   // leads the raiders: fans, rings, a dive down a marked column, and a call for help
 };
 
 struct EnemySpec {
@@ -138,7 +140,7 @@ struct EnemySpec {
     float radius;
 };
 
-inline constexpr std::array<EnemySpec, 12> kEnemySpecs{{
+inline constexpr std::array<EnemySpec, 13> kEnemySpecs{{
     {EnemyKind::Drone, "drone", 3.0f, 100, 17.0f},
     {EnemyKind::Dart, "dart", 2.0f, 150, 14.0f},
     {EnemyKind::Fighter, "fighter", 8.0f, 300, 20.0f},
@@ -151,6 +153,7 @@ inline constexpr std::array<EnemySpec, 12> kEnemySpecs{{
     {EnemyKind::Raider, "raider", 20.0f, 350, 19.0f},
     {EnemyKind::Breaker, "breaker", 480.0f, 3000, 42.0f},
     {EnemyKind::Thief, "thief", 22.0f, 350, 20.0f},
+    {EnemyKind::Captain, "captain", 520.0f, 4000, 38.0f},
 }};
 static_assert([] {
     for (std::size_t i = 0; i < kEnemySpecs.size(); ++i) {
@@ -264,6 +267,9 @@ struct Enemy {
     float stolen = 0.0f;      // thief: seconds of fuel in its tank
     float dry = 0.0f;         // thief: seconds it has been waiting at a dry ring
     bool fleeing = false;     // thief: off with it
+    enum class Dive { None, Warning, Down, Up };
+    Dive dive = Dive::None;   // captain: diving down the column at anchor_x, or about to
+    int calls = 0;            // captain: how often it has called for help
     bool minion = false;      // launched by the boss: no score, no drops, destroyed with it
     bool dead = false;
 
@@ -274,6 +280,8 @@ struct Enemy {
         const float base = static_cast<float>(spec().score) * (v != nullptr && v->kind == kind ? v->score : 1.0f);
         return static_cast<int>(base) * (elite ? kEliteScore : 1);
     }
+    /// It neither leaves nor runs out of shells: the wave isn't over before it is beaten.
+    [[nodiscard]] bool stays() const { return kind == EnemyKind::Breaker || kind == EnemyKind::Captain; }
     [[nodiscard]] float hp_fraction() const { return max_hp > 0.0f ? std::clamp(hp / max_hp, 0.0f, 1.0f) : 0.0f; }
     /// The unit vector its nose points along.
     [[nodiscard]] Vec2 forward() const { return {std::sin(facing), -std::cos(facing)}; }
@@ -326,7 +334,8 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
         case EnemyKind::Tank:
         case EnemyKind::Warden:
         case EnemyKind::Lancer: return 0.02f;
-        case EnemyKind::Breaker: return 0.15f;
+        case EnemyKind::Breaker:
+        case EnemyKind::Captain: return 0.15f;
         case EnemyKind::Raider:
         case EnemyKind::Thief:
         case EnemyKind::Fighter:
@@ -353,7 +362,8 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
         case EnemyKind::Lancer: return 0.22f;
         case EnemyKind::Raider:
         case EnemyKind::Thief: return 0.1f;
-        case EnemyKind::Breaker: return 1.0f;
+        case EnemyKind::Breaker:
+        case EnemyKind::Captain: return 1.0f;
     }
     return 0.0f;
 }

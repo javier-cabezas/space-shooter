@@ -47,6 +47,7 @@ float formation_half_width(Formation f) {
         case Formation::RaidPair:
         case Formation::ThiefPair: return 34.0f + 20.0f;
         case Formation::BreakerDrop: return 44.0f;
+        case Formation::CaptainDrop: return 40.0f;
     }
     return 60.0f;
 }
@@ -59,6 +60,7 @@ bool is_heavy(Formation f) {
         case Formation::LancerPair:
         case Formation::StrikeGroup:
         case Formation::BreakerDrop:
+        case Formation::CaptainDrop:
             return true;
         default:
             return false;
@@ -89,6 +91,7 @@ bool formation_has(Formation f, EnemyKind kind) {
         case Formation::RaidPair: return kind == EnemyKind::Raider;
         case Formation::ThiefPair: return kind == EnemyKind::Thief;
         case Formation::BreakerDrop: return kind == EnemyKind::Breaker;
+        case Formation::CaptainDrop: return kind == EnemyKind::Captain;
     }
     return false;
 }

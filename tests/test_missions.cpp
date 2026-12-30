@@ -62,14 +62,16 @@ void enemy_shot(World& w, Vec2 pos) {
 }
 
 /// Puts a shot that destroys it on everything that can be hit, and keeps the ship safe.
+void strike_at(World& w, Vec2 pos) {
+    Bullet b;
+    b.pos = pos;
+    b.radius = 60.0f;
+    b.damage = 1000.0f;
+    w.add_bullet(b);
+}
+
 void strike_everything(World& w, bool shield = true) {
-    const auto strike = [&](Vec2 pos) {
-        Bullet b;
-        b.pos = pos;
-        b.radius = 60.0f;
-        b.damage = 1000.0f;
-        w.add_bullet(b);
-    };
+    const auto strike = [&](Vec2 pos) { strike_at(w, pos); };
     for (const Enemy& e : w.enemies()) {
         if (e.targetable()) {
             strike(e.pos);
@@ -104,6 +106,11 @@ void to_last_formation(World& w) {
 void sweep_until_over(World& w) {
     for (int guard = 0; guard < 120 * 900 && w.mission()->outcome == Outcome::Flying; ++guard) {
         strike_everything(w);
+        for (const Target& t : w.mission()->targets) {
+            if (t.on_screen()) {
+                strike_at(w, t.pos);
+            }
+        }
         w.tick({});
     }
 }
