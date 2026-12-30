@@ -385,6 +385,7 @@ bool Game::pause() {
         return false;
     }
     go(Screen::Paused, prev_);
+    menu_sounds_.add({.sound = Sound::Charge, .stop = true});
     armed_ = false;  // fire must be released (or pressed afresh) before it can confirm Resume
     return true;
 }

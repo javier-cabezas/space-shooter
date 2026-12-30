@@ -317,4 +317,14 @@ TEST_CASE("pausing cuts a charge short and the menus stay out of the flight") {
     REQUIRE(find(cues, Sound::Charge));
     CHECK(find(cues, Sound::Charge)->stop);
     CHECK(heard(cues, Sound::MenuSelect));
+
+    // The same when the window loses focus, which isn't a press.
+    game.tick(pressed(&PlayerInput::pause_pressed));
+    REQUIRE(game.screen() == Game::Screen::Playing);
+    game.tick(pressed(&PlayerInput::special));
+    game.tick({});
+    game.tick(pressed(&PlayerInput::special));
+    (void)game.take_sounds();
+    REQUIRE(game.pause());
+    REQUIRE(find(game.take_sounds(), Sound::Charge));
 }
