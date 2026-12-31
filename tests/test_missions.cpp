@@ -308,6 +308,7 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK((m.clock == 0.0f || m.chases.empty()));  // one or the other
         CHECK((m.kind == MissionKind::Tow) == !m.tows.empty());
         CHECK((m.kind == MissionKind::Crack) == !m.relays.empty());
+        CHECK((m.kind == MissionKind::Escort) == !m.convoys.empty());
         if (m.parcels_needed > 0) {
             // Enough is thrown that a good third can be missed.
             REQUIRE(m.couriers.size() == m.acts.size());
@@ -323,7 +324,7 @@ TEST_CASE("every mission is complete and can be found by its id") {
             CHECK(ring.last_act < static_cast<int>(m.acts.size()));
         }
     }
-    CHECK(kinds.size() == 8);
+    CHECK(kinds.size() == 9);
     CHECK(find_mission("no_such_mission") == nullptr);
 }
 

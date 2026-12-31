@@ -93,6 +93,14 @@ enum class Cue {
     CoreOpen,        // all three were open at once
     CoreShut,        // it shut again before it was hurt enough
     RelayDark,       // it is out for good
+    ConvoyWaits,     // the freighters have stopped, because the ship is too far away
+    Boarded,         // a raider is at the side of one
+    FreighterLost,   // one of them is gone
+    GateAhead,       // the first of Kane's toll gates comes
+    CurtainHit,      // a shot ended in its curtain
+    GateOpen,        // all of its guns are gone
+    EngineOut,       // the damaged one has stopped
+    BearTurns,       // Bear comes back for it
     Hooked,          // Bear is on the line
     HookedAgain,     // and he is again, after it was cut
     TowSwings,       // he has been swung into something

@@ -328,6 +328,12 @@ public:
     [[nodiscard]] std::optional<Vec2> recorder_target(Vec2 from) const;
     /// Bear on his line, or nullptr.
     [[nodiscard]] const Tow* towed() const;
+    /// The freighters on their way to the town, or nullptr. And the guns of a toll gate that can be hit from here.
+    [[nodiscard]] const Convoy* convoy() const;
+    [[nodiscard]] std::vector<Vec2> toll_marks() const;
+    /// What enemies aim at: the holo decoy while one is up, else the ship, or nothing if it is dead. While
+    /// Bear is looked after, one at `from` aims at him if he is closer.
+    [[nodiscard]] std::optional<Vec2> enemy_target(std::optional<Vec2> from = std::nullopt) const;
     /// Kane's relay, in the mission that takes it apart, or nullptr. And what of it can be hurt right now.
     [[nodiscard]] const Relay* relay() const;
     /// It has gone dark for good: his machines are on their own, and the ship is safe.
@@ -535,9 +541,6 @@ private:
     void destroy_asteroid(BackgroundSim::Asteroid& a);
     void update_bullets(float dt);
     void update_enemies(float dt);
-    /// What enemies aim at: the holo decoy while one is up, else the ship, or nothing if it is dead. While
-    /// Bear is looked after, one at `from` aims at him if he is closer.
-    [[nodiscard]] std::optional<Vec2> enemy_target(std::optional<Vec2> from = std::nullopt) const;
     void enemy_fire(Enemy& e);
     void update_guns(Enemy& e, float dt);
     void update_dart(Enemy& e, float dt);
@@ -675,6 +678,18 @@ private:
     void hear(Vec2 at, float reach, float stir);
     void wake_up(LaneThing& t);
     // The relay of Blackout (world_relay.cpp).
+    void open_convoy(MissionState& m);
+    void hurt_freighter(MissionState& m, Freighter& f, float amount);
+    bool convoy_stops(Bullet& b);
+    void hurt_toll_gun(int i, float damage);
+    void strike_toll_with(const std::function<bool(Vec2, float)>& struck, float damage);
+    /// Where the freighter closest to a machine at `from` is, if the ship is no closer to it.
+    [[nodiscard]] std::optional<Vec2> freighter_target(Vec2 from) const;
+    void board_freighter(Enemy& e, float dt);
+    void update_toll(MissionState& m, float dt);
+    void fly_freighters(MissionState& m, float dt);
+    void ram_freighters(MissionState& m);
+    void update_convoy(MissionState& m, float dt);
     void open_relay(MissionState& m);
     void load_relay(MissionState& m, float damage);
     void blow_fuse(MissionState& m, int circuit);

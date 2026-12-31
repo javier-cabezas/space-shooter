@@ -2,8 +2,8 @@
 
 This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
 after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
-**Built so far:** thirteen missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
-Dinner, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back, Blackout and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+**Built so far:** fourteen missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
+Dinner, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back, Blackout, Straight Through and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
 the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
 things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
 loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
@@ -147,6 +147,7 @@ believe Hale ran.
 | 1 | Kane's beacons look every ship up in a list from the end of the war, and only ever report one. Tanaka is crossed out in it | She says it can't count, and Hale that he did |
 | 1 | The seat has the same two bars as the wings had, unpicked and with a nine sewn over them, and a note that is only about the left pedal. Wren says she knows what they are | She doesn't want to talk about it |
 | 1 | Finch says that all eight aces report at midnight, that seven did, and that he is not to say who didn't | He is bored with his job |
+| 1 | A woman in the town who flew for the other side asks Bear whose machines those were, at Lantern. Everybody on our side knows that they were hers. Bear changes the subject | An old soldier who doesn't want it to be her side's fault |
 | 1 | One of the Fifth's recorders has Tanaka's name on it | A joke about the Board's list, until it isn't |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
 | 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
@@ -344,7 +345,7 @@ first lane.
 | **Boss:** Victory Lap | Boss | Kane in the Victory. He has invited people, with grandstands, fireworks and show lights. Shoot the lights out, or he fights you with them |
 | **Character:** Roll Call | Catch | Kane has bought a scow of scrap from the war and throws out the flight recorders of nine squadrons. Catch them, bundles before the strap gives, and shoot the mines he has hidden among them. The Ninth's own come last, with machines shooting at them, and then Kane's, with the time cut out of it. Bear puts them on the empty tables of the mess |
 | **Character:** Keeping Count | Race | Kane's beacons read every ship in his lane and call it in. You put them out in three heats against Tanaka, who wants to know exactly how much better she is, and chase the messenger drones that carry the news themselves. Nothing shoots at her. The mast's log has only one ship in it all night |
-| **Character:** Sunday Lunch | Escort | Get Bear's shopping home. He is flying it himself and will not go round |
+| **Character:** Straight Through | Escort | Kane has closed the lane to a town of miners, and the way round takes nine days. Bear flies them food every week and will not go round. Three freighters without guns, which stop when you leave, because nobody flies alone out here. Raiders board them, and Kane's toll gates have curtains that only a ship gets through. Then one of them is damaged, and you stay behind with her until Bear turns back. A woman at the table in the town flew for the other side, and asks Bear whose machines those were, at Lantern |
 | **Character:** Both Wings | Defend | Wren is outside on a line, welding the wings onto a fifth ship, and will not come in for a raid. The machines shoot at whoever is closer, so it had better be you. Then her parts rack is hit, and you fetch the right wing in pieces from under the noses of thieves. Then raiders go for her line. The ship flies for eleven seconds |
 | **Character:** Hale's Hour | Quiet | He flies out alone each week and switches off the radio. Follow him |
 | **Contract:** Fill Her Up | Hold | Three fuel rings, thieves with hoses and one ring on tow |

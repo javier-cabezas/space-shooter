@@ -303,6 +303,7 @@ region's story, about one of the squadron, a contract on the side, or hidden, wh
 | The Ninth Seat | Hidden | Race | Follow a ship without a name through a dark yard in three acts without losing its signal, then pick up the crate that it leaves. Bonus: keep the signal above half | 400 | 80, and 30 for the bonus |
 | Bring It Back | Story | Tow | Tow Bear home in three acts of 95, 105 and 110 seconds with him on the line. Bonus: nobody cuts it | 380 | 70, and 30 for the bonus |
 | Blackout | Story | Crack | Take Kane's relay apart in three acts: six guns and their fuses, the core behind two rings, and the core behind three locks. Bonus: set off no surge | 420 | 70, and 30 for the bonus |
+| Straight Through | Character | Escort | See three freighters through a closed lane in three acts of 95, 90 and 90 seconds on the move. It is lost with Bear's, or with both of the others. Bonus: all three arrive | 380 | 60, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -315,10 +316,10 @@ amber while the one it leads to is still locked, and bright once that is open. I
 that one is beaten too.
 
 - **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
-  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire and Bring It Back, and that opens Blackout, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count. Roll Call, Both Wings and Keeping Count together open The Ninth Seat. A **hidden** mission isn't on the map, and isn't counted
+  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire and Bring It Back, and that opens Blackout and Straight Through, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count. Roll Call, Both Wings and Keeping Count together open The Ninth Seat. A **hidden** mission isn't on the map, and isn't counted
   in what is left there, until it opens. Then it counts for the boss as the others do. The story missions of
   a region open in order. Its boss opens after all of them and any three of the other nine, or
-  the same share of those built so far, rounded up: with the six there are now, the hidden one aside, that is any two.
+  the same share of those built so far, rounded up: with the seven there are now, the hidden one aside, that is any three.
   A locked mission can be looked at but not flown.
 - **Rank** (`board_rank`). A new pilot is 912th on the Board. Each mission beaten in the first region
   moves them up, to 655th, 471st, 338th, 243rd, 174th and so on to 10th with all 14, whichever they are.
@@ -347,7 +348,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised`, `quarry_lost`, `bear_adrift` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised`, `quarry_lost`, `bear_adrift`, `convoy_lost` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -369,12 +370,12 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery, Fill Her Up, Roll Call and Both Wings one for the
-  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back, Blackout and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back, Blackout, Straight Through and Victory Lap some lines (`Cue`) answer what happens instead, each once
   a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
   next wave begins, and its own line waits. What can wait (`World::aside`) is only said while nobody is speaking. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
-  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in, 45 for running out of time, 55 for letting the alarm through, 35 for losing the ship in the dark and 85 for letting Bear drift off. A win after the first is judged by how it was
+  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in, 45 for running out of time, 55 for letting the alarm through, 35 for losing the ship in the dark, 85 for letting Bear drift off and 90 for losing the freighters. A win after the first is judged by how it was
   flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
   one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
@@ -551,8 +552,17 @@ that one is beaten too.
   - *Act 3:* three **locks** (30 hit points) mend after 12 seconds, then 11, then 10. With all three broken at once the core is open for 8 seconds. It has 120 hit points for each of three rounds and keeps the harm between openings. After the
     first round the locks slide 62 units to each side. The shut core is under power, and shoots a fan of four every 3 seconds.
   - Then it is **dark** for 7.5 seconds. The last machines arrive, aim at each other instead of the ship, and hurt each other for 9 a shot. Nobody else comes, and the ship can't be hurt any more.
+- **Escort** (`convoy.hpp`, `world_convoy.cpp`). Three freighters without guns fly in the lower part of the field in Straight Through: Bear's in front (78 hits), and one with flour and one with water behind him (52 each). Half of what is
+  missing is mended before each act.
+  - They **move only while the ship is within 200 units** of the middle of them, 150 in the last act, and only that time counts for the act. A dashed ring shows it. Machines aim at whichever ship is closest to them, so standing in the way works.
+    A shot costs a freighter 1, a drone or a dart that breaks up on it 2, and a larger machine 2 every half second. The ship's own shots fly over them.
+  - **Raiders** fly to the side of the closest one and cut 1 off it every 1.1 seconds until they are shot.
+  - *Act 2:* four **toll gates**, the first after 6 seconds on the move and then one every 24. Each has four guns (28 hit points, times the wave's scale) which shoot an orb every 2.6 seconds at what is within 320 units. A curtain hangs 170
+    units in front of the bar, and no shot of the ship's gets through it from either side, nor do bombs, the Rail Lance or Phase Mines hurt the guns from outside. Ships and enemy shots do get through. The freighters stop in front of it until all four guns are gone.
+  - *Act 3:* the others go on ahead, and the ship stays with the worse of the two behind. It sways further, and its engine cuts out for 5 seconds every 21, the first time after 13. Halfway Bear comes back and flies in front of it. If
+    it is lost, the other one has to be brought in instead.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
-- **Catch, Hold, Race, Tow and Crack, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
+- **Catch, Hold, Race, Tow, Crack and Escort, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as

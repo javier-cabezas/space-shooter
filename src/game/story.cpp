@@ -395,6 +395,43 @@ constexpr std::array kDarkCues{
     CueLine{Cue::RelayDark, {Wren, "IT'S OUT! WAIT. WHAT ARE THEY DOING? THEY'RE SHOOTING AT EACH OTHER!"}},
 };
 
+// ---------------------------------------------------------------- Straight Through
+
+constexpr std::array kThroughBrief{
+    Speech{Bear, "THERE'S A TOWN BEHIND KANE'S LANE. TWO HUNDRED MINERS AND THEIR KIDS. I FLY THEM FOOD EVERY WEEK."},
+    Speech{Wren, "KANE PUT TOLL GATES ACROSS IT ON MONDAY. THERE'S A WAY ROUND. IT TAKES NINE DAYS."},
+    Speech{Bear, "THEY HAVE BREAD FOR THREE. SO IT'S STRAIGHT THROUGH. THREE FREIGHTERS, AND I'M IN THE FIRST."},
+    Speech{Hale, "FREIGHTERS HAVE NO GUNS, ROOKIE. STAY CLOSE AND THEY KEEP MOVING. LEAVE, AND THEY STOP."},
+};
+constexpr std::array kThroughReplies{
+    Reply{"WHY DO THEY STOP?", {Bear, "BECAUSE I TOLD THEM TO. NOBODY FLIES ALONE OUT HERE. I'VE SEEN HOW THAT ENDS."}},
+    Reply{"WHY NOT PAY THE TOLL?", {Bear, "WE DID. THE FIRST TIME, HE TOOK THE MONEY. THE SECOND TIME, HE TOOK THE FLOUR."}},
+};
+constexpr std::array kThroughDebrief{
+    Speech{Tanaka, "THERE WAS A WOMAN AT THE TABLE WHO FLEW FOR THE OTHER SIDE. SHE STILL HAS THE JACKET."},
+    Speech{Bear, "NICE WOMAN. SHE ASKED ME WHOSE MACHINES THOSE WERE, AT LANTERN."},
+    Speech{Wren, "THEIRS. EVERYBODY KNOWS THAT. WHY WOULD SHE ASK YOU?"},
+    Speech{Bear, "THE BREAD'S STILL WARM, WREN. HAVE SOME."},
+};
+constexpr std::array kThroughRadio{
+    RadioCall{1, {Bear, "ALL THREE OUT OF THE GATE. SLOW AND STEADY. DON'T RUN OFF ON US, ROOKIE."}},
+    RadioCall{3, {Wren, "THE ONE ON THE LEFT HAS THE FLOUR. THE ONE ON THE RIGHT HAS THE WATER."}},
+    RadioCall{5, {Kane, "THIS IS MY LANE, TOMAS! EVERYBODY PAYS! ESPECIALLY YOU!"}},
+    RadioCall{7, {Tanaka, "CLEAR THE GATE BEFORE THEY GET TO IT. ITS GUNS CAN'T REACH THEM FROM UP THERE."}},
+    RadioCall{9, {Bear, "ONE OF OURS HAS A HOLE IN THE ENGINE. WE'LL GO ON WITH THE REST. DON'T LEAVE HER."}},
+    RadioCall{11, {Finch, "THE TOWN HAS ASKED FOR YOU NINE TIMES TODAY. I AM ONLY MEANT TO COUNT SHIPS."}},
+};
+constexpr std::array kThroughCues{
+    CueLine{Cue::ConvoyWaits, {Bear, "WE'VE STOPPED. TAKE YOUR TIME, BUT NOT TOO MUCH OF IT."}},
+    CueLine{Cue::Boarded, {Wren, "RAIDER ALONGSIDE! IT'S CUTTING ITS WAY IN! GET IT OFF THERE!"}},
+    CueLine{Cue::FreighterLost, {Bear, "SHE'S GONE. THE CREW'S OUT. KEEP THE OTHERS TOGETHER."}},
+    CueLine{Cue::GateAhead, {Tanaka, "TOLL GATE. THE CURTAIN STOPS EVERY SHOT. FLY THROUGH IT AND SHOOT FROM INSIDE."}},
+    CueLine{Cue::CurtainHit, {Wren, "NOTHING GETS THROUGH THAT CURTAIN. NOTHING BUT A SHIP."}},
+    CueLine{Cue::GateOpen, {Bear, "IT'S OPEN! PUT IT ON MY BILL, VIKTOR!"}},
+    CueLine{Cue::EngineOut, {Wren, "HER ENGINE'S CUT OUT. GIVE HER A FEW SECONDS, AND DON'T LET THEM NEAR."}},
+    CueLine{Cue::BearTurns, {Bear, "I'M NOT LEAVING HER OUT HERE. COMING BACK. MOVE OVER, ROOKIE."}},
+};
+
 // ---------------------------------------------------------------- Bring It Back
 
 constexpr std::array kBringBrief{
@@ -494,6 +531,8 @@ constexpr std::array kStories{
                  "FOLLOWING NOBODY WITHOUT A PERMIT.", 520, {}, {}, {}, kSeatCues},
     MissionStory{"blackout", {kDarkBrief, kDarkReplies}, {kDarkDebrief}, kDarkRadio,
                  "TURNING OFF THE LIGHTS OF A CITIZEN.", 460, {}, {}, {}, kDarkCues},
+    MissionStory{"straight_through", {kThroughBrief, kThroughReplies}, {kThroughDebrief}, kThroughRadio,
+                 "FEEDING PEOPLE WITHOUT A PERMIT.", 380, {}, {}, {}, kThroughCues},
     MissionStory{"bring_it_back", {kBringBrief, kBringReplies}, {kBringDebrief}, kBringRadio,
                  "REMOVING A WRECK WITH A MAN IN IT.", 420, {}, {}, {}, kBringCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
@@ -606,6 +645,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::QuarryLost: return {"LOITERING IN A SCRAPYARD AT NIGHT.", 35};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
         case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
+        case MissionState::Loss::ConvoyLost: return {"SPILLING A LOT OF FLOUR.", 90};
         case MissionState::Loss::BearAdrift: return {"LITTERING. WITH A LARGE MAN.", 85};
         case MissionState::Loss::WrenIn: return {"KEEPING AN ENGINEER OUT TOO LONG.", 75};
         case MissionState::Loss::RecordersLost: return {"LITTERING WITH MILITARY RECORDS.", 70};

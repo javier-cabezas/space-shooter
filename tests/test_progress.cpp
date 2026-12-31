@@ -225,7 +225,9 @@ TEST_CASE("a boss opens after every story mission of its region and some of the 
     }
     CHECK_FALSE(mission_open(boss, log));
     CHECK(mission_lock_text(boss, log) == "BEAT " + std::to_string(needs) + " MORE MISSIONS HERE FIRST");
-    record_win(log, *others.front(), {1, 1});
+    for (int i = 0; i + 1 < needs; ++i) {
+        record_win(log, *others[static_cast<std::size_t>(i)], {1, 1});
+    }
     CHECK(mission_lock_text(boss, log) == "BEAT 1 MORE MISSION HERE FIRST");
     // All of the others don't make up for one of the story.
     MissionLog aside;
@@ -411,6 +413,7 @@ TEST_CASE("a mission can come after several, and a boss can ask for one in parti
     record_win(log, mission("special_delivery"), {1, 1});
     record_win(log, mission("bring_it_back"), {1, 1});
     record_win(log, mission("blackout"), {1, 1});
+    record_win(log, mission("straight_through"), {1, 1});
     CHECK_FALSE(mission_open(boss, log));  // enough of the others beaten, but not the one it asks for
     record_win(log, mission("late_for_dinner"), {1, 1});
     CHECK(mission_open(boss, log));

@@ -294,6 +294,8 @@ its own, and the next starts only after Javier has played it.
     - [x] Bring It Back: Bear's dead ship on a line behind yours, which swings, breaks things with its shield, and can be cut loose.
     - [x] Blackout, in place of Name in Lights: a relay from the war that feeds Kane's guns, with fuses, cables, two rings and three locks, which
       sends a surge back if what is live is shot at for long. Once it is out, his machines shoot at each other.
+    - [x] Straight Through, in place of Sunday Lunch: three freighters with food for a town, which only move while the ship is close, Kane's toll
+      gates with curtains that no shot gets through, and a damaged one to stay with at the end.
   - [x] The story missions of a region open in order (PR 26), and its boss after all five and any three
     others, in place of 10 in 14. Until the region is complete, the same share of what there is.
 - [ ] **6. Regions 2 and 3.** New bosses, the scavenger, the jammer and the first tunings, with

@@ -160,6 +160,16 @@ for side, s_ in (("left", -1), ("right", 1)):
 SHEETS["relay_lock"] = Sheet("relay", (62, 62), build=dict(kind="lock"), tilt=0, samples=128)
 SHEETS["relay_lock_broken"] = Sheet("relay", (62, 62), build=dict(kind="lock", broken=True), tilt=0, samples=128)
 
+# Straight Through: the freighters, and Kane's toll gate.
+for cargo in ("bear", "flour", "water"):
+    SHEETS["freighter_" + cargo] = Sheet("convoy", (72, 116), build=dict(kind="freighter", cargo=cargo), banks=5, max_bank=20, columns=5, samples=96)
+    if cargo != "bear":
+        SHEETS["freighter_%s_lame" % cargo] = Sheet("convoy", (72, 116), build=dict(kind="freighter", cargo=cargo, lame=True), banks=5, max_bank=20, columns=5, samples=96)
+for side, s_ in (("left", -1), ("right", 1)):
+    SHEETS["toll_bar_" + side] = Sheet("convoy", (330, 64), build=dict(kind="bar", side=s_), tilt=0, samples=96)
+SHEETS["toll_gun"] = Sheet("convoy", (68, 68), build=dict(kind="gun"), headings=32, tilt=0, columns=8, samples=48)
+SHEETS["toll_gun_wreck"] = Sheet("convoy", (56, 56), build=dict(kind="gun", wreck=True), tilt=0, samples=96)
+
 # Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
 SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)
 SHEETS["target_face"] = Sheet("show", (54, 54), build=dict(kind="target", face=True), headings=16, columns=8, samples=64)

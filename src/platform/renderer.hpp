@@ -190,6 +190,9 @@ private:
     /// or towards black if it is below 0.
     void draw_recorder(RecorderKind kind, int squadron, Vec2 at, float turn, float tumble, float scale, float pale = 0.0f);
     void draw_recorders(const MissionState& m, float time_seconds);
+    void draw_convoy(const MissionState& m, float time_seconds);
+    void draw_toll_gate(const TollGate& gate, float time_seconds);
+    void draw_near_ring(const Convoy& c, float time_seconds);
     void draw_relay(const MissionState& m, float time_seconds);
     void draw_cable(const Relay& r, int circuit, float time_seconds);
     void draw_fuses(const Relay& r, float time_seconds);

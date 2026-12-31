@@ -997,6 +997,37 @@ constexpr std::array kDarkActs{
 };
 constexpr std::array kDarkRelays{RelayPlan{RelayStage::Fuses}, RelayPlan{RelayStage::Ring}, RelayPlan{RelayStage::Core}};
 
+// ---------------------------------------------------------------- Straight Through
+
+// Raiders for the freighters all the way, and something from the front to look after as well.
+constexpr std::array kThrough1{after(5.0f, DroneColumn, 200.0f), after(6.0f, RaidPair, 120.0f), after(8.0f, DroneVee, 300.0f)};
+constexpr std::array kThrough2{after(3.0f, FighterPair, 300.0f), after(7.0f, RaidPair, 480.0f), after(8.0f, DroneCross, 300.0f)};
+constexpr std::array kThrough3{after(3.0f, RaidPair, 120.0f), after(6.0f, DartPair, 300.0f), after(7.0f, FighterPair, 420.0f)};
+constexpr std::array kThrough4{after(3.0f, RaidPair, 480.0f), after(3.0f, RaidPair, 120.0f), after(9.0f, TankEscort, 300.0f)};
+constexpr std::array kThrough5{after(8.0f, DroneColumn, 120.0f), after(10.0f, RaidPair, 480.0f), after(9.0f, DartPair, 300.0f)};
+constexpr std::array kThrough6{after(4.0f, RaidPair, 120.0f), after(9.0f, DroneVee, 300.0f), after(9.0f, FighterPair, 180.0f)};
+constexpr std::array kThrough7{after(4.0f, DroneCross, 300.0f), after(8.0f, RaidPair, 480.0f), after(9.0f, DartSweep, 300.0f)};
+constexpr std::array kThrough8{after(4.0f, RaidPair, 120.0f), after(9.0f, FighterPair, 420.0f), after(9.0f, DroneSwarm, 300.0f)};
+constexpr std::array kThrough9{after(5.0f, FighterPair, 300.0f), after(7.0f, RaidPair, 480.0f), after(8.0f, DroneVee, 300.0f)};
+constexpr std::array kThrough10{after(3.0f, RaidPair, 120.0f), after(6.0f, DartSweep, 300.0f), after(8.0f, FighterFlank, 300.0f)};
+constexpr std::array kThrough11{after(3.0f, RaidPair, 480.0f), after(6.0f, TankEscort, 300.0f), after(8.0f, DroneCross, 300.0f)};
+constexpr std::array kThrough12{after(3.0f, RaidPair, 120.0f), after(4.0f, RaidPair, 480.0f), after(9.0f, FighterPair, 300.0f)};
+constexpr std::array kThrough{
+    MissionWave{3, kThrough1}, MissionWave{3, kThrough2},  MissionWave{4, kThrough3},  MissionWave{4, kThrough4},
+    MissionWave{4, kThrough5}, MissionWave{4, kThrough6},  MissionWave{4, kThrough7},  MissionWave{4, kThrough8},
+    MissionWave{5, kThrough9}, MissionWave{5, kThrough10}, MissionWave{5, kThrough11}, MissionWave{5, kThrough12},
+};
+constexpr std::array kThroughActs{
+    MissionAct{1, "OUT OF THE GATE", "THEY ONLY MOVE WHILE YOU ARE CLOSE"},
+    MissionAct{5, "THE TOLL", "GO AHEAD, BEHIND THE CURTAIN"},
+    MissionAct{9, "THE LAST MILE", "STAY WITH THE ONE THAT IS HURT"},
+};
+constexpr std::array kThroughWay{
+    ConvoyPlan{.seconds = 95.0f},
+    ConvoyPlan{.seconds = 90.0f, .gates = 4, .first_gate = 5.0f, .gate_every = 22.0f},
+    ConvoyPlan{.seconds = 90.0f, .lame = true},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
@@ -1237,6 +1268,20 @@ constexpr std::array kMissions{
                 .xp = 420,
                 .salvage = 70,
                 .relays = kDarkRelays},
+    MissionSpec{.id = "straight_through",
+                .name = "STRAIGHT THROUGH",
+                .kind = MissionKind::Escort,
+                .role = MissionRole::Character,
+                .briefing = "KANE HAS CLOSED THE LANE TO A TOWN. BEAR FLIES THEM FOOD, AND WON'T GO ROUND.",
+                .chart = {180.0f, 158.0f},
+                .after = kAfterBring,
+                .waves = kThrough,
+                .acts = kThroughActs,
+                .bonus = {"ALL THREE FREIGHTERS ARRIVE", 30},
+                .place = {1, 1.3f, {470.0f, 250.0f}, {0.92f, 0.86f, 0.74f}},
+                .xp = 380,
+                .salvage = 60,
+                .convoys = kThroughWay},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -1273,6 +1318,7 @@ std::string_view mission_kind_name(MissionKind kind) {
         case MissionKind::Hold: return "HOLD";
         case MissionKind::Race: return "RACE";
         case MissionKind::Tow: return "TOW";
+        case MissionKind::Escort: return "ESCORT";
         case MissionKind::Crack: return "CRACK";
         case MissionKind::Boss: return "BOSS";
     }
@@ -1312,6 +1358,7 @@ std::string mission_objective(const MissionSpec& spec) {
             }
             return "GATES ADD TIME. FLY HIGH TO GO FASTER";
         case MissionKind::Tow: return "TOW BEAR HOME";
+        case MissionKind::Escort: return "SEE THE FREIGHTERS THROUGH TO THE TOWN";
         case MissionKind::Crack: return "TURN OFF KANE'S RELAY";
         case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
     }
@@ -1320,7 +1367,7 @@ std::string mission_objective(const MissionSpec& spec) {
 
 std::string opening_objective(const MissionSpec& spec) {
     const bool targets = !spec.tasks.empty() && spec.tasks.front().targets > 0;
-    return !spec.acts.empty() && (targets || spec.overdrive.points > 0 || !spec.tows.empty() || !spec.relays.empty()) ? std::string(spec.acts.front().objective) : mission_objective(spec);
+    return !spec.acts.empty() && (targets || spec.overdrive.points > 0 || !spec.tows.empty() || !spec.relays.empty() || !spec.convoys.empty()) ? std::string(spec.acts.front().objective) : mission_objective(spec);
 }
 
 int act_starting(const MissionSpec& spec, int wave) {
@@ -1337,6 +1384,7 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
         case MissionState::Loss::OutOfTime: return "OUT OF TIME";
         case MissionState::Loss::OrderLost: return "THE BIG ORDER IS LOST";
         case MissionState::Loss::BearDown: return "BEAR WAS SHOT DOWN";
+        case MissionState::Loss::ConvoyLost: return "THE TOWN GOT NOTHING TO EAT";
         case MissionState::Loss::BearAdrift: return "BEAR DRIFTED OUT OF REACH";
         case MissionState::Loss::WrenIn: return "WREN HAD TO COME IN";
         case MissionState::Loss::AlarmRaised: return "THE ALARM GOT THROUGH TO KANE";

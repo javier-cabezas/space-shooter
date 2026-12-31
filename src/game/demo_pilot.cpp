@@ -34,7 +34,7 @@ std::vector<float> beam_columns(const World& world, Vec2 pos) {
 /// closest one that can be shot at, or nullptr.
 const Enemy* robber(const World& world, Vec2 pos) {
     const auto& m = world.mission();
-    if (!m || (m->spec->kind != MissionKind::Catch && m->spec->kind != MissionKind::Hold && m->weld_plan() == nullptr && m->tow_plan() == nullptr)) {
+    if (!m || (m->spec->kind != MissionKind::Catch && m->spec->kind != MissionKind::Hold && m->weld_plan() == nullptr && m->tow_plan() == nullptr && m->convoy_plan() == nullptr)) {
         return nullptr;
     }
     const Enemy* best = nullptr;
@@ -113,6 +113,36 @@ std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
     return next != nullptr ? std::optional(next->pos) : std::nullopt;
 }
 
+/// Where to be for the freighters: with them, or behind the curtain of a gate that nobody has opened yet.
+std::optional<Vec2> convoy_spot(const World& world, Vec2 pos, bool ahead) {
+    const Convoy* c = world.convoy();
+    if (c == nullptr || world.mission()->outcome != MissionState::Outcome::Flying) {
+        return std::nullopt;
+    }
+    const bool boarded = std::ranges::any_of(world.enemies(), [](const Enemy& e) { return e.cutting; });
+    if (c->gate && c->gate->shut() && c->gate->y > 20.0f && !boarded) {
+        Vec2 best{};
+        float least = 1e9f;
+        for (int i = 0; i < TollGate::kGuns; ++i) {
+            const Vec2 at = c->gate->gun_pos(i);
+            if (!c->gate->guns[static_cast<std::size_t>(i)].gone() && std::abs(at.x - pos.x) < least) {
+                least = std::abs(at.x - pos.x);
+                best = {at.x + (ahead ? 0.0f : 30.0f), at.y + (world.hull() == Hull::Aegis ? 95.0f : 140.0f)};
+            }
+        }
+        return best;
+    }
+    if (world.hull() == Hull::Aegis && !ahead) {
+        for (const Enemy& e : world.enemies()) {
+            if (e.cutting) {  // up close
+                return e.pos + Vec2{0.0f, 60.0f};
+            }
+        }
+    }
+    // Behind them, or for the hull whose flak spreads in front of them, where it hits more and takes what is meant for them.
+    return c->middle() + Vec2{0.0f, c->near() * (world.hull() == Hull::Aegis && !ahead ? -0.85f : 0.55f)};
+}
+
 /// What of the relay to go for, the closest of what can be hurt, with nothing under power in the line to it.
 std::optional<Vec2> relay_mark(const World& world, Vec2 pos) {
     const Relay* r = world.relay();
@@ -178,6 +208,18 @@ std::optional<Vec2> demo_aim(const World& world, Vec2 pos) {
         return e->pos;
     }
     std::optional<Vec2> best;
+    if (const auto marks = world.toll_marks(); !marks.empty()) {
+        best = marks.front();
+        for (const Vec2 mark : marks) {
+            best = (mark - pos).length() < (*best - pos).length() ? mark : *best;
+        }
+        for (const Enemy& e : world.enemies()) {
+            if (e.targetable() && (e.pos - pos).length() < 180.0f) {
+                best = e.pos;
+            }
+        }
+        return best;
+    }
     if (const auto mark = relay_mark(world, pos)) {
         // Only what comes close is in the way of it.
         for (const Enemy& e : world.enemies()) {
@@ -598,6 +640,27 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
     }
     if (dodge.length() > 0.05f) {
         in.move = dodge.clamped(1.0f);
+        return in;
+    }
+
+    if (const auto spot = convoy_spot(world, pos, aim != DemoAim::Free)) {
+        Vec2 to = *spot;
+        if (aim != DemoAim::Free) {
+            // It has to line up, as long as they don't stop for that.
+            const Convoy& c = *world.convoy();
+            const Enemy* prey = nullptr;
+            for (const Enemy& e : world.enemies()) {
+                if (e.targetable() && e.pos.y < pos.y - 40.0f && std::abs(e.pos.x - c.middle().x) < c.near() * 0.75f &&
+                    (prey == nullptr || e.cutting || std::abs(e.pos.x - pos.x) < std::abs(prey->pos.x - pos.x))) {
+                    prey = &e;
+                }
+            }
+            if (prey != nullptr && world.toll_marks().empty()) {
+                to.x = prey->pos.x;
+            }
+        }
+        in.move.x = std::clamp((to.x - pos.x) / 30.0f, -1.0f, 1.0f);
+        in.move.y = std::clamp((to.y - pos.y) / 40.0f, -1.0f, 1.0f);
         return in;
     }
 

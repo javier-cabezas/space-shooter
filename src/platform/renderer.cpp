@@ -161,7 +161,8 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch", "recorder_box", "recorder_drum",
-                                    "recorder_ball", "recorder_kane", "scrap_mine", "scow", "tow_bear", "chain_mine", "relay_body_fuses", "relay_body_ring", "relay_body_core", "relay_gun", "relay_gun_wreck", "relay_fuse",
+                                    "recorder_ball", "recorder_kane", "scrap_mine", "scow", "tow_bear", "chain_mine", "freighter_bear", "freighter_flour", "freighter_water", "freighter_flour_lame", "freighter_water_lame",
+                                    "toll_bar_left", "toll_bar_right", "toll_gun", "toll_gun_wreck", "relay_body_fuses", "relay_body_ring", "relay_body_core", "relay_gun", "relay_gun_wreck", "relay_fuse",
                                     "relay_socket", "relay_plate", "relay_plate_inner", "relay_core", "relay_lid_left", "relay_lid_right", "relay_lock", "relay_lock_broken", "yard_hull", "yard_stand", "yard_ribs_left", "yard_ribs_right", "yard_wing_left", "yard_wing_right",
                                     "yard_wren", "yard_part_spar", "yard_part_rib", "yard_part_tank", "yard_part_flap", "yard_part_gun", "beacon", "runner", "mast", "mast_lamp_open", "mast_lamp_shut", "quarry", "sleeper", "watchlight", "seat_crate"};
     for (const std::string_view piece : kDebrisModels) {
@@ -799,6 +800,30 @@ void Renderer::draw_objective_bar(const World& world) {
                     ring.hosed ? kBad : (ring.full ? kGood : (ring.occupied ? kWarn : SDL_Color{150, 140, 120, 230})));
                 x += w + 8.0f;
             }
+            break;
+        }
+        case MissionKind::Escort: {
+            const Convoy& c = m.convoy;
+            const bool boarded = std::ranges::any_of(world.enemies(), [](const Enemy& e) { return e.cutting; });
+            std::string state = "MOVING";
+            SDL_Color colour = kGood;
+            if (m.outcome == MissionState::Outcome::Won) {
+                state = "THROUGH";
+            } else if (boarded) {
+                state = "RAIDER ALONGSIDE";
+                colour = kBad;
+            } else if (c.alone > 0.0f) {
+                state = "STOPPED: TOO FAR AWAY";
+                colour = kBad;
+            } else if (c.stall > 0.0f) {
+                state = std::format("ENGINE OUT: {}", static_cast<int>(std::ceil(c.stall)));
+                colour = kWarn;
+            } else if (!c.moving && c.gate && c.gate->shut()) {
+                state = "STOPPED: GATE SHUT";
+                colour = kWarn;
+            }
+            labels(c.gate && c.gate->shut() ? std::format("GATE {}/{}", c.gates, m.convoy_plan()->gates) : std::string("THE WAY"), state, colour);
+            bar(kBarX, kBarW, m.outcome == MissionState::Outcome::Won ? 1.0f : std::min(c.moved / m.convoy_plan()->seconds, 1.0f), {120, 215, 255, 255});
             break;
         }
         case MissionKind::Crack: {
@@ -1635,6 +1660,10 @@ void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
     }
     if (m.tow_plan() != nullptr) {
         draw_towed(m, time_seconds);
+        return;
+    }
+    if (m.convoy_plan() != nullptr) {
+        draw_convoy(m, time_seconds);
         return;
     }
     if (m.relay_plan() != nullptr) {

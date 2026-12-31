@@ -18,6 +18,7 @@ add_executable(shooter_tests
     test_roll_call.cpp
     test_tow.cpp
     test_relay.cpp
+    test_convoy.cpp
     test_wings.cpp
     test_beacons.cpp
     test_chase.cpp

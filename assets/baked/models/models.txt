@@ -90,6 +90,15 @@ relay_lid_left 168 168 2 1 1 360 1
 relay_lid_right 168 168 2 1 1 360 1
 relay_lock 124 124 2 1 1 360 1
 relay_lock_broken 124 124 2 1 1 360 1
+freighter_bear 144 232 2 5 1 360 5
+freighter_flour 144 232 2 5 1 360 5
+freighter_flour_lame 144 232 2 5 1 360 5
+freighter_water 144 232 2 5 1 360 5
+freighter_water_lame 144 232 2 5 1 360 5
+toll_bar_left 660 128 2 1 1 360 1
+toll_bar_right 660 128 2 1 1 360 1
+toll_gun 136 136 2 8 32 360 1
+toll_gun_wreck 112 112 2 1 1 360 1
 target 108 108 2 8 16 360 1
 target_face 108 108 2 8 16 360 1
 lap_light 124 124 2 1 1 360 1
