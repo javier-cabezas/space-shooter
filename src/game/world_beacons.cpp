@@ -13,9 +13,9 @@ void World::open_heat(MissionState& m) {
     r.warning = r.help = 0.0f;
     r.helped = false;
     r.last_hull = player_.hp();
-    // What the last heat has left standing goes out with it. A messenger flies on, and counts in this one.
+    // What the last heat has left standing goes out with it, unless it is past already. A messenger flies on, and counts in this one.
     for (LaneThing& t : m.lane.things) {
-        if (t.kind == LaneThing::Kind::Beacon && !t.gone) {
+        if (t.kind == LaneThing::Kind::Beacon && !t.gone && !t.missed) {
             break_lane_thing(t);
         }
     }
@@ -78,12 +78,10 @@ void World::steer_rival(MissionState& m, Wingman& w, float dt) {
         front = std::max(front, lane.mast_y(m.spec->lane.back()) + BeaconRace::kMastRoom);
     }
     float rise = (pace - lane.pace()) * Lane::kFlow;
-    if (w.pos.y > BeaconRace::kBack) {
-        rise = std::max(rise, 160.0f);  // on her way in
-    } else if (helping) {
+    if (helping) {
         rise = std::clamp((w.pos.y - player_.position().y) * 2.0f, -180.0f, 180.0f);
     }
-    rise = std::max(rise, (w.pos.y - BeaconRace::kBack) * 2.5f);  // she eases off as she gets that far down, too
+    rise = std::max(rise, (w.pos.y - BeaconRace::kBack) * 2.5f);  // she eases off as she gets that far down, and comes in from below
     rise = std::min(rise, (w.pos.y - front) * 2.5f);  // she eases off as she gets there
 
     // Across to what she is after, by a way that is clear.

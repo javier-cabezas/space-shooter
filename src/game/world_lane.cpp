@@ -67,7 +67,7 @@ bool World::lane_stops(Bullet& b) {
 void World::update_lane(MissionState& m, float dt) {
     Lane& lane = m.lane;
     const LanePlan plan = m.spec->lane[static_cast<std::size_t>(m.act)];
-    // Nothing counts while an act is announced: neither the clock nor how far it is.
+    // Nothing counts while an act is announced: neither the clock nor how far it is, though a messenger that is on its way can still get there.
     const bool announced = wave_.phase == WavePhase::Intro && wave_.intro == kMissionIntroSeconds;
     const bool flying = m.outcome == MissionState::Outcome::Flying;
     const Vec2 before = player_.position();

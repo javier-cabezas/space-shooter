@@ -156,7 +156,7 @@ float Lane::way_through(Vec2 at, float want, float across, float room) const {
         float sum = std::abs(x - want) * 0.25f + way * 0.03f;
         for (const LaneThing& t : things) {
             const float in = (at.y - t.pos.y) / flow;
-            if (!t.solid() || in < -0.2f || in > kAhead) {
+            if (t.gone || !t.solid() || in < -0.2f || in > kAhead) {
                 continue;
             }
             const float clear = t.reach() + room;

@@ -810,16 +810,15 @@ void Renderer::draw_objective_bar(const World& world) {
             const float w = (static_cast<float>(time.size()) * 6.0f - 1.0f) * kPixel;
             // What comes down the lane passes behind all this.
             SDL_SetRenderDrawColor(sdl_, 8, 8, 16, 165);
-            // The top of it is only as wide as the time, to keep off the experience bar at the left.
+            // The top of it is only as wide as the time, or as the scores of a heat, to keep off the experience bar at the left.
             constexpr float kTop = 74.0f;
             constexpr float kStep = 86.0f;
-            const std::array<SDL_FRect, 2> back{SDL_FRect{(kUiWidth - w) * 0.5f - 8.0f, kTop, w + 16.0f, kStep - kTop},
+            constexpr float kAside = 36.0f;  // where the scores begin
+            const float top = m.heat() != nullptr ? kBarW - 2.0f * kAside : w + 16.0f;
+            const std::array<SDL_FRect, 2> back{SDL_FRect{(kUiWidth - top) * 0.5f, kTop, top, kStep - kTop},
                                                 SDL_FRect{kBarX - 8.0f, kStep, kBarW + 16.0f, kBarY + 14.0f - kStep}};
             SDL_RenderFillRects(sdl_, back.data(), static_cast<int>(back.size()));
             if (m.heat() != nullptr) {
-                constexpr float kAside = 36.0f;  // the scores are as high as the time, and it ends where they begin
-                const SDL_FRect more{kBarX + kAside, kTop, kBarW - 2.0f * kAside, kStep - kTop};
-                SDL_RenderFillRect(sdl_, &more);
                 draw_race_score(m, kBarX, kBarX + kBarW);
             }
             draw_text(time, {(kUiWidth - w) * 0.5f, 78.0f}, kPixel, color);

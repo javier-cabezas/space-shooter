@@ -281,7 +281,7 @@ TEST_CASE("Tanaka comes to rest at the bottom of her stretch, without trembling"
         before = tanaka(w).vel.y;
     }
     CHECK(tanaka(w).pos.y > BeaconRace::kBack - 80.0f);
-    CHECK(turns < 15);  // she has things to fly round, too
+    CHECK(turns < 2);
 }
 
 TEST_CASE("right behind Tanaka the lane goes by faster") {
@@ -533,6 +533,26 @@ TEST_CASE("what is left of a heat goes out with it and counts for nobody, but a 
     CHECK(m.race.own == 0);
     CHECK(m.race.hers == 0);
     CHECK(m.race.lit == lit);
+}
+
+TEST_CASE("a beacon that is past already doesn't go out with its heat") {
+    World w = in_heat(1);
+    MissionState& m = *w.mission();
+    put(w, Kind::Beacon, {500.0f, World::kHeight + 25.0f}).missed = true;
+    m.lane.run = lane_seconds(count().lane[1]) - 0.001f;
+    tick(w);
+    REQUIRE(m.act == 2);
+    REQUIRE(things(w, Kind::Beacon) == 1);
+    CHECK_FALSE(m.lane.things.front().gone);
+}
+
+TEST_CASE("nobody steers round what is gone") {
+    World w = in_heat(0);
+    LaneThing& wreck = put(w, Kind::Wreck, {300.0f, 300.0f});
+    const Lane& lane = w.mission()->lane;
+    CHECK(lane.way_through({300.0f, 400.0f}, 300.0f, 200.0f, 30.0f) != 300.0f);
+    wreck.gone = true;
+    CHECK(lane.way_through({300.0f, 400.0f}, 300.0f, 200.0f, 30.0f) == 300.0f);
 }
 
 TEST_CASE("the lamps of the mast don't open and shut in step") {
