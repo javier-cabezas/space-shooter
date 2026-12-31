@@ -687,6 +687,7 @@ TEST_CASE("the shut core stops shots and takes them as load") {
 
 TEST_CASE("a broken lock mends, and the core only opens while all three are broken") {
     World w = scene(2);
+    w.mission()->radio = nullptr;  // what comes first about the locks has been said
     Relay& r = relay(w);
     shoot(w, r.lock_pos(0), RelayLock::kHp * scale(w) * 0.6f);
     CHECK_FALSE(r.locks[0].broken());

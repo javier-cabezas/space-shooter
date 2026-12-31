@@ -226,7 +226,7 @@ bool World::strike_relay(Vec2 at, float radius, float shot, float force) {
                         effects_.sound(Sound::Dock, kWidth * 0.5f);
                         cue(Cue::CoreOpen);
                     } else {
-                        cue(Cue::LockBroken);
+                        aside(Cue::LockBroken);  // how the locks work comes first
                     }
                 }
                 return true;
