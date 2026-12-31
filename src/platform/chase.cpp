@@ -204,14 +204,18 @@ void Renderer::draw_signal(const MissionState& m, float left, float right) {
     const Chase& c = m.chase;
     constexpr float kTop = 74.0f;
     SDL_SetRenderDrawColor(sdl_, 8, 8, 16, 165);
-    const SDL_FRect back{left - 8.0f, kTop, right - left + 16.0f, 38.0f};
-    SDL_RenderFillRect(sdl_, &back);
+    // The top of it starts a little to the right, to keep off the experience bar.
+    constexpr float kStep = 86.0f;
+    constexpr float kAside = 32.0f;
+    const std::array<SDL_FRect, 2> back{SDL_FRect{left + kAside - 6.0f, kTop, right - left - kAside + 14.0f, kStep - kTop},
+                                        SDL_FRect{left - 8.0f, kStep, right - left + 16.0f, kTop + 38.0f - kStep}};
+    SDL_RenderFillRects(sdl_, back.data(), static_cast<int>(back.size()));
     const bool low = c.signal < Chase::kBonus;
     const SDL_Color color = low ? SDL_Color{255, 110, 90, 255} : c.seen ? SDL_Color{150, 255, 180, 255} : SDL_Color{255, 206, 96, 255};
-    draw_text("SIGNAL", {left, 79.0f}, 1.5f, color);
+    draw_text("SIGNAL", {left + kAside, 79.0f}, 1.5f, color);
     // Bars, as a receiver shows them: the higher, the further to the right.
     constexpr int kBars = 16;
-    const float from = left + 62.0f;
+    const float from = left + kAside + 62.0f;
     const float step = (right - from) / static_cast<float>(kBars);
     const int full = static_cast<int>(std::ceil(c.signal * static_cast<float>(kBars) - 0.001f));
     for (int i = 0; i < kBars; ++i) {
