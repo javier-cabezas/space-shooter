@@ -1012,6 +1012,60 @@ TEST_CASE("nobody talks over how to open a chain of mines") {
     CHECK(w.mission()->radio->who == Speaker::Tanaka);
 }
 
+TEST_CASE("Bear pays for neither of two rows twice, whichever he goes back to") {
+    World w = flying(2);
+    tow(w).hooked = false;
+    tow(w).loose = 1000.0f;
+    row_at(w, 100.0f, 2);
+    row_at(w, 800.0f, 1);
+    const auto touch = [&](float x, int row) {
+        const auto h = std::ranges::find_if(tow(w).hazards, [&](const TowHazard& o) { return o.row == row && !o.gone && o.fuse <= 0.0f && std::abs(o.pos.x - x) < 31.0f; });
+        REQUIRE(h != tow(w).hazards.end());
+        tow(w).pos = h->pos;
+        tow(w).vel = {};
+        run(w, kTick);
+    };
+    touch(90.0f, 2);
+    touch(90.0f, 1);
+    touch(510.0f, 2);
+    touch(510.0f, 1);
+    CHECK(tow(w).shield >= Tow::kCharge - 4.0f);
+    CHECK(tow(w).shield <= Tow::kCharge - 2.0f);
+}
+
+TEST_CASE("the line goes with the last ship at once") {
+    World w = flying(1);
+    while (w.lives() > 1 || w.player().hp() > 1 || !w.player().alive() || w.player().invulnerable()) {
+        if (w.player().alive() && !w.player().invulnerable()) {
+            shot(w, w.player().position(), false);
+        }
+        w.tick({});
+        REQUIRE(w.mission()->outcome == Outcome::Flying);
+    }
+    tow(w).hooked = true;
+    tow(w).cut = 0.5f;
+    tow(w).pos = w.player().position() + Vec2{0.0f, 100.0f};
+    tow(w).hazards = {rock_at(w.player().position())};
+    w.tick({});
+    REQUIRE(w.mission()->outcome == Outcome::Lost);
+    CHECK_FALSE(tow(w).hooked);
+    CHECK(tow(w).cut == 0.0f);
+}
+
+TEST_CASE("Bear doesn't talk about his swing while somebody speaks") {
+    World w = flying(1);
+    const Speech* words = cue_call("bring_it_back", Cue::Hooked);
+    REQUIRE(words != nullptr);
+    w.mission()->radio = words;
+    w.mission()->radio_age = 0.0f;
+    w.spawn_enemy(EnemyKind::Drone, tow(w).pos);
+    tow(w).vel = {Tow::kSwing * 1.5f, 0.0f};
+    w.tick({});
+    CHECK(w.enemies().empty());
+    CHECK(w.mission()->radio == words);
+    CHECK_FALSE(said(w, Cue::TowSwings));
+}
+
 TEST_CASE("the moment in which the line snaps brings nobody closer to home") {
     World w = flying(1);
     raider(w, 1.0f);

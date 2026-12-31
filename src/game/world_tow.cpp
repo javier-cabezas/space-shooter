@@ -353,7 +353,7 @@ void World::ram_with_towed(MissionState& m, float dt) {
         const bool free = t.swinging();
         if (h.mine) {
             // He pays for a row once, however fast he sweeps along it.
-            if (t.paid != h.row) {
+            if (h.row > t.paid) {
                 t.paid = h.row;
                 hurt_towed(m, t.shield_down ? 3.0f : 2.0f, h.pos);
                 set_off_mine(m, h, TowHazard::kChain);
@@ -408,6 +408,7 @@ void World::update_tow(MissionState& m, float dt) {
             }
             if (damage_player(1)) {
                 player_destroyed();
+                t.let_go();  // a ship that has just gone holds nobody
             }
             break;  // the first one leaves the ship safe for a moment
         }
@@ -420,7 +421,7 @@ void World::update_tow(MissionState& m, float dt) {
         hook_towed(m);
     }
     if (t.hooked && !player_.alive()) {
-        t.let_go();  // a ship that has just gone holds nobody
+        t.let_go();
     }
     const bool held = t.hooked;
     if (held) {
