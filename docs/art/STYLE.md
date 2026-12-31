@@ -121,6 +121,10 @@ The beacons of Keeping Count (`beacons.py`) are buoys with a red lamp in a cage 
 racer with an engine too big for it. The mast that ends the lane lies across the field, grey girders with a red dish in the middle, and its six lamps are models of their
 own, with round shutters open or shut, so that the game can take each of them off. Behind Tanaka's ship pale chevrons show how far her wake reaches.
 
+The yard of The Ninth Seat (`yard_night.py`) is dark: `Renderer::draw_dark` multiplies the field by a map of what light falls where, from the ship's lamp, Kane's watch lights and
+whatever glows, and draws what shines by itself over that. The ship ahead is slim, slate blue and mended by hand, with three amber lights, and what is left of two bars on its wings. The sleepers are rusty,
+with a blue eye that goes orange as they wake up. The watch lights are dark buoys with a red head, and their beam goes red as it catches the ship. The crate is wood, tied with rope, with a lamp on it.
+
 The bosses are `dreadnought.py` and `victory.py`, about 210 by 144 units, at five angles of roll up to 14
 degrees. Each has four sheets, because its wing guns come off: `boss_victory` with both, `_0` without the
 one on the left of the screen, `_1` without the right one and `_01` without either. `Boss::kGunBoxes` and
@@ -243,7 +247,7 @@ as it holds the ship.
 
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
 Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
-right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, Roll Call the blue planet low on the left under a dusky one, Both Wings the moon under a cold blue one, Keeping Count the gas giant under a deep blue one, and Victory Lap the moon again,
+right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, Roll Call the blue planet low on the left under a dusky one, Both Wings the moon under a cold blue one, Keeping Count the gas giant under a deep blue one, The Ninth Seat a grey moon under a cold one, and Victory Lap the moon again,
 larger and under a gold one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 

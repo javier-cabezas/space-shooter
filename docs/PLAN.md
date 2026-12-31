@@ -281,14 +281,14 @@ its own, and the next starts only after Javier has played it.
     - [x] Late for Dinner (PR 38): a race down a lane with gates, Kane's walls and doors that close, against Tanaka.
     - [x] Tryouts and Victory Lap (PR 40): the squadron flies beside you, and Wren, Bear and Tanaka each set a test. Then Kane's
       show, with lights to shoot out before the fight.
-  - [ ] Five missions on the kinds already built, one pull request each.
+  - [x] Five missions on the kinds already built, one pull request each.
     - [x] Crossfire (PR 44), in place of Fan Club, whose story Javier found silly: a depot from the war to burn down with its own ammunition,
       guns that charge, armour patches that stop shots, and two sentries without a signal, which shoot at each other.
     - [x] Roll Call (PR 46), in place of The Empty Table: flight recorders to catch in place of plates, for the same reason.
     - [x] Both Wings (PR 48): Wren welds the wings onto a fifth ship while the machines shoot at whoever is closer to them.
     - [x] Keeping Count (PR 49): three heats against Tanaka, on the screen beside you, for the beacons along Kane's lane. Javier chose on 2026-12-30 that
       she flies against you there, and not only as a number.
-    - [ ] The Ninth Seat.
+    - [x] The Ninth Seat: a hidden mission, open once the three about the squadron are beaten. You follow a ship without a name through a dark yard full of machines that are asleep.
   - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)
     and Hale's Hour (Quiet).
   - [x] The story missions of a region open in order (PR 26), and its boss after all five and any three

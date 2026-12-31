@@ -12,6 +12,7 @@
 #include "core/math.hpp"
 #include "game/beacons.hpp"
 #include "game/boss.hpp"
+#include "game/chase.hpp"
 #include "game/crossfire.hpp"
 #include "game/field.hpp"
 #include "game/player.hpp"
@@ -43,6 +44,7 @@ enum class MissionRole {
     Story,     // told in order, and all of them come before the boss
     Contract,  // work on the side: the boss asks for some of it, whichever it is
     Character,  // about one of the squadron. It counts for the boss like a contract
+    Hidden,    // the same, but it isn't on the map before it is open
 };
 
 /// One scripted wave. `threat` is the wave of the endless run it is as hard as: it sets enemy
@@ -150,6 +152,7 @@ struct MissionSpec {
     float par = 0.0f;            // Race: how long Tanaka takes
     std::span<const LanePlan> lane{};  // Race: what is in the way, one plan for each act
     std::span<const HeatPlan> heats{};  // Race: against Tanaka for Kane's beacons, one for each act, instead of through gates to the doors
+    std::span<const ChasePlan> chases{};  // Race: after somebody through the dark, one for each act, without a clock
     BossKind boss = BossKind::Dreadnought;  // Boss: who is waiting at the end
 };
 
@@ -303,7 +306,7 @@ struct Parcel {
 struct MissionState {
     enum class Outcome { Flying, Won, Lost };
     /// Why it was lost.
-    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown, RecordersLost, WrenIn, AlarmRaised };
+    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown, RecordersLost, WrenIn, AlarmRaised, QuarryLost };
     static constexpr float kWonSeconds = 3.3f;       // from winning to the result: the ship flies off
     static constexpr float kWaggleAt = 0.5f;         // seconds into that, it waggles its wings,
     static constexpr float kBurnAt = 1.7f;           // and lights its engines and leaves
@@ -353,8 +356,9 @@ struct MissionState {
     RollCall roll;
     Yard yard;
     BeaconRace race;
+    Chase chase;
     float show_time = 0.0f;  // seconds since the start of a show
-    std::uint32_t said = 0;  // a bit for each Cue that has been spoken about
+    std::uint64_t said = 0;  // a bit for each Cue that has been spoken about
     const Speech* radio = nullptr;  // what is being said over the radio
     float radio_age = 0.0f;       // for how long so far
     float radio_seconds = kRadioSeconds;  // and how long it stays
@@ -377,11 +381,16 @@ struct MissionState {
     }
     /// Whether the end of the lane is in this act, and whether that is the doors.
     [[nodiscard]] bool last_leg() const { return static_cast<std::size_t>(act) + 1 >= spec->lane.size(); }
-    [[nodiscard]] bool doors() const { return last_leg() && spec->heats.empty(); }
+    [[nodiscard]] bool doors() const { return last_leg() && spec->heats.empty() && spec->chases.empty(); }
     /// The heat against Tanaka that is being flown, or nullptr.
     [[nodiscard]] const HeatPlan* heat() const {
         const auto now = static_cast<std::size_t>(act);
         return now < spec->heats.size() ? &spec->heats[now] : nullptr;
+    }
+    /// How the ship that is being followed flies in this act, or nullptr.
+    [[nodiscard]] const ChasePlan* chase_plan() const {
+        const auto now = static_cast<std::size_t>(act);
+        return now < spec->chases.size() ? &spec->chases[now] : nullptr;
     }
     /// What the act being flown asks for, on top of the rest.
     [[nodiscard]] const ActTask& task() const {

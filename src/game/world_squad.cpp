@@ -25,7 +25,7 @@ bool light_enemy(const Enemy& e) { return e.minion || e.kind == EnemyKind::Drone
 }  // namespace
 
 bool World::cue(Cue c) {
-    const std::uint32_t bit = 1u << static_cast<unsigned>(c);
+    const std::uint64_t bit = std::uint64_t{1} << static_cast<unsigned>(c);
     if (!mission_ || (mission_->said & bit) != 0 || ending()) {
         return false;
     }

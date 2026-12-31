@@ -81,7 +81,9 @@ bool mission_beaten(const MissionSpec& spec, const MissionLog& log) { return fin
 
 int boss_needs(int region) {
     const auto others =
-        std::ranges::count_if(missions(), [&](const MissionSpec& m) { return counts_towards_boss(m, region); });
+        std::ranges::count_if(missions(), [&](const MissionSpec& m) {
+            return counts_towards_boss(m, region) && m.role != MissionRole::Hidden;  // nobody is asked for what they can't see
+        });
     return (static_cast<int>(others) * 3 + 8) / 9;  // rounded up
 }
 
@@ -172,7 +174,11 @@ int next_mission(const MissionLog& log) {
     return it == missions().end() ? 0 : static_cast<int>(it - missions().begin());
 }
 
-int mission_neighbour(int from, int dx, int dy) {
+bool mission_shown(const MissionSpec& spec, const MissionLog& log) {
+    return spec.role != MissionRole::Hidden || mission_open(spec, log);
+}
+
+int mission_neighbour(int from, int dx, int dy, const MissionLog& log) {
     const auto list = missions();
     if (from < 0 || from >= static_cast<int>(list.size()) || (dx == 0 && dy == 0)) {
         return from;
@@ -181,7 +187,7 @@ int mission_neighbour(int from, int dx, int dy) {
     int best = from;
     float best_cost = std::numeric_limits<float>::max();
     for (std::size_t i = 0; i < list.size(); ++i) {
-        if (list[i].region != here.region) {
+        if (list[i].region != here.region || !mission_shown(list[i], log)) {
             continue;
         }
         const Vec2 to = list[i].chart - here.chart;

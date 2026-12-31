@@ -341,6 +341,8 @@ public:
     [[nodiscard]] const std::vector<Spark>& sparks() const { return effects_.sparks(); }
     [[nodiscard]] const std::vector<PickupFlash>& pickup_flashes() const { return pickup_flashes_; }
     [[nodiscard]] const std::vector<PowerUp>& power_ups() const { return power_ups_; }
+    /// Whether the ship's lamp, or the bit of light round it, falls on this place. Only in the dark is there one.
+    [[nodiscard]] bool in_lamp(Vec2 at) const;
     [[nodiscard]] const std::vector<Crate>& crates() const { return crates_; }
     /// Parts collected from crates this run: kept when the run ends. (Bought parts go
     /// straight to the pilot.)
@@ -652,6 +654,15 @@ private:
     [[nodiscard]] float in_wake(const MissionState& m) const;
     void fly_runner(MissionState& m, LaneThing& t, float dt);
     void update_race(MissionState& m, bool announced, float dt);
+    // The chase through the dark in The Ninth Seat (world_chase.cpp).
+    void open_chase(MissionState& m);
+    void steer_quarry(MissionState& m, bool announced, float dt);
+    void update_chase(MissionState& m, bool announced, float dt);
+    void bolt(Chase& c);
+    void update_sleepers(MissionState& m, float dt);
+    /// Machines asleep within `reach` of a noise at `at` are that much closer to waking up.
+    void hear(Vec2 at, float reach, float stir);
+    void wake_up(LaneThing& t);
     /// Whether every lamp of the mast at the end has been shot out.
     [[nodiscard]] static bool mast_dark(const MissionState& m);
     void win_mission();

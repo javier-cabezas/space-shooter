@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
+
+#include "game/chase.hpp"
 
 namespace shooter {
 
@@ -59,6 +62,20 @@ void Lane::place(const LaneRow& from, bool mirrored) {
                 t.hp = LaneThing::kLampHp;
                 t.radius = LaneThing::kLampRadius;
                 t.swing = static_cast<float>(cell) * 1.3f;  // not all of them open at once
+                break;
+            case 'z':
+                t.kind = LaneThing::Kind::Sleeper;
+                t.hp = LaneThing::kSleeperHp;
+                t.radius = LaneThing::kSleeperRadius;
+                t.angle = wrap(static_cast<float>(cell) * 77.0f + run * 53.0f, 360.0f);
+                t.spin = cell % 2 == 0 ? 5.0f : -5.0f;
+                break;
+            case 'W':
+                t.kind = LaneThing::Kind::Watch;
+                t.hp = LaneThing::kWatchHp;
+                t.radius = LaneThing::kWatchRadius;
+                t.angle = cell < kLaneCells / 2 ? 90.0f : 270.0f;  // inwards at first
+                t.spin = cell < kLaneCells / 2 ? Chase::kWatchTurn : -Chase::kWatchTurn;
                 break;
             default:
                 t.kind = LaneThing::Kind::Wreck;

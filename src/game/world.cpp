@@ -306,6 +306,9 @@ void World::furnish_act(MissionState& m) {
     if (m.heat() != nullptr) {
         open_heat(m);
     }
+    if (m.chase_plan() != nullptr) {
+        open_chase(m);
+    }
     if (static_cast<std::size_t>(m.act) < m.spec->couriers.size()) {
         const CourierRun& run = m.spec->couriers[static_cast<std::size_t>(m.act)];
         m.launches = 0;
@@ -2123,6 +2126,7 @@ void World::fire_rail_lance() {
         strike_props(in_lane, dmg);
     };
 
+    hear(player_.position(), 2.0f * Chase::kShotHeard, 1.0f);  // the whole yard does
     strike_lane(0.0f, half_w, main_dmg);
     if (twin > 0) {
         const float flank_dmg = main_dmg * (0.25f + 0.15f * static_cast<float>(twin));
@@ -2550,6 +2554,9 @@ void World::next_wave() {
 
 void World::update_waves(float dt) {
     WaveState& w = wave_;
+    if (mission_ && mission_->chase.parting > 0.0f) {
+        return;  // the yard is still while the ship ahead puts its crate down
+    }
     w.timer -= dt;
     w.banner = std::max(w.banner - dt, 0.0f);
     const auto left = std::ranges::count_if(enemies_, [](const Enemy& e) { return !e.dead; });
@@ -2567,7 +2574,7 @@ void World::update_waves(float dt) {
             const auto arrived = [](const Enemy& e) {
                 return e.dead || (e.targetable() && (!e.stays() || e.pos.y >= e.target_y));
             };
-            if (brisk() && w.next_group > 0 && left <= kFewEnemies && std::ranges::all_of(enemies_, arrived)) {
+            if (brisk() && !(mission_ && mission_->chase_plan() != nullptr) && w.next_group > 0 && left <= kFewEnemies && std::ranges::all_of(enemies_, arrived)) {
                 w.timer = std::min(w.timer, kFewWait);
             }
             while (w.timer <= 0.0f && w.next_group < groups.size()) {
@@ -3421,7 +3428,7 @@ void World::fly_home(const MissionState& m, float dt) {
     // just before it goes.
     constexpr float kMargin = 110.0f;
     const Vec2 at = player_.position();
-    if (m.spec->kind == MissionKind::Race && m.spec->heats.empty()) {
+    if (m.spec->kind == MissionKind::Race && m.spec->heats.empty() && m.spec->chases.empty()) {
         player_.coast_to({at.x, std::min(at.y, 130.0f)}, 0.0f, dt);  // through the doors already, and never back
         return;
     }

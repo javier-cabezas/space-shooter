@@ -135,6 +135,12 @@ SHEETS["mast_lamp_open"] = Sheet("beacons", (62, 62), build=dict(kind="lamp"), t
 SHEETS["mast_lamp_shut"] = Sheet("beacons", (62, 62), build=dict(kind="lamp", lit=False), tilt=0, samples=128, scale=3)
 SHEETS["mast"] = Sheet("beacons", (540, 160), build=dict(kind="mast"), tilt=0, samples=96)
 
+# The Ninth Seat: the ship ahead, what sleeps in the yard, Kane's watch lights and the crate.
+SHEETS["quarry"] = Sheet("yard_night", (72, 80), build=dict(kind="quarry"), banks=5, max_bank=36, columns=5, samples=96, scale=3)
+SHEETS["sleeper"] = Sheet("yard_night", (50, 50), build=dict(kind="sleeper"), headings=16, columns=8, samples=64, scale=3)
+SHEETS["watchlight"] = Sheet("yard_night", (54, 54), build=dict(kind="watchlight"), headings=32, columns=8, samples=48, scale=3)
+SHEETS["seat_crate"] = Sheet("yard_night", (50, 50), build=dict(kind="crate"), samples=128, scale=3)
+
 # Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
 SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)
 SHEETS["target_face"] = Sheet("show", (54, 54), build=dict(kind="target", face=True), headings=16, columns=8, samples=64)

@@ -836,6 +836,108 @@ constexpr std::array kCountActs{
 };
 constexpr std::array kCountSquad{WingPlan{Wing::Tanaka, 1, 12}};
 
+// ---------------------------------------------------------------- The Ninth Seat
+
+// The yard: dead ships, and among them machines that are only asleep.
+constexpr std::array kYardOpen{
+    LaneRow{0.0f, "O.......s."},  LaneRow{2.5f, "...s....O."},  LaneRow{5.0f, ".O...s...."},
+    LaneRow{7.5f, ".......o.."},  LaneRow{9.5f, "s..O.....o"},
+};
+constexpr std::array kYardFirst{  // the first ones are off to the sides
+    LaneRow{0.0f, "O........o"},  LaneRow{2.0f, "z...s....."},  LaneRow{4.5f, "..o......z"},
+    LaneRow{7.0f, "O......O.."},  LaneRow{9.0f, "z........z"},
+};
+constexpr std::array kYardRows{  // in rows, with a way between them to shine down
+    LaneRow{0.0f, "z.O....O.z"},  LaneRow{2.0f, "z........z"},  LaneRow{4.0f, "zO......Oz"},
+    LaneRow{6.5f, "..o..o...."},  LaneRow{9.0f, ".z......z."},
+};
+constexpr std::array kYardBend{  // the way through goes from one side to the other
+    LaneRow{0.0f, "zz....O..."},  LaneRow{2.4f, ".O....zz.."},  LaneRow{4.8f, "z...O....o"},
+    LaneRow{7.0f, "O......z.z"},  LaneRow{9.4f, "..z.o....."},
+};
+constexpr std::array kYardGap{  // hulls that lie across it
+    LaneRow{0.0f, "OO....OOO."},  LaneRow{2.8f, "z........z"},  LaneRow{5.2f, ".OOO....OO"},
+    LaneRow{8.0f, "z..o.....z"},  LaneRow{10.2f, "OO.....OO."},
+};
+constexpr std::array kYardMiddle{  // one asleep in the middle of the way
+    LaneRow{0.0f, "o........O"},  LaneRow{2.4f, "....z....."},  LaneRow{5.0f, "O......s.."},
+    LaneRow{7.0f, ".s...z...."},  LaneRow{9.4f, "O.......oO"},
+};
+constexpr std::array kYardWatch{
+    LaneRow{0.0f, "W....s...."},  LaneRow{3.0f, "..O......z"},  LaneRow{6.0f, "z.....O..W"},
+    LaneRow{9.0f, "..z...s..O"},
+};
+constexpr std::array kYardWall{  // Kane's end of it has walls
+    LaneRow{0.0f, "####...###"},  LaneRow{2.5f, "z........."},  LaneRow{4.5f, "##....####"},
+    LaneRow{7.0f, "W.......z."},  LaneRow{9.8f, "###...####"},
+};
+constexpr std::array kYardPair{  // two lights that turn towards each other
+    LaneRow{0.0f, "...o......"},  LaneRow{2.5f, "W........W"},  LaneRow{5.0f, "..z..O...z"},
+    LaneRow{8.0f, "O...s....."},
+};
+constexpr std::array kYardBerth{  // where it stops
+    LaneRow{0.0f, "O........O"},  LaneRow{2.0f, "OO......OO"},  LaneRow{4.0f, "O........O"},
+};
+constexpr LaneSection kOpenYard{11.5f, kYardOpen};
+constexpr LaneSection kFirstYard{11.5f, kYardFirst};
+constexpr LaneSection kRowsYard{11.5f, kYardRows};
+constexpr LaneSection kBendYard{11.5f, kYardBend};
+constexpr LaneSection kGapYard{12.5f, kYardGap};
+constexpr LaneSection kMiddleYard{11.5f, kYardMiddle};
+constexpr LaneSection kWatchYard{11.5f, kYardWatch};
+constexpr LaneSection kWallYard{12.5f, kYardWall};
+constexpr LaneSection kPairYard{11.0f, kYardPair};
+constexpr LaneSection kBerthYard{8.0f, kYardBerth};
+
+constexpr std::array kSeatFirst{
+    LaneLeg{&kOpenYard},        LaneLeg{&kFirstYard},      LaneLeg{&kRowsYard},        LaneLeg{&kOpenYard, true},
+    LaneLeg{&kBendYard},        LaneLeg{&kFirstYard, true}, LaneLeg{&kGapYard},        LaneLeg{&kRowsYard, true},
+    LaneLeg{&kBendYard, true},  LaneLeg{&kMiddleYard},     LaneLeg{&kGapYard, true},
+    LaneLeg{&kOpenYard},
+};
+constexpr std::array kSeatSecond{
+    LaneLeg{&kOpenYard, true},  LaneLeg{&kMiddleYard, true}, LaneLeg{&kFirstYard},     LaneLeg{&kGapYard, true},
+    LaneLeg{&kRowsYard},        LaneLeg{&kBendYard},       LaneLeg{&kOpenYard},        LaneLeg{&kMiddleYard},
+    LaneLeg{&kGapYard},         LaneLeg{&kBendYard, true}, LaneLeg{&kFirstYard, true},
+    LaneLeg{&kOpenYard, true},
+};
+constexpr std::array kSeatThird{
+    LaneLeg{&kOpenYard},        LaneLeg{&kWatchYard},      LaneLeg{&kWallYard},        LaneLeg{&kBendYard},
+    LaneLeg{&kPairYard},        LaneLeg{&kMiddleYard},     LaneLeg{&kWatchYard, true}, LaneLeg{&kRowsYard, true},
+    LaneLeg{&kWallYard, true},  LaneLeg{&kGapYard},        LaneLeg{&kPairYard, true},
+    LaneLeg{&kBerthYard},
+};
+constexpr std::array kSeatLane{LanePlan{kSeatFirst}, LanePlan{kSeatSecond}, LanePlan{kSeatThird}};
+constexpr std::array kSeatChases{
+    ChasePlan{.pace = 1.08f},
+    ChasePlan{.pace = 1.10f, .blackouts = 4, .first_blackout = 14.0f, .gap = 29.0f, .dark = 4.5f},
+    ChasePlan{.pace = 1.12f, .blackouts = 3, .first_blackout = 38.0f, .gap = 34.0f, .dark = 4.0f},
+};
+
+// A few of Kane's patrols, no more: shooting at them wakes up the rest.
+constexpr std::array kSeat1{after(7.0f, DroneColumn, 180.0f), after(12.0f, DroneColumn, 420.0f)};
+constexpr std::array kSeat2{after(4.0f, FighterPair, 300.0f), after(12.0f, DroneColumn, 420.0f)};
+constexpr std::array kSeat3{after(4.0f, DroneVee, 300.0f), after(12.0f, DartPair, 180.0f)};
+constexpr std::array kSeat4{after(4.0f, FighterPair, 420.0f), after(12.0f, DroneCross, 300.0f)};
+constexpr std::array kSeat5{after(7.0f, DroneVee, 220.0f), after(11.0f, FighterPair, 300.0f)};
+constexpr std::array kSeat6{after(4.0f, DartPair, 420.0f), after(11.0f, FighterTrio, 300.0f)};
+constexpr std::array kSeat7{after(4.0f, DroneCross, 300.0f), after(11.0f, FighterPair, 180.0f)};
+constexpr std::array kSeat8{after(4.0f, FighterFlank, 300.0f), after(11.0f, DroneVee, 380.0f)};
+constexpr std::array kSeat9{after(7.0f, FighterPair, 300.0f), after(10.0f, DroneCross, 300.0f)};
+constexpr std::array kSeat10{after(4.0f, FighterTrio, 300.0f), after(11.0f, DroneSwarm, 300.0f)};
+constexpr std::array kSeat11{after(4.0f, TankEscort, 300.0f), after(12.0f, DartPair, 300.0f)};
+constexpr std::array kSeat12{after(4.0f, FighterFlank, 300.0f), after(11.0f, DroneCross, 300.0f)};
+constexpr std::array kSeat{
+    MissionWave{3, kSeat1}, MissionWave{3, kSeat2},  MissionWave{4, kSeat3},  MissionWave{4, kSeat4},
+    MissionWave{4, kSeat5}, MissionWave{5, kSeat6},  MissionWave{5, kSeat7},  MissionWave{5, kSeat8},
+    MissionWave{5, kSeat9}, MissionWave{6, kSeat10}, MissionWave{6, kSeat11}, MissionWave{6, kSeat12},
+};
+constexpr std::array kSeatActs{
+    MissionAct{1, "LIGHTS LOW", "FOLLOW THE SHIP. LET THE REST SLEEP"},
+    MissionAct{5, "LIGHTS OUT", "FOLLOW THE GLOW WHEN ITS LIGHTS GO OUT"},
+    MissionAct{9, "KANE'S END OF THE YARD", "KEEP OUT OF THE LIGHTS THAT TURN"},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
@@ -899,7 +1001,9 @@ constexpr std::array<std::string_view, 1> kAfterHomeField{"home_field"};
 constexpr std::array<std::string_view, 1> kAfterFillHerUp{"fill_her_up"};
 constexpr std::array<std::string_view, 1> kAfterDelivery{"special_delivery"};
 constexpr std::array<std::string_view, 1> kAfterDinner{"late_for_dinner"};
+constexpr std::array<std::string_view, 3> kAfterFriends{"roll_call", "both_wings", "keeping_count"};
 
+// The chart has room for the four that Victory Lane still lacks at {64, 38}, {222, 84}, {180, 158} and {366, 124}.
 constexpr std::array kMissions{
     MissionSpec{.id = "tryouts",
                 .name = "TRYOUTS",
@@ -1032,6 +1136,21 @@ constexpr std::array kMissions{
                 .clock = 60.0f,
                 .lane = kCountLane,
                 .heats = kCountHeats},
+    MissionSpec{.id = "ninth_seat",
+                .name = "THE NINTH SEAT",
+                .kind = MissionKind::Race,
+                .role = MissionRole::Hidden,
+                .briefing = "SOMEBODY LEAVES PARTS FOR WREN AT NIGHT. FOLLOW THEM. DON'T FRIGHTEN THEM.",
+                .chart = {218.0f, 232.0f},
+                .after = kAfterFriends,
+                .waves = kSeat,
+                .acts = kSeatActs,
+                .bonus = {"KEEP THE SIGNAL ABOVE HALF", 30},
+                .place = {2, 2.1f, {500.0f, 300.0f}, {0.62f, 0.72f, 0.95f}},
+                .xp = 400,
+                .salvage = 80,
+                .lane = kSeatLane,
+                .chases = kSeatChases},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -1077,6 +1196,7 @@ std::string_view mission_role_name(MissionRole role) {
         case MissionRole::Story: return "STORY";
         case MissionRole::Contract: return "CONTRACT";
         case MissionRole::Character: return "CHARACTER";
+        case MissionRole::Hidden: return "HIDDEN";
     }
     return "";
 }
@@ -1098,6 +1218,9 @@ std::string mission_objective(const MissionSpec& spec) {
         case MissionKind::Race:
             if (!spec.heats.empty()) {
                 return "SHOOT OUT THE BEACONS BEFORE TANAKA DOES";
+            }
+            if (!spec.chases.empty()) {
+                return "KEEP IT IN SIGHT. DON'T GO CLOSE";
             }
             return "GATES ADD TIME. FLY HIGH TO GO FASTER";
         case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
@@ -1126,6 +1249,7 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
         case MissionState::Loss::BearDown: return "BEAR WAS SHOT DOWN";
         case MissionState::Loss::WrenIn: return "WREN HAD TO COME IN";
         case MissionState::Loss::AlarmRaised: return "THE ALARM GOT THROUGH TO KANE";
+        case MissionState::Loss::QuarryLost: return "YOU LOST IT IN THE DARK";
         case MissionState::Loss::RecordersLost: return "TOO MANY RECORDERS LOST";
     }
     return "";

@@ -162,7 +162,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch", "recorder_box", "recorder_drum",
                                     "recorder_ball", "recorder_kane", "scrap_mine", "scow", "yard_hull", "yard_stand", "yard_ribs_left", "yard_ribs_right", "yard_wing_left", "yard_wing_right",
-                                    "yard_wren", "yard_part_spar", "yard_part_rib", "yard_part_tank", "yard_part_flap", "yard_part_gun", "beacon", "runner", "mast", "mast_lamp_open", "mast_lamp_shut"};
+                                    "yard_wren", "yard_part_spar", "yard_part_rib", "yard_part_tank", "yard_part_flap", "yard_part_gun", "beacon", "runner", "mast", "mast_lamp_open", "mast_lamp_shut", "quarry", "sleeper", "watchlight", "seat_crate"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
     }
@@ -801,6 +801,11 @@ void Renderer::draw_objective_bar(const World& world) {
             break;
         }
         case MissionKind::Race: {
+            if (m.chase_plan() != nullptr) {
+                draw_signal(m, kBarX, kBarX + kBarW);
+                bar(kBarX, kBarW, m.lane_done(), {150, 170, 200, 230});
+                break;
+            }
             const int seconds = static_cast<int>(std::ceil(m.clock));
             const SDL_Color color = m.clock > 30.0f ? kGood : (m.clock > 12.0f ? kWarn : kBad);
             const bool stuck = m.lane.stuck > 0.0f && m.outcome == MissionState::Outcome::Flying;
@@ -1164,7 +1169,8 @@ void Renderer::draw_afterburner(const Player& p, float burn, float time_seconds)
 void Renderer::draw_world(const World& world, float time_seconds) {
     SDL_SetRenderDrawColor(sdl_, 2, 3, 8, 255);
     SDL_RenderClear(sdl_);
-    draw_background(world.background(), time_seconds);
+    // In the dark of a chase a comet would pass for somebody's lamp.
+    draw_background(world.background(), time_seconds, true, !world.mission() || world.mission()->chase_plan() == nullptr);
     const World::Specials& sp = world.specials();
     // Not on the result screen: a player who skips the flight leaves the ship where it was.
     const float burn = world.mission_won() && !world.run_finished() ? world.mission()->won_age() - MissionState::kBurnAt : -1.0f;
@@ -1304,6 +1310,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
                    {.alpha = 0.6f * fade, .tint = kHologram, .blend = SDL_BLENDMODE_ADD});
     }
 
+    draw_dark(world, time_seconds);
     draw_blast_light(world);
     draw_pickup_flashes(world);  // over the ship, which sits where the pickup was collected
     draw_rail_lance(world);

@@ -2,8 +2,8 @@
 
 This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
 after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
-**Built so far:** ten missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
-Dinner, Crossfire, Roll Call, Both Wings, Keeping Count and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+**Built so far:** eleven missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
+Dinner, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
 the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
 things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
 loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
@@ -145,6 +145,8 @@ believe Hale ran.
 | 1 | The recorders of eight squadrons all stop within four minutes. They are the ones from the tail, with a name and a time on them. The ones with the voices were never found, and those of the eight are still at Lantern. Hale asks for the names without the times | He doesn't want to hear about the dead |
 | 1 | Kane throws the recorders out, and the time is cut out of his own | He is vain, and careless with scrap |
 | 1 | Kane's beacons look every ship up in a list from the end of the war, and only ever report one. Tanaka is crossed out in it | She says it can't count, and Hale that he did |
+| 1 | The seat has the same two bars as the wings had, unpicked and with a nine sewn over them, and a note that is only about the left pedal. Wren says she knows what they are | She doesn't want to talk about it |
+| 1 | Finch says that all eight aces report at midnight, that seven did, and that he is not to say who didn't | He is bored with his job |
 | 1 | One of the Fifth's recorders has Tanaka's name on it | A joke about the Board's list, until it isn't |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
 | 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
@@ -348,7 +350,7 @@ first lane.
 | **Contract:** Fill Her Up | Hold | Three fuel rings, thieves with hoses and one ring on tow |
 | **Contract:** Crossfire | Waves | Kane has broken open a depot from the war and arms his raiders from it. You burn it down, using its own ammunition, so everything fires twice as fast. The two sentries that wake up have no signal, and shoot at each other as well as at you |
 | **Contract:** Late for Dinner | Race | Take the short way past wrecks and Kane's walls, and be through the doors before they shut and Bear starts. Tanaka races you |
-| **Hidden:** The Ninth Seat | Race | Somebody leaves parts in scrapyards at night. Keep her on your scope until she drops the crate. You will not catch her |
+| **Hidden:** The Ninth Seat | Race | Somebody leaves parts for Wren in scrapyards at night. It is on the map once Roll Call, Both Wings and Keeping Count are beaten. You follow a ship without a name through a dark yard by your own lamp, neither too close nor too far, past machines that are only asleep. She leaves a crate, flickers her lights and goes. In it is a pilot's seat for the fifth ship, sewn by hand, with a nine where there were two bars. Nobody says who she is, and Wren asks not to be told |
 
 *Turn:* a telegram from General Thorne: `WELL FLOWN.` The Board makes you ninth. Kane, being towed:
 `ASK HIM ABOUT LANTERN.`

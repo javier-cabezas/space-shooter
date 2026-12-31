@@ -23,6 +23,8 @@ struct LaneThing {
         Beacon,   // one of Kane's: it raises the alarm unless it is shot out before it has gone by
         Lamp,     // one of those on the mast at the end, behind shutters that open and close
         Runner,   // a messenger with the alarm, who flies up the lane (see BeaconRace)
+        Sleeper,  // a machine that has been switched off, and wakes up (see Chase)
+        Watch,    // a light of Kane's that turns on its pole
     };
     static constexpr float kCell = 60.0f;       // how wide a length of wall is
     static constexpr float kGateHalf = 72.0f;   // from the middle of a gate to its posts
@@ -36,6 +38,10 @@ struct LaneThing {
     static constexpr float kBeaconRadius = 24.0f;
     static constexpr float kLampRadius = 25.0f;
     static constexpr float kRunnerRadius = 19.0f;
+    static constexpr float kSleeperHp = 12.0f;
+    static constexpr float kWatchHp = 30.0f;
+    static constexpr float kSleeperRadius = 18.0f;
+    static constexpr float kWatchRadius = 22.0f;
     static constexpr float kOpen = 3.9f;  // of the 2 pi that a lamp's shutters go round in, how much they are open for
 
     Kind kind = Kind::Gate;
@@ -51,7 +57,7 @@ struct LaneThing {
     bool passed = false;  // a gate: flown through,
     bool missed = false;  // or past
     bool gone = false;
-    float age = 0.0f;     // of a messenger
+    float age = 0.0f;     // of a messenger. Sleeper: how nearly it is awake, up to 1. Watch: how long it has had the ship, or if less than nothing how long it is out
 
     /// Whether it is in the way of something this big.
     [[nodiscard]] bool touches(Vec2 at, float r) const;
@@ -66,8 +72,8 @@ struct LaneThing {
 };
 
 /// A row of the lane as it is written down: ten cells across the field. '.' is free, '#' a barrier, '=' a
-/// poster, 'O', 'o' and 's' a wreck from large to small, 'G' the middle of a gate, 'B' a beacon and 'L' a lamp
-/// of the mast.
+/// poster, 'O', 'o' and 's' a wreck from large to small, 'G' the middle of a gate, 'B' a beacon, 'L' a lamp
+/// of the mast, 'z' a machine that is asleep and 'W' a watch light.
 struct LaneRow {
     float at = 0.0f;  // lane seconds into its section
     std::string_view cells;

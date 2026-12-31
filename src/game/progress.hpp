@@ -83,6 +83,8 @@ inline constexpr int kTopRank = 9;
 [[nodiscard]] int next_mission(const MissionLog& log);
 /// The mission a step `dx` or `dy` from `from` reaches on its region's chart: the nearest one
 /// that way, or `from` if there is none.
-[[nodiscard]] int mission_neighbour(int from, int dx, int dy);
+[[nodiscard]] int mission_neighbour(int from, int dx, int dy, const MissionLog& log = {});
+/// Whether it is on the map: a hidden one is only once it is open.
+[[nodiscard]] bool mission_shown(const MissionSpec& spec, const MissionLog& log);
 
 }  // namespace shooter
