@@ -354,6 +354,44 @@ constexpr std::array kSeatCues{
     CueLine{Cue::CrateLeft, {Hale, "THEY'VE LEFT SOMETHING. LET THEM GO, ROOKIE. GO AND SEE WHAT IT IS."}},
 };
 
+// ---------------------------------------------------------------- Bring It Back
+
+constexpr std::array kBringBrief{
+    Speech{Wren, "BEAR ANSWERED A DISTRESS CALL AN HOUR AGO. THERE WAS NOBODY THERE. IT WAS A MINE, AND NOW HIS ENGINE'S DEAD."},
+    Speech{Tanaka, "KANE SENT THAT CALL. HE DIDN'T HAVE TO SEND IT TO ANYONE. HE KNOWS BEAR GOES TO EVERY ONE."},
+    Speech{Hale, "THEN WE GO TO THIS ONE. TAKE THE LINE, ROOKIE. BRING HIM BACK THE WAY HE'D BRING YOU."},
+    Speech{Bear, "DON'T HURRY. MY SHIELD STILL WORKS. IF SOMETHING'S IN YOUR WAY, SWING ME AT IT. I MEAN THAT."},
+};
+constexpr std::array kBringReplies{
+    Reply{"ARE YOU HURT, BEAR?", {Bear, "ONLY MY RECORD. I'VE NEVER BEEN ON THIS END OF THE ROPE BEFORE. THE VIEW'S VERY GOOD."}},
+    Reply{"WHY GO, IF IT LOOKED WRONG?", {Bear, "THEY ALL LOOK WRONG. SOMEBODY'S IN TROUBLE. YOU GO, AND THEN YOU FIND OUT."}},
+};
+constexpr std::array kBringDebrief{
+    Speech{Wren, "THREE FUEL LINES, ONE COOLANT PUMP, AND A HOLE I CAN PUT MY HEAD IN. YOU FLEW HOME ON A SHIELD AND A ROPE, BEAR."},
+    Speech{Bear, "I WAS FLOWN HOME. PUT IT ON MY BILL. NO, WAIT. I'M THE ONE WHO KEEPS THE BILL."},
+    Speech{Wren, "WHAT STARTED IT? GOING OUT FOR EVERY CALL?"},
+    Speech{Bear, "GOING OUT FOR NO CALL. NOBODY SENT ME THAT NIGHT. THERE WAS SOMEBODY OUT IN THE ICE ALL THE SAME. NINE HOURS, AND STILL SWEARING."},
+    Speech{Tanaka, "HE'S TIRED. HE TELLS THAT ONE WHEN HE'S TIRED. GO TO BED, BEAR. I'LL TAKE YOUR WATCH."},
+};
+constexpr std::array kBringRadio{
+    RadioCall{1, {Bear, "I'M THE ONE THAT ISN'T MOVING. COME CLOSE AND THE HOOK DOES THE REST."}},
+    RadioCall{3, {Hale, "HE GOES WHERE YOU'VE JUST BEEN. FLY A CURVE AND HE FLIES A WIDER ONE."}},
+    RadioCall{5, {Tanaka, "RAIDERS, WITH TORCHES. THEY WANT THE LINE, NOT YOU. SHOOT THEM OFF IT."}},
+    RadioCall{7, {Bear, "THEY'RE LOOKING RIGHT AT ME. I WAVED. IT DIDN'T HELP."}},
+    RadioCall{9, {Kane, "HE CAME! HE ALWAYS COMES! LET'S SEE WHO COMES FOR THE ONE WHO COMES FOR HIM!"}},
+    RadioCall{11, {Wren, "I CAN SEE YOU BOTH ON THE SCOPE. KEEP COMING. THE KETTLE'S ON."}},
+};
+constexpr std::array kBringCues{
+    CueLine{Cue::Hooked, {Bear, "THAT'S ME ON. TAKE IT STEADY. OR DON'T. I'VE NOTHING BREAKABLE LEFT."}},
+    CueLine{Cue::HookedAgain, {Bear, "GOT ME. I WAS STARTING TO THINK ABOUT MY LIFE. LET'S NOT DO THAT AGAIN."}},
+    CueLine{Cue::TowSwings, {Bear, "HA! DID YOU SEE THAT? FAST ENOUGH, AND MY SHIELD DOESN'T EVEN FEEL IT!"}},
+    CueLine{Cue::TowShieldDown, {Wren, "HIS SHIELD'S OUT! KEEP HIM CLEAR FOR A FEW SECONDS AND IT'LL COME BACK!"}},
+    CueLine{Cue::LineCut, {Hale, "BEAR'S LOOSE! GET CLOSE AND HOOK HIM AGAIN, BEFORE HE'S TOO FAR OUT!"}},
+    CueLine{Cue::MinesAhead, {Bear, "A CHAIN OF MINES! DROP DOWN PAST ME, SO THAT I'M IN FRONT. I'LL GO IN FIRST."}},
+    CueLine{Cue::MinesPlated, {Tanaka, "DON'T WASTE SHOTS ON THOSE. THEY'RE PLATED. ONE GOOD KNOCK SETS THEM OFF."}},
+    CueLine{Cue::MinesOpened, {Bear, "KNOCK KNOCK! THERE'S YOUR GAP. GO THROUGH IT WHILE IT'S THERE!"}},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLapBrief{
@@ -413,6 +451,8 @@ constexpr std::array kStories{
                  "TURNING OFF SOMEBODY ELSE'S LIGHTS.", 470, {}, {}, {}, kCountCues},
     MissionStory{"ninth_seat", {kSeatBrief, kSeatReplies}, {kSeatDebrief}, kSeatRadio,
                  "FOLLOWING NOBODY WITHOUT A PERMIT.", 520, {}, {}, {}, kSeatCues},
+    MissionStory{"bring_it_back", {kBringBrief, kBringReplies}, {kBringDebrief}, kBringRadio,
+                 "REMOVING A WRECK WITH A MAN IN IT.", 420, {}, {}, {}, kBringCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
                  "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };
@@ -523,6 +563,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::QuarryLost: return {"LOITERING IN A SCRAPYARD AT NIGHT.", 35};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
         case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
+        case MissionState::Loss::BearAdrift: return {"LITTERING. WITH A LARGE MAN.", 85};
         case MissionState::Loss::WrenIn: return {"KEEPING AN ENGINEER OUT TOO LONG.", 75};
         case MissionState::Loss::RecordersLost: return {"LITTERING WITH MILITARY RECORDS.", 70};
         case MissionState::Loss::BearDown: return {"RETURNING A BEAR IN PIECES.", 170};

@@ -190,6 +190,9 @@ private:
     /// or towards black if it is below 0.
     void draw_recorder(RecorderKind kind, int squadron, Vec2 at, float turn, float tumble, float scale, float pale = 0.0f);
     void draw_recorders(const MissionState& m, float time_seconds);
+    void draw_towed(const MissionState& m, float time_seconds);
+    void draw_tow_line(const Tow& t, float time_seconds);
+    void draw_tow_hazards(const Tow& t, float time_seconds);
     void draw_scrap_mines(const MissionState& m, float time_seconds);
     /// What has been found of each squadron, at the top, in UI units, and what is on its way there.
     void draw_roll_call(const MissionState& m);
@@ -317,6 +320,8 @@ private:
     [[nodiscard]] float button_width(PromptButton button, const Prompts& prompts, bool trigger = false) const;
     void fill_circle(Vec2 c, float r, SDL_FColor color);
     void draw_ring(Vec2 c, float r, float width, SDL_FColor color);
+    /// So much of a ring, from 0 to 1, clockwise from its top.
+    void draw_arc(Vec2 c, float r, float width, float part, SDL_FColor color);
     void thick_line(Vec2 a, Vec2 b, float width, SDL_FColor color);
     /// A five-pointed star of radius `r`: the mark of a mission's bonus.
     void draw_star(Vec2 centre, float r, SDL_FColor color);

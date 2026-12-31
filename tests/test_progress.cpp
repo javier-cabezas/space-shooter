@@ -409,6 +409,7 @@ TEST_CASE("a mission can come after several, and a boss can ask for one in parti
     boss.after = kMust;
     CHECK(mission_lock_text(boss, log) == "BEAT LATE FOR DINNER FIRST");
     record_win(log, mission("special_delivery"), {1, 1});
+    record_win(log, mission("bring_it_back"), {1, 1});
     CHECK_FALSE(mission_open(boss, log));  // enough of the others beaten, but not the one it asks for
     record_win(log, mission("late_for_dinner"), {1, 1});
     CHECK(mission_open(boss, log));

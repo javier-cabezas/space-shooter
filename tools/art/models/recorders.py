@@ -68,6 +68,26 @@ def mine():
     return m
 
 
+def chain_mine():
+    """One of the row that Kane hangs across the way home: plated all over but for the seams, with a ring at each side."""
+    m = Model("chain_mine")
+    dark = plating("dark", (58, 52, 60), panel=0.6, metallic=0.5, roughness=0.4, wear=0.8)
+    red = plating("red", (168, 28, 36), panel=0.9, metallic=0.4, roughness=0.4, wear=0.6)
+    gold = plating("gold", (240, 176, 66), panel=9.0, metallic=0.85, roughness=0.24, wear=0.2)
+    hot = light_mat("hot", (255, 90, 40), 10.0)
+    m.ball((0, 0, 0), 0.80, hot)
+    for ring, z, n, r in ((0, 0.92, 1, 0.0), (1, 0.62, 6, 0.66), (2, 0.05, 8, 0.96)):
+        for k in range(n):
+            a = 360.0 * (k + 0.5 * (ring % 2)) / n
+            x, y = r * math.cos(math.radians(a)), r * math.sin(math.radians(a))
+            tilt = (0, 0, 0) if n == 1 else (0, 48 if ring == 1 else 84, a)
+            m.box((x, y, z), (0.62, 0.62, 0.16), red if ring == 1 else dark, rot=tilt, bevel=0.05)
+            m.ball((x * 1.10, y * 1.10, z + 0.10), 0.09, gold)
+    for s in (-1, 1):
+        m.lathe([(-0.07, 0.17), (-0.07, 0.30), (0.07, 0.30), (0.07, 0.17), (-0.07, 0.17)], gold, axis="Z", at=(s * 1.22, 0, 0.1), n=24)
+    return m
+
+
 def scow():
     """Kane's scrap barge: an open hopper full of what was left of other people's ships, with a flap at the front."""
     m = Model("scow")
@@ -128,4 +148,4 @@ def scow():
 
 
 def build(kind, **kw):
-    return dict(recorder=recorder, mine=mine, scow=scow)[kind](**kw)
+    return dict(recorder=recorder, mine=mine, chain_mine=chain_mine, scow=scow)[kind](**kw)

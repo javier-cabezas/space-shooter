@@ -291,6 +291,7 @@ its own, and the next starts only after Javier has played it.
     - [x] The Ninth Seat: a hidden mission, open once the three about the squadron are beaten. You follow a ship without a name through a dark yard full of machines that are asleep.
   - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)
     and Hale's Hour (Quiet).
+    - [x] Bring It Back: Bear's dead ship on a line behind yours, which swings, breaks things with its shield, and can be cut loose.
   - [x] The story missions of a region open in order (PR 26), and its boss after all five and any three
     others, in place of 10 in 14. Until the region is complete, the same share of what there is.
 - [ ] **6. Regions 2 and 3.** New bosses, the scavenger, the jammer and the first tunings, with

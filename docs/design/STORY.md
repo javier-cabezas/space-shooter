@@ -2,8 +2,8 @@
 
 This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
 after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
-**Built so far:** eleven missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
-Dinner, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+**Built so far:** twelve missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
+Dinner, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
 the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
 things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
 loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
@@ -339,7 +339,7 @@ first lane.
 | **Story:** Tryouts | Waves | Everyone sets a test: Wren's painted targets, a place in Bear's shield, a count against Tanaka. Then Kane's raiders and their captain are not a test. You are in, and there is a price on you |
 | **Story:** Home Field | Defend | Kane goes for the Perch while Wren has its guns in pieces on the floor. You hold them off alone, then cover her while she puts four guns back one by one, then lead three heavy ships in front of them |
 | **Story:** Special Delivery | Catch | Dov's drivers throw our supplies on the move, with raiders after them. The red ones are from Kane, with his compliments: do not catch those, shoot them. The eggs come last, on the hauler |
-| **Story:** Bring It Back | Tow | Tow Bear home, for once. He gives directions |
+| **Story:** Bring It Back | Tow | Kane fakes a distress call, because Bear goes to every one, and a mine kills his engine. You tow him home, for once. His shield still works, so he tells you to swing him at things. Then raiders cut at the line, and Kane hangs a chain of mines across the way that only Bear can open. Afterwards he says when it started: the night that nobody sent him, and there was somebody out in the ice all the same |
 | **Story:** Name in Lights | Crack | Take down the forty-metre sign that powers Kane's defences, letter by letter |
 | **Boss:** Victory Lap | Boss | Kane in the Victory. He has invited people, with grandstands, fireworks and show lights. Shoot the lights out, or he fights you with them |
 | **Character:** Roll Call | Catch | Kane has bought a scow of scrap from the war and throws out the flight recorders of nine squadrons. Catch them, bundles before the strap gives, and shoot the mines he has hidden among them. The Ninth's own come last, with machines shooting at them, and then Kane's, with the time cut out of it. Bear puts them on the empty tables of the mess |

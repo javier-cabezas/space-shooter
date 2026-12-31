@@ -507,6 +507,7 @@ void World::strike_props(const std::function<bool(Vec2, float)>& struck, float d
             shake_scow(damage);
         }
     }
+    strike_hazards(struck, damage);
 }
 
 }  // namespace shooter

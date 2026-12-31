@@ -81,6 +81,14 @@ enum class Cue {
     SleeperWakes,    // the first machine in the yard has woken up
     Watched,         // a watch light has had you for too long
     CrateLeft,       // the ship ahead has put its crate down
+    Hooked,          // Bear is on the line
+    HookedAgain,     // and he is again, after it was cut
+    TowSwings,       // he has been swung into something
+    TowShieldDown,   // the shield round his dead ship is gone
+    LineCut,         // raiders have cut the line
+    MinesAhead,      // the first row of mines is coming
+    MinesPlated,     // somebody has shot at them
+    MinesOpened,     // Bear's shield has set some of them off
 };
 struct CueLine {
     Cue cue;

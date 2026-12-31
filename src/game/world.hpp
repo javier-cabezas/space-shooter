@@ -91,6 +91,7 @@ public:
     static constexpr float kRaiderEntryY = 560.0f;      // they come in low from a side, after a warning
     static constexpr float kRaiderWarnSeconds = 1.0f;
     static constexpr float kRaiderSpeed = 150.0f;
+    static constexpr float kCutterSpeed = 196.0f;       // the same after a line that a ship pulls about
     static constexpr float kRaiderCutSeconds = 0.8f;    // between one hit on the station and the next
     static constexpr float kRaiderSetback = 0.05f;      // of a gun's mending that each hit undoes
     static constexpr float kRingArriveSeconds = 2.5f;   // a new ring takes to come down
@@ -325,6 +326,8 @@ public:
     [[nodiscard]] const Player& player() const { return player_; }
     /// Where a machine at `from` aims at a recorder that is falling, if that is closer than the ship.
     [[nodiscard]] std::optional<Vec2> recorder_target(Vec2 from) const;
+    /// Bear on his line, or nullptr.
+    [[nodiscard]] const Tow* towed() const;
     /// Wren while she is outside with her torch, or nullptr.
     [[nodiscard]] const Welder* welder() const;
     /// Where she is, if a machine at `from` sees her and the ship is no closer to it.
@@ -663,6 +666,23 @@ private:
     /// Machines asleep within `reach` of a noise at `at` are that much closer to waking up.
     void hear(Vec2 at, float reach, float stir);
     void wake_up(LaneThing& t);
+    // Bear on a line in Bring It Back (world_tow.cpp).
+    void open_tow(MissionState& m);
+    void hurt_towed(MissionState& m, float amount, Vec2 at);
+    bool tow_stops(Bullet& b);
+    void swing_towed(MissionState& m, float dt);
+    void hook_towed(MissionState& m);
+    void snap_line(MissionState& m);
+    void saw_line(Enemy& e, float dt);
+    void hurt_rock(TowHazard& h, float damage);
+    /// A mine goes off, and up to `links` more on its chain after it, to each side.
+    void set_off_mine(MissionState& m, TowHazard& h, int links);
+    void throw_hazards(MissionState& m, float dt);
+    void drift_hazards(MissionState& m, float dt);
+    void strike_hazards(const std::function<bool(Vec2, float)>& struck, float damage);
+    void ram_with_towed(MissionState& m, float dt);
+    void drift_tow(MissionState& m, float dt);
+    void update_tow(MissionState& m, float dt);
     /// Whether every lamp of the mast at the end has been shot out.
     [[nodiscard]] static bool mast_dark(const MissionState& m);
     void win_mission();

@@ -309,6 +309,9 @@ void World::furnish_act(MissionState& m) {
     if (m.chase_plan() != nullptr) {
         open_chase(m);
     }
+    if (m.tow_plan() != nullptr) {
+        open_tow(m);
+    }
     if (static_cast<std::size_t>(m.act) < m.spec->couriers.size()) {
         const CourierRun& run = m.spec->couriers[static_cast<std::size_t>(m.act)];
         m.launches = 0;
@@ -429,6 +432,9 @@ void World::tick(const PlayerInput& raw_input) {
     const auto dt = static_cast<float>(kTickSeconds);
     ++ticks_;
     background_.update(dt);
+    if (mission_ && mission_->tow_plan() != nullptr) {
+        background_.asteroids().clear();  // a rock out here is one to keep clear of, so none is only for show
+    }
 
     if (run_finished_) {
         update_effects(dt);
@@ -470,6 +476,9 @@ void World::tick(const PlayerInput& raw_input) {
             }
             if (mission_ && mission_->yard.carried) {
                 speed_scale *= Yard::kLoaded;
+            }
+            if (mission_ && mission_->tow.hooked) {
+                speed_scale *= Tow::kLoaded;
             }
             player_.update(input, dt, play_bounds(), speed_scale);
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);
@@ -929,6 +938,10 @@ std::optional<Vec2> World::enemy_target(std::optional<Vec2> from) const {
         (!player_.alive() || (bear->pos - *from).length() < (player_.position() - *from).length())) {
         return bear->pos;
     }
+    if (const Tow* tow = from ? towed() : nullptr;
+        tow != nullptr && (!player_.alive() || (tow->pos - *from).length() < (player_.position() - *from).length())) {
+        return tow->pos;
+    }
     if (const auto wren = from ? welder_target(*from) : std::nullopt) {
         return wren;
     }
@@ -1100,6 +1113,10 @@ void World::update_raider(Enemy& e, float dt) {
     }
     if (mission_ && mission_->weld_plan() != nullptr) {
         cut_line(e, dt);
+        return;
+    }
+    if (mission_ && mission_->tow_plan() != nullptr) {
+        saw_line(e, dt);
         return;
     }
     // Whoever is being mended is what it comes for, and after that the nearest gun that works.
@@ -1772,7 +1789,7 @@ void World::resolve_collisions() {
     // invulnerable (or dead), and later shots must then pass through rather than be consumed.
 
     for (auto& b : bullets_) {
-        if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b) || welder_stops(b)) {
+        if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b) || welder_stops(b) || tow_stops(b)) {
             continue;
         }
         if (b.from_player()) {
@@ -2903,6 +2920,9 @@ void World::update_mission(float dt, bool skip) {
     if (m.weld_plan() != nullptr) {
         drift_yard(m, dt);
     }
+    if (m.tow_plan() != nullptr) {
+        drift_tow(m, dt);
+    }
     if (m.spec->kind == MissionKind::Hold) {
         drift_rings(m, dt);
     } else if (m.spec->kind == MissionKind::Race) {
@@ -2945,6 +2965,7 @@ void World::update_mission(float dt, bool skip) {
             }
             break;
         case MissionKind::Race: break;  // update_lane does it all
+        case MissionKind::Tow: update_tow(m, dt); break;
     }
 }
 
@@ -3386,6 +3407,7 @@ void World::win_mission() {
     m.roll.recorders.clear();
     m.yard.loose.clear();
     m.yard.carried.reset();
+    m.tow.hazards.clear();
     m.bonus_missed = m.bonus_missed || m.overdrive.surges < m.spec->overdrive.surges;
     earn_xp(m.spec->xp);
     earn_salvage(m.spec->salvage);

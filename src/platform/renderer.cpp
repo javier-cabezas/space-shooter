@@ -161,7 +161,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch", "recorder_box", "recorder_drum",
-                                    "recorder_ball", "recorder_kane", "scrap_mine", "scow", "yard_hull", "yard_stand", "yard_ribs_left", "yard_ribs_right", "yard_wing_left", "yard_wing_right",
+                                    "recorder_ball", "recorder_kane", "scrap_mine", "scow", "tow_bear", "chain_mine", "yard_hull", "yard_stand", "yard_ribs_left", "yard_ribs_right", "yard_wing_left", "yard_wing_right",
                                     "yard_wren", "yard_part_spar", "yard_part_rib", "yard_part_tank", "yard_part_flap", "yard_part_gun", "beacon", "runner", "mast", "mast_lamp_open", "mast_lamp_shut", "quarry", "sleeper", "watchlight", "seat_crate"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
@@ -800,6 +800,23 @@ void Renderer::draw_objective_bar(const World& world) {
             }
             break;
         }
+        case MissionKind::Tow: {
+            const Tow& t = m.tow;
+            const bool counts = !m.bonus_missed && !m.retried;
+            const std::string state = t.adrift ? std::format("BEAR ADRIFT: {}", static_cast<int>(std::ceil(std::max(Tow::kReach - t.away, 0.0f))))
+                                      : t.cut > 0.0f ? std::string("CUTTERS ON THE LINE")
+                                      : !t.hooked ? std::string("HOOK BEAR ON")
+                                      : counts ? std::string("LINE NOT CUT YET") : std::string("BEAR ON THE LINE");
+            const std::string shape = t.shield_down ? std::format("HULL {}/{}", t.hits, Tow::kHits)
+                                                    : std::format("SHIELD {}/{}", static_cast<int>(std::ceil(t.shield)), static_cast<int>(Tow::kCharge));
+            const bool danger = t.adrift || t.cut > 0.0f || t.shield_down;
+            const SDL_Color color = danger ? kBad : (!t.hooked || t.shield < 0.5f * Tow::kCharge ? kWarn : kGood);
+            labels(state, shape, color);
+            const TowPlan* plan = m.tow_plan();
+            const float way = m.outcome == MissionState::Outcome::Won || plan == nullptr ? 1.0f : std::min(t.hauled / plan->seconds, 1.0f);
+            bar(kBarX, kBarW, way, t.hooked ? SDL_Color{150, 170, 200, 230} : kWarn);
+            break;
+        }
         case MissionKind::Race: {
             if (m.chase_plan() != nullptr) {
                 draw_signal(m, kBarX, kBarX + kBarW);
@@ -891,6 +908,17 @@ void Renderer::draw_ring(Vec2 c, float r, float width, SDL_FColor color) {
     };
     for (int i = 0; i < kSides; ++i) {
         thick_line(at(i), at(i + 1), width, color);
+    }
+}
+
+void Renderer::draw_arc(Vec2 c, float r, float width, float part, SDL_FColor color) {
+    constexpr int kSides = 40;
+    const float whole = std::clamp(part, 0.0f, 1.0f) * static_cast<float>(kSides);
+    const auto at = [&](float i) {
+        return c + from_angle(2.0f * std::numbers::pi_v<float> * i / static_cast<float>(kSides) - 0.5f * std::numbers::pi_v<float>, r);
+    };
+    for (float i = 0.0f; i < whole; i += 1.0f) {
+        thick_line(at(i), at(std::min(i + 1.0f, whole)), width, color);
     }
 }
 
@@ -1563,6 +1591,10 @@ void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
     if (m.roll_plan() != nullptr) {
         draw_recorders(m, time_seconds);
         draw_scrap_mines(m, time_seconds);
+        return;
+    }
+    if (m.tow_plan() != nullptr) {
+        draw_towed(m, time_seconds);
         return;
     }
     for (const Parcel& t : m.parcels) {

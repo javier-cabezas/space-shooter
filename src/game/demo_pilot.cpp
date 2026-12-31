@@ -33,7 +33,7 @@ std::vector<float> beam_columns(const World& world, Vec2 pos) {
 /// closest one that can be shot at, or nullptr.
 const Enemy* robber(const World& world, Vec2 pos) {
     const auto& m = world.mission();
-    if (!m || (m->spec->kind != MissionKind::Catch && m->spec->kind != MissionKind::Hold && m->weld_plan() == nullptr)) {
+    if (!m || (m->spec->kind != MissionKind::Catch && m->spec->kind != MissionKind::Hold && m->weld_plan() == nullptr && m->tow_plan() == nullptr)) {
         return nullptr;
     }
     const Enemy* best = nullptr;
@@ -334,6 +334,58 @@ std::optional<Vec2> lane_course(const World& world, Vec2 pos, bool ahead) {
     return Vec2{std::clamp((best_x - pos.x) / 14.0f, -1.0f, 1.0f), std::clamp((want_y - pos.y) / 60.0f, -1.0f, 1.0f)};
 }
 
+/// How to fly with Bear on the line: to him when he is loose, clear of the rocks, and through a row of mines behind
+/// him. Going down leaves him above the ship, so he meets it first and leaves a gap.
+std::optional<Vec2> tow_course(const World& world, Vec2 pos) {
+    const Tow* t = world.towed();
+    if (t == nullptr) {
+        return std::nullopt;
+    }
+    if (!t->hooked) {
+        return ((t->pos + t->vel * 0.2f - pos) * (1.0f / 30.0f)).clamped(1.0f);
+    }
+    const float ship = world.player().spec().hitbox_radius;
+    // The lowest row that is still above, and the middle of the widest way through it.
+    const TowHazard* near = nullptr;
+    for (const TowHazard& h : t->hazards) {
+        if (h.mine && h.pos.y < pos.y + 20.0f && (near == nullptr || h.pos.y > near->pos.y)) {
+            near = &h;
+        }
+    }
+    if (near != nullptr && pos.y - near->pos.y < 330.0f) {
+        float from = 0.0f;
+        float widest = 0.0f;
+        float middle = pos.x;
+        const auto gap = [&](float to) {
+            if (to - from > widest) {
+                widest = to - from;
+                middle = (from + to) * 0.5f;
+            }
+        };
+        for (const TowHazard& h : t->hazards) {
+            if (h.mine && h.row == near->row) {
+                gap(h.pos.x);
+                from = h.pos.x;
+            }
+        }
+        gap(World::kWidth);
+        if (widest > 2.0f * TowHazard::kMineApart) {
+            const float off = middle - pos.x;
+            return Vec2{std::clamp(off / 20.0f, -1.0f, 1.0f), std::abs(off) > 40.0f && pos.y - near->pos.y < 110.0f ? 0.8f : 0.0f};
+        }
+        return Vec2{0.0f, pos.y < World::kHeight - 40.0f ? 1.0f : 0.0f};
+    }
+    for (const TowHazard& h : t->hazards) {
+        const Vec2 off = pos - (h.pos + h.vel * 0.35f);
+        if (!h.mine && off.length() < h.radius + ship + 46.0f) {
+            const float way = off.x >= 0.0f ? 1.0f : -1.0f;
+            const float to = pos.x + way * 70.0f;
+            return Vec2{to < 20.0f || to > World::kWidth - 20.0f ? -way : way, 0.2f};
+        }
+    }
+    return std::nullopt;
+}
+
 }  // namespace
 
 std::optional<float> beam_escape(std::span<const float> columns, float x, float clearance) {
@@ -430,6 +482,11 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
         return in;
     }
 
+    if (const auto course = tow_course(world, pos)) {
+        in.move = *course;
+        return in;
+    }
+
     // Grab power-ups that are close and reachable.
     for (const auto& pu : world.power_ups()) {
         if (pu.pos.y > pos.y - 220.0f && pu.pos.y < pos.y + 10.0f) {
@@ -509,7 +566,7 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
             }
         }
     }
-    float want_y = World::kHeight - 140.0f;
+    float want_y = world.towed() != nullptr ? 600.0f : World::kHeight - 140.0f;  // with room to go down for a row of mines
     if (const Welder* wren = world.welder()) {
         // Closer to them than she is, but to one side, so that what misses the ship misses her too. Without a free
         // aim it has to line up, and only keeps from right in front of her.

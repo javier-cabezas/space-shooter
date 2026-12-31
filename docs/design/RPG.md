@@ -301,6 +301,7 @@ region's story, about one of the squadron, a contract on the side, or hidden, wh
 | Both Wings | Character | Defend | Cover Wren while she welds 15 seams of a fifth ship, in three acts. Bonus: she stops no more than 10 times | 350 | 60, and 30 for the bonus |
 | Keeping Count | Character | Race | Fly Kane's lane in three heats against Tanaka and shoot out his beacons before the alarm gets through, then the mast at the end. Bonus: win two heats of the three | 350 | 60, and 30 for the bonus |
 | The Ninth Seat | Hidden | Race | Follow a ship without a name through a dark yard in three acts without losing its signal, then pick up the crate that it leaves. Bonus: keep the signal above half | 400 | 80, and 30 for the bonus |
+| Bring It Back | Story | Tow | Tow Bear home in three acts of 95, 105 and 110 seconds with him on the line. Bonus: nobody cuts it | 380 | 70, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -313,7 +314,7 @@ amber while the one it leads to is still locked, and bright once that is open. I
 that one is beaten too.
 
 - **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
-  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count. Roll Call, Both Wings and Keeping Count together open The Ninth Seat. A **hidden** mission isn't on the map, and isn't counted
+  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire and Bring It Back, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count. Roll Call, Both Wings and Keeping Count together open The Ninth Seat. A **hidden** mission isn't on the map, and isn't counted
   in what is left there, until it opens. Then it counts for the boss as the others do. The story missions of
   a region open in order. Its boss opens after all of them and any three of the other nine, or
   the same share of those built so far, rounded up: with the six there are now, the hidden one aside, that is any two.
@@ -345,7 +346,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised`, `quarry_lost` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised`, `quarry_lost`, `bear_adrift` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -367,12 +368,12 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery, Fill Her Up, Roll Call and Both Wings one for the
-  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back and Victory Lap some lines (`Cue`) answer what happens instead, each once
   a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
   next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
-  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in, 45 for running out of time, 55 for letting the alarm through and 35 for losing the ship in the dark. A win after the first is judged by how it was
+  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in, 45 for running out of time, 55 for letting the alarm through, 35 for losing the ship in the dark and 85 for letting Bear drift off. A win after the first is judged by how it was
   flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
   one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
@@ -527,8 +528,20 @@ that one is beaten too.
     wakes everything on the screen and brings an ambush of darts. The light is out for 5 seconds then.
   - The patrols are few and come when they are due, however few are left of the last one.
   - At the end of the lane the ship ahead stops, leaves a **crate** and goes. Nothing more comes, and the mission is won by touching the crate.
+- **Tow** (`tow.hpp`, `world_tow.cpp`). An act of Bring It Back ends after so many seconds with **Bear** on the line. Without him they stand still, and so they do while an act is announced.
+  - **The line** is 112 units long and doesn't stretch. Nothing pulls him down out here: he goes on the way he was going until it stops him, so he hangs where the ship
+    has just been, swings wide in a turn, and is above a ship that goes down past him. The ship is 12% slower with him. Coming within 62 units of him hooks him on.
+  - His **shield** (38 units round him) stops 12 shots, comes back after 2.2 seconds without one at 3 a second, and once it is down has to be 40% full to come back on. Without it he can take
+    16 hits, which each act gives back, and then the mission is lost. Machines shoot at whoever of the two is closer.
+  - **Swinging** at 165 or more the shield breaks what it meets and loses nothing: rocks, drones, darts and raiders at once, and anything larger takes 26 at a speed of 300, times the wave's scale, once
+    every 0.35 seconds, and throws him back. Slower, a machine costs it 1 and a rock 2.
+  - *Act 1:* a **rock** every 4.2 seconds, 20 to 36 units across the radius, with 0.42 hit points for each. They cost the ship a hull point.
+  - *Act 2:* five pairs of **raiders** go for the middle of the line, one from each side, and fewer rocks. One is through it in 2.4 seconds, two in half of that, and it mends in 2.5 once they are gone. Then Bear
+    **drifts**, the raiders leave, the bonus is gone, and he is lost after 11 seconds unless he is hooked again. When the ship is lost he waits where he is, and that is no cut.
+  - *Act 3:* rows of ten **mines** on a chain, right across the field, every 15 seconds. Shots don't get through their plates. One that Bear touches costs his shield 2 and sets off two more to each side of it, which leaves a gap of
+    300 units. One that the ship touches costs a hull point and sets off one to each side. A mine hurts machines within 54 units for 22, times the scale. Bombs, the Rail Lance and Phase Mines clear them too.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
-- **Catch, Hold and Race, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
+- **Catch, Hold, Race and Tow, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as
@@ -595,7 +608,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and between 6 and 10 after the eleven there are, by class. Each
+  all). The demo pilot is level 3 after the first mission and between 7 and 11 after the twelve there are, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

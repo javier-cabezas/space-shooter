@@ -59,9 +59,13 @@ def tanaka():
     return m
 
 
-def bear():
-    """A gunship as broad as it is long: four engines, a galley where the bombs should be and a tow hook."""
+def bear(dead=False):
+    """A gunship as broad as it is long: four engines, a galley where the bombs should be and a tow hook.
+
+    `dead` is how it hangs on the line in Bring It Back: no lights, one pod torn open and burned."""
     p = parts((92, 98, 72), (206, 148, 28))
+    if dead:
+        p["jet"] = p["lamp"] = metal("out", (34, 32, 34), roughness=0.7)
     m = Model("bear")
     m.loft([(2.30, 0, 0.0, 0.50, 0.24, 0.22, 3.0), (1.95, 0, 0.04, 0.88, 0.46, 0.36, 3.2), (0.60, 0, 0.08, 1.10, 0.66, 0.44, 3.4),
             (-1.50, 0, 0.08, 1.06, 0.64, 0.44, 3.4), (-2.35, 0, 0.06, 0.80, 0.46, 0.36, 3.4)], p["hull"])
@@ -94,6 +98,16 @@ def bear():
         m.ball((s * 2.56, 0.62, 0.12), (0.09, 0.14, 0.09), p["lamp"])
     m.both(side)
     m.greeble((-0.7, -1.9, 0.7, -1.3), 0.50, 8, [p["steel"], p["dark"], p["black"]], seed=3, size=(0.12, 0.28), height=(0.05, 0.12))
+    if dead:
+        burned, ember = metal("burned", (20, 18, 18), roughness=0.9), light_mat("ember", (255, 96, 30), 5.0)
+        m.box((1.98, -0.62, 0.36), (0.86, 0.94, 0.30), burned, rot=(4, 6, 12), bevel=0.05)
+        for x, y, turn in ((1.70, -0.20, 30), (2.24, -0.38, -24), (1.82, -1.04, -40), (2.22, -0.96, 18)):
+            m.box((x, y, 0.56), (0.34, 0.26, 0.05), p["hull"], rot=(24, 18, turn), bevel=0.01)
+        for x, y in ((1.90, -0.50), (2.08, -0.76), (1.98, -0.92)):
+            m.ball((x, y, 0.52), (0.07, 0.09, 0.05), ember)
+        m.pipe([(1.80, -0.55, 0.5), (1.62, -0.75, 0.78), (1.46, -0.66, 0.84)], 0.045, p["steel"])
+        # The hook at the front, where the line is made fast.
+        m.pipe([(-0.30, 2.24, 0.10), (-0.18, 2.62, 0.12), (0.18, 2.62, 0.12), (0.30, 2.24, 0.10)], 0.085, p["steel"])
     return m
 
 
@@ -135,5 +149,5 @@ def hale():
     return m
 
 
-def build(who):
-    return dict(tanaka=tanaka, bear=bear, hale=hale)[who]()
+def build(who, **kw):
+    return dict(tanaka=tanaka, bear=bear, hale=hale)[who](**kw)

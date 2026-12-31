@@ -53,6 +53,8 @@ recorder_ball 108 108 3 8 16 360 1
 recorder_kane 126 126 3 8 16 360 1
 scrap_mine 132 132 3 1 1 360 1
 scow 396 240 3 1 1 360 1
+tow_bear 136 136 2 8 32 360 1
+chain_mine 120 120 3 1 1 360 1
 yard_hull 688 440 2 1 1 360 1
 yard_stand 688 440 2 1 1 360 1
 yard_ribs_left 688 440 2 1 1 360 1

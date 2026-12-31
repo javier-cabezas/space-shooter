@@ -244,6 +244,9 @@ KINDS = {
     # a stopwatch
     "race": kind([("M14 7.4 a8 8 0 1 0 0.01 0 Z", 2, False), ("M12 4 H16 M14 4 V7", 1.8, False),
                   ("M14 15.4 L17.6 11.6", 2, False), ("M20.6 7.4 L22 8.8", 1.8, False)]),
+    # a hook on a line
+    "tow": kind([("M14 4 V9", 2, False), ("M14 9 a2.2 2.2 0 1 0 0.01 0 Z", 1.8, False),
+                 ("M14 13.4 V16 C14 18 19.6 17.4 19.6 20.6 A5.4 4.4 0 0 1 8.6 19.8", 2.2, False)]),
     # the front of a big ship with one eye
     "boss": kind([("M4.5 8 L10 10 H18 L23.5 8 L22 17.5 L17.4 23 H10.6 L6 17.5 Z", 1.9, False),
                   ("M14 13 a2.6 2.6 0 1 0 0.01 0 Z", 1.4, True), ("M4.5 8 V4.6 M23.5 8 V4.6", 1.8, False)], "#ffb0a0"),

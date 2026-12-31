@@ -12,7 +12,7 @@ fx_flame 4070 462 24 52
 fx_flame_blue 4070 518 24 52
 fx_flame_green 4070 574 24 52
 fx_flame_violet 4070 630 24 52
-fx_glow 2066 950 48 48
+fx_glow 2126 950 48 48
 fx_laser 4070 402 20 56
 fx_orb 3202 914 44 44
 fx_orb_big 1586 950 56 56
@@ -23,12 +23,13 @@ kind_catch 1706 950 56 56
 kind_defend 1766 950 56 56
 kind_hold 1826 950 56 56
 kind_race 1886 950 56 56
-kind_waves 1946 950 56 56
+kind_tow 1946 950 56 56
+kind_waves 2006 950 56 56
 lancer 3978 2 84 140
 map_beaten 2678 834 104 104
 map_locked 3838 874 104 104
 map_open 3946 874 104 104
-mine 2006 950 56 56
+mine 2066 950 56 56
 parcel 1010 950 60 60
 part_alloy_plating 2678 942 80 80
 part_fusion_reactor 2438 946 80 80

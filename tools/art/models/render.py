@@ -118,6 +118,10 @@ for what, room in (("box", 36), ("drum", 36), ("ball", 36), ("kane", 42)):
 SHEETS["scrap_mine"] = Sheet("recorders", (44, 44), build=dict(kind="mine"), samples=128, scale=3)
 SHEETS["scow"] = Sheet("recorders", (132, 80), build=dict(kind="scow"), facing=180, samples=128, scale=3)
 
+# What is towed home in Bring It Back, and the mines on a chain across the way.
+SHEETS["tow_bear"] = Sheet("squad", (68, 68), build=dict(who="bear", dead=True), headings=32, columns=8, samples=64)
+SHEETS["chain_mine"] = Sheet("recorders", (40, 40), build=dict(kind="chain_mine"), samples=128, scale=3)
+
 # The yard of Both Wings: the ship, its wings with and without their skin, and its stand all fill the same frame.
 SHEETS["yard_hull"] = Sheet("yard", (344, 220), build=dict(kind="hull"), samples=128)
 SHEETS["yard_stand"] = Sheet("yard", (344, 220), build=dict(kind="stand"), samples=128)

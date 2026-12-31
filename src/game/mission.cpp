@@ -938,6 +938,37 @@ constexpr std::array kSeatActs{
     MissionAct{9, "KANE'S END OF THE YARD", "KEEP OUT OF THE LIGHTS THAT TURN"},
 };
 
+// ---------------------------------------------------------------- Bring It Back
+
+// First what flies into him, to learn how he swings, then the raiders with their torches, then the mines.
+constexpr std::array kBring1{after(6.0f, DroneColumn, 200.0f), after(6.0f, DroneColumn, 400.0f), after(6.0f, DroneVee, 300.0f)};
+constexpr std::array kBring2{after(2.0f, FighterPair, 300.0f), after(6.0f, DroneCross, 300.0f), after(7.0f, DartPair, 180.0f)};
+constexpr std::array kBring3{after(2.0f, DroneSwarm, 300.0f), after(7.0f, FighterTrio, 300.0f), after(7.0f, DartPair, 420.0f)};
+constexpr std::array kBring4{after(2.0f, TankEscort, 300.0f), after(8.0f, DroneWall, 300.0f), after(6.0f, FighterPair, 200.0f)};
+constexpr std::array kBring5{after(6.0f, RaidPair, 120.0f), after(9.0f, DroneVee, 380.0f), after(7.0f, FighterPair, 200.0f)};
+constexpr std::array kBring6{after(3.0f, RaidPair, 480.0f), after(5.0f, DroneCross, 300.0f), after(9.0f, FighterFlank, 300.0f)};
+constexpr std::array kBring7{after(3.0f, FighterTrio, 300.0f), after(5.0f, RaidPair, 120.0f), after(9.0f, DartSweep, 300.0f)};
+constexpr std::array kBring8{after(3.0f, RaidPair, 120.0f), after(4.0f, RaidPair, 480.0f), after(9.0f, TankEscort, 300.0f)};
+constexpr std::array kBring9{after(4.0f, DroneColumn, 180.0f), after(9.0f, FighterPair, 300.0f), after(8.0f, DroneColumn, 420.0f)};
+constexpr std::array kBring10{after(3.0f, RaidPair, 480.0f), after(8.0f, FighterPair, 420.0f), after(8.0f, DroneVee, 300.0f)};
+constexpr std::array kBring11{after(3.0f, FighterFlank, 300.0f), after(8.0f, DroneSwarm, 300.0f), after(8.0f, DartPair, 300.0f)};
+constexpr std::array kBring12{after(3.0f, RaidPair, 120.0f), after(7.0f, DartSweep, 300.0f), after(9.0f, DroneCross, 300.0f)};
+constexpr std::array kBring{
+    MissionWave{3, kBring1}, MissionWave{3, kBring2},  MissionWave{3, kBring3},  MissionWave{4, kBring4},
+    MissionWave{4, kBring5}, MissionWave{4, kBring6},  MissionWave{4, kBring7},  MissionWave{5, kBring8},
+    MissionWave{5, kBring9}, MissionWave{5, kBring10}, MissionWave{5, kBring11}, MissionWave{5, kBring12},
+};
+constexpr std::array kBringActs{
+    MissionAct{1, "THE HOOK", "HOOK BEAR ON AND SWING HIM AT THINGS"},
+    MissionAct{5, "CUTTERS", "KEEP THE RAIDERS OFF THE LINE"},
+    MissionAct{9, "KANE'S CHAIN", "GO DOWN, SO THAT BEAR HITS THE MINES"},
+};
+constexpr std::array kBringTows{
+    TowPlan{.seconds = 95.0f, .rocks = 4.2f},
+    TowPlan{.seconds = 105.0f, .rocks = 7.0f},
+    TowPlan{.seconds = 110.0f, .mines = 15.0f, .first_mines = 9.0f},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
@@ -1003,7 +1034,7 @@ constexpr std::array<std::string_view, 1> kAfterDelivery{"special_delivery"};
 constexpr std::array<std::string_view, 1> kAfterDinner{"late_for_dinner"};
 constexpr std::array<std::string_view, 3> kAfterFriends{"roll_call", "both_wings", "keeping_count"};
 
-// The chart has room for the four that Victory Lane still lacks at {64, 38}, {222, 84}, {180, 158} and {366, 124}.
+// The chart has room for the three that Victory Lane still lacks at {222, 84}, {180, 158} and {366, 124}.
 constexpr std::array kMissions{
     MissionSpec{.id = "tryouts",
                 .name = "TRYOUTS",
@@ -1151,6 +1182,19 @@ constexpr std::array kMissions{
                 .salvage = 80,
                 .lane = kSeatLane,
                 .chases = kSeatChases},
+    MissionSpec{.id = "bring_it_back",
+                .name = "BRING IT BACK",
+                .kind = MissionKind::Tow,
+                .briefing = "KANE FAKED A DISTRESS CALL AND BEAR WENT. HE NEEDS A TOW HOME, FOR ONCE.",
+                .chart = {64.0f, 46.0f},
+                .after = kAfterDelivery,
+                .waves = kBring,
+                .acts = kBringActs,
+                .bonus = {"NOBODY CUTS THE LINE", 30},
+                .place = {3, 1.9f, {110.0f, 330.0f}, {0.95f, 0.80f, 0.72f}},
+                .xp = 380,
+                .salvage = 70,
+                .tows = kBringTows},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -1186,6 +1230,7 @@ std::string_view mission_kind_name(MissionKind kind) {
         case MissionKind::Catch: return "CATCH";
         case MissionKind::Hold: return "HOLD";
         case MissionKind::Race: return "RACE";
+        case MissionKind::Tow: return "TOW";
         case MissionKind::Boss: return "BOSS";
     }
     return "";
@@ -1223,6 +1268,7 @@ std::string mission_objective(const MissionSpec& spec) {
                 return "KEEP IT IN SIGHT. DON'T GO CLOSE";
             }
             return "GATES ADD TIME. FLY HIGH TO GO FASTER";
+        case MissionKind::Tow: return "TOW BEAR HOME";
         case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
     }
     return {};
@@ -1230,7 +1276,7 @@ std::string mission_objective(const MissionSpec& spec) {
 
 std::string opening_objective(const MissionSpec& spec) {
     const bool targets = !spec.tasks.empty() && spec.tasks.front().targets > 0;
-    return !spec.acts.empty() && (targets || spec.overdrive.points > 0) ? std::string(spec.acts.front().objective) : mission_objective(spec);
+    return !spec.acts.empty() && (targets || spec.overdrive.points > 0 || !spec.tows.empty()) ? std::string(spec.acts.front().objective) : mission_objective(spec);
 }
 
 int act_starting(const MissionSpec& spec, int wave) {
@@ -1247,6 +1293,7 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
         case MissionState::Loss::OutOfTime: return "OUT OF TIME";
         case MissionState::Loss::OrderLost: return "THE BIG ORDER IS LOST";
         case MissionState::Loss::BearDown: return "BEAR WAS SHOT DOWN";
+        case MissionState::Loss::BearAdrift: return "BEAR DRIFTED OUT OF REACH";
         case MissionState::Loss::WrenIn: return "WREN HAD TO COME IN";
         case MissionState::Loss::AlarmRaised: return "THE ALARM GOT THROUGH TO KANE";
         case MissionState::Loss::QuarryLost: return "YOU LOST IT IN THE DARK";
