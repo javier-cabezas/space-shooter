@@ -89,7 +89,7 @@ struct Searcher {
 /// Hale's hour as it stands.
 struct Quiet {
     static constexpr float kFlow = 62.0f;         // units a second that everything comes down
-    static constexpr float kWarmSeconds = 0.10f;  // of steering until the engine shows,
+    static constexpr float kWarmSeconds = 0.10f;  // of steering until the engine is as warm as it gets,
     static constexpr float kCoolSeconds = 0.55f;  // and of none until it doesn't
     static constexpr float kSpeedScale = 0.85f;   // the engine is kept low
     static constexpr float kFall = 58.0f;         // a cold ship falls back as fast as this,

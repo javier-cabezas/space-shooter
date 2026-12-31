@@ -262,7 +262,7 @@ as it holds the ship.
 
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
 Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
-right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, Roll Call the blue planet low on the left under a dusky one, Both Wings the moon under a cold blue one, Keeping Count the gas giant under a deep blue one, The Ninth Seat the ice planet under a cold one, Bring It Back the volcanic planet low on the left under a rusty one, Blackout the ringed one behind the relay under a cold grey one, Straight Through the blue planet on the right under a pale warm one, Hale's Hour the moon low on the left under a dark blue one, and Victory Lap the moon again,
+right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, Roll Call the blue planet low on the left under a dusky one, Both Wings the moon under a cold blue one, Keeping Count the gas giant under a deep blue one, The Ninth Seat the ice planet under a cold one, Bring It Back the volcanic planet low on the left under a rusty one, Blackout the ringed one behind the relay under a cold grey one, Straight Through the blue planet on the right under a pale warm one, Hale's Hour the ice planet low on the left under a dark blue one, and Victory Lap the moon again,
 larger and under a gold one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 

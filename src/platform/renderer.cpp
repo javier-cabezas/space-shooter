@@ -837,10 +837,10 @@ void Renderer::draw_objective_bar(const World& world) {
             SDL_Color colour = q.seen > 0 ? kWarn : kGood;
             if (q.stopped > 0.0f) {
                 state = "";
-            } else if (q.alarm > 0.0f) {
-                colour = kBad;
             } else if (q.behind > 0.5f) {
                 state = std::format("LOSING HIM: {}", static_cast<int>(std::ceil(Quiet::kBehindSeconds - q.behind)));
+                colour = kBad;
+            } else if (q.alarm > 0.0f) {
                 colour = kBad;
             }
             labels(std::format("{:02}:{:02}", 20 + clock / 60, clock % 60), state, colour);

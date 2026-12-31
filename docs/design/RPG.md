@@ -563,7 +563,7 @@ that one is beaten too.
   - *Act 3:* the others go on ahead, and the ship stays with the worse of the two behind. It sways further, and its engine cuts out for 5 seconds every 21, the first time after 13. Halfway Bear comes back and flies in front of it. If
     it is lost, the other one has to be brought in instead.
 - **Quiet** (`quiet.hpp`, `world_quiet.cpp`). In Hale's Hour nothing is shot at: the ship has no guns, bombs or special here, and no power-ups come. Hale flies ahead of it, and the ship can't pass him.
-  - **Any steering is the engine.** It shows 0.1 seconds after the stick is touched and is **cold** 0.55 seconds after it is let go. A cold ship drifts back at 58 units a second and keeps some of its way to the side. With the engine on it
+  - **Any steering is the engine.** It shows as soon as the stick is touched, is as warm as it gets after 0.1 seconds, and is **cold** 0.55 seconds after it is let go. A cold ship drifts back at 58 units a second and keeps some of its way to the side. With the engine on it
     flies at 85% of its speed. `ENGINE ON` or `OFF` and a meter stand where the special does.
   - **Lights** see a ship that has its engine on, after half a second in them, and take a cold one for a wreck. That pays 150 points, once for each light. Wrecks stop light, and a ship that runs into one, or into a machine, takes 1.
     *Buoys* swing a light of 350 units over an arc. *Patrols* carry one of 290, turn round and come back, and hear an engine within 135 units, in the dark too: they stop and look there for as long as it runs, and 1.6 seconds more.
@@ -639,7 +639,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and between 7 and 11 after the fourteen there are, by class. Each
+  all). The demo pilot is level 3 after the first mission and between 7 and 11 after the fifteen there are, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

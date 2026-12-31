@@ -606,6 +606,182 @@ TEST_CASE("a button goes on to his next call, but doesn't skip the wait before t
     CHECK(quiet(w).calls == 2);  // not one that has only just begun
 }
 
+// ---------------------------------------------------------------- where it went wrong before
+
+TEST_CASE("being seen as the next thing comes up reads the light that saw, not the list as it was") {
+    World w = scene(2);
+    Quiet& q = quiet(w);
+    lamp(w, {300.0f, 400.0f});
+    q.searchers.shrink_to_fit();  // so that one more moves them all
+    const auto things = hour().quiets[2].things;
+    const auto it = std::ranges::find_if(things, [](const QuietThing& t) { return t.kind == Kind::Wall; });
+    REQUIRE(it != things.end());
+    q.next = static_cast<std::size_t>(it - things.begin());
+    q.run = it->at;
+    q.heat = 1.0f;
+    q.notice = 0.999f;
+    hold(w, kTick, towards({0.0f, 0.3f}));
+    CHECK(q.seen == 1);
+    CHECK(q.searchers.size() == 2);
+}
+
+TEST_CASE("nothing hurts the ship once Hale has stopped") {
+    World w = scene(2, {300.0f, 560.0f});
+    quiet(w).run = hour().quiets[2].seconds;
+    run(w, 0.05f);
+    REQUIRE(quiet(w).stopped > 0.0f);
+    for (int i = 0; i < 120 * 4 && w.player().invulnerable(); ++i) {
+        hold(w, kTick);
+    }
+    REQUIRE_FALSE(w.player().invulnerable());
+    quiet(w).hulks.push_back({w.player().position() + Vec2{0.0f, -20.0f}, 40.0f});
+    const int hp = w.player().hp();
+    run(w, 0.5f);
+    CHECK(w.player().hp() == hp);
+    CHECK_FALSE(said(w, Cue::Knocked));
+    CHECK(w.player().position().y > 575.0f);  // it is still pushed out of it
+}
+
+TEST_CASE("a ship at rest stays where it is once Hale has stopped") {
+    World w = scene(2, {300.0f, 560.0f});
+    quiet(w).run = hour().quiets[2].seconds;
+    quiet(w).notice = 0.6f;
+    quiet(w).behind = 3.0f;
+    run(w, 0.02f);
+    REQUIRE(quiet(w).stopped > 0.0f);
+    CHECK(quiet(w).notice == 0.0f);
+    CHECK(quiet(w).behind == 0.0f);
+    run(w, 3.0f);
+    CHECK(w.player().position().y == Approx(560.0f).margin(3.0f));
+}
+
+TEST_CASE("the ship keeps no way upwards at the line behind Hale, and isn't knocked past it") {
+    World w = scene(0, {300.0f, 380.0f});
+    run(w, 1.0f, towards({0.0f, -1.0f}));
+    CHECK(w.player().position().y == Quiet::kHighest);
+    CHECK(w.player().velocity().y == 0.0f);
+    run(w, 0.5f);
+    CHECK(w.player().position().y > Quiet::kHighest + 1.0f);  // it falls back at once
+    // Nor does it glide past it.
+    World glide = scene(0, {300.0f, 560.0f});
+    run(glide, 0.3f, towards({0.0f, -1.0f}));
+    glide.player().teleport({300.0f, Quiet::kHighest + 5.0f}, World::play_bounds());
+    for (int i = 0; i < 60; ++i) {
+        run(glide, kTick);
+        REQUIRE(glide.player().position().y >= Quiet::kHighest);
+    }
+    World hit = scene(0, {300.0f, Quiet::kHighest});
+    quiet(hit).hulks.push_back({{300.0f, Quiet::kHighest + 30.0f}, 40.0f});
+    for (int i = 0; i < 60; ++i) {
+        run(hit, kTick);
+        CHECK(hit.player().position().y >= Quiet::kHighest);
+    }
+}
+
+TEST_CASE("a look ahead sees a wall that is still waiting where it will be") {
+    Searcher wall{.kind = Kind::Wall, .pos = {300.0f, -40.0f}, .way = {0.0f, 1.0f}, .wait = 0.5f};
+    Searcher small = wall;
+    wall.advance(0.8f);
+    CHECK(wall.pos.y == Approx(-40.0f + 0.3f * Searcher::kWallSpeed));
+    CHECK(wall.wait == 0.0f);
+    for (int i = 0; i < 96; ++i) {
+        small.advance(kTick);
+    }
+    CHECK(small.pos.y == Approx(wall.pos.y).margin(0.01f));
+}
+
+TEST_CASE("a ship that is lost leaves no warm engine behind") {
+    World w = scene();
+    for (int i = 0; i < 120 * 20 && w.player().alive(); ++i) {
+        quiet(w).behind = 0.0f;
+        quiet(w).hulks.clear();
+        quiet(w).hulks.push_back({w.player().position() + Vec2{0.0f, 10.0f}, 30.0f});
+        w.tick(towards({0.2f, 0.0f}));
+    }
+    REQUIRE_FALSE(w.player().alive());
+    quiet(w).hulks.clear();
+    run(w, kTick, towards({0.2f, 0.0f}));
+    CHECK(quiet(w).cold());
+}
+
+TEST_CASE("Hale starts in the middle, and goes on from where he is in the next act") {
+    World w(Hull::Lance, 5);
+    w.set_auto_restart(false);
+    w.begin_mission(hour());
+    CHECK(quiet(w).hale == Vec2{World::kWidth * 0.5f, Quiet::kHaleY});
+    World next = scene();
+    quiet(next).hale = {200.0f, 260.0f};
+    quiet(next).run = hour().quiets[0].seconds;
+    run(next, kTick);
+    REQUIRE(next.mission()->act == 1);
+    CHECK((quiet(next).hale - Vec2{200.0f, 260.0f}).length() < 3.0f);
+}
+
+TEST_CASE("Hale stays cold for half a second after the light has gone") {
+    World w = scene();
+    run(w, 0.5f);
+    lamp(w, quiet(w).hale + Vec2{0.0f, 200.0f}, 0.0f);
+    run(w, 0.1f);
+    CHECK(quiet(w).hale_dark == Quiet::kHaleWaits);
+    quiet(w).searchers.clear();
+    run(w, Quiet::kHaleWaits - 0.1f);
+    CHECK(quiet(w).hale_dark > 0.0f);
+    run(w, 0.15f);
+    CHECK(quiet(w).hale_dark == 0.0f);
+}
+
+TEST_CASE("Hale flies off when it is won") {
+    World w = scene(2, {300.0f, 560.0f});
+    quiet(w).run = hour().quiets[2].seconds;
+    run(w, 0.05f);
+    quiet(w).calls = static_cast<int>(find_story("hales_hour")->calls.size());
+    quiet(w).stopped = 1000.0f;
+    run(w, kTick);
+    REQUIRE(w.mission()->outcome == Outcome::Won);
+    const float y = quiet(w).hale.y;
+    run(w, 2.0f);
+    CHECK(quiet(w).hale.y < y - 150.0f);
+    CHECK(quiet(w).hale_dark == 0.0f);
+}
+
+TEST_CASE("a patrol hears nothing before it is on the field, and doesn't turn after a cold ship") {
+    World w = scene(0, {30.0f, 600.0f});
+    quiet(w).searchers.push_back({.kind = Kind::Across, .pos = {-39.0f, 560.0f}, .angle = 90.0f, .way = {1.0f, 0.0f}, .turn_at = 480.0f});
+    hold(w, 0.2f, towards({0.0f, 0.3f}));
+    REQUIRE(quiet(w).searchers.front().pos.x < 0.0f);
+    CHECK(quiet(w).searchers.front().listens == 0.0f);
+    // One that goes on looking for what it heard looks where it heard it.
+    World cold = scene();
+    quiet(cold).searchers.push_back(
+        {.kind = Kind::Across, .pos = {300.0f, 500.0f}, .angle = 90.0f, .way = {1.0f, 0.0f}, .turn_at = 480.0f, .listens = 1.0f});
+    hold(cold, 0.5f);
+    CHECK(quiet(cold).searchers.front().angle == 90.0f);
+}
+
+TEST_CASE("nobody takes the ship for a wreck while they look for it") {
+    World w = scene();
+    lamp(w, {300.0f, 400.0f});
+    quiet(w).alarm = 1.0f;
+    const auto score = w.score();
+    hold(w, 0.9f);
+    CHECK(w.score() == score);
+    hold(w, 0.2f);
+    CHECK(w.score() == score + 150);
+}
+
+TEST_CASE("a ship that can't be hit isn't noticed either") {
+    World w = scene();
+    lamp(w, {300.0f, 400.0f});
+    const Vec2 at = w.player().position();
+    for (int i = 0; i < 90; ++i) {
+        w.player().make_invulnerable(0.1f);
+        w.player().teleport(at, World::play_bounds());
+        w.tick(towards({0.0f, 0.3f}));
+    }
+    CHECK(quiet(w).notice == 0.0f);
+    CHECK(quiet(w).seen == 0);
+}
+
 // ---------------------------------------------------------------- whole flights
 
 TEST_CASE("the demo pilot follows him all the way, in every hull") {

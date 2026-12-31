@@ -17,6 +17,12 @@ constexpr float kHaleRoom = 34.0f;  // that he leaves to a wreck
 /// The difference between two headings, from -180 to 180.
 float between(float a, float b) { return wrap(a - b + 180.0f, 360.0f) - 180.0f; }
 
+/// Where the ship can be: behind him.
+constexpr Rect room_behind() {
+    const Rect all = World::play_bounds();
+    return {all.x, Quiet::kHighest, all.w, all.y + all.h - Quiet::kHighest};
+}
+
 float turned_to(float from, float to, float most) { return from + std::clamp(between(to, from), -most, most); }
 
 }  // namespace
@@ -49,11 +55,9 @@ void Searcher::advance(float dt) {
             break;
         }
         case QuietThing::Kind::Wall:
-            if (wait > 0.0f) {
-                wait -= dt;
-            } else {
-                pos += way * (kWallSpeed * dt);
-            }
+            // It goes with what is left of the step once it has waited, for a look ahead is one long step.
+            pos += way * (kWallSpeed * std::max(dt - wait, 0.0f));
+            wait = std::max(wait - dt, 0.0f);
             gone = gone || (way.y > 0.0f ? pos.y > kFieldHeight + 60.0f : pos.y < -60.0f);
             break;
         case QuietThing::Kind::Hulk: break;
@@ -108,14 +112,11 @@ bool World::steer_quietly(const PlayerInput& input, float dt) {
     Quiet& q = mission_->quiet;
     if (input.move.length() > 0.15f) {
         q.heat = std::min(q.heat + dt / Quiet::kWarmSeconds, 1.0f);
-        player_.update(input, dt, play_bounds(), Quiet::kSpeedScale);
+        player_.update(input, dt, room_behind(), Quiet::kSpeedScale);
     } else {
         q.heat = std::max(q.heat - dt / Quiet::kCoolSeconds, 0.0f);
         const bool announced = wave_.phase == WavePhase::Intro && wave_.intro == kMissionIntroSeconds;
-        player_.drift({0.0f, announced || q.stopped > 0.0f ? 0.0f : Quiet::kFall}, {Quiet::kGlide, Quiet::kFallRate}, input, dt, play_bounds());
-    }
-    if (player_.position().y < Quiet::kHighest) {
-        player_.teleport({player_.position().x, Quiet::kHighest}, play_bounds());
+        player_.drift({0.0f, announced || q.stopped > 0.0f ? 0.0f : Quiet::kFall}, {Quiet::kGlide, Quiet::kFallRate}, input, dt, room_behind());
     }
     return true;
 }
@@ -227,7 +228,7 @@ void World::knock_on_hulks(Quiet& q) {
             return;
         }
         const Vec2 out = off.length() > 0.0f ? off.normalized() : Vec2{0.0f, 1.0f};
-        player_.bounce(at + out * room, out, play_bounds());
+        player_.bounce(at + out * room, out, room_behind());
         if (player_hittable()) {
             cue(Cue::Knocked);
             if (damage_player(1)) {
@@ -245,13 +246,13 @@ void World::knock_on_hulks(Quiet& q) {
     }
 }
 
-void World::spotted(MissionState& m, const Searcher& by) {
+void World::spotted(MissionState& m, float x) {
     Quiet& q = m.quiet;
     ++q.seen;
     q.notice = 0.0f;
     q.alarm = Quiet::kAlarmSeconds;
     m.bonus_missed = true;
-    effects_.sound(Sound::Warning, by.pos.x);
+    effects_.sound(Sound::Warning, x);
     rumble({0.5f, 0.3f, 0.4f});
     if (q.seen >= Quiet::kTimes) {
         lose_mission(MissionState::Loss::HaleTurnedBack);
@@ -273,8 +274,11 @@ void World::update_quiet(MissionState& m, bool skip, float dt) {
     }
     std::erase_if(q.hulks, [](const Hulk& h) { return h.pos.y > kHeight + h.radius + 20.0f; });
     q.lit = false;
-    const Searcher* sees = nullptr;
+    std::optional<float> seen_from;  // where the light on the ship comes from
     const Vec2 ship = player_.position();
+    if (!player_.alive()) {
+        q.heat = 0.0f;
+    }
     for (Searcher& s : q.searchers) {
         s.advance(s.kind == QuietThing::Kind::Post ? dt * flow : dt);
         s.listens = std::max(s.listens - dt, 0.0f);
@@ -290,7 +294,7 @@ void World::update_quiet(MissionState& m, bool skip, float dt) {
             continue;
         }
         q.lit = true;
-        sees = &s;
+        seen_from = s.pos.x;
         if (there && q.cold() && !s.passed && q.alarm <= 0.0f) {
             // It has had a good look at a wreck.
             s.passed = true;
@@ -317,10 +321,10 @@ void World::update_quiet(MissionState& m, bool skip, float dt) {
     }
     q.run += dt;
     bring_quiet_things(m);
-    if (sees != nullptr && !q.cold() && q.alarm <= 0.0f && player_hittable()) {
+    if (seen_from && !q.cold() && q.alarm <= 0.0f && player_hittable()) {
         q.notice += q.heat * dt / Quiet::kNoticeSeconds;  // less as it cools down
         if (q.notice >= 1.0f) {
-            spotted(m, *sees);
+            spotted(m, *seen_from);
             if (m.outcome != MissionState::Outcome::Flying) {
                 return;
             }

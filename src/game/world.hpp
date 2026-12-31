@@ -340,6 +340,8 @@ public:
     [[nodiscard]] std::optional<Vec2> enemy_target(std::optional<Vec2> from = std::nullopt) const;
     /// Kane's relay, in the mission that takes it apart, or nullptr. And what of it can be hurt right now.
     [[nodiscard]] const Relay* relay() const;
+    /// Hale has stopped at the end of his hour, and nothing can be lost any more.
+    [[nodiscard]] bool hale_stopped() const { return quiet() != nullptr && mission_->quiet.stopped > 0.0f; }
     /// It has gone dark for good: his machines are on their own, and the ship is safe.
     [[nodiscard]] bool relay_out() const { return relay() != nullptr && mission_->relay.dark > 0.0f; }
     [[nodiscard]] std::vector<Vec2> relay_marks() const;
@@ -689,7 +691,7 @@ private:
     void bring_quiet_things(MissionState& m);
     void steer_hale(MissionState& m, float dt);
     void knock_on_hulks(Quiet& q);
-    void spotted(MissionState& m, const Searcher& by);
+    void spotted(MissionState& m, float x);
     void update_quiet(MissionState& m, bool skip, float dt);
     void hale_calls(MissionState& m, bool skip, float dt);
 

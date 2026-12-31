@@ -944,7 +944,7 @@ bool World::shield_covers(const Enemy& warden, Vec2 pos) {
 }
 
 bool World::player_hittable() const {
-    return player_.alive() && !player_.invulnerable() && game_over_timer_ <= 0.0f && !relay_out();
+    return player_.alive() && !player_.invulnerable() && game_over_timer_ <= 0.0f && !relay_out() && !hale_stopped();
 }
 
 float World::random_weave_phase() {

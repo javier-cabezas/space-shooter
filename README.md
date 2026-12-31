@@ -140,7 +140,7 @@ are gone. When a column lights up, get out of it, because the boss is about to d
 back stronger each time round. Kane, at the end of region 1, has spotlights and a lap of honour too.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
-- Story and mission list for the campaign (fourteen missions built so far): [docs/design/STORY.md](docs/design/STORY.md)
+- Story and mission list for the campaign (fifteen missions built so far): [docs/design/STORY.md](docs/design/STORY.md)
 - RPG design (pilots, ship parts, loot, what is built and what is planned):
   [docs/design/RPG.md](docs/design/RPG.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in
