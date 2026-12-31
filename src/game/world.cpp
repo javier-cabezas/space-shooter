@@ -20,6 +20,7 @@ constexpr float kInboundStart = 140.0f;  // what comes from a side starts this f
 constexpr float kPointBlank = 110.0f;   // drones and extra guns hold fire this close to what they aim at
 constexpr float kStrafe = 120.0f;     // fighters and wardens strafe this far either side of their spawn x
 
+constexpr float kLastSeconds = 10.0f;  // of a race: each one is heard
 constexpr float kMuzzle = 22.0f;  // the main guns fire from this far ahead of the ship's centre
 
 bool outside_arena(Vec2 p, float margin) {
@@ -109,6 +110,7 @@ void World::earn_xp(std::int64_t amount) {
     if (loot_ && after > before) {
         level_up_level_ = after;
         level_up_timer_ = 2.6f;
+        effects_.sound(Sound::LevelUp, player_.position().x);
     }
 }
 
@@ -427,6 +429,7 @@ void World::tick(const PlayerInput& raw_input) {
                 start_run();
             } else {
                 run_finished_ = true;
+                effects_.stop_sound(Sound::LancerAim);  // it will never fire
                 return;  // nothing more happens in a finished run
             }
         } else if (player_.alive()) {
@@ -544,6 +547,46 @@ void World::tick(const PlayerInput& raw_input) {
         update_waves(dt);
     }
     background_.remove_destroyed_asteroids();
+    listen();
+}
+
+void World::listen() {
+    const Heard before = std::exchange(heard_, {});
+    const float x = player_.position().x;
+    heard_.charging = specials_.lance_hold > 0.0f;
+    if (heard_.charging && !before.charging) {
+        effects_.sound(Sound::Charge, x, 1.0f, kLanceChargeSeconds / lance_charge_seconds());  // as long as it takes
+    } else if (before.charging && !heard_.charging) {
+        effects_.stop_sound(Sound::Charge);
+    }
+    for (const Enemy& e : enemies_) {
+        const bool aims = e.lance == Enemy::Lance::Aiming;
+        heard_.lancer_aims = heard_.lancer_aims || aims;
+        if (aims && e.fire_timer == kLancerAimSeconds) {  // since this tick
+            effects_.sound(Sound::LancerAim, e.pos.x);
+        }
+    }
+    if (before.lancer_aims && !heard_.lancer_aims) {
+        effects_.stop_sound(Sound::LancerAim);  // it fires, or was shot down first
+    }
+    for (const Enemy& e : enemies_) {
+        if (e.inbound && e.age <= 0.0f) {  // just announced at the edge it will come in at
+            effects_.sound(Sound::Alert, std::clamp(e.pos.x, 0.0f, kWidth), 0.7f);
+        }
+    }
+    if (!mission_) {
+        return;
+    }
+    const MissionState& m = *mission_;
+    heard_.radio = m.radio;
+    heard_.radio_age = m.radio_age;
+    if (m.radio != nullptr && (m.radio != before.radio || m.radio_age < before.radio_age)) {
+        effects_.sound(Sound::Radio, kWidth * 0.5f);
+    }
+    heard_.clock = m.clock;
+    if (m.spec->kind == MissionKind::Race && !ending() && m.clock < kLastSeconds && std::ceil(m.clock) < std::ceil(before.clock)) {
+        effects_.sound(Sound::Tick, kWidth * 0.5f);
+    }
 }
 
 // ---------------------------------------------------------------- player weapon
@@ -586,6 +629,7 @@ void World::fire_primary() {
     for (const Muzzle& m : primary_volley(hull_, loadout_.weapon_level)) {
         emit({m.offset_x, -kMuzzle}, m.angle_deg, w.damage, w.kind, w.speed, w.radius, w.homing);
     }
+    effects_.sound(gun_sound(w.kind), player_.position().x);
     // Striker Triple Laser (rank 5): adds a third central laser barrel.
     if (hull_ == Hull::Lance && skill(StrikerSkill::TripleLaser) >= kMaxSkillRank) {
         emit({0.0f, -kMuzzle - 4.0f}, 0.0f, w.damage, w.kind, w.speed, w.radius, w.homing);
@@ -977,6 +1021,7 @@ void World::update_dart(Enemy& e, float dt) {
         e.pos = {left ? -kOut : kWidth + kOut, std::clamp(e.pos.y, 200.0f, kHeight - 170.0f)};
         e.facing = heading_of({left ? 1.0f : -1.0f, 0.0f});
     }
+    effects_.sound(Sound::Alert, std::clamp(e.pos.x, 0.0f, kWidth), 0.7f);
 }
 
 void World::update_fighter(Enemy& e, float dt) {
@@ -1207,6 +1252,7 @@ void World::update_captain(Enemy& e, float dt) {
                     e.dive = Dive::Warning;
                     e.fire_timer = kCaptainWarnSeconds;
                     e.anchor_x = e.pos.x;
+                    effects_.sound(Sound::Alert, e.pos.x);
                     break;
                 default: fire_fan(e.pos + Vec2{0.0f, 30.0f}, 5, 13.0f, 205.0f * e.shot_speed, e.volley % 5 == 4); break;
             }
@@ -1272,6 +1318,7 @@ void World::update_lancer(Enemy& e, float dt) {
             if (e.fire_timer <= 0.0f) {
                 e.lance = Lance::Firing;
                 e.fire_timer = lancer_beam_seconds(e);
+                effects_.sound(Sound::LancerBeam, e.pos.x, 1.0f, e.variant == EnemyVariant::Sweeper ? 0.7f : 1.0f);
             }
             break;
         case Lance::Firing: {
@@ -1527,6 +1574,9 @@ void World::hold_buttons(const PlayerInput& held) {
     fire_held_over_ = held.fire;
     special_held_over_ = held.special;
     specials_.lance_hold = 0.0f;
+    if (std::exchange(heard_.charging, false)) {
+        effects_.stop_sound(Sound::Charge);  // here, so that a new charge on the very next tick is heard
+    }
     prev_input_ = held.without_edges();
     prev_input_.fire = false;  // masked from the run's point of view, so never seen as held
     prev_input_.special = false;
@@ -1607,6 +1657,7 @@ bool World::damage_player(int damage) {
     rumble({0.45f, 0.6f, 0.18f});
     const int hull = player_.hp();
     const bool died = player_.take_hit(damage);
+    effects_.sound(Sound::HullHit, player_.position().x);
     if (mission_ && player_.hp() < hull) {
         ++mission_->hull_hits;
     }
@@ -1641,6 +1692,8 @@ void World::player_destroyed() {
         game_over_timer_ = kGameOverDelay;
         if (mission_) {
             lose_mission(MissionState::Loss::ShipLost);
+        } else {
+            effects_.sound(Sound::Lost, kWidth * 0.5f);
         }
     } else {
         respawn_timer_ = kRespawnDelay;
@@ -1863,8 +1916,11 @@ void World::resolve_collisions() {
 
 void World::add_charge(float amount) {
     if (game_over_timer_ <= 0.0f) {
-        loadout_.special_charge =
-            std::min(loadout_.special_charge + amount * stats_.scale(PartStat::SpecialCharge), 1.0f);
+        const float before = loadout_.special_charge;
+        loadout_.special_charge = std::min(before + amount * stats_.scale(PartStat::SpecialCharge), 1.0f);
+        if (before < 1.0f && loadout_.special_charge >= 1.0f) {
+            effects_.sound(Sound::Ready, player_.position().x);
+        }
     }
 }
 
@@ -1878,6 +1934,7 @@ void World::fire_missiles(float dt) {
         return;
     }
     loadout_.missile_cooldown = kMissileInterval;
+    effects_.sound(Sound::Missile, player_.position().x);
     for (const float side : {-1.0f, 1.0f}) {
         Bullet m;
         m.kind = BulletKind::Missile;
@@ -1912,6 +1969,7 @@ void World::update_specials(const PlayerInput& input, float dt) {
         case Hull::Aegis:
             if (pressed && full && specials_.dome_timer <= 0.0f) {  // no wasting a running dome
                 loadout_.special_charge = 0.0f;
+                effects_.sound(Sound::Dome, player_.position().x);
                 specials_.dome_timer = kDomeSeconds + 0.4f * static_cast<float>(skill(VanguardSkill::DomeExtender));
                 specials_.dome_radius = kDomeRadius + 8.0f * static_cast<float>(skill(VanguardSkill::WideDome));
                 if (const int rep = skill(VanguardSkill::RepairDome);
@@ -1941,6 +1999,7 @@ void World::fire_rail_lance() {
     const float half_w = kBeamHalfWidth + 4.0f * static_cast<float>(wide);
     const float main_dmg = kBeamDamage * (1.0f + 0.20f * static_cast<float>(breaker));
     specials_.beam_timer = kBeamSeconds;
+    effects_.sound(Sound::Beam, p.x);
     specials_.beam_from = p;
     specials_.beam_facing = player_.facing();
     specials_.beam_half_width = half_w;
@@ -2054,6 +2113,7 @@ void World::phase_drift(Vec2 move) {
         loadout_.special_charge = 0.10f * static_cast<float>(refund);
     }
     player_.teleport(to, play_bounds());
+    effects_.sound(Sound::Dash, to.x);
     player_.make_invulnerable(kDashSeconds + 0.10f * static_cast<float>(ghost));  // untouchable mid-dash
 }
 
@@ -2163,6 +2223,7 @@ void World::update_crates(float dt) {
         tractor(c.pos, c.anchor_x, Crate::kRadius, dt);
         if (circles_overlap(c.pos, Crate::kRadius, player_.position(), player_.spec().hitbox_radius + 6.0f)) {
             c.taken = true;
+            effects_.sound(Sound::Crate, c.pos.x);
             found_.push_back(c.part);
             found_notices_.push_back({c.part});
         }
@@ -2305,6 +2366,7 @@ void World::update_power_ups(float dt) {
         }
         if (can_collect && !p.taken && circles_overlap(p.pos, PowerUp::kRadius, player_.position(), reach)) {
             p.taken = true;
+            effects_.sound(Sound::PowerUp, p.pos.x);
             score_ += 50;
             pickup_flashes_.push_back({p.pos, p.kind, 0.0f});
             apply_power_up(p.kind);
@@ -2374,6 +2436,9 @@ void World::start_wave(int n) {
     wave_.calm = false;
     wave_.breather_done = false;
     wave_.phase = wave_.plan.boss ? WavePhase::BossWarning : WavePhase::Intro;
+    if (wave_.plan.boss) {
+        effects_.sound(Sound::Warning, kWidth * 0.5f);
+    }
     const int act = mission_ ? act_starting(*mission_->spec, script_wave) : -1;
     if (act > 0 && act != mission_->act) {
         settle_act(*mission_);
@@ -2766,6 +2831,7 @@ void World::update_mission(float dt, bool skip) {
 void World::hurt_station(Station& s, int damage) {
     s.hp = std::max(s.hp - damage, 0);
     s.flash = Station::kFlashSeconds;
+    effects_.sound(Sound::Station, kWidth * 0.5f);
 }
 
 const Enemy* World::gun_target(const Station::Gun& gun) const {
@@ -2804,6 +2870,7 @@ void World::update_station_guns(MissionState& m, float dt) {
                 gun.mended = std::min(gun.mended + dt / m.spec->gun_seconds, 1.0f);
                 if (gun.on()) {
                     gun.flash = 0.6f;
+                    effects_.sound(Sound::Gate, gun.pos.x);
                     s.hp = std::min(s.hp + Station::Gun::kRepair, s.max_hp);
                     rumble({0.2f, 0.5f, 0.2f});
                     for (int k = 0; k < 10; ++k) {
@@ -2825,6 +2892,7 @@ void World::update_station_guns(MissionState& m, float dt) {
         }
         gun.cooldown = Station::Gun::kFireSeconds;
         gun.flash = 0.1f;
+        effects_.sound(Sound::Flak, gun.pos.x, 0.4f, 0.85f);
         for (const float side : {-5.0f, 5.0f}) {
             Bullet b;
             b.kind = BulletKind::Flak;
@@ -3117,6 +3185,7 @@ void World::update_parcels(MissionState& m, float dt) {
             explode(t.pos, 40.0f, 10, Blast::Fire);
             rumble({0.4f, 0.4f, 0.15f});
         } else {
+            effects_.sound(Sound::Catch, t.pos.x);
             if (++m.caught > m.most_caught) {
                 m.most_caught = m.caught;
                 score_ += 50;
@@ -3143,6 +3212,7 @@ void World::win_mission() {
         return;
     }
     m.outcome = MissionState::Outcome::Won;
+    effects_.sound(Sound::Won, kWidth * 0.5f);
     m.radio = m.radio_next = nullptr;
     m.won_timer = MissionState::kWonSeconds;
     m.seconds = static_cast<int>(run_time());
@@ -3226,8 +3296,10 @@ void World::lose_mission(MissionState::Loss loss) {
         return;
     }
     mission_->outcome = MissionState::Outcome::Lost;
+    effects_.sound(Sound::Lost, kWidth * 0.5f);
     mission_->radio = mission_->radio_next = nullptr;
     mission_->loss = loss;
+    specials_.lance_hold = 0.0f;  // a shot being charged is let go
     mission_->seconds = static_cast<int>(run_time());
     game_over_timer_ = kGameOverDelay;
 }

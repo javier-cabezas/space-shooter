@@ -393,6 +393,8 @@ public:
     [[nodiscard]] bool run_finished() const { return run_finished_; }
     /// The strongest rumble asked for since the last call, if any; clears it.
     [[nodiscard]] std::optional<Rumble> take_rumble();
+    /// The sounds asked for since the last call; clears them.
+    [[nodiscard]] std::vector<SoundCue> take_sounds() { return effects_.sounds().take(); }
     [[nodiscard]] std::uint64_t ticks() const { return ticks_; }
     [[nodiscard]] std::uint64_t score() const { return score_; }
     /// Salvage collected this run: kept when the run ends, spent in the hangar.
@@ -599,6 +601,9 @@ private:
     float damage_boss(float damage, int gun = -1);
     void defeat_boss();
     void rumble(Rumble r);
+    /// Asks for the sounds that go with how things stand rather than with one event: a charge that
+    /// builds up or is let go, a lancer taking aim, the radio, the last seconds of a race.
+    void listen();
     /// The input with buttons held over from a menu masked out (see hold_buttons()).
     [[nodiscard]] PlayerInput unheld(const PlayerInput& input);
     void fire_orb(Vec2 pos, Vec2 vel, bool big);
@@ -655,6 +660,14 @@ private:
     bool fire_held_over_ = false;     // see hold_buttons()
     bool special_held_over_ = false;
     std::optional<Rumble> rumble_;
+    struct Heard {  // by listen(), a tick ago
+        bool charging = false;
+        bool lancer_aims = false;
+        const Speech* radio = nullptr;
+        float radio_age = 0.0f;
+        float clock = 0.0f;
+    };
+    Heard heard_;
     std::uint64_t ticks_ = 0;
     std::uint64_t score_ = 0;
     std::int64_t salvage_ = 0;

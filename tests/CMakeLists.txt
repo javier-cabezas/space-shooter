@@ -25,6 +25,8 @@ add_executable(shooter_tests
     test_skills.cpp
     test_saves.cpp
     test_menus.cpp
+    test_sound.cpp
+    test_mixer.cpp
 )
 configure_file(test_paths.hpp.in "${CMAKE_CURRENT_BINARY_DIR}/generated/test_paths.hpp" @ONLY)
 target_include_directories(shooter_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

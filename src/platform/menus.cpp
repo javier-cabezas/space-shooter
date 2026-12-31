@@ -391,7 +391,7 @@ void Renderer::draw_highlight(float y0, float y1, float pulse) {
 void Renderer::draw_menu_list(const Game& game, float top, float spacing) {
     const auto items = game.menu();
     for (std::size_t i = 0; i < items.size(); ++i) {
-        const std::string_view label = action_label(items[i], game.settings());
+        const std::string label = action_label(items[i], game.settings());
         const float y = top + static_cast<float>(i) * spacing;
         const bool on = static_cast<int>(i) == game.cursor();
         if (on) {
@@ -638,10 +638,10 @@ void Renderer::draw_options(const Game& game, const Prompts& prompts) {
     if (game.over_run()) {
         dim(0.55f);
     }
-    draw_panel({kUiLeft + 60.0f, 196.0f, 360.0f, 312.0f});
+    draw_panel({kUiLeft + 60.0f, 196.0f, 360.0f, 358.0f});
     draw_text_centered("OPTIONS", 228.0f, 6.0f, kTitle);
     draw_menu_list(game, 314.0f, 46.0f);
-    draw_prompt_row({{PB::Confirm, "CHANGE"}, {PB::Back, "BACK"}}, 476.0f, prompts);
+    draw_prompt_row({{PB::Confirm, "CHANGE"}, {PB::Back, "BACK"}}, 522.0f, prompts);
 }
 
 void Renderer::draw_controls(const Game& game, const Prompts& prompts) {

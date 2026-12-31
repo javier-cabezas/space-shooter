@@ -209,6 +209,7 @@ void World::wingman_fires(Wingman& w, float dt) {
     b.radius = spec.shot == BulletKind::Flak ? 5.0f : 3.0f;
     b.damage = (counted ? kCountDamage : spec.damage) * wave_.difficulty.enemy_hp;
     b.wing = static_cast<int>(w.who);
+    effects_.sound(gun_sound(b.kind), w.pos.x, 0.4f);
     b.charges_special = false;
     bullets_.push_back(b);
 }
@@ -241,6 +242,7 @@ void World::guard_with_shield(MissionState& m, Wingman& bear, float dt) {
         } else {
             bear.hull -= static_cast<int>(std::ceil(amount));
             bear.flash = Wingman::kFlashSeconds;
+            effects_.sound(Sound::Station, bear.pos.x);
         }
     };
     const auto size = [&] { return bear.shield_down ? Wingman::kRadius : Wingman::kShieldRadius; };

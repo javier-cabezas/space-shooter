@@ -90,6 +90,7 @@ void World::update_lane(MissionState& m, float dt) {
             ++lane.gates;
             win_time(t.pos, Lane::kGateSeconds);
             rumble({0.1f, 0.3f, 0.08f});
+            effects_.sound(Sound::Gate, t.pos.x);
         } else {
             t.missed = true;
             ++lane.gates_missed;

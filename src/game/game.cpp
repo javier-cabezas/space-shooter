@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <utility>
 
 namespace shooter {
@@ -19,7 +20,7 @@ constexpr std::array kGameOverMenu{Retry, OpenHangar, ChangePilot, QuitToTitle};
 constexpr std::array kMissionWonMenu{OpenMissions, FlyAgain, OpenHangar, QuitToTitle};
 constexpr std::array kMissionLostMenu{Retry, OpenMissions, OpenHangar, QuitToTitle};
 constexpr std::array kActLostMenu{RetryAct, Restart, OpenMissions, OpenHangar, QuitToTitle};
-constexpr std::array kOptionsMenu{Fullscreen, Rumble, Back};
+constexpr std::array kOptionsMenu{Fullscreen, Rumble, SoundVolume, Back};
 constexpr std::array kControlsMenu{Back};
 
 int axis_step(float v) { return v > kStickThreshold ? 1 : (v < -kStickThreshold ? -1 : 0); }
@@ -50,7 +51,7 @@ int index_of(const std::array<Game::Action, N>& menu, Game::Action action) {
 
 }  // namespace
 
-std::string_view action_label(Game::Action action, const Settings& settings) {
+std::string action_label(Game::Action action, const Settings& settings) {
     switch (action) {
         case Start: return "START";
         case OpenOptions: return "OPTIONS";
@@ -67,6 +68,7 @@ std::string_view action_label(Game::Action action, const Settings& settings) {
         case OpenHangar: return "HANGAR";
         case Fullscreen: return settings.fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF";
         case Rumble: return settings.rumble ? "RUMBLE: ON" : "RUMBLE: OFF";
+        case SoundVolume: return settings.sound > 0 ? std::format("SOUND: {}%", settings.sound) : "SOUND: OFF";
         case Back: return "BACK";
     }
     return "";
@@ -394,6 +396,14 @@ void Game::set_fullscreen(bool on) {
     }
 }
 
+void Game::set_sound(int percent) {
+    percent = std::clamp(percent, 0, 100);
+    if (settings_.sound != percent) {
+        settings_.sound = percent;
+        ++settings_version_;
+    }
+}
+
 std::optional<World::Rumble> Game::take_rumble() {
     if (!world_) {
         return std::nullopt;
@@ -461,6 +471,7 @@ void Game::confirm(Action action, const PlayerInput& input) {
             settings_.rumble = !settings_.rumble;
             ++settings_version_;
             break;
+        case SoundVolume: set_sound(settings_.sound < 100 ? settings_.sound + kSoundStep : 0); break;
         case Back: back(input); break;
     }
 }
@@ -1280,10 +1291,20 @@ void Game::tick_menu(const PlayerInput& input, float dt) {
     const int dir = nav_step(tapped, stick_y, prev_.move.y, repeat_y_, dt);
     if (dir != 0) {
         cursor_ = (cursor_ + dir + count) % count;
+        repeat_x_ = kRepeatDelay;  // a held left or right waits a full delay on the new line
     }
     const Action action = items[static_cast<std::size_t>(cursor_)];
     if (confirm_pressed(input)) {
         confirm(action, input);  // a step and a confirm in one tick: the line stepped to
+        return;
+    }
+    // Left and right turn the sound down and up, and go on while they are held.
+    if (dir == 0 && action == SoundVolume) {
+        const int pushed = input.right_pressed ? 1 : (input.left_pressed ? -1 : 0);
+        const int by = nav_step(pushed, sideways ? input.move.x : 0.0f, prev_.move.x, repeat_x_, dt);
+        if (by != 0) {
+            set_sound(settings_.sound + by * kSoundStep);
+        }
         return;
     }
     // Left and right flip a toggle too: once per push (no repeat), and never in the tick a
@@ -1295,7 +1316,64 @@ void Game::tick_menu(const PlayerInput& input, float dt) {
     }
 }
 
+Game::MenuState Game::menu_state() const {
+    return {.screen = screen_,
+            .at = {cursor_, key_, offer_index_},
+            .open = {naming_, choosing_spare_, deleting_, respeccing_},
+            .line = scene_line(),
+            .settings = settings_version_,
+            .pilots = pilot_versions_,
+            .draft = {static_cast<int>(draft_.hull), draft_.outfit.paint, draft_.outfit.trail},
+            .name = draft_.name,
+            .bought = run_loot_.size()};
+}
+
+void Game::sound_menus(const MenuState& before, const PlayerInput& input) {
+    const MenuState now = menu_state();
+    const bool flew = before.screen == Screen::Playing;
+    if (flew && now.screen == Screen::Trader) {
+        menu_sounds_.add({.sound = Sound::Dock});
+        return;
+    }
+    if (flew && now.screen != Screen::Paused && now.screen != Screen::Cargo && now.screen != Screen::Scene) {
+        return;  // a run that ends has a sound of its own
+    }
+    const auto play = [&](Sound s) { menu_sounds_.add({.sound = s}); };
+    if (refused_ == 0.0f) {
+        play(Sound::MenuRefused);
+    } else if (now.line != nullptr && now.line != before.line) {
+        play(Sound::Radio);
+    } else if (before.screen == Screen::Trader && now.screen == Screen::Trader && now.bought > before.bought) {
+        play(Sound::Crate);
+    } else if (now.screen != before.screen) {
+        const bool leaves = before.screen == Screen::Options || before.screen == Screen::Controls ||
+                            (before.screen == Screen::Cargo && !input.start_pressed);
+        play(!flew && (input.back_pressed || leaves) ? Sound::MenuBack : Sound::MenuSelect);
+    } else if (now.open != before.open) {
+        play(input.back_pressed ? Sound::MenuBack : Sound::MenuSelect);
+    } else if (now.settings != before.settings || now.pilots != before.pilots || now.draft != before.draft || now.name != before.name) {
+        play(Sound::MenuSelect);
+    } else if (now != before) {
+        play(Sound::MenuMove);
+    }
+}
+
+SoundFrame Game::take_sounds() {
+    // Paused, at a trader or on a screen opened from either.
+    const bool waits = screen_ != Screen::Playing && screen_ != Screen::GameOver && (over_run() || docked_);
+    return {.run = world_ ? world_->take_sounds() : std::vector<SoundCue>{},
+            .menus = menu_sounds_.take(),
+            .flight = screen_ == Screen::Playing || waits ? runs_ : 0,
+            .waits = waits};
+}
+
 void Game::tick(const PlayerInput& input) {
+    const MenuState before = menu_state();
+    step(input);
+    sound_menus(before, input);
+}
+
+void Game::step(const PlayerInput& input) {
     const auto dt = static_cast<float>(World::kTickSeconds);
     screen_time_ += dt;
     // A latched press is always fresh (key repeats aren't latched), so it arms too.

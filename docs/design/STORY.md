@@ -723,5 +723,5 @@ Relics planned in `RPG.md` keep their powers and names.
 
 ## Left open
 
-- Whether voices get short synthesised sounds, decided together with sound and music.
+- Whether voices get short synthesised sounds. For now the radio clicks as someone starts to speak.
 - The Smuggler's frame has to exist before its five missions can be played.
