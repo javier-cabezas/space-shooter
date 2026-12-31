@@ -601,7 +601,7 @@ void Renderer::draw_hud(const World& world) {
     if (mission && !world.boss()) {
         draw_objective_bar(world);
     }
-    if (mission) {
+    if (mission && mission->outcome == MissionState::Outcome::Flying) {
         draw_overdrive_words(mission->overdrive);
     }
     if (!world.game_over()) {

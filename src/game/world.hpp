@@ -120,7 +120,7 @@ public:
     static constexpr float kRiveterPatchSeconds = 6.0f;  // times the fire scale, between two patches from one riveter
     static constexpr float kRiveterStaySeconds = 15.0f;
     static constexpr float kRiveterArriveSeconds = 2.0f;  // it is on the screen by then, and stays there
-    static constexpr float kSentryLine = 305.0f;       // below the radio, with their names over them
+    static constexpr float kSentryLine = 305.0f;       // below the radio
     static constexpr float kSentryFireSeconds = 2.6f;  // times the fire scale
     static constexpr float kSentryHit = 11.0f;         // what a shot of one takes off the other, or any machine, times the wave's hit points
     static constexpr float kQuarrelWarnSeconds = 0.9f;    // the line between them is marked this long

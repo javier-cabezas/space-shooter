@@ -107,16 +107,16 @@ void Renderer::draw_sentries(const World& world, float time_seconds) {
 void Renderer::draw_sentry_names(const World& world) {
     const UiScale scale(sdl_);
     for (const Enemy& e : world.enemies()) {
-        if (e.kind != EnemyKind::Sentry || e.dead || e.pos.y < 0.0f) {
+        const float y = (e.pos.y + 50.0f) / kUiScale;  // under it: over it are its life bar and the radio
+        if (e.kind != EnemyKind::Sentry || e.dead || y < 174.0f) {
             continue;
         }
-        // Never over the radio.
         constexpr float kPixel = 1.3f;
         const bool red = e.phase < 0.0f;
         const std::string_view name = red ? "SENTRY 1" : "SENTRY 2";
         const float wide = (static_cast<float>(name.size()) * 6.0f - 1.0f) * kPixel;
         const float x = std::clamp(e.pos.x / kUiScale - wide * 0.5f, 4.0f, kUiWidth - wide - 4.0f);
-        draw_text(name, {x, std::max((e.pos.y - 66.0f) / kUiScale, 174.0f)}, kPixel, red ? SDL_Color{255, 150, 140, 235} : SDL_Color{150, 190, 255, 235});
+        draw_text(name, {x, y}, kPixel, red ? SDL_Color{255, 150, 140, 235} : SDL_Color{150, 190, 255, 235});
     }
 }
 
@@ -127,7 +127,8 @@ void Renderer::draw_overdrive_words(const Overdrive& a) {
     }
     const float alpha = std::clamp(std::min(age / 0.12f, (1.3f - age) / 0.4f), 0.0f, 1.0f) * a.sweep;
     const float pixel = 4.2f + 1.6f * std::exp(-9.0f * age);
-    draw_text_centered("OVERDRIVE", kUiHeight * 0.46f - 3.5f * pixel, pixel, {255, 214, 100, to_byte(alpha)});
+    // Under what a wave or an act begins with.
+    draw_text_centered("OVERDRIVE", kUiHeight * 0.52f - 3.5f * pixel, pixel, {255, 214, 100, to_byte(alpha)});
 }
 
 }  // namespace shooter

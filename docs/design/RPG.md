@@ -412,18 +412,18 @@ that one is beaten too.
 - **Crossfire** (`crossfire.hpp`, `world_crossfire.cpp`). Both sides fire ammunition from the depot, so everything fires twice as fast here
   (`MissionSpec::tempo`): the ship's guns, its missiles and every machine. Specials, and how fast shots fly, are as they are elsewhere.
   - *The gun charge.* The bar at the top fills with 45 points: 1 for a drone or a dart, 2 for most others, 4 for a tank or a warden and
-    12 for a sentry, twice that for an elite and nothing for a mine. Nothing shot down for 1.7 seconds, with something there to shoot
+    12 for a sentry, twice that for an elite and nothing for a mine. Nothing shot down for 1.7 seconds, with a ship there and something to shoot
     at, and it goes down 12% a second. A hit to the hull halves it, but not during an overdrive. When it is full the guns go into **overdrive**: for 5 seconds the ship
     fires another half as fast, and then the bar starts from nothing.
   - *Riveters* (from the second act on) are repair machines. They come up to 205 units above the ship, 50 degrees apart, and back off if it comes within 125.
-    They have no guns. Every 6 seconds, times the wave's fire scale, each throws an **armour patch**, and after 15 they leave. While there is no ship they wait for the next one and throw nothing.
+    They have no guns. Every 6 seconds, times the wave's fire scale, each throws an **armour patch**, and after 15 they leave. While there is no ship, nor a decoy of one, they wait for the next one and throw nothing.
     A patch is 25 units across from its middle and drifts at the ship at 105 units a second. It stops every shot, theirs too, and has 24 hit points times the
     wave's scale. If it reaches the ship it sticks to its nose for 6 seconds and stops what the ship fires, until it is
     shot through. It does no damage. There are at most 7 at once, a bomb breaks them all up and the Aegis's dome burns them.
   - *The two sentries* (act 3) have 1000 hit points times the wave's scale each. They throw fans of five and of three and rings of twelve at the
     ship, and after every four volleys each turns on the other: a line between them for 0.9 seconds, then nine shots along it. Whatever
     one fires takes 11 times the wave's scale off the other, and off any machine that it hits, so the quick way is to stand where one is
-    behind the other. The one that is left is joined by three riveters, once. It fires 25% more often, and a ring of eighteen where it would have turned on the other.
+    behind the other. The one that is left is joined by three riveters, once. It fires 25% more often, its rings are of eighteen, and there is one more where it would have turned on the other.
   - Once it is won, the depot goes up.
 - **Pauses.** A wave's first formation comes in under its banner, half a second after the last wave is
   cleared. The calm in the middle of a wave lasts 0.8 seconds, and once two enemies or fewer are left the

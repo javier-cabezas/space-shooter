@@ -793,7 +793,7 @@ std::string mission_objective(const MissionSpec& spec) {
 
 std::string opening_objective(const MissionSpec& spec) {
     const bool targets = !spec.tasks.empty() && spec.tasks.front().targets > 0;
-    return targets || spec.overdrive.points > 0 ? std::string(spec.acts.front().objective) : mission_objective(spec);
+    return !spec.acts.empty() && (targets || spec.overdrive.points > 0) ? std::string(spec.acts.front().objective) : mission_objective(spec);
 }
 
 int act_starting(const MissionSpec& spec, int wave) {

@@ -91,8 +91,8 @@ void World::update_overdrive(MissionState& m, float dt) {
         a.quiet = 0.0f;
         return;
     }
-    // Nobody is blamed for there being nothing to shoot at: the wait only goes on while there is.
-    if (std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead && e.targetable(); })) {
+    // Nobody is blamed for there being nothing to shoot at, or nothing to shoot with: the wait only goes on while there is.
+    if (!player_.alive() || std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead && e.targetable(); })) {
         return;
     }
     a.quiet += dt;
@@ -150,6 +150,7 @@ void World::update_patches(MissionState& m, float dt) {
             std::ranges::none_of(m.patches, on_nose)) {
             p.stuck = dt;
             p.pos = player_.mount({0.0f, -Patch::kNose});
+            p.turn = player_.facing() / kDegToRad;
             rumble({0.15f, 0.25f, 0.12f});
             cue(Cue::PatchStuck);
         }
@@ -192,7 +193,7 @@ bool World::patch_stops(Bullet& b) {
 // ---------------------------------------------------------------- the riveters
 
 void World::update_riveter(Enemy& e, float dt) {
-    // While there is no ship they wait round the place where the next one comes in, and throw nothing.
+    // While there is neither a ship nor its decoy they wait round the place where the next one comes in, and throw nothing.
     const auto target = enemy_target(e.pos);
     const Vec2 around = target.value_or(player_start());
     if (e.fleeing || e.age > kRiveterStaySeconds) {
@@ -222,6 +223,9 @@ void World::update_riveter(Enemy& e, float dt) {
         e.pos = {std::clamp(e.pos.x, 20.0f, kWidth - 20.0f), std::clamp(e.pos.y, 20.0f, kHeight - 20.0f)};  // backing off never takes it away
     }
     e.facing = turn_towards(e.facing, heading_of(aim_direction(e.pos, around)), 5.0f * dt);
+    if (!target) {
+        e.fire_timer = std::max(e.fire_timer, 0.5f);  // the next ship isn't met with one at once
+    }
     if (e.fleeing || !target || e.pos.x < 0.0f || e.pos.x > kWidth || e.pos.y < 0.0f || (e.fire_timer -= dt) > 0.0f) {
         return;
     }

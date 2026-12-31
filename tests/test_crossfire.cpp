@@ -28,8 +28,8 @@ const MissionSpec& crossfire() {
 }
 
 /// An act of it with nobody coming, for setting up exact scenes.
-World scene(int act = 0, Hull hull = Hull::Lance) {
-    World w(hull, 11);
+World scene(int act = 0, Hull hull = Hull::Lance, std::uint64_t seed = 11) {
+    World w(hull, seed);
     w.set_auto_restart(false);
     if (act == 0) {
         w.begin_mission(crossfire());
@@ -407,7 +407,7 @@ TEST_CASE("a patch stops shots from both sides until it is in pieces") {
     enemy_shot(w, {300.0f, 400.0f});
     tick(w);
     CHECK(w.bullets().empty());
-    CHECK(w.mission()->patches.front().hp < 6.0f);
+    CHECK(w.mission()->patches.front().hp == Catch::Approx(6.0f - Patch::kEnemyShot * w.wave().difficulty.enemy_hp));
     shoot(w, {300.0f, 400.0f}, 50.0f);
     tick(w);
     CHECK(w.mission()->patches.empty());
@@ -461,8 +461,14 @@ TEST_CASE("a patch blows off by itself in the end, and doesn't come back") {
     expose(w);
     w.player().teleport({300.0f, 500.0f}, World::play_bounds());
     hang_patch(w, {300.0f, 500.0f});
+    w.mission()->patches.front().turn = 78.0f;
     tick(w);
     REQUIRE(w.mission()->patches.front().stuck > 0.0f);
+    CHECK(w.mission()->patches.front().turn == Catch::Approx(0.0f).margin(0.01));  // square on it from the start
+    run(w, Patch::kStuckSeconds - 0.1f);
+    CHECK(w.mission()->patches.front().stuck > 0.0f);
+    run(w, 0.2f);
+    CHECK(w.mission()->patches.front().fallen);
     for (int i = 0; i < 120 * 12 && !w.mission()->patches.empty(); ++i) {
         tick(w);
         if (!w.mission()->patches.empty() && w.mission()->patches.front().fallen) {
@@ -841,7 +847,9 @@ TEST_CASE("the riveters wait for the next ship when one is lost, and throw nothi
         CHECK(w.mission()->patches.empty());
         CHECK(std::ranges::none_of(w.enemies(), &Enemy::fleeing));
     }
-    run(w, 3.0f);
+    run(w, 0.4f);
+    CHECK(w.mission()->patches.empty());  // nor is it met with one
+    run(w, 2.6f);
     CHECK(std::ranges::count(w.enemies(), EnemyKind::Riveter, &Enemy::kind) == 3);
     CHECK(std::ranges::all_of(w.enemies(), &Enemy::targetable));
     CHECK_FALSE(w.mission()->patches.empty());
@@ -989,13 +997,44 @@ TEST_CASE("Crossfire is the contract that follows Special Delivery, and says how
 TEST_CASE("the depot's machines are never elites, and drop what their size is worth") {
     CHECK(part_drop_chance(EnemyKind::Riveter) == 0.03f);
     CHECK(part_drop_chance(EnemyKind::Sentry) == 0.15f);
-    for (int wave = 6; wave <= 13; ++wave) {
-        World w = scene(wave >= 10 ? 2 : 1);
-        w.start_wave(wave);
-        for (const WaveGroup& g : w.wave().plan.groups) {
-            if (g.formation == Formation::RiveterCrew || g.formation == Formation::SentryPair) {
-                CHECK_FALSE(g.elite);
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        for (int wave = 6; wave <= 13; ++wave) {
+            World w = scene(wave >= 10 ? 2 : 1, Hull::Lance, seed);
+            w.start_wave(wave);
+            for (const WaveGroup& g : w.wave().plan.groups) {
+                if (g.formation == Formation::RiveterCrew || g.formation == Formation::SentryPair) {
+                    CHECK_FALSE(g.elite);
+                }
             }
         }
     }
+}
+
+TEST_CASE("the charge waits for the next ship") {
+    World w = scene();
+    expose(w);
+    while (w.player().hp() > 1) {
+        w.player().take_hit(1);
+        run(w, 3.0f, false);
+    }
+    w.mission()->overdrive.level = 0.8f;
+    w.mission()->overdrive.quiet = Overdrive::kPatience + 1.0f;
+    enemy_shot(w, w.player().position());
+    tick(w);
+    REQUIRE_FALSE(w.player().alive());
+    const float level = w.mission()->overdrive.level;
+    CHECK(level > 0.3f);
+    w.spawn_enemy(EnemyKind::Tank, {300.0f, 200.0f});
+    while (!w.player().alive()) {
+        CHECK(w.mission()->overdrive.level == level);
+        tick(w);
+    }
+    run(w, 0.5f);
+    CHECK(w.mission()->overdrive.level < level);
+}
+
+TEST_CASE("the objective shown first copes with a mission without acts") {
+    MissionSpec m = crossfire();
+    m.acts = {};
+    CHECK(opening_objective(m) == mission_objective(m));
 }
