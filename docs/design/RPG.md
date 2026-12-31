@@ -370,7 +370,7 @@ that one is beaten too.
   and never over a boss. Home Field also has one for each gun, and Special Delivery, Fill Her Up, Roll Call and Both Wings one for the
   first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back and Victory Lap some lines (`Cue`) answer what happens instead, each once
   a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
-  next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
+  next wave begins, and its own line waits. What can wait (`World::aside`) is only said while nobody is speaking. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
   running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in, 45 for running out of time, 55 for letting the alarm through, 35 for losing the ship in the dark and 85 for letting Bear drift off. A win after the first is judged by how it was

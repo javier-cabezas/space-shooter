@@ -81,6 +81,7 @@ World flying(int act = 1, Hull hull = Hull::Lance) {
     t.pos = {300.0f, 500.0f + Tow::kLine * 0.8f};
     t.vel = {};
     t.hooked = true;
+    w.mission()->radio = nullptr;
     return w;
 }
 
@@ -987,6 +988,28 @@ TEST_CASE("Bear pays once for a row that he sweeps along, however fast") {
             }
         }
     }
+}
+
+TEST_CASE("nobody talks over how to open a chain of mines") {
+    World w = flying(2);
+    w.mission()->radio = nullptr;
+    tow(w).mine_timer = 0.0f;
+    run(w, kTick);
+    const Speech* words = w.mission()->radio;
+    REQUIRE(words != nullptr);
+    CHECK(words->who == Speaker::Bear);
+    const auto plates = [&] {  // a shot at one of them
+        tow(w).mine_timer = 1000.0f;
+        tow(w).hazards.front().pos = {100.0f, 200.0f};
+        shot(w, {100.0f, 200.0f}, true);
+        run(w, kTick);
+    };
+    plates();
+    CHECK(w.mission()->radio == words);
+    w.mission()->radio = nullptr;  // he is done
+    plates();
+    REQUIRE(w.mission()->radio != nullptr);
+    CHECK(w.mission()->radio->who == Speaker::Tanaka);
 }
 
 TEST_CASE("the moment in which the line snaps brings nobody closer to home") {

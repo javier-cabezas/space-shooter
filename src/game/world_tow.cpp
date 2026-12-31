@@ -87,7 +87,7 @@ bool World::tow_stops(Bullet& b) {
                 h.flash = TowHazard::kFlashSeconds;
                 effects_.spark({b.pos, {(b.pos.x - h.pos.x) * 6.0f, 120.0f}, 0.0f, 0.25f});
                 if (b.wing < 0) {
-                    cue(Cue::MinesPlated);
+                    aside(Cue::MinesPlated);
                 }
             } else {
                 hurt_rock(h, b.damage);
@@ -335,7 +335,7 @@ void World::ram_with_towed(MissionState& m, float dt) {
                     t.vel = t.vel - off * (1.6f * into);
                 }
             }
-            cue(Cue::TowSwings);
+            aside(Cue::TowSwings);
         } else if (t.bump <= 0.0f) {
             t.bump = Tow::kBumpSeconds;
             hurt_towed(m, 1.0f, e.pos);

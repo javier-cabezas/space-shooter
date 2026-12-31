@@ -280,7 +280,7 @@ void World::update_yard(MissionState& m, float dt) {
             score_ += 200;
             effects_.sound(Sound::Dock, w.pos.x);
             rumble({0.2f, 0.4f, 0.15f});
-            cue(Cue::PartGiven);
+            aside(Cue::PartGiven);
         }
     }
     std::erase_if(y.loose, [](const LoosePart& p) { return p.gone; });

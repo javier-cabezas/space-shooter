@@ -606,6 +606,9 @@ private:
     void strike_props(const std::function<bool(Vec2, float)>& struck, float damage);
     /// Has whoever it is say what they have to say about it, once in a flight.
     bool cue(Cue c);
+    /// The same for what can wait: not while somebody is speaking, so that nobody is cut off in the middle of what a pilot
+    /// has to know. It is said the next time that there is reason to.
+    bool aside(Cue c);
     // The raid on the depot (world_crossfire.cpp).
     /// Something was shot down, which charges the guns, or the ship was hit, which takes half of it.
     void charge_up(const Enemy& e);

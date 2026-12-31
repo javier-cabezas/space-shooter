@@ -473,6 +473,7 @@ TEST_CASE("she takes a part only from close by, and it pays") {
     CHECK(wren(w).parts == 0);
     REQUIRE(yard(w).carried);
     const auto score = w.score();
+    w.mission()->radio = nullptr;  // she waits until nobody is speaking
     move_to(w, wren(w).pos + Vec2{0.0f, Welder::kReach - 3.0f});
     tick(w);
     CHECK(wren(w).parts == 1);

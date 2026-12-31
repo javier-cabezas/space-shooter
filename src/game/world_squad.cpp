@@ -38,6 +38,8 @@ bool World::cue(Cue c) {
     return false;
 }
 
+bool World::aside(Cue c) { return mission_ && mission_->radio == nullptr && cue(c); }
+
 void World::muster(MissionState& m, int wave) {
     for (const Wing who : {Wing::Tanaka, Wing::Bear, Wing::Hale}) {
         const bool due = std::ranges::any_of(
