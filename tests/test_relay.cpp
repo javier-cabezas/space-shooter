@@ -990,6 +990,37 @@ TEST_CASE("in the dark a machine doesn't aim at itself from its own muzzle") {
     }
 }
 
+TEST_CASE("in the dark a machine sees the one right beside it") {
+    World w = scene(2);
+    relay(w).dark = 0.5f;
+    w.enemies().clear();
+    w.spawn_enemy(EnemyKind::Fighter, {200.0f, 300.0f});
+    w.spawn_enemy(EnemyKind::Fighter, {230.0f, 300.0f});
+    w.spawn_enemy(EnemyKind::Drone, {60.0f, 300.0f});
+    for (std::size_t i = 0; i < 3; ++i) {
+        Enemy& e = w.enemies()[i];
+        e.pos = {i == 0 ? 200.0f : i == 1 ? 230.0f : 60.0f, 300.0f};
+        e.target_y = 300.0f;
+        e.hp = 1000.0f;
+        e.fire_timer = i == 0 ? 0.0f : 1000.0f;
+    }
+    w.tick({});
+    REQUIRE(shots(w, false) == 1);
+    CHECK(shots_of(w).front().vel.x > 100.0f);  // to the right, where the near one is
+}
+
+TEST_CASE("Tanaka's word about a lock waits while somebody explains how they work") {
+    World w = scene(2);
+    const Speech* words = cue_call("blackout", Cue::CoreOpen);
+    REQUIRE(words != nullptr);
+    w.mission()->radio = words;
+    w.mission()->radio_age = 0.0f;
+    shoot(w, relay(w).lock_pos(0), 1000.0f);
+    REQUIRE(relay(w).locks[0].broken());
+    CHECK(w.mission()->radio == words);
+    CHECK_FALSE(said(w, Cue::LockBroken));
+}
+
 TEST_CASE("a fuse pays, and the ring waits for a ship") {
     World w = scene(0);
     Relay& r = relay(w);

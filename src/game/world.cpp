@@ -1449,6 +1449,7 @@ void World::update_enemies(float dt) {
             continue;  // already destroyed this tick (a bomb or the Rail Lance): it can't act
         }
         const std::size_t shots = bullets_.size();
+        acting_ = e.serial;
         e.age += dt;
         e.hit_flash = std::max(e.hit_flash - dt, 0.0f);
         switch (e.kind) {
@@ -1558,6 +1559,7 @@ void World::update_enemies(float dt) {
             e.dead = true;  // escaped: no score
         }
     }
+    acting_ = 0;
     if (help && !ending()) {
         spawn_formation(*help, kWidth * 0.5f);
     }

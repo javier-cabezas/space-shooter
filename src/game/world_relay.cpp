@@ -335,8 +335,8 @@ std::optional<Vec2> World::stray_target(Vec2 from) const {
     std::optional<Vec2> best;
     for (const Enemy& e : enemies_) {
         const float far = (e.pos - from).length();
-        // `from` may be the muzzle of a machine, and that one doesn't aim at itself.
-        if (!e.dead && e.targetable() && far > e.radius() + 18.0f && (!best || far < (*best - from).length())) {
+        // `from` may be the muzzle of the machine whose turn it is, and that one doesn't aim at itself.
+        if (!e.dead && e.targetable() && e.serial != acting_ && (!best || far < (*best - from).length())) {
             best = e.pos;
         }
     }

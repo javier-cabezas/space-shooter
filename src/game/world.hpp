@@ -780,6 +780,7 @@ private:
     std::vector<Bullet> bullet_births_;
     std::vector<Enemy> enemies_;
     unsigned enemies_made_ = 0;
+    unsigned acting_ = 0;  // the serial number of the enemy whose turn it is, or 0
     std::vector<Enemy> births_;  // enemies made while enemies_ is being walked; they join at the end of the tick
     Effects effects_;
     std::vector<PickupFlash> pickup_flashes_;
