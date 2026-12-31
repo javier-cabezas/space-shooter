@@ -145,6 +145,10 @@ public:
     [[nodiscard]] bool has_world() const { return world_.has_value(); }
     /// How many flights have been started, restarts included.
     [[nodiscard]] std::uint64_t flights() const { return runs_; }
+    /// Whether a run stands still behind the current screen: paused, or stopped at a trader.
+    [[nodiscard]] bool run_waits() const;
+    /// The number of the flight that is under way or waits, or 0.
+    [[nodiscard]] std::uint64_t current_flight() const { return screen_ == Screen::Playing || run_waits() ? runs_ : 0; }
     /// True when the current screen is drawn over the frozen run rather than the menu backdrop.
     [[nodiscard]] bool over_run() const;
     /// Backdrop for the menus.

@@ -124,8 +124,8 @@ struct SoundCue {
 };
 
 /// What was asked for since the platform last took it. Each sound is in it once, the loudest asked for:
-/// ten machines blowing up in one frame are one explosion to the ear. So it never grows, whether or not
-/// anybody takes it.
+/// ten machines blowing up in one frame are one explosion to the ear. A stop comes before a start that was
+/// asked for after it. So it never grows, whether or not anybody takes it.
 class SoundQueue {
 public:
     void add(const SoundCue& cue);
@@ -134,7 +134,11 @@ public:
     [[nodiscard]] std::vector<SoundCue> take();
 
 private:
-    std::array<std::optional<SoundCue>, kSounds> cues_{};
+    struct Waiting {
+        bool stop = false;
+        std::optional<SoundCue> start;
+    };
+    std::array<Waiting, kSounds> cues_{};
 };
 
 }  // namespace shooter

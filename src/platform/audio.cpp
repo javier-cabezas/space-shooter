@@ -28,8 +28,10 @@ std::vector<float> load_wav(const std::filesystem::path& path) {
     std::vector<float> samples;
     if (SDL_LoadWAV(name.c_str(), &spec, &raw, &raw_bytes) &&
         SDL_ConvertAudioSamples(&spec, raw, static_cast<int>(raw_bytes), &wanted, &converted, &bytes)) {
-        samples.resize(static_cast<std::size_t>(bytes) / sizeof(float));
-        std::memcpy(samples.data(), converted, samples.size() * sizeof(float));
+        if (bytes > 0) {
+            samples.resize(static_cast<std::size_t>(bytes) / sizeof(float));
+            std::memcpy(samples.data(), converted, samples.size() * sizeof(float));
+        }
     } else {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot load %s: %s", name.c_str(), SDL_GetError());
     }
@@ -81,6 +83,14 @@ void Audio::play(std::span<const SoundCue> cues) {
         mixer_.play(cue);
     }
     SDL_UnlockAudioStream(stream_.get());
+}
+
+void Audio::follow_run(std::uint64_t flight, bool waits) {
+    if (stream_) {
+        SDL_LockAudioStream(stream_.get());
+        mixer_.follow_run(flight, waits);
+        SDL_UnlockAudioStream(stream_.get());
+    }
 }
 
 void Audio::set_volume(int percent) {

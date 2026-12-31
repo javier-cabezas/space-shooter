@@ -558,7 +558,13 @@ void World::listen() {
     } else if (before.charging && !heard_.charging) {
         effects_.stop_sound(Sound::Charge);
     }
-    heard_.lancer_aims = std::ranges::any_of(enemies_, [](const Enemy& e) { return e.lance == Enemy::Lance::Aiming; });
+    for (const Enemy& e : enemies_) {
+        const bool aims = e.lance == Enemy::Lance::Aiming;
+        heard_.lancer_aims = heard_.lancer_aims || aims;
+        if (aims && e.fire_timer == kLancerAimSeconds) {  // since this tick
+            effects_.sound(Sound::LancerAim, e.pos.x);
+        }
+    }
     if (before.lancer_aims && !heard_.lancer_aims) {
         effects_.stop_sound(Sound::LancerAim);  // it fires, or was shot down first
     }
@@ -1004,7 +1010,6 @@ void World::update_dart(Enemy& e, float dt) {
         return;
     }
     e.rising = e.inbound = true;
-    effects_.sound(Sound::Alert, std::clamp(e.pos.x, 0.0f, kWidth), 0.7f);
     e.vel = {};
     e.fire_timer = kAmbushWarnSeconds;
     if (below && !(mission_ && mission_->spec->kind == MissionKind::Defend)) {
@@ -1015,6 +1020,7 @@ void World::update_dart(Enemy& e, float dt) {
         e.pos = {left ? -kOut : kWidth + kOut, std::clamp(e.pos.y, 200.0f, kHeight - 170.0f)};
         e.facing = heading_of({left ? 1.0f : -1.0f, 0.0f});
     }
+    effects_.sound(Sound::Alert, std::clamp(e.pos.x, 0.0f, kWidth), 0.7f);
 }
 
 void World::update_fighter(Enemy& e, float dt) {
@@ -1304,7 +1310,6 @@ void World::update_lancer(Enemy& e, float dt) {
             if (e.fire_timer <= 0.0f) {
                 e.lance = Lance::Aiming;
                 e.fire_timer = kLancerAimSeconds;  // the warning never gets shorter
-                effects_.sound(Sound::LancerAim, e.pos.x);
             }
             break;
         }
@@ -1568,6 +1573,9 @@ void World::hold_buttons(const PlayerInput& held) {
     fire_held_over_ = held.fire;
     special_held_over_ = held.special;
     specials_.lance_hold = 0.0f;
+    if (std::exchange(heard_.charging, false)) {
+        effects_.stop_sound(Sound::Charge);  // here, so that a new charge on the very next tick is heard
+    }
     prev_input_ = held.without_edges();
     prev_input_.fire = false;  // masked from the run's point of view, so never seen as held
     prev_input_.special = false;
@@ -3291,6 +3299,7 @@ void World::lose_mission(MissionState::Loss loss) {
     effects_.sound(Sound::Lost, kWidth * 0.5f);
     mission_->radio = mission_->radio_next = nullptr;
     mission_->loss = loss;
+    specials_.lance_hold = 0.0f;  // a shot being charged is let go
     mission_->seconds = static_cast<int>(run_time());
     game_over_timer_ = kGameOverDelay;
 }

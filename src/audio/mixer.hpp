@@ -25,7 +25,11 @@ public:
     void play(const SoundCue& cue);
     /// Lets `sound` go in a few milliseconds, without a click.
     void stop(Sound sound);
-    /// From 0 to 1, as the player sets it. It is reached within a few milliseconds.
+    /// The run, `flight` by number, or 0 when there is none, goes on or waits. While it waits what was
+    /// playing waits too, and goes on with it; it is dropped if another run, or none, comes after. What is
+    /// asked for in the meantime is heard.
+    void follow_run(std::uint64_t flight, bool waits);
+    /// From 0 to 1, as the player sets it. It is reached within a few milliseconds. At 0 nothing starts.
     void set_volume(float volume);
 
     /// Fills `out` with the next frames, left and right by turns.
@@ -36,14 +40,15 @@ public:
 private:
     struct Voice {
         Sound sound;
-        const std::vector<float>* samples;  // one of takes_, which don't change once anything plays
+        std::size_t take = 0;
         double at = 0.0;
         double step = 1.0;
         float left = 0.0f;
         float right = 0.0f;
         bool quiet = false;
         float fade = 1.0f;
-        bool stopping = false;
+        bool held = false;      // fades out and waits there
+        bool stopping = false;  // fades out and is gone
     };
 
     std::array<std::vector<std::vector<float>>, kSounds> takes_;
@@ -56,6 +61,7 @@ private:
     std::array<Start, kSounds> last_start_{};
     std::vector<Voice> voices_;
     std::uint64_t frame_ = 0;
+    std::uint64_t held_flight_ = 0;  // the run that waits, if any
     // What is left of the quiet sounds: `dip_` as a big one starts, and back to all of it `dip_frames_` later.
     float dip_ = 1.0f;
     float dip_age_ = 0.0f;
@@ -65,6 +71,9 @@ private:
     float volume_now_ = 1.0f;
     Rng rng_{0x50c1a1};
 
+    [[nodiscard]] const std::vector<float>& samples_of(const Voice& v) const {
+        return takes_[static_cast<std::size_t>(v.sound)][v.take];
+    }
     [[nodiscard]] float dip_now() const;
 };
 

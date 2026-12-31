@@ -186,3 +186,47 @@ TEST_CASE("with every voice taken a gun is what gives way") {
     m.play({.sound = Sound::Laser, .gain = 5.0f});  // no gun left to replace, so this one isn't heard
     CHECK(m.playing() == Mixer::kVoices);
 }
+
+TEST_CASE("what a run was playing waits with it, and goes on or is dropped") {
+    Mixer m;
+    m.add_take(Sound::Warning, tone(0.1f, 1.0f));
+    m.add_take(Sound::MenuMove, tone(0.1f, 0.05f));
+    m.follow_run(1, false);
+    m.play({.sound = Sound::Warning});
+    const float before = level(run(m, 0.5f));
+    REQUIRE(before > 0.0f);
+    m.follow_run(1, true);
+    run(m, 0.02f);
+    CHECK(peak(run(m, 3.0f)) == 0.0f);
+    CHECK(m.playing() == 1);
+    m.play({.sound = Sound::MenuMove});  // the menu is heard over it
+    CHECK(peak(run(m, 0.1f)) > 0.0f);
+    m.follow_run(1, false);
+    CHECK(level(run(m, 0.1f)) == Catch::Approx(before));
+    CHECK(m.playing() == 1);
+
+    m.follow_run(1, true);
+    run(m, 0.1f);
+    m.follow_run(2, false);  // started over
+    m.play({.sound = Sound::Warning});  // and announced at once, whatever the old run said
+    run(m, 0.05f);
+    CHECK(m.playing() == 1);
+
+    m.follow_run(2, true);
+    run(m, 0.1f);
+    m.follow_run(0, false);  // left for the title
+    CHECK(peak(run(m, 0.1f)) == 0.0f);
+    CHECK(m.playing() == 0);
+}
+
+TEST_CASE("nothing starts while the sound is off, not even a blip") {
+    Mixer m;
+    m.add_take(Sound::MenuSelect, tone(0.1f, 0.5f));
+    m.set_volume(1.0f);
+    m.set_volume(0.0f);
+    m.play({.sound = Sound::MenuSelect});
+    CHECK(peak(run(m, 0.1f)) == 0.0f);
+    m.set_volume(1.0f);
+    m.play({.sound = Sound::MenuSelect});
+    CHECK(peak(run(m, 0.1f)) > 0.0f);
+}

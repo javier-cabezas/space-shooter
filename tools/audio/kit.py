@@ -7,8 +7,8 @@ rng = np.random.default_rng(9)
 
 
 def seed(n):
-    global rng
-    rng = np.random.default_rng(n)
+    """Starts rng over, the same object, so that whoever imported it draws from the new seed too."""
+    rng.bit_generator.state = np.random.default_rng(n).bit_generator.state
 
 
 def T(sec):

@@ -13,6 +13,7 @@
 #include "game/demo_pilot.hpp"
 #include "game/effects.hpp"
 #include "game/game.hpp"
+#include "game/mission.hpp"
 #include "game/sound.hpp"
 #include "game/world.hpp"
 #include "test_paths.hpp"
@@ -110,7 +111,10 @@ TEST_CASE("the queue keeps each sound once, the loudest asked for") {
     CHECK(cues[0].stop);  // let go before anyone heard it
     q.add({.sound = Sound::Charge, .stop = true});
     q.add({.sound = Sound::Charge, .gain = 0.1f});
-    CHECK_FALSE(q.take()[0].stop);
+    cues = q.take();
+    REQUIRE(cues.size() == 2);  // the one that plays is cut before the new one starts
+    CHECK(cues[0].stop);
+    CHECK_FALSE(cues[1].stop);
 }
 
 TEST_CASE("a bigger explosion sounds bigger, and from where it is") {
@@ -299,7 +303,7 @@ TEST_CASE("a press that is refused sounds like it") {
     CHECK_FALSE(heard(cues, Sound::MenuSelect));
 }
 
-TEST_CASE("pausing cuts a charge short and the menus stay out of the flight") {
+TEST_CASE("a charge is let go after a pause, and a new one is heard at once") {
     Game game({.seed = 2, .start_hull = Hull::Lance});
     game.world().set_spawning(false);
     for (int i = 0; i < 60; ++i) {
@@ -313,18 +317,72 @@ TEST_CASE("pausing cuts a charge short and the menus stay out of the flight") {
     hold.pause_pressed = true;
     game.tick(hold);
     REQUIRE(game.screen() == Game::Screen::Paused);
-    const auto cues = game.take_sounds();
-    REQUIRE(find(cues, Sound::Charge));
-    CHECK(find(cues, Sound::Charge)->stop);
-    CHECK(heard(cues, Sound::MenuSelect));
-
-    // The same when the window loses focus, which isn't a press.
+    CHECK(heard(game.take_sounds(), Sound::MenuSelect));
     game.tick(pressed(&PlayerInput::pause_pressed));
     REQUIRE(game.screen() == Game::Screen::Playing);
-    game.tick(pressed(&PlayerInput::special));
+    PlayerInput again = pressed(&PlayerInput::special);
+    again.special_pressed = true;
+    game.tick(again);
+    const auto cues = game.take_sounds();
+    const auto first = std::ranges::find(cues, Sound::Charge, &SoundCue::sound);
+    REQUIRE(first != cues.end());
+    CHECK(first->stop);
+    REQUIRE(first + 1 != cues.end());
+    CHECK((first + 1)->sound == Sound::Charge);
+    CHECK_FALSE((first + 1)->stop);
+}
+
+TEST_CASE("a charge ends with a mission that is lost while the ship still flies") {
+    World w(Hull::Lance, 5);
+    const auto spec = std::ranges::find(missions(), MissionKind::Race, &MissionSpec::kind);
+    REQUIRE(spec != missions().end());
+    w.begin_mission(*spec);
+    for (int i = 0; i < 1200; ++i) {
+        w.tick({});
+    }
+    w.loadout().special_charge = 1.0f;
+    const PlayerInput hold = pressed(&PlayerInput::special);
+    w.tick(hold);
+    CHECK(heard(w.take_sounds(), Sound::Charge));
+    w.mission()->clock = 0.001f;
+    bool lost = false;
+    for (int i = 0; i < 10 && !lost; ++i) {
+        w.tick(hold);
+        const auto cues = w.take_sounds();
+        lost = heard(cues, Sound::Lost);
+        if (lost) {
+            REQUIRE(find(cues, Sound::Charge));
+            CHECK(find(cues, Sound::Charge)->stop);
+        }
+    }
+    CHECK(lost);
+}
+
+TEST_CASE("the game tells a run that waits from one that flies or is over") {
+    Game game({.seed = 2, .start_hull = Hull::Lance});
     game.tick({});
-    game.tick(pressed(&PlayerInput::special));
-    (void)game.take_sounds();
+    CHECK_FALSE(game.run_waits());
+    CHECK(game.current_flight() == 1);
     REQUIRE(game.pause());
-    REQUIRE(find(game.take_sounds(), Sound::Charge));
+    CHECK(game.run_waits());
+    CHECK(game.current_flight() == 1);
+    game.tick({});
+    press(game, &PlayerInput::down_pressed);
+    press(game, &PlayerInput::down_pressed);
+    press(game, &PlayerInput::fire_pressed);
+    REQUIRE(game.screen() == Game::Screen::Options);
+    CHECK(game.run_waits());
+    press(game, &PlayerInput::back_pressed);
+    press(game, &PlayerInput::up_pressed);
+    press(game, &PlayerInput::fire_pressed);  // restart
+    REQUIRE(game.screen() == Game::Screen::Playing);
+    CHECK(game.current_flight() == 2);
+
+    REQUIRE(game.pause());
+    game.tick({});
+    press(game, &PlayerInput::up_pressed);
+    press(game, &PlayerInput::fire_pressed);  // quit to the title
+    REQUIRE(game.screen() == Game::Screen::Title);
+    CHECK_FALSE(game.run_waits());
+    CHECK(game.current_flight() == 0);
 }

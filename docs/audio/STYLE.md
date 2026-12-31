@@ -26,6 +26,7 @@ What he didn't pick by ear follows the same table: a new sound takes the style o
 - **What warns is never drowned.** The lancer's aim, the alert before a dive or something from the side, the race's last
   ten seconds and the hull hit don't give way to anything.
 - **A sound goes off with what it belongs to.** No swell before the smart bomb: it lands on the press.
+- **A pause is a pause.** What the run was playing waits behind a menu and goes on with the run.
 - **Position and size are heard.** A sound comes from its side of the field, but never from one ear only. The
   bigger the explosion, the deeper and louder.
 

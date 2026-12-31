@@ -43,7 +43,7 @@ void Mixer::play(const SoundCue& cue) {
     }
     const auto id = static_cast<std::size_t>(cue.sound);
     const auto& takes = takes_[id];
-    if (takes.empty() || cue.gain <= 0.0f || cue.pitch <= 0.0f) {
+    if (takes.empty() || volume_ <= 0.0f || cue.gain <= 0.0f || cue.pitch <= 0.0f) {
         return;
     }
     const SoundSpec& spec = sound_spec(cue.sound);
@@ -52,15 +52,6 @@ void Mixer::play(const SoundCue& cue) {
     if (last.any && frame_ - last.frame < gap && cue.gain <= last.gain * 1.1f) {
         return;
     }
-    last = {frame_, cue.gain, true};
-
-    // Never the same take twice in a row.
-    std::size_t take = 0;
-    if (takes.size() > 1) {
-        take = (last_take_[id] + 1 + rng_.next_u32() % (takes.size() - 1)) % takes.size();
-    }
-    last_take_[id] = take;
-
     if (voices_.size() >= kVoices) {
         // They are in the order they started in.
         auto out = std::ranges::find_if(voices_, &Voice::quiet);
@@ -72,7 +63,16 @@ void Mixer::play(const SoundCue& cue) {
         }
         voices_.erase(out);
     }
-    Voice v{.sound = cue.sound, .samples = &takes[take]};
+    last = {frame_, cue.gain, true};
+
+    // Never the same take twice in a row.
+    std::size_t take = 0;
+    if (takes.size() > 1) {
+        take = (last_take_[id] + 1 + rng_.next_u32() % (takes.size() - 1)) % takes.size();
+    }
+    last_take_[id] = take;
+
+    Voice v{.sound = cue.sound, .take = take};
     v.step = static_cast<double>(cue.pitch * (1.0f + rng_.range(-spec.vary, spec.vary)));
     const float angle = (std::clamp(cue.pan, -1.0f, 1.0f) * kPanWidth + 1.0f) * std::numbers::pi_v<float> * 0.25f;
     v.left = cue.gain * std::cos(angle);
@@ -94,9 +94,34 @@ void Mixer::stop(Sound sound) {
     last_start_[static_cast<std::size_t>(sound)] = {};
 }
 
+void Mixer::follow_run(std::uint64_t flight, bool waits) {
+    if (waits == (held_flight_ != 0)) {
+        return;
+    }
+    if (waits) {
+        held_flight_ = flight;
+        for (Voice& v : voices_) {
+            v.held = true;
+        }
+        return;
+    }
+    const bool goes_on = flight == held_flight_;
+    for (Voice& v : voices_) {
+        v.stopping = v.stopping || (v.held && !goes_on);
+        v.held = v.held && !goes_on;
+    }
+    if (!goes_on) {
+        last_start_ = {};  // the new run's sounds don't wait for those of the old one
+    }
+    held_flight_ = 0;
+}
+
 void Mixer::set_volume(float volume) {
     const float v = std::clamp(volume, 0.0f, 1.0f);
     volume_ = v * v;  // to the ear, half way down is then about half as loud
+    if (voices_.empty()) {
+        volume_now_ = volume_;
+    }
 }
 
 void Mixer::render(std::span<float> out) {
@@ -107,9 +132,10 @@ void Mixer::render(std::span<float> out) {
         float left = 0.0f;
         float right = 0.0f;
         for (Voice& v : voices_) {
-            const auto& s = *v.samples;
+            const auto& s = samples_of(v);
             const auto k = static_cast<std::size_t>(v.at);
-            if (k >= s.size() || v.fade <= 0.0f) {
+            const bool out_of_it = v.held || v.stopping;
+            if (k >= s.size() || (out_of_it && v.fade <= 0.0f)) {
                 continue;
             }
             const auto part = static_cast<float>(v.at - static_cast<double>(k));
@@ -118,15 +144,15 @@ void Mixer::render(std::span<float> out) {
             left += x * v.left;
             right += x * v.right;
             v.at += v.step;
-            if (v.stopping) {
-                v.fade -= 1.0f / kFadeFrames;
-            }
+            v.fade = std::clamp(v.fade + (out_of_it ? -1.0f : 1.0f) / kFadeFrames, 0.0f, 1.0f);
         }
         out[i] = soft(left * volume_now_ * kLoudness);
         out[i + 1] = soft(right * volume_now_ * kLoudness);
         ++frame_;
     }
-    std::erase_if(voices_, [](const Voice& v) { return v.fade <= 0.0f || v.at >= static_cast<double>(v.samples->size()); });
+    std::erase_if(voices_, [this](const Voice& v) {
+        return (v.stopping && v.fade <= 0.0f) || v.at >= static_cast<double>(samples_of(v).size());
+    });
 }
 
 }  // namespace shooter

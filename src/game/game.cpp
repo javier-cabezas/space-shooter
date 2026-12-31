@@ -147,6 +147,10 @@ bool Game::over_run() const {
     return false;
 }
 
+bool Game::run_waits() const {
+    return screen_ != Screen::Playing && screen_ != Screen::GameOver && (over_run() || docked_);
+}
+
 void Game::bank_salvage(bool extracted) {
     if (banked_ || !world_) {
         return;
@@ -385,7 +389,6 @@ bool Game::pause() {
         return false;
     }
     go(Screen::Paused, prev_);
-    menu_sounds_.add({.sound = Sound::Charge, .stop = true});
     armed_ = false;  // fire must be released (or pressed afresh) before it can confirm Resume
     return true;
 }
@@ -1292,6 +1295,7 @@ void Game::tick_menu(const PlayerInput& input, float dt) {
     const int dir = nav_step(tapped, stick_y, prev_.move.y, repeat_y_, dt);
     if (dir != 0) {
         cursor_ = (cursor_ + dir + count) % count;
+        repeat_x_ = kRepeatDelay;  // a held left or right waits a full delay on the new line
     }
     const Action action = items[static_cast<std::size_t>(cursor_)];
     if (confirm_pressed(input)) {
@@ -1330,13 +1334,9 @@ Game::MenuState Game::menu_state() const {
 
 void Game::sound_menus(const MenuState& before, const PlayerInput& input) {
     const MenuState now = menu_state();
-    if (before.screen == Screen::Playing) {
-        if (now.screen != Screen::Playing) {
-            menu_sounds_.add({.sound = Sound::Charge, .stop = true});  // the run stands still
-        }
-        if (now.screen != Screen::Paused && now.screen != Screen::Cargo) {
-            return;  // a run that ends, and a dock, have sounds of their own
-        }
+    const bool flew = before.screen == Screen::Playing;
+    if (flew && now.screen != Screen::Paused && now.screen != Screen::Cargo && now.screen != Screen::Scene) {
+        return;  // a run that ends, and a dock, have sounds of their own
     }
     const auto play = [&](Sound s) { menu_sounds_.add({.sound = s}); };
     if (refused_ == 0.0f) {
@@ -1346,8 +1346,9 @@ void Game::sound_menus(const MenuState& before, const PlayerInput& input) {
     } else if (before.screen == Screen::Trader && now.screen == Screen::Trader && now.bought > before.bought) {
         play(Sound::Crate);
     } else if (now.screen != before.screen) {
-        const bool leaves = before.screen == Screen::Options || before.screen == Screen::Controls || before.screen == Screen::Cargo;
-        play(input.back_pressed || leaves ? Sound::MenuBack : Sound::MenuSelect);
+        const bool leaves = before.screen == Screen::Options || before.screen == Screen::Controls ||
+                            (before.screen == Screen::Cargo && !input.start_pressed);
+        play(!flew && (input.back_pressed || leaves) ? Sound::MenuBack : Sound::MenuSelect);
     } else if (now.open != before.open) {
         play(input.back_pressed ? Sound::MenuBack : Sound::MenuSelect);
     } else if (now.settings != before.settings || now.pilots != before.pilots || now.draft != before.draft || now.name != before.name) {
