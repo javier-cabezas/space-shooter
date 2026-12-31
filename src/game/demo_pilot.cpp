@@ -373,7 +373,10 @@ std::optional<Vec2> tow_course(const World& world, Vec2 pos) {
             const float off = middle - pos.x;
             return Vec2{std::clamp(off / 20.0f, -1.0f, 1.0f), std::abs(off) > 40.0f && pos.y - near->pos.y < 110.0f ? 0.8f : 0.0f};
         }
-        return Vec2{0.0f, pos.y < World::kHeight - 40.0f ? 1.0f : 0.0f};
+        // Not before it has to: down there it can't dodge.
+        if (pos.y - near->pos.y < 130.0f) {
+            return Vec2{0.0f, pos.y < World::kHeight - 40.0f ? 1.0f : 0.0f};
+        }
     }
     for (const TowHazard& h : t->hazards) {
         const Vec2 off = pos - (h.pos + h.vel * 0.35f);

@@ -255,8 +255,8 @@ TEST_CASE("left alone he hangs there: nothing pulls him down") {
 }
 
 TEST_CASE("the ship is slower with him behind it") {
-    const auto way = [](bool hooked) {
-        World w = flying();
+    const auto way = [](bool hooked, Hull hull = Hull::Lance) {
+        World w = flying(1, hull);
         tow(w).hooked = hooked;
         tow(w).pos = {300.0f, 860.0f};
         if (hooked) {
@@ -267,6 +267,8 @@ TEST_CASE("the ship is slower with him behind it") {
     };
     CHECK(way(true) < way(false) * 0.95f);
     CHECK(way(true) > way(false) * 0.7f);
+    CHECK(way(true, Hull::Wisp) < way(false, Hull::Wisp) * 0.95f);
+    CHECK(way(true, Hull::Aegis) == way(false, Hull::Aegis));  // she is heavy enough herself
 }
 
 // ---------------------------------------------------------------- the shield
@@ -505,7 +507,7 @@ TEST_CASE("a row of mines leaves no room for the ship to slip by") {
     for (const HullSpec& hull : kHulls) {
         for (float x = 14.0f; x <= World::kWidth - 14.0f; x += 1.0f) {
             const bool met = std::ranges::any_of(tow(w).hazards, [&](const TowHazard& h) {
-                return std::abs(h.pos.x - x) < TowHazard::kMineReach + hull.hitbox_radius + 4.0f;
+                return std::abs(h.pos.x - x) < TowHazard::kMineReach + hull.hitbox_radius;
             });
             REQUIRE(met);
         }
@@ -634,6 +636,15 @@ TEST_CASE("raiders who are leaving don't turn back when he is hooked again") {
     run(w, 0.4f);
     CHECK(w.enemies().front().pos.y < y - 40.0f);
     CHECK(tow(w).cut == 0.0f);
+
+    // Nor when the ship is lost after that, and he hangs there without a line.
+    REQUIRE_FALSE(w.enemies().empty());
+    w.enemies().front().pos = {300.0f, 400.0f};
+    w.player().teleport({500.0f, 850.0f}, World::play_bounds());
+    tow(w).hooked = tow(w).adrift = false;
+    run(w, 0.4f);
+    REQUIRE_FALSE(w.enemies().empty());
+    CHECK(w.enemies().front().pos.y < 360.0f);
 }
 
 TEST_CASE("he can't be hooked in the moment that the line is cut") {
@@ -744,10 +755,211 @@ TEST_CASE("after Bear is lost nothing hurts him any more, and nobody asks for a 
     row_at(w, 300.0f);
     run(w, kTick);
     REQUIRE(w.mission()->outcome == Outcome::Lost);
-    shot(w, tow(w).pos, false);
-    run(w, 2.0f);
     CHECK(tow(w).hits == 0);
     CHECK(w.towed() == nullptr);
+
+    World far = adrift();
+    tow(far).shield = 0.0f;
+    tow(far).shield_down = true;
+    tow(far).away = Tow::kReach;
+    run(far, kTick);
+    REQUIRE(far.mission()->loss == Loss::BearAdrift);
+    shot(far, tow(far).pos, false);
+    run(far, 0.5f);
+    CHECK(tow(far).hits == Tow::kHits);
+}
+
+TEST_CASE("a ship that is lost in the last moment of the way brings nobody home, and that is no cut") {
+    for (const bool cut : {false, true}) {
+        INFO(cut);
+        World w = flying(2);
+        while (w.player().hp() > 1 || w.player().invulnerable()) {
+            if (!w.player().invulnerable()) {
+                shot(w, w.player().position(), false);
+            }
+            w.tick({});
+        }
+        if (cut) {
+            raider(w, 1.0f);
+            run(w, 0.1f);
+            w.player().make_invulnerable(0.0f);
+            while (w.player().invulnerable()) {
+                w.tick({});
+            }
+            REQUIRE(tow(w).cut > 0.0f);
+            tow(w).cut = 0.9999f;
+        } else {
+            tow(w).hauled = bring().tows[2].seconds - 0.001f;
+        }
+        tow(w).hazards = {rock_at(w.player().position())};
+        w.tick({});
+        REQUIRE_FALSE(w.player().alive());
+        CHECK(w.mission()->outcome == Outcome::Flying);
+        CHECK(tow(w).cuts == 0);
+        CHECK_FALSE(w.mission()->bonus_missed);
+        run(w, 0.1f);
+        CHECK_FALSE(tow(w).hooked);
+        CHECK_FALSE(tow(w).adrift);
+    }
+}
+
+TEST_CASE("there is no place in a row of mines where a ship that stands still is safe") {
+    for (const HullSpec& hull : kHulls) {
+        for (float x = 240.0f; x <= 360.0f; x += 7.5f) {
+            INFO(hull.name << " at " << x);
+            World w = flying(2, hull.hull);
+            run(w, 0.2f, {}, false);
+            tow(w).hooked = false;
+            tow(w).pos = {60.0f, 840.0f};
+            w.player().teleport({x, 500.0f}, World::play_bounds());
+            row_at(w, 450.0f);
+            for (std::size_t i = 0; i < tow(w).hazards.size(); ++i) {
+                tow(w).hazards[i].pos.y -= i % 2 == 0 ? 0.0f : 12.0f;
+                tow(w).hazards[i].vel.y = TowHazard::kMineFall;
+            }
+            const int before = w.player().hp();
+            run(w, 2.0f, {}, false);
+            CHECK(w.player().hp() < before);
+        }
+    }
+}
+
+TEST_CASE("Bear pays once for a row of mines, wherever he goes into it") {
+    for (float x = 240.0f; x <= 300.0f; x += 5.0f) {
+        INFO(x);
+        World w = flying(2);
+        w.player().teleport({x, 500.0f}, World::play_bounds());
+        tow(w).end = {x, 500.0f};
+        tow(w).pos = {x, 600.0f};
+        row_at(w, 610.0f);
+        run(w, 1.0f);
+        CHECK(tow(w).shield == Approx(Tow::kCharge - 2.0f));
+        CHECK(mines(w) == 5);
+    }
+    World bare = flying(2);
+    tow(bare).shield = 0.0f;
+    tow(bare).shield_down = true;
+    row_at(bare, tow(bare).pos.y);
+    run(bare, kTick);
+    CHECK(tow(bare).hits == Tow::kHits - 3);
+}
+
+TEST_CASE("he hits an elite of a small kind once a blow, and one that is slower hurts him no more often") {
+    World w = flying();
+    w.spawn_enemy(EnemyKind::Drone, {300.0f, 300.0f});
+    w.enemies().back().elite = true;
+    w.enemies().back().hp = 1000.0f;
+    const auto hold = [&](float seconds, Vec2 vel) {
+        for (int i = 0; i < static_cast<int>(seconds * 120.0f); ++i) {
+            tow(w).pos = w.enemies().front().pos;
+            tow(w).end = w.player().position();
+            tow(w).hooked = false;
+            tow(w).vel = vel;
+            run(w, kTick);
+        }
+    };
+    hold(0.3f, {310.0f, 0.0f});
+    const float blow = 1000.0f - w.enemies().front().hp;
+    const float once = Tow::kSwingDamage * w.wave().difficulty.enemy_hp;
+    CHECK(blow > once * 0.9f);
+    CHECK(blow < once * 1.1f);
+    CHECK(tow(w).shield == Tow::kCharge);
+    hold(0.15f, {});
+    tow(w).bump = 0.0f;
+    hold(0.3f, {});
+    CHECK(tow(w).shield == Tow::kCharge - 2.0f);
+    hold(0.2f, {});
+    CHECK(tow(w).shield == Tow::kCharge - 3.0f);
+}
+
+TEST_CASE("a rock that is shot to pieces scores, and one that ends the mission doesn't") {
+    World w = flying(0);
+    tow(w).hazards = {rock_at({100.0f, 200.0f})};
+    const std::uint64_t before = w.score();
+    shot(w, {100.0f, 200.0f}, true, 100.0f);
+    run(w, 2.0f * kTick);
+    CHECK(w.score() == before + 60);
+
+    World last = flying(0);
+    tow(last).hits = 1;
+    tow(last).shield = 0.0f;
+    tow(last).shield_down = true;
+    tow(last).hazards = {rock_at(tow(last).pos), rock_at(tow(last).pos)};
+    const std::uint64_t then = last.score();
+    run(last, 2.0f * kTick);
+    REQUIRE(last.mission()->loss == Loss::BearDown);
+    CHECK(last.score() == then);
+}
+
+TEST_CASE("nothing can be hit that isn't on the screen yet") {
+    World w = flying(2);
+    row_at(w, -8.0f);
+    tow(w).hazards.push_back(rock_at({300.0f, -14.0f}));
+    const float whole = tow(w).hazards.back().hp;
+    shot(w, {300.0f, -14.0f}, true, 1.0f);
+    run(w, kTick);
+    CHECK(tow(w).hazards.back().hp == whole);
+    PlayerInput bomb;
+    bomb.bomb = true;
+    run(w, 0.5f, bomb);
+    CHECK(mines(w) == 10);
+}
+
+TEST_CASE("neither rocks nor mines come while an act is announced") {
+    for (const int act : {0, 2}) {
+        World w(Hull::Lance, 11);
+        w.set_auto_restart(false);
+        if (act == 0) {
+            w.begin_mission(bring());
+        } else {
+            w.resume_mission(bring(), {.act = act});
+        }
+        run(w, World::kMissionIntroSeconds + 1.9f);
+        CHECK(tow(w).hazards.empty());
+        run(w, 0.2f);
+        CHECK(tow(w).hazards.empty() == (act == 2));
+        run(w, bring().tows[static_cast<std::size_t>(act)].first_mines - 2.2f);
+        CHECK(mines(w) == 0);
+        run(w, 0.2f);
+        CHECK(mines(w) == (act == 2 ? 10 : 0));
+    }
+}
+
+TEST_CASE("Bear loses a little of his way by himself, and floats off once he is cut loose") {
+    World w = flying();
+    tow(w).pos = w.player().position();
+    tow(w).vel = {0.0f, 100.0f};
+    run(w, 1.0f);
+    CHECK(tow(w).vel.y == Approx(100.0f * std::exp(-Tow::kDrag)).epsilon(0.02));
+
+    World cut = adrift({150.0f, 250.0f});
+    run(cut, 3.0f);
+    CHECK(tow(cut).pos.x < 95.0f);
+    CHECK(tow(cut).pos.y > 285.0f);
+}
+
+TEST_CASE("each time that the line is cut there is as long to get him back") {
+    World w = adrift({300.0f, 400.0f});
+    tow(w).away = Tow::kReach - 1.0f;
+    w.player().teleport({300.0f, 420.0f}, World::play_bounds());
+    run(w, kTick);
+    REQUIRE(tow(w).hooked);
+    raider(w, 1.0f);
+    for (int i = 0; i < 120 && !tow(w).adrift; ++i) {
+        tow(w).cut = 0.9999f;
+        run(w, kTick);
+    }
+    REQUIRE(tow(w).adrift);
+    CHECK(tow(w).away < 0.1f);
+}
+
+TEST_CASE("a cut that was begun is over as they are home") {
+    World w = flying(2);
+    tow(w).cut = 0.5f;
+    tow(w).hauled = bring().tows[2].seconds - 0.001f;
+    run(w, 2.0f * kTick);
+    REQUIRE(w.mission_won());
+    CHECK(tow(w).cut == 0.0f);
 }
 
 TEST_CASE("the demo pilot brings him home") {

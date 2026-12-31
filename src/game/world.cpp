@@ -478,7 +478,7 @@ void World::tick(const PlayerInput& raw_input) {
                 speed_scale *= Yard::kLoaded;
             }
             if (mission_ && mission_->tow.hooked) {
-                speed_scale *= Tow::kLoaded;
+                speed_scale *= hull_ == Hull::Aegis ? 1.0f : Tow::kLoaded;  // which is heavy enough not to notice him
             }
             player_.update(input, dt, play_bounds(), speed_scale);
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);

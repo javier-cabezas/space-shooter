@@ -21,7 +21,8 @@ struct TowPlan {
 /// A rock in the way, or one of Kane's mines on a chain across it.
 struct TowHazard {
     static constexpr float kMineRadius = 15.0f;
-    static constexpr float kMineReach = 24.0f;    // it goes off when a ship comes this close to its middle
+    static constexpr float kMineReach = 27.0f;    // it goes off when a ship comes this close to its middle,
+    static constexpr float kTowedReach = 18.0f;   // or Bear this close, who is a lot larger
     static constexpr float kMineFall = 56.0f;
     static constexpr float kMineApart = 60.0f;    // so that nothing gets through between two of them
     static constexpr float kMineBlast = 54.0f;    // what is in there as it goes off is hurt
@@ -49,7 +50,7 @@ struct TowHazard {
 struct Tow {
     static constexpr float kLine = 112.0f;        // from your ship to his
     static constexpr float kHook = 62.0f;         // come this close to hook him on
-    static constexpr float kLoaded = 0.88f;       // your ship is this much slower with him behind it
+    static constexpr float kLoaded = 0.88f;       // your ship is this much slower with him behind it, but for the heavy Aegis
     static constexpr float kDrag = 0.35f;         // of his speed that he loses in a second
     static constexpr float kFastest = 540.0f;
     static constexpr float kMargin = 30.0f;       // he bumps along the edges of the field

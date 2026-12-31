@@ -915,7 +915,7 @@ void Renderer::draw_arc(Vec2 c, float r, float width, float part, SDL_FColor col
     constexpr int kSides = 40;
     const float whole = std::clamp(part, 0.0f, 1.0f) * static_cast<float>(kSides);
     const auto at = [&](float i) {
-        return c + from_angle(2.0f * std::numbers::pi_v<float> * i / static_cast<float>(kSides) - 0.5f * std::numbers::pi_v<float>, r);
+        return c + from_angle(2.0f * std::numbers::pi_v<float> * i / static_cast<float>(kSides), r);  // from the top, clockwise
     };
     for (float i = 0.0f; i < whole; i += 1.0f) {
         thick_line(at(i), at(std::min(i + 1.0f, whole)), width, color);

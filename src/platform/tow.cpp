@@ -22,13 +22,16 @@ void Renderer::draw_tow_hazards(const Tow& t, float time_seconds) {
     for (std::size_t i = 1; i < t.hazards.size(); ++i) {
         const TowHazard& a = t.hazards[i - 1];
         const TowHazard& b = t.hazards[i];
-        if (a.mine && b.mine && a.row == b.row && b.pos.x - a.pos.x < TowHazard::kMineApart * 1.2f) {
+        if (a.mine && b.mine && !a.gone && !b.gone && a.row == b.row && b.pos.x - a.pos.x < TowHazard::kMineApart * 1.2f) {
             const Vec2 way = (b.pos - a.pos).normalized();
             thick_line(a.pos + way * 15.0f, b.pos - way * 15.0f, 4.2f, {0.05f, 0.04f, 0.05f, 1.0f});
             thick_line(a.pos + way * 15.0f, b.pos - way * 15.0f, 2.0f, {0.86f, 0.64f, 0.28f, 1.0f});
         }
     }
     for (const TowHazard& h : t.hazards) {
+        if (h.gone) {
+            continue;
+        }
         if (h.mine) {
             const float beat = 0.5f + 0.5f * std::sin(time_seconds * 5.0f + static_cast<float>(h.row));
             draw_tinted("fx_glow", h.pos, h.fuse > 0.0f ? 3.4f : 1.9f + 0.5f * beat, {1.0f, 0.35f, 0.15f}, h.fuse > 0.0f ? 1.0f : 0.55f);
@@ -102,7 +105,7 @@ void Renderer::draw_towed(const MissionState& m, float time_seconds) {
     }
     if (!t.shield_down) {
         const float full = t.shield / Tow::kCharge;
-        const float swing = std::clamp((t.vel.length() - Tow::kSwing * 0.7f) / (Tow::kSwing * 0.6f), 0.0f, 1.0f);
+        const float swing = t.swinging() ? std::clamp(0.6f + (t.vel.length() - Tow::kSwing) / Tow::kSwing, 0.0f, 1.0f) : 0.0f;
         const float flash = std::min(t.shield_flash / Tow::kFlashSeconds, 1.0f);
         const float low = full < 0.35f ? 0.5f + 0.5f * std::sin(time_seconds * 14.0f) : 1.0f;
         // Teal as it hangs there, and gold once it goes fast enough to break things.

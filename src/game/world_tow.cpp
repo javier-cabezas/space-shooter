@@ -142,6 +142,7 @@ void World::swing_towed(MissionState& m, float dt) {
         t.heading += (t.adrift ? 0.9f : 0.12f) * dt;
     }
     if (won) {
+        t.cut = 0.0f;
         return;  // off the top, behind the ship
     }
     const auto bump = [](float& at, float& speed, float low, float high) {
@@ -186,7 +187,7 @@ void World::saw_line(Enemy& e, float dt) {
     e.cutting = false;
     MissionState& m = *mission_;
     Tow& t = m.tow;
-    if (m.outcome != MissionState::Outcome::Flying || t.adrift || (t.hooked && e.fleeing)) {
+    if (m.outcome != MissionState::Outcome::Flying || t.adrift || e.fleeing) {
         e.fleeing = true;  // it has done what it came for
         e.pos.y -= kRaiderSpeed * dt;
         e.facing = turn_towards(e.facing, 0.0f, 4.0f * dt);
@@ -319,7 +320,7 @@ void World::ram_with_towed(MissionState& m, float dt) {
         }
         const bool light = e.minion || e.kind == EnemyKind::Drone || e.kind == EnemyKind::Dart || e.kind == EnemyKind::Raider;
         if (t.swinging()) {
-            if (!light && t.bump > 0.0f) {
+            if ((!light || e.elite) && t.bump > 0.0f) {
                 continue;
             }
             t.shield_flash = Tow::kFlashSeconds;
@@ -344,7 +345,11 @@ void World::ram_with_towed(MissionState& m, float dt) {
         }
     }
     for (TowHazard& h : t.hazards) {
-        if (h.gone || !circles_overlap(h.pos, h.mine ? TowHazard::kMineReach - 6.0f : h.radius, t.pos, t.radius())) {
+        if (m.outcome != MissionState::Outcome::Flying) {
+            return;
+        }
+        // A mine whose fuse burns already goes with the one that he ran into: he pays for a row once.
+        if (h.gone || h.fuse > 0.0f || !circles_overlap(h.pos, h.mine ? TowHazard::kTowedReach : h.radius, t.pos, t.radius())) {
             continue;
         }
         const bool free = t.swinging();
@@ -352,16 +357,15 @@ void World::ram_with_towed(MissionState& m, float dt) {
             set_off_mine(m, h, TowHazard::kChain);
             hurt_towed(m, t.shield_down ? 3.0f : 2.0f, h.pos);
             cue(Cue::MinesOpened);
-        } else {
-            h.gone = true;
-            explode(h.pos, h.radius * 3.0f, 12, Blast::Rock);
-            score_ += 60;
-            if (!free) {
-                hurt_towed(m, 2.0f, h.pos);
-            }
+            continue;
         }
-        if (m.outcome != MissionState::Outcome::Flying) {
-            return;
+        h.gone = true;
+        explode(h.pos, h.radius * 3.0f, 12, Blast::Rock);
+        if (!free) {
+            hurt_towed(m, 2.0f, h.pos);
+        }
+        if (m.outcome == MissionState::Outcome::Flying) {
+            score_ += 60;
         }
     }
 }
@@ -411,7 +415,8 @@ void World::update_tow(MissionState& m, float dt) {
     if (!t.hooked && player_.alive() && t.loose <= 0.0f && (player_.position() - t.pos).length() < Tow::kHook) {
         hook_towed(m);
     }
-    if (t.hooked) {
+    const bool held = t.hooked && player_.alive();  // a ship that has just gone holds nobody
+    if (held) {
         t.cut = t.cutters > 0 ? t.cut + static_cast<float>(t.cutters) * dt / Tow::kCutSeconds : std::max(t.cut - Tow::kMend * dt, 0.0f);
         if (t.cut >= 1.0f) {
             snap_line(m);
@@ -425,7 +430,7 @@ void World::update_tow(MissionState& m, float dt) {
     }
     t.cutters = 0;
     throw_hazards(m, dt);
-    if (t.hooked && !(wave_.phase == WavePhase::Intro && wave_.intro == kMissionIntroSeconds)) {
+    if (held && t.hooked && !(wave_.phase == WavePhase::Intro && wave_.intro == kMissionIntroSeconds)) {
         t.hauled += dt;
         if (t.hauled >= plan.seconds) {
             next_act();
