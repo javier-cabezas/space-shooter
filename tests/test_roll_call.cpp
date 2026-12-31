@@ -747,6 +747,99 @@ TEST_CASE("after a loss the rest falls, and nothing of it counts") {
     CHECK(roll(w).scow->throws == broken);
 }
 
+// ---------------------------------------------------------------- what is said, and the edges of it all
+
+TEST_CASE("a finished squadron, a broken strap and Kane's own recorder are each called out") {
+    const auto said = [](const World& w, Cue cue) { return ((w.mission()->said >> static_cast<unsigned>(cue)) & 1U) != 0; };
+    World w = flying(1);
+    hand_over(w, 3);
+    CHECK_FALSE(said(w, Cue::SquadronFound));
+    roll(w).found[3] = 8;
+    hand_over(w, 3);
+    CHECK(said(w, Cue::SquadronFound));
+    CHECK_FALSE(said(w, Cue::BundleBroke));
+    roll(w).recorders.push_back(casing(4, {100.0f, 300.0f}, 5));
+    roll(w).recorders.back().age = Recorder::kStrapSeconds;
+    run(w, 0.05f);
+    CHECK(said(w, Cue::BundleBroke));
+
+    World end = flying(2);
+    roll(end).found.fill(9);
+    CHECK_FALSE(said(end, Cue::LastThrown));
+    roll(end).scow->timer = 0.0f;
+    run(end, 0.05f);
+    REQUIRE(roll(end).recorders.size() == 1);
+    CHECK(said(end, Cue::LastThrown));
+}
+
+TEST_CASE("each recorder of a bundle scores, and the next throw follows a mine sooner") {
+    World w = flying(1);
+    const auto score = w.score();
+    hand_over(w, 4, 5);
+    CHECK(w.score() == score + 250);
+
+    const RollPlan& plan = roll_call().rolls[0];
+    World mined = flying();
+    roll(mined).scow->throws = plan.mines - 1;
+    roll(mined).scow->timer = 0.0f;
+    tick(mined);
+    REQUIRE(mined.mission()->parcels.size() == 1);
+    CHECK(roll(mined).scow->timer == Approx(0.6f * plan.gap).margin(0.02));
+}
+
+TEST_CASE("a bundle isn't thrown as far to the side as a recorder is") {
+    World w = scene(1, false);
+    float most = 0.0f;
+    for (int bundles = 0; bundles < 40; ++bundles) {
+        roll(w).recorders.clear();
+        w.mission()->parcels.clear();
+        roll(w).scow->load = 200;
+        roll(w).scow->timer = std::min(roll(w).scow->timer, 0.0f);
+        run(w, bundles == 0 ? 6.0f : 0.009f);
+        for (const Recorder& d : roll(w).recorders) {
+            most = d.pieces > 1 ? std::max(most, std::abs(d.drift)) : most;
+        }
+    }
+    CHECK(most > 60.0f);
+    CHECK(most <= 122.0f);  // half of as far as it can be from the scow
+}
+
+TEST_CASE("nothing breaks a recorder above the screen, and nobody aims at one that is about to leave it") {
+    World w = flying(2);
+    roll(w).recorders.push_back(casing(kEighth, {60.0f, -12.0f}));
+    roll(w).recorders.back().fall = 0.0f;
+    enemy_shot(w, {60.0f, -8.0f});
+    tick(w);
+    CHECK(roll(w).recorders.size() == 1);
+    roll(w).recorders.front().pos = {60.0f, World::kHeight - 30.0f};
+    CHECK_FALSE(w.recorder_target({60.0f, World::kHeight - 120.0f}).has_value());
+    roll(w).recorders.front().pos.y = World::kHeight - 60.0f;
+    CHECK(w.recorder_target({60.0f, World::kHeight - 120.0f}).has_value());
+}
+
+TEST_CASE("a mine passes by a ship that is down, and the bonus isn't missed once it is over") {
+    World w = flying();
+    roll(w).found = {4, 4, 4};
+    while (w.player().alive()) {
+        if (!w.player().invulnerable()) {
+            enemy_shot(w, w.player().position());
+        }
+        tick(w);
+    }
+    mine_at(w, w.player().position());
+    tick(w);
+    CHECK(w.mission()->parcels.size() == 1);
+    CHECK(found(w) == 12);
+
+    World lost = flying(2);
+    lost.mission()->bonus_missed = false;
+    lost.mission()->outcome = Outcome::Lost;
+    roll(lost).recorders.push_back(casing(kNinth, {60.0f, World::kHeight + 23.0f}));
+    run(lost, 0.05f);
+    CHECK(roll(lost).recorders.empty());
+    CHECK_FALSE(lost.mission()->bonus_missed);
+}
+
 TEST_CASE("the autopilot gets under what falls, and up to a bundle") {
     World w = flying(1);
     roll(w).recorders.push_back(casing(3, {120.0f, 420.0f}));
