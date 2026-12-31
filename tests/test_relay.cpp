@@ -918,8 +918,9 @@ TEST_CASE("neither the change of act nor a new phase hurts a ship that is where 
             b.radius = 3.0f;
             b.damage = 1000.0f;
             w.add_bullet(b);
-            stay(1.0f);
+            stay(Relay::kSettleSeconds + 0.3f);  // until they hurt again, and a little more
             REQUIRE(r.phase == phase);
+            CHECK(r.core_hp == r.core_full);  // the bar starts a phase full
             CHECK(w.player().hp() == hp);
         }
     }
@@ -935,14 +936,13 @@ TEST_CASE("neither the change of act nor a new phase hurts a ship that is where 
     b.radius = 3.0f;
     b.damage = 10.0f;
     w.add_bullet(b);
-    for (int i = 0; i < 120 * 2 && w.player().hp() == hp; ++i) {
+    int ticks = 0;
+    for (int i = 0; i < 120 * 2 && w.player().hp() == hp; ++i, ++ticks) {
         r.inside = 0.0f;
         w.player().teleport(plate(r, 1, true), World::play_bounds());
         w.tick({});
-        if (r.settle > 0.0f) {
-            REQUIRE(w.player().hp() == hp);
-        }
     }
+    CHECK(ticks >= 119);  // a second of it
     CHECK(w.player().hp() == hp - 1);
 }
 
@@ -969,7 +969,27 @@ TEST_CASE("the locks don't jump as a round ends") {
     }
 }
 
-TEST_CASE("the relay is only hit on the screen, a fuse pays, and the ring waits for a ship") {
+TEST_CASE("in the dark a machine doesn't aim at itself from its own muzzle") {
+    World w = scene(2);
+    relay(w).dark = 0.5f;
+    w.enemies().clear();
+    w.spawn_enemy(EnemyKind::Fighter, {200.0f, 300.0f});
+    w.spawn_enemy(EnemyKind::Drone, {450.0f, 300.0f});
+    Enemy& e = w.enemies().front();
+    e.elite = true;  // with a fan of its own
+    e.pos = {200.0f, 300.0f};
+    e.target_y = 300.0f;
+    e.fire_timer = 1000.0f;
+    e.gun_timer = 0.001f;
+    w.enemies().back().pos = {450.0f, 300.0f};
+    run(w, 0.05f);
+    REQUIRE(shots(w, false) >= 3);
+    for (const Bullet& b : w.bullets()) {
+        CHECK((b.from_player() || b.vel.x > 100.0f));
+    }
+}
+
+TEST_CASE("a fuse pays, and the ring waits for a ship") {
     World w = scene(0);
     Relay& r = relay(w);
     const auto score = w.score();
