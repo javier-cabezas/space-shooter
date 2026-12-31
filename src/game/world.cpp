@@ -2334,6 +2334,9 @@ void World::wave_ended(bool boss_beaten) {
 bool World::take_trader() {
     const bool pending = trader_pending_;
     trader_pending_ = false;
+    if (pending) {
+        beaten_at_.reset();  // the fanfare isn't for after the stop
+    }
     return pending;
 }
 

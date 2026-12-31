@@ -20,7 +20,7 @@ from synth import SR, lufs
 
 DEST = Path(__file__).resolve().parents[3] / 'assets' / 'baked' / 'music'
 GAIN = 2.0  # the files are this much louder than what the pieces are balanced to; kFileGain in the game takes it back
-LEAD_IN = 4  # bars; kLoopLeadIn in the game
+LEAD_IN = 4  # bars; the game sees it from how much longer the file is than the piece
 
 
 def compute(name):

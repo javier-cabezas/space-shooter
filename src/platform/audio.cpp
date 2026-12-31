@@ -50,6 +50,9 @@ std::vector<std::uint8_t> load_file(const std::filesystem::path& path) {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot load %s: %s", name.c_str(), SDL_GetError());
         return {};
     }
+    if (size == 0) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s is empty", name.c_str());
+    }
     std::vector<std::uint8_t> bytes(data, data + size);
     SDL_free(data);
     return bytes;
@@ -105,7 +108,9 @@ void SDLCALL Audio::feed(void* self, SDL_AudioStream* stream, int wanted, int /*
 void Audio::play(const SoundFrame& frame) {
     if (stream_) {
         SDL_LockAudioStream(stream_.get());
-        mixer_.play(frame);  // all of it at once: the device must not play half a frame
+        // All of it at once: the device must not play half a frame. A piece of music that starts is opened in here too,
+        // which takes under a millisecond of the eleven that the device has in hand.
+        mixer_.play(frame);
         SDL_UnlockAudioStream(stream_.get());
     }
 }

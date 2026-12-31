@@ -415,6 +415,8 @@ public:
     [[nodiscard]] std::vector<SoundCue> take_sounds() { return effects_.sounds().take(); }
     /// The music that goes with how the run stands.
     [[nodiscard]] Music music() const;
+    /// Seconds since a boss was beaten or the mission won.
+    [[nodiscard]] float beaten_age() const;
     [[nodiscard]] std::uint64_t ticks() const { return ticks_; }
     [[nodiscard]] std::uint64_t score() const { return score_; }
     /// Salvage collected this run: kept when the run ends, spent in the hangar.
@@ -634,8 +636,7 @@ private:
     /// invulnerable, less past what its armour takes in at once, capped at phase thresholds).
     float damage_boss(float damage, int gun = -1);
     void defeat_boss();
-    /// Seconds since a boss was beaten or the mission won, and whether the fanfare for it is still under way.
-    [[nodiscard]] float beaten_age() const;
+    /// Whether the music for a boss that was beaten or a mission that was won is still to come or under way.
     [[nodiscard]] bool fanfare() const;
     void rumble(Rumble r);
     /// Asks for the sounds that go with how things stand rather than with one event: a charge that

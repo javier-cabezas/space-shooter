@@ -157,6 +157,24 @@ TEST_CASE("a piece goes round without a gap") {
     CHECK(p.playing() == Music::Hangar);
 }
 
+TEST_CASE("a piece goes round wherever its end falls in a stretch") {
+    MusicPlayer p;
+    // A lead-in that makes the file end exactly where a stretch of 256 frames does.
+    const std::uint64_t length = frames(Music::Hangar, 96.0);
+    const std::uint64_t file = (length / 256 + 8) * 256;
+    p.add(Music::Hangar, [file] { return std::make_unique<Marks>(Music::Hangar, file); });
+    p.play(Music::Hangar, 0, false);
+    std::vector<float> out(512);
+    for (std::uint64_t at = 0; at < file; at += 256) {
+        p.render(out);
+    }
+    CHECK(p.position() == file);
+    p.render(out);
+    CHECK(p.playing() == Music::Hangar);
+    CHECK(p.position() == file - length + 256);
+    CHECK(out[0] > 0.0f);
+}
+
 TEST_CASE("the hangar's music gives way to the flight's on a beat") {
     MusicPlayer p = player();
     ask(p, Music::Hangar, 0, 3.1);
@@ -233,6 +251,74 @@ TEST_CASE("the menus let the music of an ending play out, and a new run doesn't"
     const auto out = run(p, 1.0);
     CHECK(heard(out) == Catch::Approx(level(Music::Flight)).margin(0.01));
     CHECK(into(out) == Catch::Approx(1.0).margin(0.02));
+}
+
+TEST_CASE("a run that is left as its boss is announced takes the warning with it") {
+    MusicPlayer p = player();
+    ask(p, Music::Flight, 1, 1.0);
+    ask(p, Music::BossWarning, 1, 1.0);
+    p.play(Music::Hangar, 0, false);
+    const auto out = run(p, 0.5);
+    CHECK(heard(out) == Catch::Approx(level(Music::Hangar)).margin(0.01));
+    CHECK(into(out) == Catch::Approx(0.5).margin(0.01));
+}
+
+TEST_CASE("what happens in the run doesn't wait for a beat that something else is waiting for") {
+    MusicPlayer p = player();
+    ask(p, Music::Hangar, 0, 1.05);
+    p.play(Music::Flight, 1, false);
+    run(p, 0.02);
+    REQUIRE(p.position() == 0);
+    p.play(Music::Boss, 1, false);
+    const auto out = run(p, 0.5);
+    CHECK(heard(out) == Catch::Approx(level(Music::Boss)).margin(0.01));
+    CHECK(into(out) == Catch::Approx(0.5).margin(0.01));
+
+    // And quiet is quiet, whatever was on its way out.
+    ask(p, Music::Victory, 1, 1.0);
+    p.play(Music::Flight, 1, false);
+    run(p, 0.02);
+    p.play(Music::None, 1, false);
+    run(p, 0.4);
+    CHECK(std::ranges::all_of(run(p, 0.5), [](float x) { return x == 0.0f; }));
+}
+
+TEST_CASE("after a piece that is over the next one starts at once") {
+    MusicPlayer p = player();
+    ask(p, Music::Victory, 1, 9.0);
+    CHECK(p.playing() == Music::None);
+    p.play(Music::Flight, 1, false);
+    CHECK(into(run(p, 0.5)) == Catch::Approx(0.5).margin(0.01));
+}
+
+TEST_CASE("only the run's music is dulled behind a menu") {
+    // At 5.5 kHz, far above where the low-pass cuts.
+    class Whistle : public MusicStream {
+    public:
+        [[nodiscard]] std::uint64_t length() const override { return 100'000'000; }
+        void seek(std::uint64_t frame) override { at_ = frame; }
+        std::size_t read(std::span<float> out) override {
+            for (std::size_t i = 0; i < out.size(); i += 2, ++at_) {
+                out[i] = out[i + 1] = at_ % 8 < 4 ? 0.2f : -0.2f;
+            }
+            return out.size() / 2;
+        }
+
+    private:
+        std::uint64_t at_ = 0;
+    };
+    const auto loudest = [](Music music, bool waits) {
+        Mixer m;
+        m.music().add(music, [] { return std::make_unique<Whistle>(); });
+        m.play({.flight = 1, .waits = waits, .music = music});
+        std::vector<float> out(44100);
+        m.render(out);
+        m.render(out);
+        return *std::ranges::max_element(out);
+    };
+    const float open = loudest(Music::Flight, false);
+    CHECK(loudest(Music::Flight, true) < 0.1f * open);  // a half of it would only be lower
+    CHECK(loudest(Music::Hangar, true) == Catch::Approx(open));  // at a trader
 }
 
 TEST_CASE("behind a menu the music goes on, lower") {
@@ -325,6 +411,22 @@ TEST_CASE("the music follows the screens") {
     REQUIRE(game.screen() == Game::Screen::Paused);
     CHECK(game.music() == Music::Flight);  // lower, behind the menu
     CHECK(game.take_sounds().waits);
+    for (const Game::Action action : {Game::Action::OpenOptions, Game::Action::OpenControls}) {
+        while (game.menu()[static_cast<std::size_t>(game.cursor())] != action) {
+            PlayerInput down;
+            down.down_pressed = true;
+            game.tick(down);
+        }
+        PlayerInput confirm;
+        confirm.fire = confirm.fire_pressed = true;
+        game.tick(confirm);
+        REQUIRE((game.screen() == Game::Screen::Options || game.screen() == Game::Screen::Controls));
+        CHECK(game.music() == Music::Flight);
+        PlayerInput back;
+        back.back_pressed = true;
+        game.tick(back);
+        REQUIRE(game.screen() == Game::Screen::Paused);
+    }
 
     Game menus({});
     REQUIRE(menus.screen() == Game::Screen::Title);

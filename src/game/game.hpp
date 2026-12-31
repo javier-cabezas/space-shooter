@@ -375,6 +375,7 @@ private:
     SoundQueue menu_sounds_;
     PlayerInput prev_;
     float screen_time_ = 0.0f;
+    float since_run_ = 0.0f;  // seconds since the last run was over
     float repeat_x_ = 0.0f;  // left and right
     float repeat_y_ = 0.0f;  // up and down
     int cursor_ = 0;

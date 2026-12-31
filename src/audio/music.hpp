@@ -69,10 +69,14 @@ private:
     [[nodiscard]] std::optional<Voice> open(Music music, std::uint64_t from);
     /// `now_` goes on for `frames` and then fades within `seconds`.
     void leave(std::uint64_t frames, float seconds);
+    /// Fades the endings that were left to play out, or all that is on its way out.
+    void hush(bool all);
+    /// Where the flight's music goes on: the phrase after the one it was left in, so that it is a tune that starts.
+    [[nodiscard]] std::uint64_t next_phrase() const;
     void render(Voice& v, std::span<float> out);
 
     std::array<OpenMusic, kMusicPieces> open_{};
-    std::optional<Voice> now_;
+    std::optional<Voice> now_;  // nothing once a piece that doesn't go round is over
     std::vector<Voice> leaving_;
     Music wanted_ = Music::None;
     std::uint64_t flight_ = 0;     // the last run there was

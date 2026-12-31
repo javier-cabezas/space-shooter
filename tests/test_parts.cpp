@@ -474,8 +474,11 @@ TEST_CASE("a trader stops by after a boss, sells for this run's salvage and then
     CHECK(game.pilot_version(0) != version);
 
     // Leave: back to the run, which carries on.
+    CHECK(game.music() == Music::Hangar);
+    CHECK(w.beaten_age() == 0.0f);  // the stop is the end of the fanfare, however soon it came
     tap(game, key(&PlayerInput::back_pressed));
     CHECK(game.screen() == Screen::Playing);
+    CHECK(game.music() == Music::Flight);
     const auto ticks = game.world().ticks();
     game.tick({});
     CHECK(game.world().ticks() == ticks + 1);
@@ -1303,6 +1306,7 @@ TEST_CASE("the cargo key opens and closes the cargo hold from flight, pause, loa
     tap(game, key(&PlayerInput::cargo_pressed));
     REQUIRE(game.screen() == Screen::Cargo);
     CHECK(game.over_run());
+    CHECK(game.music() == Music::Flight);
     CHECK(game.cargo_return() == Screen::Playing);
     REQUIRE(game.pilot()->spares.size() == 2);
     CHECK(w.found().empty());

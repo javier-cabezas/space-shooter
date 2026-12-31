@@ -1374,6 +1374,14 @@ void Game::sound_menus(const MenuState& before, const PlayerInput& input) {
 
 Music Game::music() const {
     // A trader is a place to work on the ship, like the hangar, and a run that is over is left to the menus.
+    const bool ended = screen_ == Screen::GameOver || (screen_ == Screen::Scene && after_scene_ == AfterScene::Result);
+    if (ended && world_ && world_->mission_won()) {
+        // Whoever skips the flight home still gets the fanfare. Once it has started, the hangar's waits for it.
+        const float age = world_->beaten_age() + since_run_;
+        if (age < World::kJingleSeconds + 0.25f) {
+            return age < World::kJingleSeconds ? Music::None : Music::Victory;
+        }
+    }
     return over_run() && !docked_ && screen_ != Screen::Trader && screen_ != Screen::GameOver ? world_->music() : Music::Hangar;
 }
 
@@ -1396,6 +1404,7 @@ void Game::tick(const PlayerInput& input) {
 void Game::step(const PlayerInput& input) {
     const auto dt = static_cast<float>(World::kTickSeconds);
     screen_time_ += dt;
+    since_run_ += dt;
     // A latched press is always fresh (key repeats aren't latched), so it arms too.
     if (!input.fire || input.fire_pressed) {
         armed_ = true;
@@ -1429,6 +1438,7 @@ void Game::step(const PlayerInput& input) {
             }
             world_->tick(input);
             if (world_->run_finished()) {
+                since_run_ = 0.0f;
                 bank_salvage();
                 const MissionStory* story = last_result_.win.first ? find_story(last_result_.mission->id) : nullptr;
                 if (story != nullptr) {

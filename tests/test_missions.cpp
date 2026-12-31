@@ -585,6 +585,30 @@ TEST_CASE("once a mission is won the ship flies off by itself") {
     CHECK(w.run_finished());
 }
 
+TEST_CASE("skipping the flight home doesn't skip the fanfare") {
+    Game game({.start_hull = Hull::Lance, .start_mission = &mission_of(MissionKind::Hold)});
+    game.world().set_spawning(false);
+    fill_every_ring(game.world());
+    game.tick({});
+    REQUIRE(game.world().mission_won());
+    CHECK(game.music() == Music::None);
+    const auto wait = [&](float seconds) {
+        for (int i = 0; i < static_cast<int>(seconds * 120.0f); ++i) {
+            game.tick({});
+        }
+    };
+    wait(MissionState::kSkipAfter + 0.05f);
+    PlayerInput press;
+    press.start_pressed = true;
+    game.tick(press);
+    REQUIRE(game.screen() == Screen::GameOver);
+    CHECK(game.music() == Music::None);  // the jingle still has its time
+    wait(World::kJingleSeconds - MissionState::kSkipAfter);
+    CHECK(game.music() == Music::Victory);
+    wait(0.5f);
+    CHECK(game.music() == Music::Hangar);
+}
+
 TEST_CASE("a press skips the ship flying off, but not one from the fight") {
     World w = quiet(MissionKind::Hold);
     fill_every_ring(w);

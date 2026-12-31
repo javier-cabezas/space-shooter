@@ -60,7 +60,8 @@ std::unique_ptr<MusicStream> open_vorbis(std::shared_ptr<const std::vector<std::
         return nullptr;
     }
     const stb_vorbis_info info = stb_vorbis_get_info(vorbis.get());
-    if (info.channels != 2 || info.sample_rate != static_cast<unsigned>(MusicPlayer::kRate)) {
+    if (info.channels != 2 || info.sample_rate != static_cast<unsigned>(MusicPlayer::kRate) ||
+        stb_vorbis_stream_length_in_samples(vorbis.get()) == 0) {
         return nullptr;
     }
     return std::make_unique<VorbisStream>(std::move(file), std::move(vorbis));
