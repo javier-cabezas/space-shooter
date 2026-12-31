@@ -51,4 +51,5 @@ the branch is gone: `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/d
   Baked PNGs and `icon.ico` under `assets/baked/` are committed so normal builds need neither Python,
   Blender nor `resvg`.
 - Sounds are synthesized by code in `tools/audio/` following `docs/audio/STYLE.md`, and committed as WAV in
-  `assets/baked/sounds/`. `Sound` and `kSoundSpecs` in `src/game/sound.hpp` list them.
+  `assets/baked/sounds/`. `Sound` and `kSoundSpecs` in `src/game/sound.hpp` list them. The music is
+  made the same way in `tools/audio/music/` and committed as Ogg Vorbis in `assets/baked/music/`. `Music` and `kMusicSpecs` in `src/game/music.hpp` list the pieces.

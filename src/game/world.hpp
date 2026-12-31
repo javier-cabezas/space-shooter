@@ -31,6 +31,9 @@ public:
     static constexpr float kRespawnDelay = 1.5f;   // seconds between death and respawn
     static constexpr float kGameOverDelay = 4.0f;  // seconds the game-over state lasts before a new run
 
+    static constexpr float kJingleSeconds = 1.3f;    // an ending's explosion or jingle has to itself before the music
+    static constexpr float kFanfareSeconds = 4.95f;  // after a boss until the flight's music: the fanfare's eighth beat
+
     static constexpr int kMaxLives = 5;
     static constexpr int kMaxBombs = 5;
     static constexpr int kStartBombs = 2;
@@ -410,6 +413,10 @@ public:
     [[nodiscard]] std::optional<Rumble> take_rumble();
     /// The sounds asked for since the last call; clears them.
     [[nodiscard]] std::vector<SoundCue> take_sounds() { return effects_.sounds().take(); }
+    /// The music that goes with how the run stands.
+    [[nodiscard]] Music music() const;
+    /// Seconds since a boss was beaten or the mission won.
+    [[nodiscard]] float beaten_age() const;
     [[nodiscard]] std::uint64_t ticks() const { return ticks_; }
     [[nodiscard]] std::uint64_t score() const { return score_; }
     /// Salvage collected this run: kept when the run ends, spent in the hangar.
@@ -629,6 +636,8 @@ private:
     /// invulnerable, less past what its armour takes in at once, capped at phase thresholds).
     float damage_boss(float damage, int gun = -1);
     void defeat_boss();
+    /// Whether the music for a boss that was beaten or a mission that was won is still to come or under way.
+    [[nodiscard]] bool fanfare() const;
     void rumble(Rumble r);
     /// Asks for the sounds that go with how things stand rather than with one event: a charge that
     /// builds up or is let go, a lancer taking aim, the radio, the last seconds of a race.
@@ -710,6 +719,7 @@ private:
     float shield_timer_ = 0.0f;   // towards the emitter's next layer
     int lives_ = kStartLives;
     std::uint64_t run_ticks_ = 0;
+    std::optional<std::uint64_t> beaten_at_;  // the tick a boss was beaten or the mission won, for the music
     int start_wave_ = 1;
     WaveState wave_;
     std::optional<Boss> boss_;

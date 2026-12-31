@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "audio/vorbis.hpp"
 #include "core/utf8_path.hpp"
 
 namespace shooter {
@@ -40,13 +41,43 @@ std::vector<float> load_wav(const std::filesystem::path& path) {
     return samples;
 }
 
+/// What is in a file, or nothing if it can't be read.
+std::vector<std::uint8_t> load_file(const std::filesystem::path& path) {
+    const std::string name = path_to_utf8(path);
+    std::size_t size = 0;
+    auto* data = static_cast<std::uint8_t*>(SDL_LoadFile(name.c_str(), &size));
+    if (data == nullptr) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot load %s: %s", name.c_str(), SDL_GetError());
+        return {};
+    }
+    if (size == 0) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s is empty", name.c_str());
+    }
+    std::vector<std::uint8_t> bytes(data, data + size);
+    SDL_free(data);
+    return bytes;
+}
+
 }  // namespace
 
 Audio::Audio(const std::filesystem::path& dir, bool device) {
     for (const SoundSpec& spec : kSoundSpecs) {
         for (int take = 0; take < spec.takes; ++take) {
-            mixer_.add_take(spec.sound, load_wav(dir / std::format("{}_{}.wav", spec.name, take)));
+            mixer_.add_take(spec.sound, load_wav(dir / "sounds" / std::format("{}_{}.wav", spec.name, take)));
         }
+    }
+    for (const MusicSpec& spec : kMusicSpecs) {
+        const auto path = dir / "music" / std::format("{}.ogg", spec.name);
+        auto file = std::make_shared<const std::vector<std::uint8_t>>(load_file(path));
+        if (file->empty()) {
+            continue;
+        }
+        if (!open_vorbis(file)) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "cannot play %s", path_to_utf8(path).c_str());
+            continue;
+        }
+        // Kept as it is and unpacked while it plays: all of it at once would take a hundred megabytes.
+        mixer_.music().add(spec.music, [file = std::move(file)] { return open_vorbis(file); });
     }
     if (!device) {
         return;
@@ -77,15 +108,18 @@ void SDLCALL Audio::feed(void* self, SDL_AudioStream* stream, int wanted, int /*
 void Audio::play(const SoundFrame& frame) {
     if (stream_) {
         SDL_LockAudioStream(stream_.get());
-        mixer_.play(frame);  // all of it at once: the device must not play half a frame
+        // All of it at once: the device must not play half a frame. A piece of music that starts is opened in here too,
+        // which takes under a millisecond of the eleven that the device has in hand.
+        mixer_.play(frame);
         SDL_UnlockAudioStream(stream_.get());
     }
 }
 
-void Audio::set_volume(int percent) {
+void Audio::set_volume(int effects, int music) {
     if (stream_) {
         SDL_LockAudioStream(stream_.get());
-        mixer_.set_volume(static_cast<float>(percent) / 100.0f);
+        mixer_.set_volume(static_cast<float>(effects) / 100.0f);
+        mixer_.music().set_volume(static_cast<float>(music) / 100.0f);
         SDL_UnlockAudioStream(stream_.get());
     }
 }

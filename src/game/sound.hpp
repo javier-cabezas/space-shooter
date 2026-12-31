@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include "game/music.hpp"
+
 namespace shooter {
 
 /// Every sound of the game. docs/audio/STYLE.md says what each is after.
@@ -148,6 +150,7 @@ struct SoundFrame {
     std::vector<SoundCue> menus{};
     std::uint64_t flight = 0;  // the number of the run that is under way or waits, or 0
     bool waits = false;        // it stands still behind a menu
+    Music music = Music::None;
 };
 
 }  // namespace shooter

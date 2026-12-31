@@ -11,6 +11,12 @@ namespace shooter {
 
 namespace {
 
+void read_percent(std::string_view raw, int& out) {
+    if (const auto percent = read_number(raw)) {
+        out = static_cast<int>(std::clamp(*percent, std::int64_t{0}, std::int64_t{100}));
+    }
+}
+
 void read_bool(std::string_view raw, bool& out) {
     std::string value(raw);
     for (char& c : value) {
@@ -35,17 +41,17 @@ Settings parse_settings(std::string_view text) {
         } else if (key == "rumble") {
             read_bool(value, s.rumble);
         } else if (key == "sound") {
-            if (const auto percent = read_number(value)) {
-                s.sound = static_cast<int>(std::clamp(*percent, std::int64_t{0}, std::int64_t{100}));
-            }
+            read_percent(value, s.sound);
+        } else if (key == "music") {
+            read_percent(value, s.music);
         }
     });
     return s;
 }
 
 std::string format_settings(const Settings& settings) {
-    return std::format("# Space Shooter settings\nfullscreen={}\nrumble={}\nsound={}\n", settings.fullscreen ? 1 : 0,
-                       settings.rumble ? 1 : 0, settings.sound);
+    return std::format("# Space Shooter settings\nfullscreen={}\nrumble={}\nsound={}\nmusic={}\n",
+                       settings.fullscreen ? 1 : 0, settings.rumble ? 1 : 0, settings.sound, settings.music);
 }
 
 }  // namespace shooter

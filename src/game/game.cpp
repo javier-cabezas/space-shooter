@@ -20,8 +20,15 @@ constexpr std::array kGameOverMenu{Retry, OpenHangar, ChangePilot, QuitToTitle};
 constexpr std::array kMissionWonMenu{OpenMissions, FlyAgain, OpenHangar, QuitToTitle};
 constexpr std::array kMissionLostMenu{Retry, OpenMissions, OpenHangar, QuitToTitle};
 constexpr std::array kActLostMenu{RetryAct, Restart, OpenMissions, OpenHangar, QuitToTitle};
-constexpr std::array kOptionsMenu{Fullscreen, Rumble, SoundVolume, Back};
+constexpr std::array kOptionsMenu{Fullscreen, Rumble, SoundVolume, MusicVolume, Back};
 constexpr std::array kControlsMenu{Back};
+
+std::string volume_label(std::string_view what, int percent) {
+    return percent > 0 ? std::format("{}: {}%", what, percent) : std::format("{}: OFF", what);
+}
+
+/// The setting a line of the options turns up and down.
+int Settings::* volume_of(Game::Action line) { return line == MusicVolume ? &Settings::music : &Settings::sound; }
 
 int axis_step(float v) { return v > kStickThreshold ? 1 : (v < -kStickThreshold ? -1 : 0); }
 
@@ -68,7 +75,8 @@ std::string action_label(Game::Action action, const Settings& settings) {
         case OpenHangar: return "HANGAR";
         case Fullscreen: return settings.fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF";
         case Rumble: return settings.rumble ? "RUMBLE: ON" : "RUMBLE: OFF";
-        case SoundVolume: return settings.sound > 0 ? std::format("SOUND: {}%", settings.sound) : "SOUND: OFF";
+        case SoundVolume: return volume_label("EFFECTS", settings.sound);
+        case MusicVolume: return volume_label("MUSIC", settings.music);
         case Back: return "BACK";
     }
     return "";
@@ -396,10 +404,10 @@ void Game::set_fullscreen(bool on) {
     }
 }
 
-void Game::set_sound(int percent) {
+void Game::set_volume(int Settings::* volume, int percent) {
     percent = std::clamp(percent, 0, 100);
-    if (settings_.sound != percent) {
-        settings_.sound = percent;
+    if (settings_.*volume != percent) {
+        settings_.*volume = percent;
         ++settings_version_;
     }
 }
@@ -471,7 +479,12 @@ void Game::confirm(Action action, const PlayerInput& input) {
             settings_.rumble = !settings_.rumble;
             ++settings_version_;
             break;
-        case SoundVolume: set_sound(settings_.sound < 100 ? settings_.sound + kSoundStep : 0); break;
+        case SoundVolume:
+        case MusicVolume: {
+            const auto volume = volume_of(action);
+            set_volume(volume, settings_.*volume < 100 ? settings_.*volume + kSoundStep : 0);
+            break;
+        }
         case Back: back(input); break;
     }
 }
@@ -1298,12 +1311,13 @@ void Game::tick_menu(const PlayerInput& input, float dt) {
         confirm(action, input);  // a step and a confirm in one tick: the line stepped to
         return;
     }
-    // Left and right turn the sound down and up, and go on while they are held.
-    if (dir == 0 && action == SoundVolume) {
+    // Left and right turn a volume down and up, and go on while they are held.
+    if (dir == 0 && (action == SoundVolume || action == MusicVolume)) {
         const int pushed = input.right_pressed ? 1 : (input.left_pressed ? -1 : 0);
         const int by = nav_step(pushed, sideways ? input.move.x : 0.0f, prev_.move.x, repeat_x_, dt);
         if (by != 0) {
-            set_sound(settings_.sound + by * kSoundStep);
+            const auto volume = volume_of(action);
+            set_volume(volume, settings_.*volume + by * kSoundStep);
         }
         return;
     }
@@ -1358,13 +1372,27 @@ void Game::sound_menus(const MenuState& before, const PlayerInput& input) {
     }
 }
 
+Music Game::music() const {
+    // A trader is a place to work on the ship, like the hangar, and a run that is over is left to the menus.
+    const bool ended = screen_ == Screen::GameOver || (screen_ == Screen::Scene && after_scene_ == AfterScene::Result);
+    if (ended && world_ && world_->mission_won()) {
+        // Whoever skips the flight home still gets the fanfare. Once it has started, the hangar's waits for it.
+        const float age = world_->beaten_age() + since_run_;
+        if (age < World::kJingleSeconds + 0.25f) {
+            return age < World::kJingleSeconds ? Music::None : Music::Victory;
+        }
+    }
+    return over_run() && !docked_ && screen_ != Screen::Trader && screen_ != Screen::GameOver ? world_->music() : Music::Hangar;
+}
+
 SoundFrame Game::take_sounds() {
     // Paused, at a trader or on a screen opened from either.
     const bool waits = screen_ != Screen::Playing && screen_ != Screen::GameOver && (over_run() || docked_);
     return {.run = world_ ? world_->take_sounds() : std::vector<SoundCue>{},
             .menus = menu_sounds_.take(),
             .flight = screen_ == Screen::Playing || waits ? runs_ : 0,
-            .waits = waits};
+            .waits = waits,
+            .music = music()};
 }
 
 void Game::tick(const PlayerInput& input) {
@@ -1376,6 +1404,7 @@ void Game::tick(const PlayerInput& input) {
 void Game::step(const PlayerInput& input) {
     const auto dt = static_cast<float>(World::kTickSeconds);
     screen_time_ += dt;
+    since_run_ += dt;
     // A latched press is always fresh (key repeats aren't latched), so it arms too.
     if (!input.fire || input.fire_pressed) {
         armed_ = true;
@@ -1409,6 +1438,7 @@ void Game::step(const PlayerInput& input) {
             }
             world_->tick(input);
             if (world_->run_finished()) {
+                since_run_ = 0.0f;
                 bank_salvage();
                 const MissionStory* story = last_result_.win.first ? find_story(last_result_.mission->id) : nullptr;
                 if (story != nullptr) {

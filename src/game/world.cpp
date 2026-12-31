@@ -194,6 +194,7 @@ void World::start_run() {
     level_up_level_ = pilot_level(base_xp_);
     lives_ = kStartLives;
     run_ticks_ = 0;
+    beaten_at_.reset();
     respawn_timer_ = 0.0f;
     if (mission_) {
         begin_mission(*mission_->spec);
@@ -2333,6 +2334,9 @@ void World::wave_ended(bool boss_beaten) {
 bool World::take_trader() {
     const bool pending = trader_pending_;
     trader_pending_ = false;
+    if (pending) {
+        beaten_at_.reset();  // the fanfare isn't for after the stop
+    }
     return pending;
 }
 
@@ -3260,6 +3264,30 @@ void World::update_parcels(MissionState& m, float dt) {
     }
 }
 
+float World::beaten_age() const { return static_cast<float>(ticks_ - beaten_at_.value_or(ticks_)) * static_cast<float>(kTickSeconds); }
+
+bool World::fanfare() const { return beaten_at_ && beaten_age() < kFanfareSeconds; }
+
+Music World::music() const {
+    if (mission_won()) {
+        return beaten_age() < kJingleSeconds ? Music::None : Music::Victory;
+    }
+    if (game_over()) {
+        const bool rings = !run_finished_ && kGameOverDelay - game_over_timer_ < kJingleSeconds;
+        return rings ? Music::None : Music::Defeat;
+    }
+    if (boss_) {
+        return Music::Boss;
+    }
+    if (wave_.phase == WavePhase::BossWarning) {
+        return Music::BossWarning;
+    }
+    if (fanfare()) {
+        return beaten_age() < kJingleSeconds ? Music::None : Music::Victory;
+    }
+    return Music::Flight;
+}
+
 void World::win_mission() {
     MissionState& m = *mission_;
     if (m.outcome != MissionState::Outcome::Flying) {
@@ -3267,6 +3295,9 @@ void World::win_mission() {
     }
     m.outcome = MissionState::Outcome::Won;
     effects_.sound(Sound::Won, kWidth * 0.5f);
+    if (!fanfare()) {
+        beaten_at_ = ticks_;
+    }
     m.radio = m.radio_next = nullptr;
     m.won_timer = MissionState::kWonSeconds;
     m.seconds = static_cast<int>(run_time());

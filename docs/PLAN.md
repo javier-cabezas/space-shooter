@@ -48,7 +48,7 @@ nebulae are baked once to large textures; animated background elements are separ
 ## Phases 1 to 6
 
 Phases 0 to 4 are merged (PR 1 covered phases 0 and 1; PRs 2 to 4 covered phases 2 to 4). Phase 5 is in
-progress: menus, gamepad polish and sound effects are done, then music and high scores.
+progress: menus, gamepad polish, sound effects and music are done, then high scores.
 
 1. **Foundation:** CMake presets, SDL3, CI matrix, fixed-timestep loop, SVG-to-atlas tool, empty window on both OSes.
 2. **Core gameplay:** movement, firing, four enemy types, collisions, explosions, score, parallax background with comets, supernovae and asteroids.
@@ -60,7 +60,8 @@ progress: menus, gamepad polish and sound effects are done, then music and high 
      (Xbox, PlayStation, Nintendo), any pad takes over on a press, pause on unplug or focus loss, round stick
      dead zone.
    - [x] Synthesised sound effects, with a volume in the options ([style](audio/STYLE.md)).
-   - [ ] Synthesised music.
+   - [x] Synthesised music that follows the hangar, the flight and the boss, with a volume of its own
+     ([style](audio/STYLE.md#music)).
    - [ ] High scores.
 6. **Polish and release:** balancing, performance, packaging, tagged v1.0.
 

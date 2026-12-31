@@ -552,15 +552,15 @@ TEST_CASE("options toggle with fire or left and right, and report each change") 
     CHECK(game.settings_version() == v1 + 1);
 }
 
-TEST_CASE("the sound is set in steps, between off and full") {
-    Game game({.settings = {.sound = 80}});
+TEST_CASE("the effects and the music are set in steps, between off and full") {
+    Game game({.settings = {.sound = 80, .music = 40}});
     choose(game, Action::OpenOptions);
     game.tick(down());
     game.tick({});
     game.tick(down());
     game.tick({});
     REQUIRE(game.menu()[static_cast<std::size_t>(game.cursor())] == Action::SoundVolume);
-    CHECK(action_label(Action::SoundVolume, game.settings()) == "SOUND: 80%");
+    CHECK(action_label(Action::SoundVolume, game.settings()) == "EFFECTS: 80%");
     const auto version = game.settings_version();
 
     PlayerInput right;
@@ -575,7 +575,7 @@ TEST_CASE("the sound is set in steps, between off and full") {
     CHECK(game.settings_version() == version + 2);
     tap_fire(game);  // confirm goes round
     CHECK(game.settings().sound == 0);
-    CHECK(action_label(Action::SoundVolume, game.settings()) == "SOUND: OFF");
+    CHECK(action_label(Action::SoundVolume, game.settings()) == "EFFECTS: OFF");
 
     // Held, it goes on.
     PlayerInput hold_right;
@@ -585,6 +585,21 @@ TEST_CASE("the sound is set in steps, between off and full") {
     }
     CHECK(game.settings().sound >= 40);
     CHECK(game.settings().sound < 100);
+    CHECK(game.settings().music == 40);
+
+    const int sound = game.settings().sound;
+    game.tick({});
+    game.tick(down());
+    game.tick({});
+    REQUIRE(game.menu()[static_cast<std::size_t>(game.cursor())] == Action::MusicVolume);
+    CHECK(action_label(Action::MusicVolume, game.settings()) == "MUSIC: 40%");
+    PlayerInput left;
+    left.left_pressed = true;
+    game.tick(left);
+    CHECK(game.settings().music == 30);
+    tap_fire(game);
+    CHECK(game.settings().music == 40);
+    CHECK(game.settings().sound == sound);
 }
 
 TEST_CASE("a mostly sideways stick flips an option instead of moving the cursor") {
@@ -814,7 +829,7 @@ TEST_CASE("the strongest rumble of a tick wins, and bombs rumble too") {
 // ---------------------------------------------------------------- settings file
 
 TEST_CASE("settings round-trip and survive junk") {
-    const Settings s{.fullscreen = true, .rumble = false, .sound = 30};
+    const Settings s{.fullscreen = true, .rumble = false, .sound = 30, .music = 60};
     CHECK(parse_settings(format_settings(s)) == s);
     CHECK(parse_settings("") == Settings{});
     const Settings odd = parse_settings("# comment\nnonsense\nvolume=7\n fullscreen = on \r\nrumble=maybe\n");
@@ -824,6 +839,8 @@ TEST_CASE("settings round-trip and survive junk") {
     CHECK(parse_settings("sound=250").sound == 100);
     CHECK(parse_settings("sound=-5").sound == 0);
     CHECK(parse_settings("sound=loud").sound == Settings{}.sound);
+    CHECK(parse_settings("music=101").music == 100);
+    CHECK(parse_settings("sound=20").music == Settings{}.music);  // a file from before there was any
 
     CHECK_FALSE(parse_settings("rumble=false").rumble);
     CHECK_FALSE(parse_settings("rumble=OFF").rumble);
