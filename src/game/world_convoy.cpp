@@ -62,8 +62,16 @@ void World::open_convoy(MissionState& m) {
     }
 }
 
+/// One that has gone on ahead turns round. If it is still in sight it does so from where it is.
+void World::bring_back(Convoy& c, Freighter& f) {
+    f.ahead = false;
+    if (f.pos.y <= -70.0f) {
+        f.pos = {std::clamp(c.middle().x, 60.0f, kWidth - 60.0f), -70.0f};
+    }
+}
+
 void World::hurt_freighter(MissionState& m, Freighter& f, float amount) {
-    if (m.outcome != MissionState::Outcome::Flying || !f.here()) {
+    if (m.outcome != MissionState::Outcome::Flying || !f.in_reach()) {
         return;
     }
     f.flash = Freighter::kFlashSeconds;
@@ -87,9 +95,7 @@ void World::hurt_freighter(MissionState& m, Freighter& f, float amount) {
             // They come back for the other one.
             c.lame = 3 - c.lame;
             c.stall = 0.0f;
-            Freighter& other = c.ships[static_cast<std::size_t>(c.lame)];
-            other.pos = {std::clamp(c.middle().x, 60.0f, kWidth - 60.0f), -70.0f};
-            other.ahead = false;
+            bring_back(c, c.ships[static_cast<std::size_t>(c.lame)]);
         }
     }
 }
@@ -101,7 +107,7 @@ bool World::convoy_stops(Bullet& b) {
     Convoy& c = mission_->convoy;
     if (!b.from_player()) {
         for (Freighter& f : c.ships) {
-            if (f.here() && touches(f, b.pos, b.radius)) {
+            if (f.in_reach() && touches(f, b.pos, b.radius)) {
                 b.dead = true;
                 effects_.hit(b);
                 hurt_freighter(*mission_, f, 1.0f);
@@ -114,19 +120,23 @@ bool World::convoy_stops(Bullet& b) {
         return false;
     }
     TollGate& gate = *c.gate;
-    // Neither in nor out.
-    const float before = b.pos.y - b.vel.y * static_cast<float>(kTickSeconds);
-    if (gate.curtain() > 0.0f && (before < gate.curtain()) != (b.pos.y < gate.curtain())) {
+    // Neither in nor out: what the ship fires stays on its own side, wherever it starts and however the gate moves.
+    if (b.side == 0) {
+        b.side = gate.inside(player_.position()) ? 1 : -1;
+    }
+    if (gate.curtain() > 0.0f && gate.inside(b.pos) != (b.side > 0)) {
         b.dead = true;
         effects_.hit(b);
-        cue(Cue::CurtainHit);
+        if (b.side < 0) {
+            cue(Cue::CurtainHit);
+        }
         return true;
     }
-    for (int i = 0; i < TollGate::kGuns; ++i) {
+    for (int i = 0; i < TollGate::kGuns && gate.y > 0.0f; ++i) {
         if (!gate.guns[static_cast<std::size_t>(i)].gone() && circles_overlap(b.pos, b.radius, gate.gun_pos(i), TollGate::kGunRadius)) {
             b.dead = true;
             effects_.hit(b);
-            hurt_toll_gun(i, b.damage);
+            hurt_toll_gun(i, b.damage * (b.kind == BulletKind::Flak ? TollGate::kFlakForce : 1.0f));
             return true;
         }
     }
@@ -169,8 +179,9 @@ std::vector<Vec2> World::toll_marks() const {
     return marks;
 }
 
-void World::strike_toll_with(const std::function<bool(Vec2, float)>& struck, float damage) {
-    if (toll_marks().empty()) {
+void World::strike_toll_with(const std::function<bool(Vec2, float)>& struck, float damage, Vec2 from) {
+    const Convoy* c = convoy();
+    if (c == nullptr || mission_->outcome != MissionState::Outcome::Flying || !c->gate || !c->gate->shut() || c->gate->y <= 0.0f || !c->gate->inside(from)) {
         return;
     }
     for (int i = 0; i < TollGate::kGuns; ++i) {
@@ -188,7 +199,7 @@ std::optional<Vec2> World::freighter_target(Vec2 from) const {
     std::optional<Vec2> best;
     float least = player_.alive() ? (player_.position() - from).length() : 1e9f;
     for (const Freighter& f : c->ships) {
-        if (f.here() && f.pos.y < kHeight && (f.pos - from).length() < least) {
+        if (f.in_reach() && f.pos.y < kHeight && (f.pos - from).length() < least) {
             least = (f.pos - from).length();
             best = f.pos;
         }
@@ -311,11 +322,15 @@ void World::fly_freighters(MissionState& m, float dt) {
 void World::ram_freighters(MissionState& m) {
     for (Freighter& f : m.convoy.ships) {
         for (Enemy& e : enemies_) {
-            if (!f.here() || e.dead || e.kind == EnemyKind::Raider || !e.targetable() || !touches(f, e.pos, e.radius())) {
+            if (m.outcome != MissionState::Outcome::Flying) {
+                return;
+            }
+            if (!f.in_reach() || e.dead || e.kind == EnemyKind::Raider || !e.targetable() || !touches(f, e.pos, e.radius())) {
                 continue;
             }
             if (e.kind == EnemyKind::Drone || e.kind == EnemyKind::Dart) {
-                damage_enemy(e, e.hp);
+                e.dead = true;  // nobody shot it, so it pays nothing
+                explode(e.pos, e.radius() * 3.0f, 12);
                 hurt_freighter(m, f, 2.0f);
             } else if (f.bump <= 0.0f) {
                 f.bump = Freighter::kBumpSeconds;
@@ -334,7 +349,7 @@ void World::update_convoy(MissionState& m, float dt) {
     }
     const bool announced = wave_.phase == WavePhase::Intro && wave_.intro == kMissionIntroSeconds;
     const bool with = player_.alive() && (player_.position() - c.middle()).length() <= c.near();
-    const bool shut = c.gate && c.gate->shut() && c.gate->curtain() + Convoy::kGateGap > c.middle().y + kPosts[0].y;
+    c.held = c.gate && c.gate->shut() && c.gate->curtain() + Convoy::kGateGap > c.middle().y + kPosts[0].y;
     c.alone = with || announced ? 0.0f : c.alone + dt;
     if (c.alone > 1.5f) {
         cue(Cue::ConvoyWaits);
@@ -342,7 +357,7 @@ void World::update_convoy(MissionState& m, float dt) {
     if (c.lame >= 0 && c.stall > 0.0f) {
         c.stall = std::max(c.stall - dt, 0.0f);
     }
-    c.moving = with && !shut && !announced && c.stall <= 0.0f;
+    c.moving = with && !c.held && !announced && c.stall <= 0.0f;
     update_toll(m, dt);
     if (!c.moving) {
         return;
@@ -361,8 +376,7 @@ void World::update_convoy(MissionState& m, float dt) {
         }
         if (!c.turned && c.moved >= plan.seconds * 0.5f) {
             c.turned = true;
-            c.ships[0].ahead = false;
-            c.ships[0].pos = {c.middle().x, -70.0f};
+            bring_back(c, c.ships[0]);
             cue(Cue::BearTurns);
         }
     }

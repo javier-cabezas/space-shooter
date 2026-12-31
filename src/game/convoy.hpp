@@ -39,6 +39,8 @@ struct Freighter {
     bool ahead = false;  // gone on ahead, and off the field
 
     [[nodiscard]] bool here() const { return !lost && !ahead; }
+    /// It isn't still above the screen on its way back.
+    [[nodiscard]] bool in_reach() const { return here() && pos.y > 0.0f; }
 };
 
 /// One of Kane's toll gates: a bar across the lane with guns on it, and a curtain in front that no shot gets through.
@@ -46,6 +48,7 @@ struct TollGate {
     static constexpr int kGuns = 4;
     static constexpr float kGunRadius = 23.0f;
     static constexpr float kGunHp = 28.0f;       // times the wave's enemy hit point scale
+    static constexpr float kFlakForce = 2.0f;    // the flak of the heavy ship bursts them, as it does the parts of the relay
     static constexpr float kFireSeconds = 2.6f;
     static constexpr float kReach = 320.0f;      // how far its guns shoot
     static constexpr float kCurtain = 170.0f;    // how far in front of the bar it hangs
@@ -91,6 +94,7 @@ struct Convoy {
     float moved = 0.0f;    // seconds of this act done
     float course = 0.0f;   // and of all of them, for the way they sway
     bool moving = false;
+    bool held = false;     // a shut gate is right in front of them
     float alone = 0.0f;    // seconds that the ship has been too far away
     std::optional<TollGate> gate;
     int gates = 0;         // that have come so far in this act

@@ -409,7 +409,7 @@ void World::update_skill_effects(const PlayerInput& input, float dt) {
                     damage_enemy(e, mine.damage);
                 }
             }
-            strike_props([&](Vec2 at, float r) { return circles_overlap(mine.pos, mine.radius, at, r); }, mine.damage);
+            strike_props([&](Vec2 at, float r) { return circles_overlap(mine.pos, mine.radius, at, r); }, mine.damage, mine.pos);
             if (boss_ && boss_->targetable() && boss_touches(mine.pos, mine.radius)) {
                 hit_boss(mine.pos, mine.radius, mine.damage);
             }

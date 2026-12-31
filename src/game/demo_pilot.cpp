@@ -213,8 +213,10 @@ std::optional<Vec2> demo_aim(const World& world, Vec2 pos) {
         for (const Vec2 mark : marks) {
             best = (mark - pos).length() < (*best - pos).length() ? mark : *best;
         }
+        float least = 180.0f;
         for (const Enemy& e : world.enemies()) {
-            if (e.targetable() && (e.pos - pos).length() < 180.0f) {
+            if (e.targetable() && (e.pos - pos).length() < least) {
+                least = (e.pos - pos).length();
                 best = e.pos;
             }
         }
@@ -645,6 +647,15 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
 
     if (const auto spot = convoy_spot(world, pos, aim != DemoAim::Free)) {
         Vec2 to = *spot;
+        for (const Enemy& e : world.enemies()) {
+            // Aside for what is about to fly into it. With guns that only point ahead it needs that place to shoot from.
+            const Vec2 d = pos - e.pos;
+            const float least = e.radius() + p.spec().hitbox_radius + 34.0f;
+            if (aim == DemoAim::Free && !e.dead && e.targetable() && d.length() < least) {
+                in.move = d.normalized();
+                return in;
+            }
+        }
         if (aim != DemoAim::Free) {
             // It has to line up, as long as they don't stop for that.
             const Convoy& c = *world.convoy();

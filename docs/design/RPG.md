@@ -555,10 +555,10 @@ that one is beaten too.
 - **Escort** (`convoy.hpp`, `world_convoy.cpp`). Three freighters without guns fly in the lower part of the field in Straight Through: Bear's in front (78 hits), and one with flour and one with water behind him (52 each). Half of what is
   missing is mended before each act.
   - They **move only while the ship is within 200 units** of the middle of them, 150 in the last act, and only that time counts for the act. A dashed ring shows it. Machines aim at whichever ship is closest to them, so standing in the way works.
-    A shot costs a freighter 1, a drone or a dart that breaks up on it 2, and a larger machine 2 every half second. The ship's own shots fly over them.
+    A shot costs a freighter 1, a drone or a dart that breaks up on it 2, which pays nothing, and a larger machine 2 every half second. The ship's own shots fly over them.
   - **Raiders** fly to the side of the closest one and cut 1 off it every 1.1 seconds until they are shot.
-  - *Act 2:* four **toll gates**, the first after 6 seconds on the move and then one every 24. Each has four guns (28 hit points, times the wave's scale) which shoot an orb every 2.6 seconds at what is within 320 units. A curtain hangs 170
-    units in front of the bar, and no shot of the ship's gets through it from either side, nor do bombs, the Rail Lance or Phase Mines hurt the guns from outside. Ships and enemy shots do get through. The freighters stop in front of it until all four guns are gone.
+  - *Act 2:* four **toll gates**, the first after 5 seconds on the move and then one every 22. Each has four guns (28 hit points, times the wave's scale) which shoot an orb every 2.6 seconds at what is within 320 units. A curtain hangs 170
+    units in front of the bar, and no shot of the ship's gets through it from either side, nor do bombs, the Rail Lance or Phase Mines hurt the guns from outside. A Phase Mine that is left inside still does. The flak of the Aegis hurts them twice as much. Ships and enemy shots do get through. The freighters stop in front of it until all four guns are gone.
   - *Act 3:* the others go on ahead, and the ship stays with the worse of the two behind. It sways further, and its engine cuts out for 5 seconds every 21, the first time after 13. Halfway Bear comes back and flies in front of it. If
     it is lost, the other one has to be brought in instead.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
@@ -629,7 +629,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and between 7 and 11 after the thirteen there are, by class. Each
+  all). The demo pilot is level 3 after the first mission and between 7 and 11 after the fourteen there are, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

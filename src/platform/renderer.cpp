@@ -812,15 +812,15 @@ void Renderer::draw_objective_bar(const World& world) {
             } else if (boarded) {
                 state = "RAIDER ALONGSIDE";
                 colour = kBad;
-            } else if (c.alone > 0.0f) {
-                state = "STOPPED: TOO FAR AWAY";
-                colour = kBad;
+            } else if (c.held) {
+                state = "STOPPED: GATE SHUT";
+                colour = kWarn;
             } else if (c.stall > 0.0f) {
                 state = std::format("ENGINE OUT: {}", static_cast<int>(std::ceil(c.stall)));
                 colour = kWarn;
-            } else if (!c.moving && c.gate && c.gate->shut()) {
-                state = "STOPPED: GATE SHUT";
-                colour = kWarn;
+            } else if (c.alone > 0.0f) {
+                state = "STOPPED: TOO FAR AWAY";
+                colour = kBad;
             }
             labels(c.gate && c.gate->shut() ? std::format("GATE {}/{}", c.gates, m.convoy_plan()->gates) : std::string("THE WAY"), state, colour);
             bar(kBarX, kBarW, m.outcome == MissionState::Outcome::Won ? 1.0f : std::min(c.moved / m.convoy_plan()->seconds, 1.0f), {120, 215, 255, 255});

@@ -414,6 +414,9 @@ TEST_CASE("a mission can come after several, and a boss can ask for one in parti
     record_win(log, mission("bring_it_back"), {1, 1});
     record_win(log, mission("blackout"), {1, 1});
     record_win(log, mission("straight_through"), {1, 1});
+    record_win(log, mission("crossfire"), {1, 1});
+    record_win(log, mission("roll_call"), {1, 1});
+    REQUIRE(mission_open(boss_of(1), log));
     CHECK_FALSE(mission_open(boss, log));  // enough of the others beaten, but not the one it asks for
     record_win(log, mission("late_for_dinner"), {1, 1});
     CHECK(mission_open(boss, log));

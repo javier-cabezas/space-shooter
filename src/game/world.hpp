@@ -610,8 +610,8 @@ private:
     void damage_light(MissionState& m, ShowLight& light, float damage);
     /// Whether a target or a light stops this shot, which is used up if so.
     bool props_stop(Bullet& b);
-    /// Hits every target and light that `struck` says is reached: by a beam, a bomb or a blast.
-    void strike_props(const std::function<bool(Vec2, float)>& struck, float damage);
+    /// Hits every target and light that `struck` says is reached: by a beam, a bomb or a blast. It comes from the ship, or `from`.
+    void strike_props(const std::function<bool(Vec2, float)>& struck, float damage, std::optional<Vec2> from = std::nullopt);
     /// Has whoever it is say what they have to say about it, once in a flight.
     bool cue(Cue c);
     /// The same for what can wait: not while somebody is speaking, so that nobody is cut off in the middle of what a pilot
@@ -679,10 +679,12 @@ private:
     void wake_up(LaneThing& t);
     // The relay of Blackout (world_relay.cpp).
     void open_convoy(MissionState& m);
+    void bring_back(Convoy& c, Freighter& f);
     void hurt_freighter(MissionState& m, Freighter& f, float amount);
     bool convoy_stops(Bullet& b);
     void hurt_toll_gun(int i, float damage);
-    void strike_toll_with(const std::function<bool(Vec2, float)>& struck, float damage);
+    /// `from` is where it goes off: outside the curtain it does nothing.
+    void strike_toll_with(const std::function<bool(Vec2, float)>& struck, float damage, Vec2 from);
     /// Where the freighter closest to a machine at `from` is, if the ship is no closer to it.
     [[nodiscard]] std::optional<Vec2> freighter_target(Vec2 from) const;
     void board_freighter(Enemy& e, float dt);

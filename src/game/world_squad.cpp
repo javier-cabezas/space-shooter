@@ -482,7 +482,7 @@ bool World::props_stop(Bullet& b) {
     return false;
 }
 
-void World::strike_props(const std::function<bool(Vec2, float)>& struck, float damage) {
+void World::strike_props(const std::function<bool(Vec2, float)>& struck, float damage, std::optional<Vec2> from) {
     if (!mission_) {
         return;
     }
@@ -511,7 +511,7 @@ void World::strike_props(const std::function<bool(Vec2, float)>& struck, float d
     }
     strike_hazards(struck, damage);
     strike_relay_with(struck, damage);
-    strike_toll_with(struck, damage);
+    strike_toll_with(struck, damage, from.value_or(player_.position()));
 }
 
 }  // namespace shooter

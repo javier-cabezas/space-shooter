@@ -150,8 +150,10 @@ TEST_CASE("the freighters stay on the field and apart from each other, whichever
             CHECK(at.x - side - Freighter::kRadius > 20.0f);
             CHECK(at.x + side + Freighter::kRadius < World::kWidth - 20.0f);
             CHECK(at.y + 110.0f < World::kHeight);
-            // There is room for the ship beside and below them.
-            CHECK(at.y + c.near() > at.y + 100.0f);
+            // The ship has room behind them, and still counts as with them there.
+            const Vec2 low = clamp_to(at + Vec2{0.0f, 1000.0f}, World::play_bounds());
+            CHECK(low.y - at.y > 100.0f);
+            CHECK(c.near() > 100.0f);
         }
     }
 }
@@ -296,6 +298,64 @@ TEST_CASE("small machines break up on a freighter, and larger ones bump it now a
     CHECK(c.ships[0].hull == Approx(hull - 6.0f));
 }
 
+TEST_CASE("a machine that breaks up on a freighter pays nothing, and none does before it is on the field") {
+    World w = scene(0);
+    Convoy& c = convoy(w);
+    const auto score = w.score();
+    w.spawn_enemy(EnemyKind::Drone, c.ships[0].pos);
+    run(w, kTick);
+    REQUIRE(w.enemies().empty());
+    CHECK(w.score() == score);
+    CHECK(w.power_ups().empty());
+    // Off to the side it can't be shot either.
+    const float hull = c.ships[1].hull;
+    c.ships[1].pos = {-22.0f, 500.0f};
+    w.spawn_enemy(EnemyKind::Drone, {-30.0f, 500.0f});
+    w.enemies().back().vel = {1.0f, 0.0f};  // crossing
+    w.enemies().back().anchor_y = 500.0f;
+    REQUIRE_FALSE(w.enemies().back().targetable());
+    run(w, kTick);
+    CHECK(c.ships[1].hull == hull);
+    w.enemies().back().pos.x = -10.0f;
+    run(w, kTick);
+    CHECK(c.ships[1].hull < hull);
+}
+
+TEST_CASE("once the mission is lost nothing more breaks up on them") {
+    World w = scene(0);
+    Convoy& c = convoy(w);
+    c.ships[0].hull = 1.0f;
+    w.spawn_enemy(EnemyKind::Drone, c.ships[0].pos);
+    w.spawn_enemy(EnemyKind::Drone, c.ships[1].pos);
+    run(w, kTick);
+    REQUIRE(w.mission()->outcome == Outcome::Lost);
+    CHECK(w.enemies().size() == 1);
+}
+
+TEST_CASE("machines don't aim at a freighter below the screen") {
+    World w = scene(0);
+    Convoy& c = convoy(w);
+    for (Freighter& f : c.ships) {
+        f.pos.y = World::kHeight + 60.0f;
+    }
+    w.player().teleport({300.0f, 60.0f}, World::play_bounds());
+    CHECK(w.enemy_target(Vec2{300.0f, 890.0f}) == w.player().position());
+}
+
+TEST_CASE("a raider that has run for it doesn't come back, and is gone past the top") {
+    World w = scene(0);
+    w.spawn_enemy(EnemyKind::Raider, {200.0f, 300.0f}, 1.0f);
+    w.enemies().back().fleeing = true;
+    run(w, 0.5f);
+    REQUIRE(w.enemies().size() == 1);
+    CHECK(w.enemies().front().pos.y < 300.0f);
+    CHECK_FALSE(w.enemies().front().cutting);
+    const auto score = w.score();
+    run(w, 3.0f);
+    CHECK(w.enemies().empty());
+    CHECK(w.score() == score);
+}
+
 // ---------------------------------------------------------------- losing them
 
 TEST_CASE("one of the two others may be lost, which costs the bonus") {
@@ -400,13 +460,22 @@ TEST_CASE("they stop in front of a shut gate, and the act can't end before it is
 TEST_CASE("no shot of the ship's gets through the curtain, in or out, and theirs do") {
     World w = gated();
     const float hem = convoy(w).gate->curtain();
-    shot(w, {200.0f, hem + 20.0f}, true, 1.0f, {0.0f, -600.0f});
-    shot(w, {300.0f, hem - 20.0f}, true, 1.0f, {0.0f, 600.0f});
+    shot(w, {300.0f, hem - 20.0f}, true, 1.0f, {0.0f, 600.0f});  // from inside, where the ship is
     shot(w, {400.0f, hem - 20.0f}, false, 1.0f, {0.0f, 300.0f});
+    run(w, 0.02f);
+    CHECK(shots(w, true) == 1);
     run(w, 0.2f);
     CHECK(shots(w, true) == 0);
     CHECK(shots(w, false) == 1);
+    CHECK_FALSE(said(w, Cue::CurtainHit));
+    w.player().teleport({300.0f, 800.0f}, World::play_bounds());
+    shot(w, {200.0f, hem + 20.0f}, true, 1.0f, {0.0f, -600.0f});
+    run(w, 0.02f);
+    CHECK(shots(w, true) == 1);
+    run(w, 0.2f);
+    CHECK(shots(w, true) == 0);
     CHECK(said(w, Cue::CurtainHit));
+    w.player().teleport({300.0f, 60.0f}, World::play_bounds());
     // Along it, or once the gate is open, nothing stops them.
     shot(w, {100.0f, hem - 20.0f}, true, 1.0f, {600.0f, 0.0f});
     run(w, 0.2f);
@@ -416,6 +485,68 @@ TEST_CASE("no shot of the ship's gets through the curtain, in or out, and theirs
     shot(w, {200.0f, hem + 20.0f}, true, 1.0f, {0.0f, -600.0f});
     run(w, 0.2f);
     CHECK(shots(w, true) == 1);
+}
+
+TEST_CASE("the curtain stops a shot from just outside it, and while the gate comes down") {
+    World w = gated();
+    const float hem = convoy(w).gate->curtain();
+    // The nose of the ship is inside, but the ship isn't.
+    w.player().teleport({230.0f, hem + 8.0f}, World::play_bounds());
+    const float hp = convoy(w).gate->guns[1].hp;
+    PlayerInput in;
+    in.fire = true;
+    for (int i = 0; i < 120; ++i) {
+        w.player().make_invulnerable(0.05f);
+        w.tick(in);
+        CHECK(std::ranges::none_of(w.bullets(), [&](const Bullet& b) { return !b.dead && b.from_player() && b.pos.y < hem; }));
+    }
+    CHECK(convoy(w).gate->guns[1].hp == hp);
+    // One that hangs still is caught as the curtain comes down to it.
+    World down = gated(20.0f);
+    down.player().teleport({300.0f, 800.0f}, World::play_bounds());
+    shot(down, {100.0f, convoy(down).gate->curtain() + 10.0f}, true);
+    run(down, 0.05f);
+    CHECK(shots(down, true) == 1);
+    run(down, 0.2f);
+    CHECK(shots(down, true) == 0);
+}
+
+TEST_CASE("a shot from inside still counts after the ship has left") {
+    World w = gated();
+    const float hp = convoy(w).gate->guns[1].hp;
+    shot(w, convoy(w).gate->gun_pos(1) + Vec2{0.0f, 80.0f}, true, 3.0f, {0.0f, -600.0f});
+    run(w, kTick);
+    w.player().teleport({300.0f, 800.0f}, World::play_bounds());
+    run(w, 0.2f);
+    CHECK(convoy(w).gate->guns[1].hp == Approx(hp - 3.0f));
+}
+
+TEST_CASE("the guns neither shoot nor can be shot while the gate is above the screen") {
+    World w = gated(-20.0f);
+    w.player().teleport({230.0f, 60.0f}, World::play_bounds());
+    const float hp = convoy(w).gate->guns[1].hp;
+    for (TollGate::Gun& gun : convoy(w).gate->guns) {
+        gun.timer = 0.01f;
+    }
+    shot(w, convoy(w).gate->gun_pos(1) + Vec2{0.0f, 16.0f}, true, 3.0f);
+    run(w, 0.1f);
+    REQUIRE(convoy(w).gate->y < 0.0f);
+    CHECK(convoy(w).gate->guns[1].hp == hp);
+    CHECK(shots(w, false) == 0);
+    run(w, 1.0f);
+    REQUIRE(convoy(w).gate->y > 10.0f);
+    CHECK(shots(w, false) > 0);
+}
+
+TEST_CASE("how often its guns shoot goes with the wave") {
+    for (const float slow : {1.0f, 1.8f}) {
+        World w = gated();
+        const_cast<Difficulty&>(w.wave().difficulty).fire_interval = slow;
+        convoy(w).gate->guns[1].timer = 0.001f;
+        w.player().teleport({230.0f, 330.0f}, World::play_bounds());
+        run(w, kTick);
+        CHECK(convoy(w).gate->guns[1].timer == Approx(TollGate::kFireSeconds * slow).margin(0.02f));
+    }
 }
 
 TEST_CASE("the guns are hit from inside the curtain, and the last of them opens the gate") {
@@ -442,6 +573,18 @@ TEST_CASE("the guns are hit from inside the curtain, and the last of them opens 
     CHECK(c.moving);
     run(w, 25.0f);
     CHECK_FALSE(c.gate);
+}
+
+TEST_CASE("the flak of the heavy ship hurts the guns of a gate twice as much") {
+    World w = gated();
+    const float hp = convoy(w).gate->guns[1].hp;
+    Bullet b;
+    b.kind = BulletKind::Flak;
+    b.pos = convoy(w).gate->gun_pos(1);
+    b.damage = 3.0f;
+    w.add_bullet(b);
+    run(w, kTick);
+    CHECK(convoy(w).gate->guns[1].hp == Approx(hp - 6.0f));
 }
 
 TEST_CASE("its guns shoot at what is close enough, and the wrecks of them don't") {
@@ -481,6 +624,17 @@ TEST_CASE("bombs reach the guns only from inside the curtain") {
     };
     CHECK(bombed(300.0f));
     CHECK_FALSE(bombed(500.0f));
+}
+
+TEST_CASE("a Phase Mine that is left inside the curtain hurts the guns, wherever the ship is by then") {
+    for (const float at : {240.0f, 420.0f}) {
+        World w = gated();
+        const float hp = convoy(w).gate->guns[1].hp;
+        const_cast<World::Specials&>(w.specials()).phase_mines.push_back({{convoy(w).gate->gun_pos(1).x, at}, 0.05f, 9.0f, 400.0f});
+        w.player().teleport({300.0f, at < 370.0f ? 800.0f : 300.0f}, World::play_bounds());
+        run(w, 0.1f);
+        CHECK((convoy(w).gate->guns[1].hp < hp) == (at < 370.0f));
+    }
 }
 
 TEST_CASE("the guns are marked while the ship is inside the curtain") {
@@ -571,6 +725,42 @@ TEST_CASE("if the damaged one is lost the other one has to be seen home, and the
     sink(w, c.lame);
     CHECK(w.mission()->outcome == Outcome::Lost);
     CHECK(w.mission()->loss == Loss::ConvoyLost);
+}
+
+TEST_CASE("one that turns round in sight does so from where it is, and is out of reach above the screen") {
+    World w = scene(1);
+    convoy(w).course = 70.0f;
+    convoy(w).moved = through().convoys[1].seconds;
+    convoy(w).gates = 4;
+    follow(w, 0.1f);
+    REQUIRE(w.mission()->act == 2);
+    CHECK(convoy(w).course < 0.2f);  // a new way to go, from the middle of the lane
+    Convoy& c = convoy(w);
+    const auto other = static_cast<std::size_t>(3 - c.lame);
+    run(w, 1.0f);
+    const Vec2 at = c.ships[other].pos;
+    REQUIRE(at.y > 100.0f);
+    c.stall = 3.0f;
+    sink(w, c.lame);
+    CHECK(c.stall == 0.0f);  // its engine runs
+    CHECK((c.ships[other].pos - at).length() < 5.0f);
+    CHECK(c.ships[other].here());
+
+    World late = scene(2);
+    Convoy& l = convoy(late);
+    const auto far = static_cast<std::size_t>(3 - l.lame);
+    run(late, 4.0f);
+    sink(late, l.lame);
+    REQUIRE(l.ships[far].pos.y < -40.0f);
+    CHECK(l.ships[far].pos.y > -75.0f);
+    const float hull = l.ships[far].hull;
+    shot(late, l.ships[far].pos, false);
+    late.spawn_enemy(EnemyKind::Drone, {l.ships[far].pos.x, 3.0f});
+    l.ships[far].pos.y = -20.0f;
+    late.player().teleport({300.0f, 860.0f}, World::play_bounds());
+    CHECK(late.enemy_target(Vec2{l.ships[far].pos.x, 5.0f}) == late.player().position());
+    run(late, kTick);
+    CHECK(l.ships[far].hull == hull);
 }
 
 TEST_CASE("at the end of the last act it is won, with the bonus only if all three are there") {

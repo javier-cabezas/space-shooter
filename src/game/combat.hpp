@@ -50,6 +50,7 @@ struct Bullet {
     unsigned shooter = 0;  // the serial number of the machine that fired it, or 0
     int rival = 0;         // -1 or 1 if one of the two sentries fired it: it hits the other machines too
     int wing = -1;         // which of the squadron fired it (a Wing), or -1
+    int side = 0;          // of a toll gate's curtain that the ship fired it from: 1 inside, -1 outside, 0 not known yet
     bool crit = false;    // primary shot rolled a critical hit
     float fuse = 0.0f;    // enemy shell: seconds until it bursts into a ring of shots (0: an ordinary shot)
     // Where a homing bolt has just been, the latest first, for the ribbon drawn behind it. Missiles leave smoke.
