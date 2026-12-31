@@ -969,6 +969,34 @@ constexpr std::array kBringTows{
     TowPlan{.seconds = 110.0f, .mines = 15.0f, .first_mines = 9.0f},
 };
 
+// ---------------------------------------------------------------- Blackout
+
+// Light company, since the relay itself shoots. In the first act it comes down the sides or in low, so that not every
+// shot at it ends in a gun that is under power.
+constexpr std::array kDark1{after(8.0f, DroneColumn, 90.0f), after(9.0f, DroneColumn, 510.0f), after(9.0f, DartPair, 300.0f)};
+constexpr std::array kDark2{after(4.0f, DroneCross, 300.0f), after(9.0f, FighterPair, 300.0f), after(10.0f, DroneVee, 300.0f)};
+constexpr std::array kDark3{after(4.0f, DartSweep, 300.0f), after(9.0f, DroneSwarm, 300.0f), after(9.0f, FighterPair, 420.0f)};
+constexpr std::array kDark4{after(4.0f, DroneColumn, 180.0f), after(8.0f, DartPair, 420.0f), after(9.0f, TankEscort, 300.0f)};
+constexpr std::array kDark5{after(9.0f, DroneColumn, 75.0f), after(9.0f, DroneColumn, 525.0f), after(9.0f, DartPair, 300.0f)};
+constexpr std::array kDark6{after(5.0f, DroneCross, 300.0f), after(9.0f, DartSweep, 300.0f), after(9.0f, DroneColumn, 525.0f)};
+constexpr std::array kDark7{after(5.0f, DartPair, 180.0f), after(8.0f, DroneSwarm, 300.0f), after(9.0f, DartPair, 420.0f)};
+constexpr std::array kDark8{after(5.0f, DroneColumn, 75.0f), after(8.0f, DroneCross, 300.0f), after(9.0f, DartSweep, 300.0f)};
+constexpr std::array kDark9{after(7.0f, FighterPair, 300.0f), after(11.0f, DroneSwarm, 300.0f), after(11.0f, DartPair, 180.0f)};
+constexpr std::array kDark10{after(4.0f, DroneVee, 300.0f), after(11.0f, FighterPair, 300.0f), after(11.0f, DartSweep, 300.0f)};
+constexpr std::array kDark11{after(4.0f, FighterFlank, 300.0f), after(11.0f, DroneCross, 300.0f), after(11.0f, DartPair, 420.0f)};
+constexpr std::array kDark12{after(4.0f, DartAmbush, 300.0f), after(11.0f, FighterPair, 180.0f), after(11.0f, DroneSwarm, 300.0f)};
+constexpr std::array kDark{
+    MissionWave{4, kDark1}, MissionWave{4, kDark2},  MissionWave{4, kDark3},  MissionWave{4, kDark4},
+    MissionWave{4, kDark5}, MissionWave{4, kDark6},  MissionWave{4, kDark7},  MissionWave{5, kDark8},
+    MissionWave{5, kDark9}, MissionWave{5, kDark10}, MissionWave{5, kDark11}, MissionWave{5, kDark12},
+};
+constexpr std::array kDarkActs{
+    MissionAct{1, "THE FUSES", "BREAK A FUSE, THEN THE GUNS IT FED"},
+    MissionAct{5, "THE RING", "SHOOT THE CORE THROUGH THE GAPS"},
+    MissionAct{9, "THE CORE", "BREAK THREE LOCKS, ONE AFTER ANOTHER"},
+};
+constexpr std::array kDarkRelays{RelayPlan{RelayStage::Fuses}, RelayPlan{RelayStage::Ring}, RelayPlan{RelayStage::Core}};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
@@ -1029,12 +1057,13 @@ constexpr std::array kLapSquad{
 // What has to be beaten before a mission opens. What a boss needs is in progress.cpp.
 constexpr std::array<std::string_view, 1> kAfterTryouts{"tryouts"};
 constexpr std::array<std::string_view, 1> kAfterHomeField{"home_field"};
+constexpr std::array<std::string_view, 1> kAfterBring{"bring_it_back"};
 constexpr std::array<std::string_view, 1> kAfterFillHerUp{"fill_her_up"};
 constexpr std::array<std::string_view, 1> kAfterDelivery{"special_delivery"};
 constexpr std::array<std::string_view, 1> kAfterDinner{"late_for_dinner"};
 constexpr std::array<std::string_view, 3> kAfterFriends{"roll_call", "both_wings", "keeping_count"};
 
-// The chart has room for the three that Victory Lane still lacks at {222, 84}, {180, 158} and {366, 124}.
+// The chart has room for the two that Victory Lane still lacks at {180, 158} and {366, 124}.
 constexpr std::array kMissions{
     MissionSpec{.id = "tryouts",
                 .name = "TRYOUTS",
@@ -1195,6 +1224,19 @@ constexpr std::array kMissions{
                 .xp = 380,
                 .salvage = 70,
                 .tows = kBringTows},
+    MissionSpec{.id = "blackout",
+                .name = "BLACKOUT",
+                .kind = MissionKind::Crack,
+                .briefing = "A RELAY FROM THE WAR FEEDS KANE'S GUNS. TURN IT OFF, AND HE FIGHTS ALONE.",
+                .chart = {222.0f, 84.0f},
+                .after = kAfterBring,
+                .waves = kDark,
+                .acts = kDarkActs,
+                .bonus = {"SET OFF NO POWER SURGE", 30},
+                .place = {0, 1.0f, {300.0f, 300.0f}, {0.62f, 0.66f, 0.80f}},
+                .xp = 420,
+                .salvage = 70,
+                .relays = kDarkRelays},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -1231,6 +1273,7 @@ std::string_view mission_kind_name(MissionKind kind) {
         case MissionKind::Hold: return "HOLD";
         case MissionKind::Race: return "RACE";
         case MissionKind::Tow: return "TOW";
+        case MissionKind::Crack: return "CRACK";
         case MissionKind::Boss: return "BOSS";
     }
     return "";
@@ -1269,6 +1312,7 @@ std::string mission_objective(const MissionSpec& spec) {
             }
             return "GATES ADD TIME. FLY HIGH TO GO FASTER";
         case MissionKind::Tow: return "TOW BEAR HOME";
+        case MissionKind::Crack: return "TURN OFF KANE'S RELAY";
         case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
     }
     return {};
@@ -1276,7 +1320,7 @@ std::string mission_objective(const MissionSpec& spec) {
 
 std::string opening_objective(const MissionSpec& spec) {
     const bool targets = !spec.tasks.empty() && spec.tasks.front().targets > 0;
-    return !spec.acts.empty() && (targets || spec.overdrive.points > 0 || !spec.tows.empty()) ? std::string(spec.acts.front().objective) : mission_objective(spec);
+    return !spec.acts.empty() && (targets || spec.overdrive.points > 0 || !spec.tows.empty() || !spec.relays.empty()) ? std::string(spec.acts.front().objective) : mission_objective(spec);
 }
 
 int act_starting(const MissionSpec& spec, int wave) {

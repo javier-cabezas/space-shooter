@@ -354,6 +354,47 @@ constexpr std::array kSeatCues{
     CueLine{Cue::CrateLeft, {Hale, "THEY'VE LEFT SOMETHING. LET THEM GO, ROOKIE. GO AND SEE WHAT IT IS."}},
 };
 
+// ---------------------------------------------------------------- Blackout
+
+constexpr std::array kDarkBrief{
+    Speech{Wren, "I FOUND WHAT RUNS KANE'S GUNS. IT'S A RELAY FROM THE WAR, THE SIZE OF A STREET, AND IT'S STILL WARM."},
+    Speech{Tanaka, "WE FLEW PAST ONE OF THOSE ONCE. WE WERE TOLD TO LEAVE IT ALONE. NOBODY SAID WHY."},
+    Speech{Hale, "TURN IT OFF, AND THERE'S ONLY KANE LEFT. FOLLOW THE CABLES. DON'T SHOOT WHAT'S LIT UNTIL IT'S DARK."},
+    Speech{Bear, "I ONCE FIXED A STOVE THAT WAY. I STILL CAN'T FEEL THIS THUMB."},
+};
+constexpr std::array kDarkReplies{
+    Reply{"WHAT IF I HIT A LIVE ONE?", {Wren, "ONCE IS NOTHING. KEEP AT IT AND IT ALL COMES BACK AT YOU. LOOK FOR THE HOLE IN IT."}},
+    Reply{"WHO BUILT IT?", {Wren, "THE PLATE'S BEEN TAKEN OFF. FOUR SCREW HOLES, VERY NEAT. SOMEBODY BROUGHT THE RIGHT TOOL."}},
+};
+constexpr std::array kDarkDebrief{
+    Speech{Wren, "IT WASN'T ONLY POWER. THERE WAS A SIGNAL ON THE LINE, THE SAME ONE OVER AND OVER, TO EVERY MACHINE IN THE LANE."},
+    Speech{Tanaka, "THE MOMENT IT STOPPED, THEY SHOT EACH OTHER. THEY COULDN'T TELL WHO WAS ON THEIR SIDE."},
+    Speech{Wren, "SO SOMETHING TELLS THEM. AND IF YOU CAN TELL THEM WHO, YOU CAN TELL THEM WHO NOT."},
+    Speech{Hale, "WRITE IT DOWN, WREN. ALL OF IT. AND DON'T SEND IT TO ANYBODY."},
+};
+constexpr std::array kDarkRadio{
+    RadioCall{1, {Wren, "THREE CIRCUITS, TWO GUNS ON EACH. THE CABLE THAT'S LIT RUNS BACK TO ITS FUSE."}},
+    RadioCall{3, {Kane, "IS THAT YOU ON MY ROOF? COME DOWN FROM THERE! THAT'S AN ANTIQUE!"}},
+    RadioCall{5, {Wren, "A RING ROUND THE CORE, WITH GAPS IN IT. ITS SHOTS HAVE TO USE THEM TOO."}},
+    RadioCall{7, {Finch, "THE BOARD HAS NO RECORD OF A RELAY HERE. THE PAGE FOR IT IS THERE. IT IS EMPTY."}},
+    RadioCall{9, {Wren, "THREE LOCKS, AND THEY MEND THEMSELVES. BREAK ALL THREE BEFORE THE FIRST IS BACK."}},
+    RadioCall{11, {Kane, "LEAVE IT ON! YOU DON'T KNOW WHAT IT DOES! I DON'T KNOW WHAT IT DOES!"}},
+};
+constexpr std::array kDarkCues{
+    CueLine{Cue::FuseBlown, {Wren, "THAT'S ITS FUSE! THE GUNS ON THAT CABLE ARE COLD. QUICK, BEFORE THE SPARE COMES IN!"}},
+    CueLine{Cue::PowerBack, {Wren, "ANOTHER FUSE HAS TAKEN OVER. FIND THE LIT CABLE AGAIN."}},
+    CueLine{Cue::CircuitOut, {Tanaka, "BOTH GUNS GONE. THAT CIRCUIT'S DEAD FOR GOOD."}},
+    CueLine{Cue::PowerSurge, {Wren, "THAT WAS STILL LIVE! IT'S COMING BACK AT YOU! GET INTO THE GAP!"}},
+    CueLine{Cue::RingLive, {Wren, "TWO OF THE PLATES ARE LIVE NOW. THE BRIGHT ONES. DON'T FEED THEM."}},
+    CueLine{Cue::RingTwo, {Hale, "A SECOND RING, TURNING THE OTHER WAY. WAIT FOR THE GAPS TO MEET. THEY ALWAYS DO."}},
+    CueLine{Cue::RingInside, {Bear, "YOU CAN VISIT IN THERE. YOU CAN'T STAY. IT'S CHARGING UP!"}},
+    CueLine{Cue::LockBroken, {Tanaka, "ONE OPEN. DON'T ADMIRE IT. NEXT."}},
+    CueLine{Cue::LockMended, {Wren, "THE FIRST ONE'S SHUT AGAIN. START WITH THE ONE THAT'S FURTHEST AWAY."}},
+    CueLine{Cue::CoreOpen, {Hale, "IT'S OPEN. EVERYTHING YOU HAVE, ROOKIE. NOW."}},
+    CueLine{Cue::CoreShut, {Tanaka, "IT SHUT. FINE. WE KNOW WHERE THE LOCKS ARE."}},
+    CueLine{Cue::RelayDark, {Wren, "IT'S OUT! WAIT. WHAT ARE THEY DOING? THEY'RE SHOOTING AT EACH OTHER!"}},
+};
+
 // ---------------------------------------------------------------- Bring It Back
 
 constexpr std::array kBringBrief{
@@ -451,6 +492,8 @@ constexpr std::array kStories{
                  "TURNING OFF SOMEBODY ELSE'S LIGHTS.", 470, {}, {}, {}, kCountCues},
     MissionStory{"ninth_seat", {kSeatBrief, kSeatReplies}, {kSeatDebrief}, kSeatRadio,
                  "FOLLOWING NOBODY WITHOUT A PERMIT.", 520, {}, {}, {}, kSeatCues},
+    MissionStory{"blackout", {kDarkBrief, kDarkReplies}, {kDarkDebrief}, kDarkRadio,
+                 "TURNING OFF THE LIGHTS OF A CITIZEN.", 460, {}, {}, {}, kDarkCues},
     MissionStory{"bring_it_back", {kBringBrief, kBringReplies}, {kBringDebrief}, kBringRadio,
                  "REMOVING A WRECK WITH A MAN IN IT.", 420, {}, {}, {}, kBringCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,

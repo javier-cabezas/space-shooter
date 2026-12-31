@@ -18,6 +18,7 @@
 #include "game/player.hpp"
 #include "game/lane.hpp"
 #include "game/squad.hpp"
+#include "game/relay.hpp"
 #include "game/tow.hpp"
 #include "game/roll_call.hpp"
 #include "game/wings.hpp"
@@ -37,6 +38,7 @@ enum class MissionKind {
     Catch,   // collect enough of what the couriers throw, and see the big order across
     Hold,    // stay inside each marked ring until it fills
     Race,    // be at the end of the lane before the clock runs out
+    Crack,   // take one huge machine apart in the right order
     Tow,     // bring somebody home on a line
     Boss,    // beat the boss at the end of the script
 };
@@ -68,7 +70,7 @@ struct MissionAct {
 /// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
 /// from the start.
 /// Defend asks that the station never falls low or that Wren hardly ever has to stop, Hold that no thief gets away with fuel, Catch that no
-/// driver is lost or none of the Ninth's recorders is, and Race that the ship is there before Tanaka, or wins most heats against her. Tow asks that nobody cuts the line. The raid on the depot asks to
+/// driver is lost or none of the Ninth's recorders is, and Race that the ship is there before Tanaka, or wins most heats against her. Tow asks that nobody cuts the line, and Crack that no surge is set off. The raid on the depot asks to
 /// charge the guns full so many times. An act with a count or with lights asks to
 /// beat Tanaka's count, or to leave no light on.
 struct MissionBonus {
@@ -155,6 +157,7 @@ struct MissionSpec {
     std::span<const LanePlan> lane{};  // Race: what is in the way, one plan for each act
     std::span<const HeatPlan> heats{};  // Race: against Tanaka for Kane's beacons, one for each act, instead of through gates to the doors
     std::span<const ChasePlan> chases{};  // Race: after somebody through the dark, one for each act, without a clock
+    std::span<const RelayPlan> relays{};  // Crack: what to take apart, one plan for each act
     std::span<const TowPlan> tows{};    // Tow: the way home, one plan for each act
     BossKind boss = BossKind::Dreadnought;  // Boss: who is waiting at the end
 };
@@ -174,7 +177,7 @@ struct MissionSpec {
 [[nodiscard]] std::string opening_objective(const MissionSpec& spec);
 /// Whether the objective ends the acts and the mission. The script of an act starts over until it is met.
 [[nodiscard]] constexpr bool mission_repeats(const MissionSpec& spec) {
-    return spec.kind == MissionKind::Catch || spec.kind == MissionKind::Hold || spec.kind == MissionKind::Race || spec.kind == MissionKind::Tow ||
+    return spec.kind == MissionKind::Catch || spec.kind == MissionKind::Hold || spec.kind == MissionKind::Race || spec.kind == MissionKind::Tow || spec.kind == MissionKind::Crack ||
            !spec.welds.empty();
 }
 
@@ -361,6 +364,7 @@ struct MissionState {
     Yard yard;
     BeaconRace race;
     Chase chase;
+    Relay relay;
     Tow tow;
     float show_time = 0.0f;  // seconds since the start of a show
     std::uint64_t said = 0;  // a bit for each Cue that has been spoken about
@@ -396,6 +400,11 @@ struct MissionState {
     [[nodiscard]] const ChasePlan* chase_plan() const {
         const auto now = static_cast<std::size_t>(act);
         return now < spec->chases.size() ? &spec->chases[now] : nullptr;
+    }
+    /// What is to be taken apart in the act being flown, or nullptr.
+    [[nodiscard]] const RelayPlan* relay_plan() const {
+        const auto now = static_cast<std::size_t>(act);
+        return now < spec->relays.size() ? &spec->relays[now] : nullptr;
     }
     /// The way home in the act being flown, with Bear on the line, or nullptr.
     [[nodiscard]] const TowPlan* tow_plan() const {

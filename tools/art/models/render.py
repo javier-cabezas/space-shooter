@@ -145,6 +145,21 @@ SHEETS["sleeper"] = Sheet("yard_night", (50, 50), build=dict(kind="sleeper"), he
 SHEETS["watchlight"] = Sheet("yard_night", (54, 54), build=dict(kind="watchlight"), headings=32, columns=8, samples=48, scale=3)
 SHEETS["seat_crate"] = Sheet("yard_night", (50, 50), build=dict(kind="crate"), samples=128, scale=3)
 
+# Blackout: the relay's body in each act, and everything on it.
+for stage, tall in (("fuses", 420), ("ring", 510), ("core", 440)):
+    SHEETS["relay_body_" + stage] = Sheet("relay", (620, tall), build=dict(kind="body", stage=stage), tilt=0, samples=96)
+SHEETS["relay_gun"] = Sheet("relay", (96, 96), build=dict(kind="gun"), headings=32, tilt=0, columns=8, samples=48)
+SHEETS["relay_gun_wreck"] = Sheet("relay", (64, 64), build=dict(kind="wreck"), tilt=0, samples=96)
+SHEETS["relay_fuse"] = Sheet("relay", (48, 48), build=dict(kind="fuse"), tilt=0, samples=128, scale=3)
+SHEETS["relay_socket"] = Sheet("relay", (48, 48), build=dict(kind="fuse", live=False), tilt=0, samples=128, scale=3)
+SHEETS["relay_plate"] = Sheet("relay", (336, 336), build=dict(kind="plate", radius=150, places=8), headings=16, columns=4, tilt=0, samples=32)
+SHEETS["relay_plate_inner"] = Sheet("relay", (220, 220), build=dict(kind="plate", radius=92, places=6), headings=16, columns=4, tilt=0, samples=32)
+SHEETS["relay_core"] = Sheet("relay", (84, 84), build=dict(kind="core"), tilt=0, samples=128)
+for side, s_ in (("left", -1), ("right", 1)):
+    SHEETS["relay_lid_" + side] = Sheet("relay", (84, 84), build=dict(kind="lid", side=s_), tilt=0, samples=96)
+SHEETS["relay_lock"] = Sheet("relay", (62, 62), build=dict(kind="lock"), tilt=0, samples=128)
+SHEETS["relay_lock_broken"] = Sheet("relay", (62, 62), build=dict(kind="lock", broken=True), tilt=0, samples=128)
+
 # Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
 SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)
 SHEETS["target_face"] = Sheet("show", (54, 54), build=dict(kind="target", face=True), headings=16, columns=8, samples=64)

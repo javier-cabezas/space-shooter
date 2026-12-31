@@ -190,6 +190,13 @@ private:
     /// or towards black if it is below 0.
     void draw_recorder(RecorderKind kind, int squadron, Vec2 at, float turn, float tumble, float scale, float pale = 0.0f);
     void draw_recorders(const MissionState& m, float time_seconds);
+    void draw_relay(const MissionState& m, float time_seconds);
+    void draw_cable(const Relay& r, int circuit, float time_seconds);
+    void draw_fuses(const Relay& r, float time_seconds);
+    void draw_plates(std::string_view name, float turned, int places, unsigned plates, unsigned live, float load, float time_seconds);
+    void draw_ring_core(const Relay& r, float time_seconds);
+    void draw_locks(const Relay& r, float time_seconds);
+    void draw_surges(const Relay& r, float time_seconds);
     void draw_towed(const MissionState& m, float time_seconds);
     void draw_tow_line(const Tow& t, float time_seconds);
     void draw_tow_hazards(const Tow& t, float time_seconds);

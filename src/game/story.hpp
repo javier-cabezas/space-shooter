@@ -81,6 +81,18 @@ enum class Cue {
     SleeperWakes,    // the first machine in the yard has woken up
     Watched,         // a watch light has had you for too long
     CrateLeft,       // the ship ahead has put its crate down
+    FuseBlown,       // a circuit of the relay has lost its power for a while
+    PowerBack,       // and has it again, from another fuse
+    CircuitOut,      // both guns of one are gone
+    PowerSurge,      // what is under power was shot at for too long
+    RingLive,        // two plates of the ring are under power now
+    RingTwo,         // a second ring turns the other way
+    RingInside,      // the ship has been inside the ring for too long
+    LockBroken,      // one of the three locks is open
+    LockMended,      // and shut again
+    CoreOpen,        // all three were open at once
+    CoreShut,        // it shut again before it was hurt enough
+    RelayDark,       // it is out for good
     Hooked,          // Bear is on the line
     HookedAgain,     // and he is again, after it was cut
     TowSwings,       // he has been swung into something

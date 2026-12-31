@@ -302,6 +302,7 @@ region's story, about one of the squadron, a contract on the side, or hidden, wh
 | Keeping Count | Character | Race | Fly Kane's lane in three heats against Tanaka and shoot out his beacons before the alarm gets through, then the mast at the end. Bonus: win two heats of the three | 350 | 60, and 30 for the bonus |
 | The Ninth Seat | Hidden | Race | Follow a ship without a name through a dark yard in three acts without losing its signal, then pick up the crate that it leaves. Bonus: keep the signal above half | 400 | 80, and 30 for the bonus |
 | Bring It Back | Story | Tow | Tow Bear home in three acts of 95, 105 and 110 seconds with him on the line. Bonus: nobody cuts it | 380 | 70, and 30 for the bonus |
+| Blackout | Story | Crack | Take Kane's relay apart in three acts: six guns and their fuses, the core behind two rings, and the core behind three locks. Bonus: set off no surge | 420 | 70, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -314,7 +315,7 @@ amber while the one it leads to is still locked, and bright once that is open. I
 that one is beaten too.
 
 - **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
-  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire and Bring It Back, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count. Roll Call, Both Wings and Keeping Count together open The Ninth Seat. A **hidden** mission isn't on the map, and isn't counted
+  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire and Bring It Back, and that opens Blackout, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count. Roll Call, Both Wings and Keeping Count together open The Ninth Seat. A **hidden** mission isn't on the map, and isn't counted
   in what is left there, until it opens. Then it counts for the boss as the others do. The story missions of
   a region open in order. Its boss opens after all of them and any three of the other nine, or
   the same share of those built so far, rounded up: with the six there are now, the hidden one aside, that is any two.
@@ -368,7 +369,7 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery, Fill Her Up, Roll Call and Both Wings one for the
-  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back, Blackout and Victory Lap some lines (`Cue`) answer what happens instead, each once
   a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
   next wave begins, and its own line waits. What can wait (`World::aside`) is only said while nobody is speaking. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
@@ -540,8 +541,18 @@ that one is beaten too.
     **drifts**, the raiders leave, the bonus is gone, and he is lost after 11 seconds unless he is hooked again. When the ship is lost he waits where he is, and that is no cut.
   - *Act 3:* rows of ten **mines** on a chain, right across the field, every 15 seconds. Shots don't get through their plates. One that Bear touches costs his shield 2, or him 3 without it, but only the first of each row, and sets off two more to each side of it, which leaves a gap of
     300 units. One that the ship touches costs a hull point and sets off one to each side. A mine hurts machines within 54 units for 22, times the scale. Bombs, the Rail Lance and Phase Mines clear them too. Two pairs of raiders come in this act as well.
+- **Crack** (`relay.hpp`, `world_relay.cpp`). Blackout has one machine to take apart, right across the top of the field. Hit points of its parts go by the wave's scale.
+  - What is **under power** stops shots. They load it, and 34 damage in a row, without a pause of more than half a second, makes a **surge**: a wall of lightning that starts after a second of warning and comes down
+    at 330 a second, with a gap of 124 units that is never more than 190 from where the ship was. It costs a hull point, and the bonus. Bombs, the Rail Lance and Phase Mines only hurt what can be hurt and load nothing.
+  - *Act 1:* three **circuits**, each with a fuse (22 hit points) and two guns (46), and the cables cross. A broken fuse leaves its guns cold for 10 seconds, when they don't shoot and can be destroyed. Then a spare takes over in the next of
+    its three sockets. A gun shoots two orbs every 3.3 seconds.
+  - *Act 2:* the **core** (110, 95 and 65 hit points in its three phases) sits in a ring of eight places with six plates, which stops the shots of both sides. In the second phase it turns the other way and two of its plates are under power, and in the third there is
+    a second ring inside, of four plates out of six, that turns against it. The core shoots three orbs at the ship every 3 seconds and 18 all round every 5. Plates and core cost a ship that touches them a hull point, and so does staying inside for 2.4 seconds.
+  - *Act 3:* three **locks** (30 hit points) mend after 12 seconds, then 11, then 10. With all three broken at once the core is open for 8 seconds. It has 120 hit points for each of three rounds and keeps the harm between openings. After the
+    first round the locks slide 62 units to each side.
+  - Then it is **dark** for 7.5 seconds. The last machines arrive, aim at each other instead of the ship, and hurt each other for 9 a shot.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
-- **Catch, Hold, Race and Tow, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
+- **Catch, Hold, Race, Tow and Crack, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as

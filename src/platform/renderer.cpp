@@ -161,7 +161,8 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch", "recorder_box", "recorder_drum",
-                                    "recorder_ball", "recorder_kane", "scrap_mine", "scow", "tow_bear", "chain_mine", "yard_hull", "yard_stand", "yard_ribs_left", "yard_ribs_right", "yard_wing_left", "yard_wing_right",
+                                    "recorder_ball", "recorder_kane", "scrap_mine", "scow", "tow_bear", "chain_mine", "relay_body_fuses", "relay_body_ring", "relay_body_core", "relay_gun", "relay_gun_wreck", "relay_fuse",
+                                    "relay_socket", "relay_plate", "relay_plate_inner", "relay_core", "relay_lid_left", "relay_lid_right", "relay_lock", "relay_lock_broken", "yard_hull", "yard_stand", "yard_ribs_left", "yard_ribs_right", "yard_wing_left", "yard_wing_right",
                                     "yard_wren", "yard_part_spar", "yard_part_rib", "yard_part_tank", "yard_part_flap", "yard_part_gun", "beacon", "runner", "mast", "mast_lamp_open", "mast_lamp_shut", "quarry", "sleeper", "watchlight", "seat_crate"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
@@ -800,6 +801,43 @@ void Renderer::draw_objective_bar(const World& world) {
             }
             break;
         }
+        case MissionKind::Crack: {
+            const Relay& r = m.relay;
+            std::string state;
+            float done = 0.0f;
+            switch (m.relay_plan()->stage) {
+                case RelayStage::Fuses: {
+                    const auto gone = std::ranges::count_if(r.guns, &RelayGun::gone);
+                    state = std::format("GUNS {}/{}", gone, Relay::kGuns);
+                    done = static_cast<float>(gone) / static_cast<float>(Relay::kGuns);
+                    break;
+                }
+                case RelayStage::Ring:
+                case RelayStage::Core: {
+                    const bool ring = m.relay_plan()->stage == RelayStage::Ring;
+                    const float each = (ring ? Relay::kPhaseHp[static_cast<std::size_t>(std::min(r.phase, Relay::kPhases - 1))] : Relay::kRoundHp) * world.wave().difficulty.enemy_hp;
+                    done = r.phase >= Relay::kPhases ? 1.0f : (static_cast<float>(r.phase) + 1.0f - std::min(r.core_hp / each, 1.0f)) / static_cast<float>(Relay::kPhases);
+                    state = ring             ? std::string("CORE")
+                            : r.dark > 0.0f ? std::string("NO SIGNAL")
+                            : r.open > 0.0f ? std::format("CORE OPEN: {}", static_cast<int>(std::ceil(r.open)))
+                                            : std::format("LOCKS {}/3", std::ranges::count_if(r.locks, &RelayLock::broken));
+                    break;
+                }
+            }
+            if (m.outcome == MissionState::Outcome::Won) {
+                done = 1.0f;
+            }
+            labels(state, std::format("LOAD {}%", static_cast<int>(r.load * 100.0f)), r.load > 0.6f ? kBad : (r.load > 0.25f ? kWarn : kGood));
+            bar(kBarX, kBarW, done, {120, 215, 255, 255});
+            if (m.relay_plan()->stage != RelayStage::Fuses) {
+                SDL_SetRenderDrawColor(sdl_, 8, 8, 14, 255);
+                for (int i = 1; i < Relay::kPhases; ++i) {
+                    const SDL_FRect gap{kBarX + kBarW * static_cast<float>(i) / static_cast<float>(Relay::kPhases) - 1.0f, kBarY - 1.0f, 2.0f, 10.0f};
+                    SDL_RenderFillRect(sdl_, &gap);
+                }
+            }
+            break;
+        }
         case MissionKind::Tow: {
             const Tow& t = m.tow;
             const bool counts = !m.bonus_missed && !m.retried;
@@ -1400,6 +1438,9 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
     if (m.spec->overdrive.points > 0) {
         draw_depot_ground(m);
     }
+    if (m.relay_plan() != nullptr) {
+        draw_relay(m, time_seconds);
+    }
     if (m.roll_plan() != nullptr) {
         draw_wreck_ground(m);
         if (m.roll.scow) {
@@ -1595,6 +1636,10 @@ void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
     }
     if (m.tow_plan() != nullptr) {
         draw_towed(m, time_seconds);
+        return;
+    }
+    if (m.relay_plan() != nullptr) {
+        draw_surges(m.relay, time_seconds);
         return;
     }
     for (const Parcel& t : m.parcels) {

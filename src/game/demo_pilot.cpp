@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <vector>
@@ -112,6 +113,64 @@ std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
     return next != nullptr ? std::optional(next->pos) : std::nullopt;
 }
 
+/// What of the relay to go for, the closest of what can be hurt, with nothing under power in the line to it.
+std::optional<Vec2> relay_mark(const World& world, Vec2 pos) {
+    const Relay* r = world.relay();
+    if (r == nullptr) {
+        return std::nullopt;
+    }
+    std::optional<Vec2> best;
+    float least = 1e9f;
+    for (const Vec2 mark : world.relay_marks()) {
+        // A gun that is cold comes before the next fuse, and the locks go from one side to the other.
+        const bool first = std::ranges::none_of(r->locks, &RelayLock::broken) && mark == r->lock_pos(1);
+        const float cost = (mark - pos).length() + (mark.y == Relay::kFuseY || first ? 1000.0f : 0.0f);
+        if (cost < least) {
+            least = cost;
+            best = mark;
+        }
+    }
+    return best;
+}
+
+/// Whether a shot from `pos` that way would end in something that is under power.
+bool relay_live(const World& world, Vec2 pos, Vec2 way) {
+    const Relay* r = world.relay();
+    const auto& m = world.mission();
+    if (r == nullptr || r->dark > 0.0f || m->outcome != MissionState::Outcome::Flying) {
+        return false;
+    }
+    const auto hits = [&](Vec2 part, float radius) {
+        const Vec2 to = part - pos;
+        const float along = to.x * way.x + to.y * way.y;
+        return along > 0.0f && (to - way * along).length() < radius + 9.0f;
+    };
+    // A fuse or a lock takes the shot before it gets to what is behind it.
+    const RelayStage stage = m->relay_plan()->stage;
+    if (stage != RelayStage::Ring && std::ranges::any_of(world.relay_marks(), [&](Vec2 mark) { return mark.y > Relay::kFuseY - 1.0f && hits(mark, 6.0f); })) {
+        return false;
+    }
+    switch (stage) {
+        case RelayStage::Fuses:
+            for (int i = 0; i < Relay::kGuns; ++i) {
+                if (!r->guns[static_cast<std::size_t>(i)].gone() && r->powered(i) && hits(Relay::gun_pos(i), RelayGun::kRadius)) {
+                    return true;
+                }
+            }
+            return false;
+        case RelayStage::Core: return r->open <= 0.0f && hits(Relay::kCore, Relay::kCoreRadius);
+        case RelayStage::Ring: {
+            // The plate that will be in the way.
+            const Vec2 to = Relay::kRing - pos;
+            const Vec2 at = pos + to.normalized() * (to.length() - Relay::kOuter);
+            const float turn = 2.0f * std::numbers::pi_v<float>;
+            const int place = static_cast<int>(wrap(heading_of(at - Relay::kRing) - r->outer, turn) / turn * Relay::kOuterPlates) % Relay::kOuterPlates;
+            return ((r->live_plates() >> static_cast<unsigned>(place)) & 1U) != 0 && hits(Relay::kRing, Relay::kOuter);
+        }
+    }
+    return false;
+}
+
 /// Where a pilot who aims freely would point: at the closest enemy that can be hurt, whichever way
 /// it lies, or else the boss.
 std::optional<Vec2> demo_aim(const World& world, Vec2 pos) {
@@ -119,6 +178,15 @@ std::optional<Vec2> demo_aim(const World& world, Vec2 pos) {
         return e->pos;
     }
     std::optional<Vec2> best;
+    if (const auto mark = relay_mark(world, pos)) {
+        // Only what comes close is in the way of it.
+        for (const Enemy& e : world.enemies()) {
+            if (e.targetable() && (e.pos - pos).length() < 240.0f && (!best || (e.pos - pos).length() < (*best - pos).length())) {
+                best = e.pos;
+            }
+        }
+        return best ? best : mark;
+    }
     if (const auto& m = world.mission(); m && m->outcome == MissionState::Outcome::Flying) {
         // Kane's lights first, and Wren's targets while they are wanted.
         for (const ShowLight& light : m->lights) {
@@ -448,6 +516,9 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
             in.aim_at = close != nullptr ? close->pos : m->chase.pos;
         }
     }
+    if (world.relay() != nullptr && relay_live(world, pos, aim == DemoAim::Free && in.aim_at ? (*in.aim_at - pos).normalized() : Vec2{0.0f, -1.0f})) {
+        in.fire = false;
+    }
     // Bomb out of trouble on the last hull point (the edge only fires once per press).
     bool threat = false;
     for (const auto& b : world.bullets()) {
@@ -485,6 +556,15 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
         return in;
     }
 
+    if (const Relay* r = world.relay()) {
+        for (const PowerSurge& s : r->waves) {
+            if (s.y < pos.y + 20.0f && std::abs(s.gap_x - pos.x) > 14.0f) {
+                in.move = {std::clamp((s.gap_x - pos.x) / 20.0f, -1.0f, 1.0f), 0.0f};
+                return in;
+            }
+        }
+    }
+
     if (const auto course = tow_course(world, pos)) {
         in.move = *course;
         return in;
@@ -511,6 +591,10 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
         if (dist < 70.0f && approaching) {
             dodge += Vec2{d.x >= 0.0f ? 1.0f : -1.0f, 0.3f} * (1.0f - dist / 70.0f);
         }
+    }
+    if (const Relay* r = world.relay(); r != nullptr && r->dark <= 0.0f && world.mission()->relay_plan() != nullptr &&
+                                        world.mission()->relay_plan()->stage == RelayStage::Ring && (pos - Relay::kRing).length() < Relay::kOuter + 40.0f) {
+        dodge += (pos - Relay::kRing).normalized() * 2.0f;  // away from its plates first of all
     }
     if (dodge.length() > 0.05f) {
         in.move = dodge.clamped(1.0f);
@@ -569,7 +653,11 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
             }
         }
     }
-    float want_y = world.towed() != nullptr ? 600.0f : World::kHeight - 140.0f;  // with room to go down for a row of mines
+    if (const auto mark = relay_mark(world, pos); mark && aim != DemoAim::Free) {
+        want_x = mark->x;
+    }
+    // With room to go down for a row of mines, or close enough that flak hits something as small as a lock.
+    float want_y = world.towed() != nullptr ? 600.0f : relay_mark(world, pos) && world.hull() == Hull::Aegis ? 500.0f : World::kHeight - 140.0f;
     if (const Welder* wren = world.welder()) {
         // Closer to them than she is, but to one side, so that what misses the ship misses her too. Without a free
         // aim it has to line up, and only keeps from right in front of her.

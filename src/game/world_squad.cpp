@@ -510,6 +510,7 @@ void World::strike_props(const std::function<bool(Vec2, float)>& struck, float d
         }
     }
     strike_hazards(struck, damage);
+    strike_relay_with(struck, damage);
 }
 
 }  // namespace shooter

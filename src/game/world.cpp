@@ -312,6 +312,9 @@ void World::furnish_act(MissionState& m) {
     if (m.tow_plan() != nullptr) {
         open_tow(m);
     }
+    if (m.relay_plan() != nullptr) {
+        open_relay(m);
+    }
     if (static_cast<std::size_t>(m.act) < m.spec->couriers.size()) {
         const CourierRun& run = m.spec->couriers[static_cast<std::size_t>(m.act)];
         m.launches = 0;
@@ -723,6 +726,9 @@ std::optional<Vec2> World::nearest_target(const Bullet& shot) const {
             }
         }
     }
+    for (const Vec2 mark : relay_marks()) {
+        consider(mark);
+    }
     if (boss_ && boss_->vulnerable() && boss_->targetable()) {  // don't waste shots on its armour
         if (!boss_->armoured()) {
             consider(boss_->pos + Boss::kEyeOffset);
@@ -932,6 +938,9 @@ float World::random_weave_phase() {
 std::optional<Vec2> World::enemy_target(std::optional<Vec2> from) const {
     if (specials_.decoy) {
         return specials_.decoy->pos;
+    }
+    if (const auto other = from ? stray_target(*from) : std::nullopt) {
+        return other;
     }
     if (const Wingman* bear = from && mission_ ? mission_->escorted() : nullptr;
         bear != nullptr && bear->pos.y < kHeight &&
@@ -1789,7 +1798,7 @@ void World::resolve_collisions() {
     // invulnerable (or dead), and later shots must then pass through rather than be consumed.
 
     for (auto& b : bullets_) {
-        if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b) || welder_stops(b) || tow_stops(b)) {
+        if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b) || welder_stops(b) || tow_stops(b) || relay_stops(b) || stray_stops(b)) {
             continue;
         }
         if (b.from_player()) {
@@ -2966,6 +2975,7 @@ void World::update_mission(float dt, bool skip) {
             break;
         case MissionKind::Race: break;  // update_lane does it all
         case MissionKind::Tow: update_tow(m, dt); break;
+        case MissionKind::Crack: update_relay(m, dt); break;
     }
 }
 
@@ -3473,6 +3483,7 @@ void World::lose_mission(MissionState::Loss loss) {
     effects_.sound(Sound::Lost, kWidth * 0.5f);
     mission_->radio = mission_->radio_next = nullptr;
     mission_->loss = loss;
+    mission_->relay.waves.clear();  // or it would hang there
     specials_.lance_hold = 0.0f;  // a shot being charged is let go
     mission_->seconds = static_cast<int>(run_time());
     game_over_timer_ = kGameOverDelay;

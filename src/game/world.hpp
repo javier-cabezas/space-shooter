@@ -328,6 +328,9 @@ public:
     [[nodiscard]] std::optional<Vec2> recorder_target(Vec2 from) const;
     /// Bear on his line, or nullptr.
     [[nodiscard]] const Tow* towed() const;
+    /// Kane's relay, in the mission that takes it apart, or nullptr. And what of it can be hurt right now.
+    [[nodiscard]] const Relay* relay() const;
+    [[nodiscard]] std::vector<Vec2> relay_marks() const;
     /// Wren while she is outside with her torch, or nullptr.
     [[nodiscard]] const Welder* welder() const;
     /// Where she is, if a machine at `from` sees her and the ship is no closer to it.
@@ -669,6 +672,25 @@ private:
     /// Machines asleep within `reach` of a noise at `at` are that much closer to waking up.
     void hear(Vec2 at, float reach, float stir);
     void wake_up(LaneThing& t);
+    // The relay of Blackout (world_relay.cpp).
+    void open_relay(MissionState& m);
+    void load_relay(MissionState& m, float damage);
+    void blow_fuse(MissionState& m, int circuit);
+    void shut_core(MissionState& m);
+    void go_dark(MissionState& m);
+    /// Something of size `radius` hits the relay at `at`. False if nothing is there.
+    bool strike_relay(Vec2 at, float radius, float damage);
+    void strike_relay_with(const std::function<bool(Vec2, float)>& struck, float damage);
+    bool relay_stops(Bullet& b);
+    /// Once it is dark, his machines hit each other.
+    bool stray_stops(Bullet& b);
+    [[nodiscard]] std::optional<Vec2> stray_target(Vec2 from) const;
+    void shoot_from_ring(MissionState& m, float dt);
+    void update_ring(MissionState& m, float dt);
+    void update_relay_guns(MissionState& m, float dt);
+    void update_locks(MissionState& m, float dt);
+    void update_surges(MissionState& m, float dt);
+    void update_relay(MissionState& m, float dt);
     // Bear on a line in Bring It Back (world_tow.cpp).
     void open_tow(MissionState& m);
     void hurt_towed(MissionState& m, float amount, Vec2 at);

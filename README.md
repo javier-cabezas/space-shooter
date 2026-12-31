@@ -43,7 +43,7 @@ best scores and fastest times are saved. You are the rookie of the Ninth Squadro
 famous aces to beat, and your squadron talks you through each mission before, during and after it.
 Each new mission you beat moves you up the Board, which ranks all pilots, and every one you finish puts
 a little more on your bounty. The
-twelve so far are from the first region of the story:
+thirteen so far are from the first region of the story:
 
 - Tryouts: pass Wren's, Bear's and Tanaka's tests with the squadron beside you, then beat the raiders and their captain
 - Home Field: keep the Perch, your station, standing behind you
@@ -63,7 +63,9 @@ twelve so far are from the first region of the story:
   your guns away from the machines that sleep there
 - Bring It Back: tow Bear's dead ship home on a line. Swing him, and the shield round him breaks what it hits. Shoot the raiders who cut the
   line, and drop down so that he opens a gap in Kane's mines
-- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the four missions before him and two of the other seven are beaten
+- Blackout: take Kane's relay apart, a machine from the war as wide as the lane. Break a fuse and the guns on its cable go cold, shoot the core through
+  the gaps in its rings, and open three locks before the first one mends. Shoot for long at what is still live and it sends a surge back
+- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the five missions before him and two of the other seven are beaten
 
 Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
 Special Delivery pays for each parcel caught instead. The rest of this section
