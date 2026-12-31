@@ -82,6 +82,7 @@ struct Relay {
     static constexpr float kCoreRadius = 42.0f;
     static constexpr float kInsideSeconds = 2.4f;  // that a ship may stay in there
     static constexpr float kInsideWarn = 1.2f;
+    static constexpr float kSettleSeconds = 1.0f;
     static constexpr float kFanSeconds = 3.0f;
     static constexpr float kBurstSeconds = 5.0f;
 
@@ -91,9 +92,11 @@ struct Relay {
     static constexpr float kLockApart = 190.0f;
     static constexpr float kSlide = 62.0f;        // how far the locks slide to and fro, after the first time
     static constexpr std::array<float, 3> kMendSeconds{12.0f, 11.0f, 10.0f};
+    static constexpr float kReachSeconds = 1.5f;  // until they go all the way
     static constexpr float kOpenSeconds = 8.0f;
     static constexpr float kRoundHp = 120.0f;     // a third of it, which is as much as it loses each time it is open
 
+    static constexpr float kFlakForce = 2.0f;     // flak bursts what is open: that is what the heavy ship is for
     static constexpr float kLoad = 34.0f;         // damage to what is under power that makes a surge
     static constexpr float kLoadCalm = 0.5f;      // seconds after the last of it before it wears off,
     static constexpr float kLoadFade = 0.4f;      // so much of it a second
@@ -111,13 +114,16 @@ struct Relay {
     float inner = 0.0f;
     int phase = 0;         // of the ring, and then the times that the core has been open and hurt
     float core_hp = 0.0f;
+    float core_full = 1.0f;  // what it had at the start of the phase
     float core_flash = 0.0f;
     float fan_timer = 2.5f;
     float burst_timer = 3.5f;
     float inside = 0.0f;   // seconds that the ship has been in the ring
     std::array<RelayLock, 3> locks{};
     float open = 0.0f;     // seconds that the core is still open
-    float slide = 0.0f;    // seconds that the locks have slid
+    float slide = 0.0f;    // where the locks are on their way to and fro, radians
+    float reach = 0.0f;    // and how much of the whole way they go, from 0 to 1
+    float settle = 0.0f;   // seconds until the plates of a new phase hurt a ship
     float load = 0.0f;     // from 0 to 1: at 1 it sends a surge
     float calm = 0.0f;
     int surges = 0;

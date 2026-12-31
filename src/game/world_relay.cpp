@@ -30,15 +30,14 @@ int plate_at(Vec2 at, float r, float radius, float turned, int places, unsigned 
 
 Vec2 Relay::lock_pos(int i) const {
     const float side = static_cast<float>(i - 1);
-    const float off = phase == 0 ? 0.0f : kSlide * std::sin(slide * (0.7f + 0.15f * static_cast<float>(phase)) + side * 2.1f);
-    return {kCore.x + side * kLockApart + off, kLockY};
+    return {kCore.x + side * kLockApart + kSlide * reach * std::sin(slide + side * 2.1f), kLockY};
 }
 
 unsigned Relay::plates(bool inner_one) const {
     if (inner_one) {
         return phase >= 2 ? 0b110110U : 0U;
     }
-    return phase == 0 ? 0b11101110U : 0b01110111U;
+    return 0b11101110U;  // the gaps stay where they are, or a ship in one would be in a plate
 }
 
 // ---------------------------------------------------------------- the act
@@ -59,7 +58,7 @@ void World::open_relay(MissionState& m) {
     for (RelayLock& lock : r.locks) {
         lock.hp = RelayLock::kHp * scale;
     }
-    r.core_hp = (m.relay_plan()->stage == RelayStage::Core ? Relay::kRoundHp : Relay::kPhaseHp[0]) * scale;
+    r.core_hp = r.core_full = (m.relay_plan()->stage == RelayStage::Core ? Relay::kRoundHp : Relay::kPhaseHp[0]) * scale;
     r.fan_timer += kMissionIntroSeconds;
     r.burst_timer += kMissionIntroSeconds;
 }
@@ -137,12 +136,13 @@ void World::blow_fuse(MissionState& m, int circuit) {
     cue(Cue::FuseBlown);
 }
 
-bool World::strike_relay(Vec2 at, float radius, float damage) {
+bool World::strike_relay(Vec2 at, float radius, float shot, float force) {
     MissionState& m = *mission_;
     Relay& r = m.relay;
     const auto touches = [&](Vec2 part, float size) { return circles_overlap(at, radius, part, size); };
-    const auto resist = [&] {  // it is under power
-        load_relay(m, damage);
+    const float damage = shot * force;
+    const auto resist = [&] {  // it is under power, and takes the shot for what it is
+        load_relay(m, shot);
         return true;
     };
     switch (m.relay_plan()->stage) {
@@ -201,7 +201,8 @@ bool World::strike_relay(Vec2 at, float radius, float damage) {
                 score_ += 800;
                 earn_xp(800 / kScorePerXp);
                 if (++r.phase < Relay::kPhases) {
-                    r.core_hp = Relay::kPhaseHp[static_cast<std::size_t>(r.phase)] * wave_.difficulty.enemy_hp;
+                    r.core_hp = r.core_full = Relay::kPhaseHp[static_cast<std::size_t>(r.phase)] * wave_.difficulty.enemy_hp;
+                    r.settle = Relay::kSettleSeconds;
                     cue(r.phase == 1 ? Cue::RingLive : Cue::RingTwo);
                 }
             }
@@ -243,7 +244,7 @@ bool World::strike_relay(Vec2 at, float radius, float damage) {
                 rumble({0.8f, 0.6f, 0.4f});
                 score_ += 1200;
                 earn_xp(1200 / kScorePerXp);
-                r.core_hp = Relay::kRoundHp * wave_.difficulty.enemy_hp;
+                r.core_hp = r.core_full = Relay::kRoundHp * wave_.difficulty.enemy_hp;
                 shut_core(m);
                 if (++r.phase >= Relay::kPhases) {
                     go_dark(m);
@@ -303,7 +304,11 @@ bool World::relay_stops(Bullet& b) {
         }
         return false;
     }
-    if (!strike_relay(b.pos, b.radius, b.damage)) {
+    // A machine in front of it takes the shot.
+    const bool taken = std::ranges::any_of(enemies_, [&](const Enemy& e) {
+        return !e.dead && ((e.targetable() && circles_overlap(b.pos, b.radius, e.pos, e.radius())) || shield_covers(e, b.pos));
+    });
+    if (taken || !strike_relay(b.pos, b.radius, b.damage, b.kind == BulletKind::Flak ? Relay::kFlakForce : 1.0f)) {
         return false;
     }
     b.dead = true;
@@ -312,11 +317,11 @@ bool World::relay_stops(Bullet& b) {
 }
 
 bool World::stray_stops(Bullet& b) {
-    if (b.from_player() || relay() == nullptr || mission_->relay.dark <= 0.0f || b.age < 0.12f) {
+    if (b.from_player() || !relay_out()) {
         return false;
     }
     for (Enemy& e : enemies_) {
-        if (!e.dead && e.targetable() && circles_overlap(b.pos, b.radius, e.pos, e.radius())) {
+        if (!e.dead && e.serial != b.shooter && e.targetable() && circles_overlap(b.pos, b.radius, e.pos, e.radius())) {
             b.dead = true;
             effects_.hit(b);
             damage_enemy(e, Relay::kStrayHit * wave_.difficulty.enemy_hp);
@@ -327,9 +332,6 @@ bool World::stray_stops(Bullet& b) {
 }
 
 std::optional<Vec2> World::stray_target(Vec2 from) const {
-    if (relay() == nullptr || mission_->relay.dark <= 0.0f) {
-        return std::nullopt;
-    }
     std::optional<Vec2> best;
     for (const Enemy& e : enemies_) {
         const float far = (e.pos - from).length();
@@ -345,8 +347,12 @@ void World::strike_relay_with(const std::function<bool(Vec2, float)>& struck, fl
         return;
     }
     // Only what can be hurt: a beam or a bomb runs off what is under power.
+    const RelayStage stage = mission_->relay_plan()->stage;
     for (const Vec2 mark : relay_marks()) {
-        if (mission_->relay.dark <= 0.0f && struck(mark, Circuit::kFuseRadius)) {
+        const float size = stage == RelayStage::Fuses                             ? (mark.y == Relay::kGunY ? RelayGun::kRadius : Circuit::kFuseRadius)
+                           : stage == RelayStage::Ring || mark.y == Relay::kCore.y ? Relay::kCoreRadius
+                                                                                   : RelayLock::kRadius;
+        if (mission_->relay.dark <= 0.0f && struck(mark, size)) {
             strike_relay(mark, 1.0f, damage);
         }
     }
@@ -377,6 +383,12 @@ void World::update_ring(MissionState& m, float dt) {
     r.outer = wrap(r.outer + kOuterTurns[static_cast<std::size_t>(std::min(r.phase, 2))] * dt, kTurn);
     r.inner = wrap(r.inner - 0.62f * dt, kTurn);
     shoot_from_ring(m, dt);
+    if (wave_.phase == WavePhase::Intro && wave_.intro == kMissionIntroSeconds) {
+        r.inside = 0.0f;
+        return;  // time to get out of where it has just appeared
+    }
+    r.settle = std::max(r.settle - dt, 0.0f);
+    const bool solid = r.settle <= 0.0f;
     const Vec2 at = player_.position();
     const float ship = player_.spec().hitbox_radius;
     if (!player_.alive() || (at - Relay::kRing).length() > Relay::kOuter - Relay::kThick * 0.5f) {
@@ -393,8 +405,8 @@ void World::update_ring(MissionState& m, float dt) {
         cue(Cue::RingInside);
     }
     if (player_hittable() && ((at - Relay::kRing).length() < Relay::kCoreRadius + ship ||
-                              plate_at(at, ship, Relay::kOuter, r.outer, Relay::kOuterPlates, r.plates(false)) >= 0 ||
-                              plate_at(at, ship, Relay::kInner, r.inner, Relay::kInnerPlates, r.plates(true)) >= 0)) {
+                              (solid && (plate_at(at, ship, Relay::kOuter, r.outer, Relay::kOuterPlates, r.plates(false)) >= 0 ||
+                                         plate_at(at, ship, Relay::kInner, r.inner, Relay::kInnerPlates, r.plates(true)) >= 0)))) {
         if (damage_player(1)) {
             player_destroyed();
         }
@@ -437,7 +449,10 @@ void World::update_relay_guns(MissionState& m, float dt) {
 
 void World::update_locks(MissionState& m, float dt) {
     Relay& r = m.relay;
-    r.slide += r.open > 0.0f ? 0.0f : dt;
+    if (r.open <= 0.0f && r.phase > 0) {
+        r.slide += dt * (0.7f + 0.15f * static_cast<float>(r.phase));
+        r.reach = std::min(r.reach + dt / Relay::kReachSeconds, 1.0f);
+    }
     for (RelayLock& lock : r.locks) {
         lock.flash = std::max(lock.flash - dt, 0.0f);
     }
@@ -480,6 +495,9 @@ void World::update_surges(MissionState& m, float dt) {
         if (player_hittable() && std::abs(at.y - s.y) < PowerSurge::kHalfHeight + ship && std::abs(at.x - s.gap_x) > PowerSurge::kGapHalf - ship) {
             if (damage_player(1)) {
                 player_destroyed();
+                if (m.outcome != MissionState::Outcome::Flying) {
+                    return;  // the last ship, and the surges are gone with it
+                }
             }
         }
     }

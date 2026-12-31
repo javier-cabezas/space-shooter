@@ -815,8 +815,7 @@ void Renderer::draw_objective_bar(const World& world) {
                 case RelayStage::Ring:
                 case RelayStage::Core: {
                     const bool ring = m.relay_plan()->stage == RelayStage::Ring;
-                    const float each = (ring ? Relay::kPhaseHp[static_cast<std::size_t>(std::min(r.phase, Relay::kPhases - 1))] : Relay::kRoundHp) * world.wave().difficulty.enemy_hp;
-                    done = r.phase >= Relay::kPhases ? 1.0f : (static_cast<float>(r.phase) + 1.0f - std::min(r.core_hp / each, 1.0f)) / static_cast<float>(Relay::kPhases);
+                    done = r.phase >= Relay::kPhases ? 1.0f : (static_cast<float>(r.phase) + 1.0f - std::min(r.core_hp / r.core_full, 1.0f)) / static_cast<float>(Relay::kPhases);
                     state = ring             ? std::string("CORE")
                             : r.dark > 0.0f ? std::string("NO SIGNAL")
                             : r.open > 0.0f ? std::format("CORE OPEN: {}", static_cast<int>(std::ceil(r.open)))

@@ -330,6 +330,8 @@ public:
     [[nodiscard]] const Tow* towed() const;
     /// Kane's relay, in the mission that takes it apart, or nullptr. And what of it can be hurt right now.
     [[nodiscard]] const Relay* relay() const;
+    /// It has gone dark for good: his machines are on their own, and the ship is safe.
+    [[nodiscard]] bool relay_out() const { return relay() != nullptr && mission_->relay.dark > 0.0f; }
     [[nodiscard]] std::vector<Vec2> relay_marks() const;
     /// Wren while she is outside with her torch, or nullptr.
     [[nodiscard]] const Welder* welder() const;
@@ -679,7 +681,7 @@ private:
     void shut_core(MissionState& m);
     void go_dark(MissionState& m);
     /// Something of size `radius` hits the relay at `at`. False if nothing is there.
-    bool strike_relay(Vec2 at, float radius, float damage);
+    bool strike_relay(Vec2 at, float radius, float shot, float force = 1.0f);
     void strike_relay_with(const std::function<bool(Vec2, float)>& struck, float damage);
     bool relay_stops(Bullet& b);
     /// Once it is dark, his machines hit each other.
@@ -777,6 +779,7 @@ private:
     std::vector<Bullet> bullets_;
     std::vector<Bullet> bullet_births_;
     std::vector<Enemy> enemies_;
+    unsigned enemies_made_ = 0;
     std::vector<Enemy> births_;  // enemies made while enemies_ is being walked; they join at the end of the tick
     Effects effects_;
     std::vector<PickupFlash> pickup_flashes_;

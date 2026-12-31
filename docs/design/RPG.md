@@ -542,15 +542,15 @@ that one is beaten too.
   - *Act 3:* rows of ten **mines** on a chain, right across the field, every 15 seconds. Shots don't get through their plates. One that Bear touches costs his shield 2, or him 3 without it, but only the first of each row, and sets off two more to each side of it, which leaves a gap of
     300 units. One that the ship touches costs a hull point and sets off one to each side. A mine hurts machines within 54 units for 22, times the scale. Bombs, the Rail Lance and Phase Mines clear them too. Two pairs of raiders come in this act as well.
 - **Crack** (`relay.hpp`, `world_relay.cpp`). Blackout has one machine to take apart, right across the top of the field. Hit points of its parts go by the wave's scale.
-  - What is **under power** stops shots. They load it, and 34 damage in a row, without a pause of more than half a second, makes a **surge**: a wall of lightning that starts after a second of warning and comes down
-    at 330 a second, with a gap of 124 units that is never more than 190 from where the ship was. It costs a hull point, and the bonus. Bombs, the Rail Lance and Phase Mines only hurt what can be hurt and load nothing.
+  - What is **under power** stops shots. They load it, and 34 damage, times the scale as well, makes a **surge**: a wall of lightning that starts after a second of warning and comes down
+    at 330 a second, with a gap of 124 units that is never more than 190 from where the ship was. It costs a hull point, and the bonus. Bombs, the Rail Lance and Phase Mines only hurt what can be hurt and load nothing. The load wears off at 40% a second once the shots have stopped for half a second. A machine in front of the relay takes a shot itself. The flak of the Aegis hurts what is open twice as much, and loads no more than any other shot.
   - *Act 1:* three **circuits**, each with a fuse (22 hit points) and two guns (46), and the cables cross. A broken fuse leaves its guns cold for 10 seconds, when they don't shoot and can be destroyed. Then a spare takes over in the next of
     its three sockets. A gun shoots two orbs every 3.3 seconds.
   - *Act 2:* the **core** (110, 95 and 65 hit points in its three phases) sits in a ring of eight places with six plates, which stops the shots of both sides. In the second phase it turns the other way and two of its plates are under power, and in the third there is
-    a second ring inside, of four plates out of six, that turns against it. The core shoots three orbs at the ship every 3 seconds and 18 all round every 5. Plates and core cost a ship that touches them a hull point, and so does staying inside for 2.4 seconds.
+    a second ring inside, of four plates out of six, that turns against it. The core shoots three orbs at the ship every 3 seconds and 18 all round every 5. Plates and core cost a ship that touches them a hull point, and so does staying inside for 2.4 seconds. Nothing of it hurts while the act is announced, nor do the plates in the first second of a phase.
   - *Act 3:* three **locks** (30 hit points) mend after 12 seconds, then 11, then 10. With all three broken at once the core is open for 8 seconds. It has 120 hit points for each of three rounds and keeps the harm between openings. After the
-    first round the locks slide 62 units to each side.
-  - Then it is **dark** for 7.5 seconds. The last machines arrive, aim at each other instead of the ship, and hurt each other for 9 a shot.
+    first round the locks slide 62 units to each side. The shut core is under power, and shoots a fan of four every 3 seconds.
+  - Then it is **dark** for 7.5 seconds. The last machines arrive, aim at each other instead of the ship, and hurt each other for 9 a shot. Nobody else comes, and the ship can't be hurt any more.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
 - **Catch, Hold, Race, Tow and Crack, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.
@@ -619,7 +619,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and between 7 and 11 after the twelve there are, by class. Each
+  all). The demo pilot is level 3 after the first mission and between 7 and 11 after the thirteen there are, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

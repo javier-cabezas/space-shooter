@@ -777,6 +777,7 @@ void World::update_bullets(float dt) {
 Enemy World::make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_phase) {
     Enemy e;
     e.kind = kind;
+    e.serial = ++enemies_made_;
     e.pos = pos;
     e.hp = e.spec().hp * wave_.difficulty.enemy_hp;
     e.fire_scale = wave_.difficulty.fire_interval;
@@ -926,7 +927,7 @@ bool World::shield_covers(const Enemy& warden, Vec2 pos) {
 }
 
 bool World::player_hittable() const {
-    return player_.alive() && !player_.invulnerable() && game_over_timer_ <= 0.0f;
+    return player_.alive() && !player_.invulnerable() && game_over_timer_ <= 0.0f && !relay_out();
 }
 
 float World::random_weave_phase() {
@@ -939,8 +940,8 @@ std::optional<Vec2> World::enemy_target(std::optional<Vec2> from) const {
     if (specials_.decoy) {
         return specials_.decoy->pos;
     }
-    if (const auto other = from ? stray_target(*from) : std::nullopt) {
-        return other;
+    if (relay_out()) {
+        return from ? stray_target(*from) : std::nullopt;  // each other, and never the ship
     }
     if (const Wingman* bear = from && mission_ ? mission_->escorted() : nullptr;
         bear != nullptr && bear->pos.y < kHeight &&
@@ -1447,6 +1448,7 @@ void World::update_enemies(float dt) {
         if (e.dead) {
             continue;  // already destroyed this tick (a bomb or the Rail Lance): it can't act
         }
+        const std::size_t shots = bullets_.size();
         e.age += dt;
         e.hit_flash = std::max(e.hit_flash - dt, 0.0f);
         switch (e.kind) {
@@ -1544,6 +1546,9 @@ void World::update_enemies(float dt) {
                 break;
         }
         update_guns(e, dt);
+        for (Bullet& b : std::span(bullets_).subspan(shots)) {
+            b.shooter = e.serial;
+        }
         if (e.inbound && e.pos.x > 0.0f && e.pos.x < kWidth && e.pos.y < kHeight) {
             e.inbound = false;
         }
@@ -2580,8 +2585,8 @@ void World::next_wave() {
 
 void World::update_waves(float dt) {
     WaveState& w = wave_;
-    if (mission_ && mission_->chase.parting > 0.0f) {
-        return;  // the yard is still while the ship ahead puts its crate down
+    if ((mission_ && mission_->chase.parting > 0.0f) || relay_out()) {
+        return;  // the yard is still while the ship ahead puts its crate down, and nobody calls Kane's machines without the relay
     }
     w.timer -= dt;
     w.banner = std::max(w.banner - dt, 0.0f);

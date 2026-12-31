@@ -161,8 +161,9 @@ TEST_CASE("the relay is only there in its own mission, and its parts have room")
 
 TEST_CASE("the locks never leave the field nor touch each other") {
     Relay r;
+    r.reach = 1.0f;
     for (r.phase = 0; r.phase < Relay::kPhases; ++r.phase) {
-        for (r.slide = 0.0f; r.slide < 60.0f; r.slide += 0.05f) {
+        for (r.slide = 0.0f; r.slide < 7.0f; r.slide += 0.05f) {
             for (int i = 0; i < 3; ++i) {
                 CHECK(r.lock_pos(i).x >= RelayLock::kRadius);
                 CHECK(r.lock_pos(i).x <= World::kWidth - RelayLock::kRadius);
@@ -203,6 +204,26 @@ TEST_CASE("a gun under power stops shots unhurt, and a cold one is destroyed") {
     // Shots fly over what is left of it.
     shoot(w, Relay::gun_pos(0), 5.0f);
     CHECK(shots(w, true) == 1);
+}
+
+TEST_CASE("flak hurts what is open twice as much, and loads no more than other shots") {
+    World w = scene(0);
+    Relay& r = relay(w);
+    r.circuits[0].dark = 5.0f;
+    const float hp = r.guns[0].hp;
+    const auto flak = [&](Vec2 at) {
+        Bullet b;
+        b.kind = BulletKind::Flak;
+        b.pos = at;
+        b.radius = 3.0f;
+        b.damage = 5.0f;
+        w.add_bullet(b);
+        run(w, kTick);
+    };
+    flak(Relay::gun_pos(0));
+    CHECK(r.guns[0].hp == Approx(hp - 5.0f * Relay::kFlakForce));
+    flak(Relay::gun_pos(1));
+    CHECK(r.load == Approx(5.0f / (Relay::kLoad * scale(w))));
 }
 
 TEST_CASE("a broken fuse turns off its own two guns for a while, and the spare is in another socket") {
@@ -291,8 +312,17 @@ TEST_CASE("nothing on the relay shoots while the act is announced") {
     for (const int act : {0, 1, 2}) {
         World w = opened(act);
         w.set_spawning(false);
-        run(w, 1.5f);
+        run(w, World::kMissionIntroSeconds + 0.9f);
         CHECK(shots(w, false) == 0);
+    }
+    const Relay quiet;  // each of them has as long after the announcement as it has without one
+    for (const int act : {0, 1, 2}) {
+        World w = opened(act);
+        CHECK(relay(w).fan_timer == Approx(quiet.fan_timer + World::kMissionIntroSeconds));
+        CHECK(relay(w).burst_timer == Approx(quiet.burst_timer + World::kMissionIntroSeconds));
+        for (const RelayGun& gun : relay(w).guns) {
+            CHECK(gun.timer >= World::kMissionIntroSeconds + 1.0f);
+        }
     }
 }
 
@@ -428,6 +458,39 @@ TEST_CASE("a bomb or a beam does not load what is under power") {
     CHECK(r.guns[1].hp < hp[1]);
     CHECK(r.load == 0.0f);
     CHECK(r.surges == 0);
+
+    World beam = scene(0);
+    relay(beam).circuits[1].dark = 5.0f;
+    // A little beside the middle, which is still on the gun: the beam goes by what it hits.
+    for (const int gun : {0, 1}) {
+        beam.player().teleport({Relay::gun_pos(gun).x + 27.0f, 800.0f}, World::play_bounds());
+        beam.loadout().special_charge = 1.0f;
+        const float before = relay(beam).guns[static_cast<std::size_t>(gun)].hp;
+        PlayerInput hold;
+        hold.special = true;
+        for (int i = 0; i < static_cast<int>((World::kLanceChargeSeconds + 0.1f) * 120.0f); ++i) {
+            beam.player().make_invulnerable(0.05f);
+            beam.tick(hold);
+        }
+        run(beam, 0.5f);
+        CHECK((relay(beam).guns[static_cast<std::size_t>(gun)].hp < before) == (gun == 1));
+    }
+    CHECK(relay(beam).load == 0.0f);
+
+    // The open core is larger than a fuse, and is hit further from its middle.
+    World wide = scene(2);
+    wide.player().teleport({Relay::kCore.x + 33.0f, 800.0f}, World::play_bounds());
+    wide.loadout().special_charge = 1.0f;
+    PlayerInput hold;
+    hold.special = true;
+    for (int i = 0; i < static_cast<int>((World::kLanceChargeSeconds + 0.1f) * 120.0f); ++i) {
+        wide.player().make_invulnerable(0.05f);
+        wide.tick(hold);
+    }
+    relay(wide).open = 5.0f;
+    const float whole = relay(wide).core_hp;
+    run(wide, 0.2f);
+    CHECK(relay(wide).core_hp < whole);
 }
 
 // ---------------------------------------------------------------- the ring
@@ -737,12 +800,208 @@ TEST_CASE("shots of his machines only hurt each other once it is dark, and never
     shots_of(w).clear();
     relay(w).dark = 1.0f;
     enemy_shot(w, w.enemies().front().pos);
-    run(w, 0.08f);
-    CHECK(w.enemies().front().hp == hp);  // just out of the barrel
-    REQUIRE(shots(w, false) == 1);
-    shots_of(w).back().pos = w.enemies().front().pos;
-    run(w, 0.08f);
+    run(w, kTick);
     CHECK(w.enemies().front().hp == Approx(hp - Relay::kStrayHit * scale(w)));
+
+    // Alone, it can shoot for as long as it likes, and whichever way another one lies.
+    for (const EnemyKind kind : {EnemyKind::Tank, EnemyKind::Fighter, EnemyKind::Drone}) {
+        for (const float y : {120.0f, 640.0f}) {
+            INFO(static_cast<int>(kind) << " at another at " << y);
+            World alone = scene(2);
+            relay(alone).dark = 1.0f;
+            alone.spawn_enemy(kind, {200.0f, 380.0f});
+            alone.spawn_enemy(EnemyKind::Tank, {200.0f, y});
+            alone.enemies().back().hp = 5000.0f;
+            alone.enemies().back().fire_timer = 1000.0f;
+            const float whole = alone.enemies().front().hp;
+            int fired = 0;
+            for (int i = 0; i < 120 * 4; ++i) {
+                alone.enemies().front().pos = {200.0f, 380.0f};
+                alone.enemies().front().fire_timer = i % 60 == 0 ? 0.0f : 10.0f;
+                alone.enemies().back().pos = {200.0f, y};
+                run(alone, kTick);
+                relay(alone).dark = 1.0f;
+                fired = std::max(fired, shots(alone, false));
+                REQUIRE(alone.enemies().size() == 2);
+                REQUIRE(alone.enemies().front().hp == whole);
+            }
+            CHECK((fired > 0 || kind == EnemyKind::Drone));
+        }
+    }
+}
+
+TEST_CASE("in the dark nobody else comes, nobody aims at the ship, and it can't be hurt") {
+    World w = scene(2);
+    relay(w).dark = 0.01f;
+    w.set_spawning(true);
+    w.player().teleport({300.0f, 800.0f}, World::play_bounds());
+    const int hp = w.player().hp();
+    bool fired = false;
+    for (int i = 0; i < 120 * 14; ++i) {
+        if (w.enemies().empty()) {
+            w.spawn_enemy(EnemyKind::Fighter, {100.0f, 300.0f});  // it leaves after a while
+        }
+        relay(w).dark = 1.0f;
+        if (i % 60 == 0) {
+            shots_of(w).clear();
+            w.enemies().front().fire_timer = 0.0f;
+        }
+        if (i % 60 == 30) {
+            enemy_shot(w, w.player().position());
+        }
+        w.tick({});
+        REQUIRE(w.player().hp() == hp);
+        REQUIRE(w.enemies().size() <= 1);
+        for (const Bullet& b : w.bullets()) {
+            fired = fired || b.shooter != 0;
+            CHECK((b.shooter == 0 || std::abs(b.vel.x) < 1.0f));  // straight on, as there is nobody left to aim at
+        }
+    }
+    CHECK(fired);
+    // Before that they do come.
+    World lit = scene(2);
+    lit.set_spawning(true);
+    run(lit, 14.0f);
+    CHECK(lit.enemies().size() > 1);
+}
+
+TEST_CASE("a machine in front of the relay takes the shots, and they load nothing") {
+    World w = scene(0);
+    Relay& r = relay(w);
+    w.spawn_enemy(EnemyKind::Tank, Relay::gun_pos(1));
+    w.enemies().back().hp = 1000.0f;
+    shoot(w, Relay::gun_pos(1), 10.0f);
+    CHECK(w.enemies().front().hp < 1000.0f);
+    CHECK(r.load == 0.0f);
+    w.enemies().clear();
+    // And so does the shield of a warden.
+    w.spawn_enemy(EnemyKind::Warden, Relay::gun_pos(1) - Vec2{0.0f, 30.0f});
+    const float shield = w.enemies().front().shield;
+    REQUIRE(World::shield_covers(w.enemies().front(), Relay::gun_pos(1)));
+    shoot(w, Relay::gun_pos(1), 2.0f);
+    CHECK(w.enemies().front().shield < shield);
+    CHECK(r.load == 0.0f);
+}
+
+TEST_CASE("neither the change of act nor a new phase hurts a ship that is where the ring appears") {
+    const auto lost = [](Vec2 off) {
+        World w = opened(1);
+        for (int i = 0; i < 120 * 3; ++i) {
+            w.player().teleport(Relay::kRing + off, World::play_bounds());
+            w.tick({});
+            shots_of(w).clear();
+            if (w.wave().phase != World::WavePhase::Intro) {
+                break;
+            }
+        }
+        return w.player().max_hp() - w.player().hp();
+    };
+    CHECK(lost({}) == 0);
+    CHECK(lost({0.0f, Relay::kOuter}) == 0);
+
+    // The gaps stay where they are from one phase to the next.
+    for (const int place : {0, 4}) {
+        World w = scene(1);
+        Relay& r = relay(w);
+        run(w, 0.1f, false);
+        const int hp = w.player().hp();
+        const auto stay = [&](float seconds) {
+            for (int i = 0; i < static_cast<int>(seconds * 120.0f); ++i) {
+                w.player().teleport(plate(r, place), World::play_bounds());
+                w.tick({});
+            }
+        };
+        for (int phase = 1; phase < Relay::kPhases; ++phase) {
+            stay(0.1f);
+            Bullet b;
+            b.pos = Relay::kRing;
+            b.radius = 3.0f;
+            b.damage = 1000.0f;
+            w.add_bullet(b);
+            stay(1.0f);
+            REQUIRE(r.phase == phase);
+            CHECK(w.player().hp() == hp);
+        }
+    }
+    // Where the second ring comes up there is a moment to leave.
+    World w = scene(1);
+    Relay& r = relay(w);
+    r.phase = 1;
+    r.core_hp = 1.0f;
+    run(w, 0.1f, false);
+    const int hp = w.player().hp();
+    Bullet b;
+    b.pos = Relay::kRing;
+    b.radius = 3.0f;
+    b.damage = 10.0f;
+    w.add_bullet(b);
+    for (int i = 0; i < 120 * 2 && w.player().hp() == hp; ++i) {
+        r.inside = 0.0f;
+        w.player().teleport(plate(r, 1, true), World::play_bounds());
+        w.tick({});
+        if (r.settle > 0.0f) {
+            REQUIRE(w.player().hp() == hp);
+        }
+    }
+    CHECK(w.player().hp() == hp - 1);
+}
+
+TEST_CASE("the locks don't jump as a round ends") {
+    World w = scene(2);
+    Relay& r = relay(w);
+    for (int round = 1; round < Relay::kPhases; ++round) {
+        open_core(w);
+        std::array<Vec2, 3> before{};
+        for (int i = 0; i < 3; ++i) {
+            before[static_cast<std::size_t>(i)] = r.lock_pos(i);
+        }
+        shoot(w, Relay::kCore, 1000.0f);
+        REQUIRE(r.phase == round);
+        for (int t = 0; t < 120 * 5; ++t) {
+            for (int i = 0; i < 3; ++i) {
+                Vec2& last = before[static_cast<std::size_t>(i)];
+                REQUIRE((r.lock_pos(i) - last).length() < 1.5f);
+                last = r.lock_pos(i);
+            }
+            run(w, kTick);
+        }
+        CHECK(r.reach == 1.0f);
+    }
+}
+
+TEST_CASE("the relay is only hit on the screen, a fuse pays, and the ring waits for a ship") {
+    World w = scene(0);
+    Relay& r = relay(w);
+    const auto score = w.score();
+    shoot(w, r.fuse_pos(0), 1000.0f);
+    CHECK(w.score() == score + 150);
+
+    World ring = scene(1);
+    Relay& q = relay(ring);
+    while (ring.player().alive()) {
+        enemy_shot(ring, ring.player().position());
+        ring.tick({});
+    }
+    shots_of(ring).clear();
+    q.fan_timer = 0.01f;
+    run(ring, 0.03f);
+    CHECK(shots(ring, false) == 0);
+}
+
+TEST_CASE("a surge on its way is gone as it goes dark") {
+    World w = scene(2);
+    relay(w).waves.push_back({.gap_x = 300.0f});
+    relay(w).load = 0.5f;
+    for (int i = 0; i < Relay::kPhases; ++i) {
+        open_core(w);
+        shoot(w, Relay::kCore, 1000.0f);
+        if (i + 1 < Relay::kPhases) {
+            relay(w).waves = {{.gap_x = 300.0f}};
+        }
+    }
+    REQUIRE(relay(w).dark > 0.0f);
+    CHECK(relay(w).waves.empty());
+    CHECK(relay(w).load == 0.0f);
 }
 
 TEST_CASE("once it is dark his machines aim at each other instead of the ship") {

@@ -47,6 +47,7 @@ struct Bullet {
     bool grazed = false;  // enemy shot that already charged the Wisp's meter by a near miss
     bool charges_special = true;  // false for shots made by a special, so specials can't refill themselves
     bool station = false;  // fired by a station's gun, so it goes through a breaker's plates
+    unsigned shooter = 0;  // the serial number of the machine that fired it, or 0
     int rival = 0;         // -1 or 1 if one of the two sentries fired it: it hits the other machines too
     int wing = -1;         // which of the squadron fired it (a Wing), or -1
     bool crit = false;    // primary shot rolled a critical hit
@@ -241,6 +242,7 @@ struct Enemy {
     EnemyKind kind = EnemyKind::Drone;
     EnemyVariant variant = EnemyVariant::Standard;
     bool elite = false;
+    unsigned serial = 0;  // no two of a flight have the same
     Vec2 pos;
     Vec2 vel;
     float facing = kDown;  // heading of its nose, as heading_of() gives it

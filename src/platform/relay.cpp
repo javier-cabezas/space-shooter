@@ -116,7 +116,7 @@ void Renderer::draw_fuses(const Relay& r, float time_seconds) {
     }
 }
 
-void Renderer::draw_plates(std::string_view name, float turned, int places, unsigned plates, unsigned live, float load, float time_seconds) {
+void Renderer::draw_plates(std::string_view name, float turned, int places, unsigned plates, unsigned live, float load, float time_seconds, float alpha) {
     const Model* model = find_model(name);
     if (model == nullptr) {
         return;
@@ -128,7 +128,7 @@ void Renderer::draw_plates(std::string_view name, float turned, int places, unsi
         }
         const float turn = (turned + kTurn * static_cast<float>(i) / static_cast<float>(places)) * kDegrees;
         const bool lit = ((live >> bit) & 1U) != 0;
-        draw_model(name, Relay::kRing, turn, {.tint = lit ? Tint3{1.0f, 0.75f, 0.65f} : Tint3{0.92f, 0.95f, 1.0f}});
+        draw_model(name, Relay::kRing, turn, {.alpha = alpha, .tint = lit ? Tint3{1.0f, 0.75f, 0.65f} : Tint3{0.92f, 0.95f, 1.0f}});
         if (lit) {
             const float beat = 0.55f + 0.25f * std::sin(time_seconds * 12.0f) + 0.6f * load;
             draw_model(name, Relay::kRing, turn, {.alpha = std::min(beat, 1.0f), .tint = {1.0f, 0.35f, 0.2f}, .blend = SDL_BLENDMODE_ADD});
@@ -159,7 +159,7 @@ void Renderer::draw_ring_core(const Relay& r, float time_seconds) {
     if (r.core_flash > 0.0f && !out) {
         draw_model("relay_core", at, 0.0f, {.scale = kCoreScale, .alpha = 0.6f, .blend = SDL_BLENDMODE_ADD});
     }
-    draw_plates("relay_plate_inner", r.inner, Relay::kInnerPlates, r.plates(true), 0U, 0.0f, time_seconds);
+    draw_plates("relay_plate_inner", r.inner, Relay::kInnerPlates, r.plates(true), 0U, 0.0f, time_seconds, 1.0f - 0.7f * r.settle / Relay::kSettleSeconds);  // it comes out of the core
     draw_plates("relay_plate", r.outer, Relay::kOuterPlates, r.plates(false), r.live_plates(), r.load, time_seconds);
 }
 
