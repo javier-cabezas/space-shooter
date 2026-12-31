@@ -598,7 +598,7 @@ private:
     /// Hits every target and light that `struck` says is reached: by a beam, a bomb or a blast.
     void strike_props(const std::function<bool(Vec2, float)>& struck, float damage);
     /// Has whoever it is say what they have to say about it, once in a flight.
-    void cue(Cue c);
+    bool cue(Cue c);
     // The raid on the depot (world_crossfire.cpp).
     /// Something was shot down, which charges the guns, or the ship was hit, which takes half of it.
     void charge_up(const Enemy& e);

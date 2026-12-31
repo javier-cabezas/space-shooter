@@ -332,6 +332,17 @@ TEST_CASE("a hit on her suit says how many patches are left, whatever else it co
     CHECK(w.mission()->radio == cue_call("both_wings", Cue::SuitLow));
     CHECK(cue_call("both_wings", Cue::SuitLow)->text.find("TWO PATCHES") != std::string_view::npos);
     CHECK(Welder::kLow == 2);
+
+    // With that said once before, the bonus has its line.
+    World again = scene();
+    run(again, 0.5f);
+    wren(again).suit = Welder::kLow + 1;
+    hit(again);
+    REQUIRE(again.mission()->radio == cue_call("both_wings", Cue::SuitLow));
+    wren(again).suit = Welder::kLow + 1;
+    wren(again).stops = MissionBonus::kStops;
+    hit(again);
+    CHECK(again.mission()->radio == mishap_call("both_wings"));
 }
 
 TEST_CASE("the bonus allows her so many stops and no more") {
@@ -510,6 +521,22 @@ TEST_CASE("a tractor module draws in a part, but only one, and not at once after
         yard(w).loose = {adrift(1, at + Vec2{60.0f, 0.0f})};
         run(w, 0.1f, false);
         CHECK(yard(w).loose.at(0).pos.x == at.x + 60.0f);  // and there is nobody to pull
+
+        World lost(Hull::Lance, 11, 1, tractor ? pulls : plain);
+        lost.set_auto_restart(false);
+        lost.resume_mission(wings(), {.act = 1});
+        lost.set_spawning(false);
+        yard(lost).timer = 1000.0f;
+        run(lost, 0.5f);
+        wren(lost).suit = 1;
+        enemy_shot(lost, wren(lost).pos);
+        tick(lost);
+        REQUIRE(lost.mission()->outcome == Outcome::Lost);
+        move_to(lost, at);
+        yard(lost).loose = {adrift(1, at + Vec2{60.0f, 0.0f})};
+        tick(lost);
+        REQUIRE(lost.player().alive());
+        CHECK(yard(lost).loose.at(0).pos.x == at.x + 60.0f);
     }
 }
 
@@ -569,6 +596,21 @@ TEST_CASE("a ship that is lost lets go of its part") {
     }
     run(w, 0.1f, false);
     CHECK_FALSE(yard(w).carried);
+}
+
+TEST_CASE("the last ship lets go of its part too") {
+    World w = scene(1);
+    run(w, 0.5f);
+    while (w.mission()->outcome == Outcome::Flying) {
+        if (w.player().alive()) {
+            yard(w).loose.clear();
+            yard(w).carried = adrift(4, w.player().position());
+            enemy_shot(w, w.player().position());
+        }
+        run(w, 0.05f, false);
+    }
+    CHECK_FALSE(yard(w).carried);
+    CHECK(yard(w).loose.size() == 1);
 }
 
 TEST_CASE("every part comes, one of each kind, and those that are missed come again") {
@@ -715,20 +757,29 @@ TEST_CASE("a thief hooks a part at the edge from inside the field") {
     }
 }
 
-TEST_CASE("thieves that are still outside as the wing is done don't jump into the field") {
+TEST_CASE("thieves that are still outside as the wing is done turn back") {
     World w = scene(1);
     run(w, 0.5f);
     w.mission()->station.guns.clear();
     put(w, EnemyKind::Thief, {-78.0f, 300.0f}, -1.0f).fleeing = true;
     put(w, EnemyKind::Thief, {kFieldWidth + 78.0f, 300.0f}, 1.0f).fleeing = true;
-    put(w, EnemyKind::Thief, {40.0f, 300.0f}, 1.0f).fleeing = true;
-    for (int i = 0; i < 120 * 3; ++i) {
+    put(w, EnemyKind::Thief, {28.0f, 300.0f}, 1.0f).fleeing = true;
+    put(w, EnemyKind::Thief, {10.0f, 500.0f}, 1.0f).fleeing = true;  // half in already
+    run(w, 0.05f);
+    REQUIRE(w.enemies().size() == 2);
+    const auto score = w.score();
+    for (int i = 0; i < 120; ++i) {
+        std::array<Vec2, 2> before{w.enemies()[0].pos, w.enemies()[1].pos};
         tick(w);
-        REQUIRE(w.enemies().size() == 3);
-        REQUIRE(w.enemies()[0].pos.x <= -78.0f);
-        REQUIRE(w.enemies()[1].pos.x >= kFieldWidth + 78.0f);
-        REQUIRE(w.enemies()[2].pos.x >= 26.0f);
+        REQUIRE(w.enemies().size() == 2);
+        REQUIRE(w.enemies()[0].pos.x >= 26.0f);
+        REQUIRE(w.enemies()[1].pos.x == Approx(10.0f).margin(0.5f));
+        for (std::size_t k = 0; k < 2; ++k) {
+            REQUIRE(((w.enemies()[k].pos - before[k]) * 120.0f - w.enemies()[k].vel).length() < 1.0f);
+        }
     }
+    CHECK(w.score() == score);
+    CHECK(yard(w).loose.empty());
 }
 
 TEST_CASE("what flies in the yard has the speed that the guns of the wings aim by") {
@@ -746,6 +797,16 @@ TEST_CASE("what flies in the yard has the speed that the guns of the wings aim b
         }
         CHECK(w.enemies()[0].vel.length() > 40.0f);
     }
+    World waits = scene(1);
+    run(waits, 0.5f);
+    waits.mission()->station.guns.clear();
+    put(waits, EnemyKind::Thief, {300.0f, 100.0f}, 1.0f);
+    for (int i = 0; i < 60; ++i) {
+        const Vec2 before = waits.enemies()[0].pos;
+        tick(waits);
+        REQUIRE(((waits.enemies()[0].pos - before) * 120.0f - waits.enemies()[0].vel).length() < 1.0f);
+    }
+    CHECK(waits.enemies()[0].vel.length() > 40.0f);
 }
 
 TEST_CASE("a thief with nothing to steal goes home in the end") {
@@ -793,7 +854,9 @@ TEST_CASE("a raider on her line stops the weld, and hurts her if it is left ther
     CHECK(wren(w).stops == 0);
     run(w, 0.6f);
     CHECK(wren(w).stops == 1);
-    run(w, Yard::kTorchSeconds);
+    run(w, Yard::kTorchSeconds - 0.5f);
+    CHECK(wren(w).stops == 1);
+    run(w, 0.5f);
     CHECK(wren(w).stops == 2);  // and goes on
     shoot_down(w, w.enemies()[0]);
     run(w, Welder::kHideSeconds + 0.3f);

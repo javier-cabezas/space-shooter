@@ -24,16 +24,18 @@ bool light_enemy(const Enemy& e) { return e.minion || e.kind == EnemyKind::Drone
 
 }  // namespace
 
-void World::cue(Cue c) {
+bool World::cue(Cue c) {
     const std::uint32_t bit = 1u << static_cast<unsigned>(c);
     if (!mission_ || (mission_->said & bit) != 0 || ending()) {
-        return;
+        return false;
     }
     mission_->said |= bit;
     if (const Speech* line = cue_call(mission_->spec->id, c)) {
         say(line);
         mission_->radio_cue = true;
+        return true;
     }
+    return false;
 }
 
 void World::muster(MissionState& m, int wave) {

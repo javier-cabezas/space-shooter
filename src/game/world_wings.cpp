@@ -84,9 +84,10 @@ void World::hurt_welder(MissionState& m) {
     }
     const bool missed = w.stops > MissionBonus::kStops && !m.bonus_missed;
     m.bonus_missed = m.bonus_missed || missed;
-    if (w.suit == Welder::kLow) {
-        cue(Cue::SuitLow);  // says how many are left, so it can't wait for another line
-    } else if (missed) {
+    if (w.suit == Welder::kLow && cue(Cue::SuitLow)) {
+        return;  // Bear says how many are left, so that can't wait for another line
+    }
+    if (missed) {
         say(mishap_call(m.spec->id));
     } else {
         cue(Cue::WrenHides);
@@ -163,11 +164,15 @@ void World::rob_yard(Enemy& e, float dt) {
     e.cutting = false;
     MissionState& m = *mission_;
     if (e.loot >= 0 || e.fleeing || m.outcome != MissionState::Outcome::Flying) {
+        if (e.pos.x < 0.0f || e.pos.x > kWidth) {
+            e.dead = true;  // it was still on its way in, and turns back
+            return;
+        }
         const float way = e.pos.x < kWidth * 0.5f ? -1.0f : 1.0f;
-        const float x = e.pos.x;
-        e.vel = {way * 34.0f, -kThiefHaul};
-        e.pos += e.vel * dt;
-        e.pos.x = std::clamp(e.pos.x, std::min(x, 26.0f), std::max(x, kWidth - 26.0f));  // one still outside stays out
+        const Vec2 from = e.pos;
+        e.pos += Vec2{way * 34.0f, -kThiefHaul} * dt;
+        e.pos.x = std::clamp(e.pos.x, std::min(from.x, 26.0f), std::max(from.x, kWidth - 26.0f));
+        e.vel = (e.pos - from) * (1.0f / dt);
         e.facing = turn_towards(e.facing, heading_of(e.vel), 5.0f * dt);
         e.hose = 0.0f;
         if (e.pos.y < -e.radius()) {
@@ -257,11 +262,6 @@ void World::update_yard(MissionState& m, float dt) {
     if (plan.parts) {
         set_adrift(m, dt);
     }
-    if (y.carried && m.hull_hits > y.hits) {
-        drop_part(m, y.carried->kind, y.carried->pos);  // the hit has shaken it off
-        y.carried.reset();
-    }
-    y.hits = m.hull_hits;
     if (player_.alive()) {
         const float reach = player_.spec().hitbox_radius + 10.0f;
         for (LoosePart& p : y.loose) {
@@ -324,6 +324,11 @@ void World::update_yard(MissionState& m, float dt) {
 void World::drift_yard(MissionState& m, float dt) {
     Yard& y = m.yard;
     y.age += dt;
+    if (y.carried && m.hull_hits > y.hits) {
+        drop_part(m, y.carried->kind, y.carried->pos);  // the hit has shaken it off, and the last one does too
+        y.carried.reset();
+    }
+    y.hits = m.hull_hits;
     y.wren.flash = std::max(y.wren.flash - dt, 0.0f);
     for (LoosePart& p : y.loose) {
         p.age += dt;
