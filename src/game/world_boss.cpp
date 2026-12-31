@@ -557,6 +557,7 @@ void World::defeat_boss() {
     const float reward_y = std::min(b.pos.y, kLowestReward);
     boss_.reset();
     boss_beaten_ = true;
+    beaten_at_ = ticks_;
     if (!mission_ || game_over_timer_ <= 0.0f) {
         ++bosses_defeated_;  // in a mission already lost, a stray shot's kill doesn't count
     }

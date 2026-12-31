@@ -445,8 +445,12 @@ TEST_CASE("clearing the last scripted wave wins, and the run ends soon after") {
     CHECK_FALSE(w.run_finished());
     CHECK_FALSE(w.game_over());
     CHECK_FALSE(w.dock_beacon().has_value());
-    run(w, MissionState::kWonSeconds + 0.1f);
+    CHECK(w.music() == Music::None);  // its jingle first
+    run(w, World::kJingleSeconds + 0.1f);
+    CHECK(w.music() == Music::Victory);
+    run(w, MissionState::kWonSeconds - World::kJingleSeconds);
     CHECK(w.run_finished());
+    CHECK(w.music() == Music::Victory);
     CHECK(w.enemies().empty());
 }
 

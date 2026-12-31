@@ -37,6 +37,7 @@ float Mixer::dip_now() const {
 }
 
 void Mixer::play(const SoundFrame& frame) {
+    music_.play(frame.music, frame.flight, frame.waits && frame.music != Music::Hangar);
     if (frame.flight != 0 && frame.flight != flight_) {
         for (Voice& v : voices_) {
             v.stopping = v.stopping || v.of_run;
@@ -130,6 +131,8 @@ void Mixer::set_volume(float volume) {
 }
 
 void Mixer::render(std::span<float> out) {
+    under_.resize(out.size());
+    music_.render(under_);
     for (std::size_t i = 0; i + 1 < out.size(); i += 2) {
         duck_ += (dip_now() - duck_) / kDuckFrames;
         dip_age_ = std::min(dip_age_ + 1.0f, dip_frames_);
@@ -151,8 +154,10 @@ void Mixer::render(std::span<float> out) {
             v.at += v.step;
             v.fade = std::clamp(v.fade + (out_of_it ? -1.0f : 1.0f) / kFadeFrames, 0.0f, 1.0f);
         }
-        out[i] = soft(left * volume_now_ * kLoudness);
-        out[i + 1] = soft(right * volume_now_ * kLoudness);
+        // The music gives way to the big moments too, but only half as far.
+        const float music = std::sqrt(duck_);
+        out[i] = soft(left * volume_now_ * kLoudness + under_[i] * music);
+        out[i + 1] = soft(right * volume_now_ * kLoudness + under_[i + 1] * music);
         ++frame_;
     }
     std::erase_if(voices_, [this](const Voice& v) {

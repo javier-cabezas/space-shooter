@@ -106,7 +106,8 @@ public:
         OpenHangar,   // game over: to the same pilot's hangar
         Fullscreen,   // options: toggle
         Rumble,       // options: toggle
-        SoundVolume,  // options: louder or quieter
+        SoundVolume,  // options: the effects, louder or quieter
+        MusicVolume,  // options: the same for the music
         Back,         // options, controls
     };
 
@@ -246,9 +247,11 @@ public:
     /// The strongest rumble the run asked for since the last call, if rumble is on.
     [[nodiscard]] std::optional<World::Rumble> take_rumble();
 
-    /// How much one step of the volume is, in percent.
+    /// How much one step of a volume is, in percent.
     static constexpr int kSoundStep = 10;
-    /// The sounds the run and the menus asked for since the last call.
+    /// The music that goes with the screen.
+    [[nodiscard]] Music music() const;
+    /// That, and the sounds the run and the menus asked for since the last call.
     [[nodiscard]] SoundFrame take_sounds();
 
     /// The mission attempts that have ended since the last call, for the file kept of them.
@@ -308,7 +311,8 @@ private:
     /// Left/right waits while up/down steps, and a step up or down restarts its repeat.
     [[nodiscard]] std::pair<int, int> nav(const PlayerInput& input, float dt);
     void tick_menu(const PlayerInput& input, float dt);
-    void set_sound(int percent);
+    /// `volume` is one of the settings.
+    void set_volume(int Settings::* volume, int percent);
     /// Does what the input asks for on the current screen.
     void step(const PlayerInput& input);
     /// What of the menus a press can change, to tell from before and after what it did.

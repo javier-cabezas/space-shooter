@@ -51,6 +51,8 @@ add_library(shooter_core STATIC
     src/game/settings.cpp
     src/game/sound.cpp
     src/audio/mixer.cpp
+    src/audio/music.cpp
+    src/audio/vorbis.cpp
     src/game/hangar.cpp
     src/game/parts.cpp
     src/game/skills.cpp
