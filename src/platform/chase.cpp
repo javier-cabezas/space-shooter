@@ -209,7 +209,7 @@ void Renderer::draw_signal(const MissionState& m, float left, float right) {
     SDL_SetRenderDrawColor(sdl_, 8, 8, 16, 165);
     // The top of it starts a little to the right, to keep off the experience bar.
     constexpr float kStep = 86.0f;
-    constexpr float kAside = 32.0f;
+    constexpr float kAside = 36.0f;
     const std::array<SDL_FRect, 2> back{SDL_FRect{left + kAside - 6.0f, kTop, right - left - kAside + 14.0f, kStep - kTop},
                                         SDL_FRect{left - 8.0f, kStep, right - left + 16.0f, kTop + 38.0f - kStep}};
     SDL_RenderFillRects(sdl_, back.data(), static_cast<int>(back.size()));
