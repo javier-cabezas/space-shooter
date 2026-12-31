@@ -721,3 +721,175 @@ TEST_CASE("with the crate aboard the ship flies off in full view") {
     }
     CHECK(w.player().position().y < 0.0f);
 }
+
+TEST_CASE("the ship ahead says goodbye and leaves however soon the crate is picked up") {
+    World w = at_the_berth();
+    w.player().teleport({300.0f, Chase::kCrateY}, World::play_bounds());
+    chase(w).pos = {300.0f, Chase::kStopY};
+    for (float t = 0.0f; !w.mission_won() && t < 4.0f; t += kTick) {
+        tick(w);
+    }
+    REQUIRE(w.mission_won());
+    CHECK(chase(w).blink > Chase::kBlinkSeconds - 0.1f);
+    CHECK_FALSE(chase(w).gone);
+    while (w.mission()->won_age() < MissionState::kWonSeconds - 0.5f) {
+        tick(w);
+    }
+    CHECK(chase(w).gone);
+}
+
+TEST_CASE("a sleeper that has left the screen sleeps on") {
+    World w = in_yard(2);
+    put(w, Kind::Watch, {300.0f, 400.0f}).angle = 180.0f;
+    put(w, Kind::Sleeper, {560.0f, World::kHeight + 15.0f});
+    put(w, Kind::Sleeper, {560.0f, World::kHeight - 15.0f});
+    hold_things(w, Chase::kWatchSeconds + 0.1f);
+    REQUIRE(said(w, Cue::Watched));
+    REQUIRE(things(w, Kind::Sleeper) == 1);
+    CHECK(w.mission()->lane.things.back().pos.y > World::kHeight);
+
+    World loud = in_yard();
+    put(loud, Kind::Sleeper, {500.0f, World::kHeight + 15.0f});
+    put(loud, Kind::Wreck, {500.0f, World::kHeight - 60.0f});
+    shoot(loud, {500.0f, World::kHeight - 60.0f}, 1000.0f);
+    tick(loud);
+    REQUIRE(things(loud, Kind::Wreck) == 0);
+    REQUIRE(things(loud, Kind::Sleeper) == 1);
+    CHECK(loud.mission()->lane.things.front().age == 0.0f);
+}
+
+TEST_CASE("a machine that is shot down wakes nothing") {
+    World w = in_yard();
+    put(w, Kind::Sleeper, {500.0f, 260.0f});
+    w.spawn_enemy(EnemyKind::Drone, {500.0f, 200.0f});
+    shoot(w, {500.0f, 200.0f}, 10000.0f);
+    run(w, 0.2f);
+    REQUIRE(w.enemies().empty());
+    REQUIRE(things(w, Kind::Sleeper) == 1);
+    CHECK(w.mission()->lane.things.front().age == 0.0f);
+}
+
+TEST_CASE("the scope shows that the ship ahead is in sight while an act is announced as well") {
+    World w = in_yard();
+    hold(w, {300.0f, -200.0f}, 0.1f);
+    REQUIRE_FALSE(chase(w).seen);
+    w.mission()->lane.run = lane_seconds(night().lane[0]) - 0.001f;
+    hold(w, {300.0f, -200.0f}, 0.05f);
+    REQUIRE(w.mission()->act == 1);
+    CHECK_FALSE(chase(w).seen);
+    hold(w, {300.0f, 300.0f}, 0.1f);
+    CHECK(chase(w).seen);
+    CHECK(chase(w).signal == 1.0f);
+}
+
+TEST_CASE("it doesn't put its lights out while an act is announced") {
+    World w(Hull::Lance, 5);
+    w.set_auto_restart(false);
+    w.resume_mission(night(), {.act = 1});
+    w.mission()->lane.run = night().chases[1].first_blackout + 0.1f;
+    run(w, World::kMissionIntroSeconds - 0.2f);
+    CHECK(chase(w).blackouts == 0);
+    run(w, 0.4f);
+    CHECK(chase(w).blackouts == 1);
+}
+
+TEST_CASE("the ship ahead steers round what is in its way") {
+    World w = in_yard();
+    float nearest = 1000.0f;
+    int passed = 0;
+    for (int i = 0; i < 120 * 20; ++i) {
+        if (i % 240 == 0) {
+            w.mission()->lane.things.clear();
+            put(w, Kind::Wreck, {chase(w).pos.x, chase(w).pos.y - 260.0f});
+            ++passed;
+        }
+        chase(w).signal = 1.0f;
+        tick(w);
+        for (const LaneThing& t : w.mission()->lane.things) {
+            nearest = std::min(nearest, (t.pos - chase(w).pos).length());
+        }
+    }
+    CHECK(passed == 10);
+    CHECK(nearest > 17.0f + Chase::kRoom * 0.6f);
+}
+
+TEST_CASE("a bolt is faster than it flies otherwise, however slow the ship is") {
+    float y[2]{};
+    for (const int bolting : {0, 1}) {
+        World w = in_yard();
+        w.player().teleport({300.0f, 860.0f}, World::play_bounds());
+        run(w, 1.0f);
+        chase(w).pos = {300.0f, 560.0f};
+        chase(w).bolt = bolting == 1 ? Chase::kBoltSeconds : 0.0f;
+        run(w, 1.6f);
+        y[bolting] = chase(w).pos.y;
+    }
+    CHECK(y[0] - y[1] > Chase::kBoltPace * Lane::kFlow * 1.2f);
+    CHECK(y[0] - y[1] < Chase::kBoltPace * Lane::kFlow * 1.7f);
+}
+
+TEST_CASE("every third machine that wakes up is a fighter") {
+    World w = in_yard();
+    std::vector<EnemyKind> kinds;
+    for (int i = 0; i < 6; ++i) {
+        put(w, Kind::Sleeper, {560.0f, 200.0f}).age = 1.0f;
+        tick(w);
+        REQUIRE(w.enemies().size() == 1);
+        kinds.push_back(w.enemies().front().kind);
+        w.enemies().clear();
+    }
+    constexpr EnemyKind kDart = EnemyKind::Dart;
+    constexpr EnemyKind kFighter = EnemyKind::Fighter;
+    CHECK(kinds == std::vector{kDart, kDart, kFighter, kDart, kDart, kFighter});
+}
+
+TEST_CASE("a watch light forgets the ship again, and doesn't see one that can't be hit") {
+    World w = in_yard(2);
+    put(w, Kind::Watch, {300.0f, 400.0f}).angle = 180.0f;
+    hold_things(w, Chase::kWatchSeconds * 0.7f);
+    w.mission()->lane.things.front().angle = 0.0f;
+    hold_things(w, 0.6f);
+    CHECK(w.mission()->lane.things.front().age < 0.05f);
+    w.mission()->lane.things.front().angle = 180.0f;
+    hold_things(w, Chase::kWatchSeconds * 0.7f);
+    CHECK_FALSE(said(w, Cue::Watched));
+
+    World safe = in_yard(2);
+    put(safe, Kind::Watch, {300.0f, 400.0f}).angle = 180.0f;
+    safe.player().make_invulnerable(3.0f);
+    hold_things(safe, 1.0f);
+    CHECK_FALSE(said(safe, Cue::Watched));
+    CHECK(safe.mission()->lane.things.front().age == 0.0f);
+}
+
+TEST_CASE("sleepers don't hear the guns of others, nor shots that left long ago") {
+    for (const int whose : {0, 1, 2}) {
+        INFO(whose);
+        World w = in_yard();
+        put(w, Kind::Sleeper, kShip + Vec2{Chase::kShotHeard - 40.0f, 0.0f});
+        for (float t = 0.0f; t < Chase::kShotSeconds + 0.3f && things(w, Kind::Sleeper) == 1; t += kTick) {
+            Bullet b;
+            b.kind = BulletKind::Laser;
+            b.pos = {60.0f, 700.0f};
+            b.radius = 4.0f;
+            b.wing = whose == 1 ? 0 : -1;
+            b.age = whose == 2 ? 0.5f : 0.0f;
+            w.add_bullet(b);
+            hold_things(w, kTick);
+        }
+        CHECK(things(w, Kind::Sleeper) == (whose == 0 ? 0 : 1));
+    }
+}
+
+TEST_CASE("the crate is only picked up by a ship that is there") {
+    World w = at_the_berth();
+    lose_ship(w);
+    w.player().teleport({300.0f, Chase::kCrateY}, World::play_bounds());
+    REQUIRE_FALSE(w.player().alive());
+    REQUIRE((w.player().position() - Vec2{300.0f, Chase::kCrateY}).length() < Chase::kCrateRadius);
+    chase(w).crate = true;
+    for (int i = 0; i < 20 && !w.player().alive(); ++i) {
+        tick(w);
+        CHECK_FALSE(w.mission_won());
+    }
+}

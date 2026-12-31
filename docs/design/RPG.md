@@ -300,7 +300,7 @@ region's story, about one of the squadron, a contract on the side, or hidden, wh
 | Roll Call | Character | Catch | Catch the flight recorders of nine squadrons that Kane throws out, 9 of each, in three acts. Bonus: lose none of the Ninth's | 350 | 60, and 30 for the bonus |
 | Both Wings | Character | Defend | Cover Wren while she welds 15 seams of a fifth ship, in three acts. Bonus: she stops no more than 10 times | 350 | 60, and 30 for the bonus |
 | Keeping Count | Character | Race | Fly Kane's lane in three heats against Tanaka and shoot out his beacons before the alarm gets through, then the mast at the end. Bonus: win two heats of the three | 350 | 60, and 30 for the bonus |
-| The Ninth Seat | Hidden | Race | Follow a ship without lights or a name through a dark yard in three acts without losing its signal, then pick up the crate that it leaves. Bonus: keep the signal above half | 400 | 80, and 30 for the bonus |
+| The Ninth Seat | Hidden | Race | Follow a ship without a name through a dark yard in three acts without losing its signal, then pick up the crate that it leaves. Bonus: keep the signal above half | 400 | 80, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -345,7 +345,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised`, `quarry_lost` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -521,7 +521,7 @@ that one is beaten too.
     without a ship and while an act is announced, and each act starts with all of it.
   - The ship's **lamp** shines 440 units ahead of the nose, 21 degrees to each side, and 115 all round. The rest of the yard is dark, with only the outlines of the wrecks to be seen.
   - In acts 2 and 3 the ship ahead puts its **lights out**, four and three times, for 4.5 and 4 seconds, after a flicker of 0.9. Then it is only in sight in the lamp. What its engine leaves glows brighter.
-  - **Sleepers** (12 hit points) wake up after 1.5 seconds in the lamp, after 1.3 seconds of shooting within 240 units of them, at once from an explosion within 260 or a Rail Lance within 480,
+  - **Sleepers** (12 hit points) wake up after 1.5 seconds in the lamp, after 1.3 seconds of shooting within 240 units of them, at once when something in the lane blows up within 260 or from a Rail Lance within 480,
     and when a shot leaves something of them. Left alone they calm down in 4 seconds. Two of three wake up as darts and the third as a fighter, with the share of hit points that is left. One shot dead in its sleep stays dead.
   - Kane's **watch lights** (30 hit points) are in act 3. They turn 46 degrees a second and reach 330 units, 12 degrees to each side. A ship that is in one for 0.45 seconds
     wakes everything on the screen and brings an ambush of darts. The light is out for 5 seconds then.

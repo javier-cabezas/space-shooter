@@ -96,7 +96,10 @@ void Renderer::draw_quarry(const MissionState& m, float time_seconds) {
         return;
     }
     if (const Model* model = find_model("quarry")) {
-        draw_model_between(*model, 0, model->sheet.banks, std::clamp(c.vel.x / Chase::kSpeed, -1.0f, 1.0f), c.pos, {});
+        // One frame for each bank, from the most to the left to the most to the right.
+        const int banks = model->sheet.banks;
+        const float level = (1.0f + std::clamp(c.vel.x / Chase::kSpeed, -1.0f, 1.0f)) * 0.5f * static_cast<float>(banks - 1);
+        draw_model_between(*model, 0, banks, level, c.pos, {});
     }
 }
 

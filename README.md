@@ -61,7 +61,7 @@ eleven so far are from the first region of the story:
   her to go faster, catch the messengers, and shoot the lamps of the mast while their shutters are open
 - The Ninth Seat: not on the map at first. Follow a ship without a name through a dark scrapyard, not too close and not too far, and keep your lamp and
   your guns away from the machines that sleep there
-- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and two of the other six are beaten
+- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and two of the other seven are beaten
 
 Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
 Special Delivery pays for each parcel caught instead. The rest of this section

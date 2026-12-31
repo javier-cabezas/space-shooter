@@ -48,6 +48,9 @@ void World::steer_quarry(MissionState& m, bool announced, float dt) {
     if (c.gone) {
         return;
     }
+    if (m.outcome != MissionState::Outcome::Flying) {
+        c.blink = std::max(c.blink - dt, 0.0f);  // it says goodbye even if the crate is aboard already
+    }
 
     float rise = 0.0f;
     float want = kWidth * 0.5f + 190.0f * std::sin(c.age * 0.55f);
@@ -108,6 +111,7 @@ void World::update_chase(MissionState& m, bool announced, float dt) {
         c.blink = Chase::kBlinkSeconds;
     }
     c.dark = std::max(c.dark - dt, 0.0f);
+    c.seen = c.pos.y > 0.0f && c.pos.y < kHeight && (c.dark <= 0.0f || in_lamp(c.pos));
 
     if (c.parting > 0.0f) {
         c.parting += c.crate || std::abs(c.pos.y - Chase::kStopY) < 40.0f ? dt : 0.0f;
@@ -129,7 +133,6 @@ void World::update_chase(MissionState& m, bool announced, float dt) {
     if ((far < Chase::kNear || c.pos.y > player_.position().y - Chase::kAhead) && c.bolt <= 0.0f) {
         bolt(c);
     }
-    c.seen = c.pos.y > 0.0f && c.pos.y < kHeight && (c.dark <= 0.0f || in_lamp(c.pos));
     c.signal = std::clamp(c.signal + (c.seen ? dt / Chase::kFindSeconds : -dt / Chase::kKeepSeconds), 0.0f, 1.0f);
     if (c.signal < Chase::kBonus) {
         m.bonus_missed = true;
@@ -156,7 +159,7 @@ void World::hear(Vec2 at, float reach, float stir) {
         return;
     }
     for (LaneThing& t : mission_->lane.things) {
-        if (t.kind == LaneThing::Kind::Sleeper && !t.gone && t.pos.y > 0.0f && (t.pos - at).length() < reach) {
+        if (t.kind == LaneThing::Kind::Sleeper && !t.gone && t.pos.y > 0.0f && t.pos.y < kHeight && (t.pos - at).length() < reach) {
             t.age += stir;
         }
     }
@@ -214,7 +217,7 @@ void World::update_sleepers(MissionState& m, float dt) {
         spawn_formation(Formation::DartAmbush, kWidth * 0.5f);
     }
     for (std::size_t i = 0; i < m.lane.things.size(); ++i) {
-        if (LaneThing& t = m.lane.things[i]; t.kind == LaneThing::Kind::Sleeper && !t.gone && t.pos.y > 0.0f && (alarm || t.age >= 1.0f)) {
+        if (LaneThing& t = m.lane.things[i]; t.kind == LaneThing::Kind::Sleeper && !t.gone && t.pos.y > 0.0f && t.pos.y < kHeight && (alarm || t.age >= 1.0f)) {
             wake_up(t);
         }
     }
