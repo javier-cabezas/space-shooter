@@ -960,6 +960,19 @@ TEST_CASE("a finished squadron, a broken strap and Kane's own recorder are each 
     CHECK(said(end, Cue::LastThrown));
 }
 
+TEST_CASE("Tanaka has something to say once a recorder is shot out of the scow") {
+    const auto said = [](const World& w) { return ((w.mission()->said >> static_cast<unsigned>(Cue::ScowShaken)) & 1U) != 0; };
+    World w = flying();
+    Scow& scow = *roll(w).scow;
+    scow.since = 100.0f;
+    shoot(w, scow.pos, Scow::kShake * w.wave().difficulty.enemy_hp * 0.5f);
+    tick(w);
+    CHECK_FALSE(said(w));
+    shoot(w, roll(w).scow->pos, Scow::kShake * w.wave().difficulty.enemy_hp * 0.6f);
+    tick(w);
+    CHECK(said(w));
+}
+
 TEST_CASE("each recorder of a bundle scores, and the next throw follows a mine sooner") {
     World w = flying(1);
     const auto score = w.score();

@@ -99,8 +99,8 @@ What really happened, so that every mission can be written against it.
 5. **Viktor Kane**, eleven years on Hale's wing, had already broken formation to chase an enemy ace.
    He missed. He found the Eighth a pilot short, and stayed with them so as not to face Hale. Then
    his engine stalled, and the machines ignored a cold ship. That is how the great Viktor Kane
-   survived Lantern: parked. He took the tape out of his own flight recorder, which says so, and
-   is loud so that nobody asks.
+   survived Lantern: parked. He cut the time out of his own flight recorder, because it is
+   later than everybody else's, and is loud so that nobody asks.
 6. Eight squadrons stayed, 96 pilots. One left early. Seven came back, one from each of the others.
    Thorne told them that Hale had run and that the enemy came through the hole he left. It was the
    truth about somebody, only not about Hale. Then he gave each of them a lane and a seat on the
@@ -141,8 +141,8 @@ believe Hale ran.
 | 1 | Finch: `I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT.` | He is bored with his job. In fact he cannot say that Kane is winning |
 | 1 | The two sentries of Crossfire shoot at each other. The socket for their signal is empty, and Hale ends the talk about it | Old machines, badly kept |
 | 1 | Every crate in Kane's depot is stamped First Squadron | Somebody forgot it after the war |
-| 1 | The recorders of eight squadrons all stop within four minutes. They are the ones from the tail, with a name and a time on them. The ones with the voices were never found, and are still at Lantern. Hale asks for the names without the times | He doesn't want to hear about the dead |
-| 1 | Kane throws the recorders out, and the tape of his own is missing | He is vain, and careless with scrap |
+| 1 | The recorders of eight squadrons all stop within four minutes. They are the ones from the tail, with a name and a time on them. The ones with the voices were never found, and those of the eight are still at Lantern. Hale asks for the names without the times | He doesn't want to hear about the dead |
+| 1 | Kane throws the recorders out, and the time is cut out of his own | He is vain, and careless with scrap |
 | 1 | One of the Fifth's recorders has Tanaka's name on it | A joke about the Board's list, until it isn't |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
 | 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
