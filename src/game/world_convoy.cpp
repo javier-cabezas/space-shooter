@@ -124,15 +124,15 @@ bool World::convoy_stops(Bullet& b) {
     if (b.side == 0) {
         b.side = gate.inside(player_.position()) ? 1 : -1;
     }
-    if (gate.curtain() > 0.0f && gate.inside(b.pos) != (b.side > 0)) {
+    if (gate.inside(b.pos) != (b.side > 0)) {
         b.dead = true;
         effects_.hit(b);
         if (b.side < 0) {
-            cue(Cue::CurtainHit);
+            aside(Cue::CurtainHit);  // not over what they say about the gate
         }
         return true;
     }
-    for (int i = 0; i < TollGate::kGuns && gate.y > 0.0f; ++i) {
+    for (int i = 0; i < TollGate::kGuns; ++i) {
         if (!gate.guns[static_cast<std::size_t>(i)].gone() && circles_overlap(b.pos, b.radius, gate.gun_pos(i), TollGate::kGunRadius)) {
             b.dead = true;
             effects_.hit(b);
@@ -181,7 +181,7 @@ std::vector<Vec2> World::toll_marks() const {
 
 void World::strike_toll_with(const std::function<bool(Vec2, float)>& struck, float damage, Vec2 from) {
     const Convoy* c = convoy();
-    if (c == nullptr || mission_->outcome != MissionState::Outcome::Flying || !c->gate || !c->gate->shut() || c->gate->y <= 0.0f || !c->gate->inside(from)) {
+    if (c == nullptr || mission_->outcome != MissionState::Outcome::Flying || !c->gate || !c->gate->shut() || !c->gate->inside(from)) {
         return;
     }
     for (int i = 0; i < TollGate::kGuns; ++i) {
@@ -351,8 +351,8 @@ void World::update_convoy(MissionState& m, float dt) {
     const bool with = player_.alive() && (player_.position() - c.middle()).length() <= c.near();
     c.held = c.gate && c.gate->shut() && c.gate->curtain() + Convoy::kGateGap > c.middle().y + kPosts[0].y;
     c.alone = with || announced ? 0.0f : c.alone + dt;
-    if (c.alone > 1.5f) {
-        cue(Cue::ConvoyWaits);
+    if (c.alone > 1.5f && !c.at_gate(player_.position())) {
+        aside(Cue::ConvoyWaits);
     }
     if (c.lame >= 0 && c.stall > 0.0f) {
         c.stall = std::max(c.stall - dt, 0.0f);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <optional>
 
@@ -51,7 +52,8 @@ struct TollGate {
     static constexpr float kFlakForce = 2.0f;    // the flak of the heavy ship bursts them, as it does the parts of the relay
     static constexpr float kFireSeconds = 2.6f;
     static constexpr float kReach = 320.0f;      // how far its guns shoot
-    static constexpr float kCurtain = 170.0f;    // how far in front of the bar it hangs
+    static constexpr float kCurtain = 170.0f;    // how far in front of the bar it hangs, once that is in its place
+    static constexpr float kFromY = -60.0f;      // it comes in from here, with the curtain rolled up,
     static constexpr float kArriveY = 165.0f;    // it comes down to here by itself,
     static constexpr float kArrive = 90.0f;      // so many units a second,
     static constexpr float kFlow = 22.0f;        // and from there on as they fly up to it
@@ -65,12 +67,12 @@ struct TollGate {
         [[nodiscard]] bool gone() const { return hp <= 0.0f; }
     };
 
-    float y = -60.0f;
+    float y = kFromY;
     std::array<Gun, kGuns> guns{};
     float open = 0.0f;  // seconds since the last gun went, or 0 while it is shut
 
     [[nodiscard]] bool shut() const { return open <= 0.0f; }
-    [[nodiscard]] float curtain() const { return y + kCurtain; }
+    [[nodiscard]] float curtain() const { return y + kCurtain * std::clamp((y - kFromY) / (kArriveY - kFromY), 0.0f, 1.0f); }
     [[nodiscard]] Vec2 gun_pos(int i) const { return {90.0f + 140.0f * static_cast<float>(i), y}; }
     /// Whether something at `at` is behind the curtain, where its guns can be hit.
     [[nodiscard]] bool inside(Vec2 at) const { return at.y < curtain(); }

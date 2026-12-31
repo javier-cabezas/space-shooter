@@ -79,6 +79,7 @@ World scene(int act) {
     convoy(w).gate.reset();
     convoy(w).gates = 0;
     w.mission()->said = 0;
+    w.mission()->radio = nullptr;
     return w;
 }
 
@@ -522,20 +523,69 @@ TEST_CASE("a shot from inside still counts after the ship has left") {
 }
 
 TEST_CASE("the guns neither shoot nor can be shot while the gate is above the screen") {
-    World w = gated(-20.0f);
-    w.player().teleport({230.0f, 60.0f}, World::play_bounds());
+    World w = gated(-30.0f);
+    w.player().teleport({230.0f, 48.0f}, World::play_bounds());  // as far up as it gets
+    REQUIRE_FALSE(convoy(w).gate->inside(w.player().position()));
     const float hp = convoy(w).gate->guns[1].hp;
     for (TollGate::Gun& gun : convoy(w).gate->guns) {
         gun.timer = 0.01f;
     }
-    shot(w, convoy(w).gate->gun_pos(1) + Vec2{0.0f, 16.0f}, true, 3.0f);
-    run(w, 0.1f);
+    PlayerInput fire;
+    fire.fire = true;
+    for (int i = 0; i < 30; ++i) {
+        w.player().make_invulnerable(0.05f);
+        w.tick(fire);
+    }
     REQUIRE(convoy(w).gate->y < 0.0f);
     CHECK(convoy(w).gate->guns[1].hp == hp);
     CHECK(shots(w, false) == 0);
     run(w, 1.0f);
     REQUIRE(convoy(w).gate->y > 10.0f);
     CHECK(shots(w, false) > 0);
+}
+
+TEST_CASE("the curtain comes down with the gate, and nobody talks over what they say about it") {
+    World w = scene(1);
+    Convoy& c = convoy(w);
+    c.moved = through().convoys[1].first_gate - 0.1f;
+    w.mission()->radio = nullptr;
+    PlayerInput fire;
+    fire.fire = true;
+    float last = 0.0f;
+    const Speech* words = nullptr;
+    int heard = 0;
+    for (int i = 0; i < 120 * 20; ++i) {
+        // Behind Bear and shooting at first, and then up close to the curtain.
+        w.player().teleport(i < 60 ? c.middle() : Vec2{300.0f, 420.0f}, World::play_bounds());
+        w.player().make_invulnerable(0.05f);
+        w.tick(fire);
+        if (!c.gate) {
+            continue;
+        }
+        if (words == nullptr) {
+            CHECK(c.gate->curtain() < 0.0f);  // rolled up, above the screen
+            words = w.mission()->radio;
+            REQUIRE(words != nullptr);
+            CHECK(words->who == Speaker::Tanaka);
+        } else {
+            CHECK(c.gate->curtain() - last < 2.0f);
+        }
+        last = c.gate->curtain();
+        heard += w.mission()->radio == words ? 1 : 0;
+    }
+    CHECK(static_cast<float>(heard) * kTick > MissionState::kRadioSeconds - 0.1f);  // to the end
+    CHECK(said(w, Cue::CurtainHit));
+    CHECK(said(w, Cue::ConvoyWaits));
+    CHECK(c.gate->curtain() - c.gate->y == TollGate::kCurtain);
+}
+
+TEST_CASE("a ship at the guns of a gate isn't called back") {
+    World w = gated();
+    w.player().teleport({300.0f, 250.0f}, World::play_bounds());
+    w.mission()->radio = nullptr;
+    run(w, 3.0f);
+    CHECK(convoy(w).alone > 1.5f);
+    CHECK_FALSE(said(w, Cue::ConvoyWaits));
 }
 
 TEST_CASE("how often its guns shoot goes with the wave") {
