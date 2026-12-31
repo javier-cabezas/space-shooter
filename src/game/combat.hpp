@@ -270,7 +270,8 @@ struct Enemy {
     Vec2 grip;                // where that torch, or a thief's hose, is on what it is working on
     float hose = 0.0f;        // thief: how far its hose is out, from 0 to 1, when it is hooked on
     float stolen = 0.0f;      // thief: seconds of fuel in its tank
-    float dry = 0.0f;         // thief: seconds it has been waiting at a dry ring
+    float dry = 0.0f;         // thief: seconds it has been waiting at a dry ring, or for a part. Raider: its torch has been on Wren's line
+    int loot = -1;            // thief: the kind of the part that it has, or -1
     bool fleeing = false;     // thief: off with it. Riveter: it has no patches left
     enum class Dive { None, Warning, Down, Up };
     Dive dive = Dive::None;   // captain: diving down the column at anchor_x, or about to

@@ -212,7 +212,7 @@ void World::resume_mission(const MissionSpec& spec, const Checkpoint& from) {
     prepare_mission(spec);
     mission_->retried = true;
     mission_->first_act = mission_->act = from.act;
-    mission_->act_wave = mission_repeats(spec.kind) ? spec.acts[static_cast<std::size_t>(from.act)].first_wave : 1;
+    mission_->act_wave = mission_repeats(spec) ? spec.acts[static_cast<std::size_t>(from.act)].first_wave : 1;
     // As it stood then, but never so far gone that there is no point.
     if (from.station.max_hp > 0) {
         mission_->station = from.station;
@@ -300,6 +300,9 @@ void World::furnish_act(MissionState& m) {
     if (m.roll_plan() != nullptr) {
         restock_scow(m);
     }
+    if (m.weld_plan() != nullptr) {
+        open_yard(m);
+    }
     if (static_cast<std::size_t>(m.act) < m.spec->couriers.size()) {
         const CourierRun& run = m.spec->couriers[static_cast<std::size_t>(m.act)];
         m.launches = 0;
@@ -322,6 +325,7 @@ void World::next_act() {
         if (e.kind == EnemyKind::Thief) {
             // All the fuel that was needed is there: what a thief has no longer counts, and it leaves.
             e.stolen = 0.0f;
+            e.loot = -1;
             e.fleeing = true;
         }
     }
@@ -457,6 +461,9 @@ void World::tick(const PlayerInput& raw_input) {
                 if (specials_.impulse_timer > 0.0f) {
                     speed_scale += 0.40f + 0.18f * static_cast<float>(skill(StrikerSkill::ImpulseTap));
                 }
+            }
+            if (mission_ && mission_->yard.carried) {
+                speed_scale *= Yard::kLoaded;
             }
             player_.update(input, dt, play_bounds(), speed_scale);
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);
@@ -911,6 +918,9 @@ std::optional<Vec2> World::enemy_target(std::optional<Vec2> from) const {
         (!player_.alive() || (bear->pos - *from).length() < (player_.position() - *from).length())) {
         return bear->pos;
     }
+    if (const auto wren = from ? welder_target(*from) : std::nullopt) {
+        return wren;
+    }
     if (const auto recorder = from ? recorder_target(*from) : std::nullopt) {
         return recorder;
     }
@@ -1077,6 +1087,10 @@ void World::update_raider(Enemy& e, float dt) {
         hunt_courier(e, dt);
         return;
     }
+    if (mission_ && mission_->weld_plan() != nullptr) {
+        cut_line(e, dt);
+        return;
+    }
     // Whoever is being mended is what it comes for, and after that the nearest gun that works.
     Station::Gun* gun = nullptr;
     if (mission_ && mission_->outcome == MissionState::Outcome::Flying) {
@@ -1165,6 +1179,10 @@ void World::hunt_courier(Enemy& e, float dt) {
 
 void World::update_thief(Enemy& e, float dt) {
     if (e.inbound && e.age < kRaiderWarnSeconds) {
+        return;
+    }
+    if (mission_ && mission_->weld_plan() != nullptr) {
+        rob_yard(e, dt);
         return;
     }
     e.cutting = false;
@@ -1385,6 +1403,7 @@ void World::update_enemies(float dt) {
         for (HoldRing& ring : mission_->rings) {
             ring.hosed = false;  // and so do the thieves
         }
+        mission_->yard.cut = false;
     }
     std::optional<Formation> help;  // for the captain, once everyone has moved
     for (auto& e : enemies_) {
@@ -1536,6 +1555,10 @@ void World::kill_enemy(Enemy& e, const Bullet* shot) {
                 births_.push_back(dart);
             }
         }
+    }
+    if (e.loot >= 0 && mission_ && !ending()) {
+        drop_part(*mission_, e.loot, e.pos);
+        e.loot = -1;
     }
     if (e.stolen > 0.0f && mission_ && !ending()) {
         // Its tank goes back to the rings that were full before, or to any if none was, and to the one that is
@@ -1738,7 +1761,7 @@ void World::resolve_collisions() {
     // invulnerable (or dead), and later shots must then pass through rather than be consumed.
 
     for (auto& b : bullets_) {
-        if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b)) {
+        if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b) || welder_stops(b)) {
             continue;
         }
         if (b.from_player()) {
@@ -2450,7 +2473,7 @@ void World::start_wave(int n) {
         const auto acts = mission_->spec->acts;
         int first = 0;
         auto count = static_cast<int>(script.size());
-        if (const auto act = static_cast<std::size_t>(mission_->act); mission_repeats(mission_->spec->kind) && act < acts.size()) {
+        if (const auto act = static_cast<std::size_t>(mission_->act); mission_repeats(*mission_->spec) && act < acts.size()) {
             first = acts[act].first_wave - 1;
             count = (act + 1 < acts.size() ? acts[act + 1].first_wave - 1 : count) - first;
         }
@@ -2509,7 +2532,7 @@ void World::start_wave(int n) {
 }
 
 void World::next_wave() {
-    if (mission_ && !mission_repeats(mission_->spec->kind) &&
+    if (mission_ && !mission_repeats(*mission_->spec) &&
         wave_.number >= static_cast<int>(mission_->spec->waves.size())) {
         win_mission();
         return;
@@ -2862,6 +2885,9 @@ void World::update_mission(float dt, bool skip) {
     if (m.roll_plan() != nullptr) {
         drift_recorders(m, dt);
     }
+    if (m.weld_plan() != nullptr) {
+        drift_yard(m, dt);
+    }
     if (m.spec->kind == MissionKind::Hold) {
         drift_rings(m, dt);
     } else if (m.spec->kind == MissionKind::Race) {
@@ -2888,7 +2914,13 @@ void World::update_mission(float dt, bool skip) {
     switch (m.spec->kind) {
         case MissionKind::Waves:
         case MissionKind::Boss: break;  // the end of the script wins these
-        case MissionKind::Defend: update_station(m, dt); break;
+        case MissionKind::Defend:
+            if (m.weld_plan() != nullptr) {
+                update_yard(m, dt);
+            } else {
+                update_station(m, dt);
+            }
+            break;
         case MissionKind::Hold: update_rings(m, dt); break;
         case MissionKind::Catch:
             if (m.roll_plan() != nullptr) {
@@ -2934,7 +2966,7 @@ const Enemy* World::gun_target(const Station::Gun& gun) const {
 
 void World::update_station_guns(MissionState& m, float dt) {
     Station& s = m.station;
-    bool at_work = m.act > 0;  // she starts on the first one with the second act
+    bool at_work = m.act > 0 && m.spec->gun_seconds > 0.0f;  // she starts on the first one with the second act
     for (std::size_t i = 0; i < s.guns.size(); ++i) {
         Station::Gun& gun = s.guns[i];
         gun.flash = std::max(gun.flash - dt, 0.0f);
@@ -3337,6 +3369,8 @@ void World::win_mission() {
     m.lights.clear();
     m.patches.clear();
     m.roll.recorders.clear();
+    m.yard.loose.clear();
+    m.yard.carried.reset();
     m.bonus_missed = m.bonus_missed || m.overdrive.surges < m.spec->overdrive.surges;
     earn_xp(m.spec->xp);
     earn_salvage(m.spec->salvage);

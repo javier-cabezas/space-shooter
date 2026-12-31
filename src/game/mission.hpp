@@ -17,6 +17,7 @@
 #include "game/lane.hpp"
 #include "game/squad.hpp"
 #include "game/roll_call.hpp"
+#include "game/wings.hpp"
 #include "game/waves.hpp"
 
 namespace shooter {
@@ -61,12 +62,13 @@ struct MissionAct {
 
 /// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
 /// from the start.
-/// Defend asks that the station never falls low, Hold that no thief gets away with fuel, Catch that no
+/// Defend asks that the station never falls low or that Wren hardly ever has to stop, Hold that no thief gets away with fuel, Catch that no
 /// driver is lost or none of the Ninth's recorders is, and Race that the ship is there before Tanaka. The raid on the depot asks to
 /// charge the guns full so many times. An act with a count or with lights asks to
 /// beat Tanaka's count, or to leave no light on.
 struct MissionBonus {
     static constexpr float kStationLeft = 1.0f / 3.0f;  // Defend: never less of the station than this
+    static constexpr int kStops = 10;  // Defend, of Wren at her welding: she may be stopped this often
     std::string_view text;  // empty if the mission has none
     int salvage = 0;        // paid each time it is done
 };
@@ -142,6 +144,7 @@ struct MissionSpec {
     std::span<const CourierRun> couriers{};  // Catch: who throws them, one for each act
     std::span<const RollPlan> rolls{};       // Catch: or flight recorders, one plan for each act
     std::span<const RingPlan> rings{};       // Hold: what to fill
+    std::span<const WeldPlan> welds{};       // Defend: what Wren welds, one plan for each act, instead of a station to keep
     float clock = 0.0f;          // Race: seconds to start with
     float par = 0.0f;            // Race: how long Tanaka takes
     std::span<const LanePlan> lane{};  // Race: what is in the way, one plan for each act
@@ -162,8 +165,8 @@ struct MissionSpec {
 /// What to do first, for the banner it begins under: what its first act asks for, if that is something else.
 [[nodiscard]] std::string opening_objective(const MissionSpec& spec);
 /// Whether the objective ends the acts and the mission. The script of an act starts over until it is met.
-[[nodiscard]] constexpr bool mission_repeats(MissionKind kind) {
-    return kind == MissionKind::Catch || kind == MissionKind::Hold || kind == MissionKind::Race;
+[[nodiscard]] constexpr bool mission_repeats(const MissionSpec& spec) {
+    return spec.kind == MissionKind::Catch || spec.kind == MissionKind::Hold || spec.kind == MissionKind::Race || !spec.welds.empty();
 }
 
 /// How much harder a repeating script can get. Without a limit, putting off the objective would
@@ -298,7 +301,7 @@ struct Parcel {
 struct MissionState {
     enum class Outcome { Flying, Won, Lost };
     /// Why it was lost.
-    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown, RecordersLost };
+    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown, RecordersLost, WrenIn };
     static constexpr float kWonSeconds = 3.3f;       // from winning to the result: the ship flies off
     static constexpr float kWaggleAt = 0.5f;         // seconds into that, it waggles its wings,
     static constexpr float kBurnAt = 1.7f;           // and lights its engines and leaves
@@ -346,6 +349,7 @@ struct MissionState {
     Overdrive overdrive;
     std::vector<Patch> patches;
     RollCall roll;
+    Yard yard;
     float show_time = 0.0f;  // seconds since the start of a show
     std::uint32_t said = 0;  // a bit for each Cue that has been spoken about
     const Speech* radio = nullptr;  // what is being said over the radio
@@ -380,6 +384,11 @@ struct MissionState {
     [[nodiscard]] const RollPlan* roll_plan() const {
         const auto now = static_cast<std::size_t>(act);
         return now < spec->rolls.size() ? &spec->rolls[now] : nullptr;
+    }
+    /// What Wren welds in the act being flown, or nullptr.
+    [[nodiscard]] const WeldPlan* weld_plan() const {
+        const auto now = static_cast<std::size_t>(act);
+        return now < spec->welds.size() ? &spec->welds[now] : nullptr;
     }
     /// Whether there are targets left to hit before the act can end.
     [[nodiscard]] bool targets_wanted() const { return targets_hit < task().targets; }

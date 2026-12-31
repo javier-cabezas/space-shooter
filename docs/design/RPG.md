@@ -298,6 +298,7 @@ region's story, about one of the squadron, or a contract on the side, which deci
 | Late for Dinner | Contract | Race | Fly the whole lane in three acts, starting with a minute on the clock, and be through the doors before they shut. Bonus: get there before Tanaka, who takes 6:10 | 350 | 60, and 30 for the bonus |
 | Crossfire | Contract | Waves | Survive 13 waves in three acts, with everything firing twice as fast. Bonus: charge the guns full 12 times | 350 | 60, and 30 for the bonus |
 | Roll Call | Character | Catch | Catch the flight recorders of nine squadrons that Kane throws out, 9 of each, in three acts. Bonus: lose none of the Ninth's | 350 | 60, and 30 for the bonus |
+| Both Wings | Character | Defend | Cover Wren while she welds 15 seams of a fifth ship, in three acts. Bonus: she stops no more than 10 times | 350 | 60, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -310,9 +311,9 @@ amber while the one it leads to is still locked, and bright once that is open. I
 that one is beaten too.
 
 - **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
-  Up; Home Field opens Special Delivery, Special Delivery opens Crossfire, Fill Her Up opens Late for Dinner, and that opens Roll Call. The story missions of
+  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire, Fill Her Up opens Late for Dinner, and that opens Roll Call. The story missions of
   a region open in order. Its boss opens after all of them and any three of the other nine, or
-  the same share of those built so far, rounded up: with the four there are now that is any two.
+  the same share of those built so far, rounded up: with the five there are now that is any two.
   A locked mission can be looked at but not flown.
 - **Rank** (`board_rank`). A new pilot is 912th on the Board. Each mission beaten in the first region
   moves them up, to 655th, 471st, 338th, 243rd, 174th and so on to 10th with all 14, whichever they are.
@@ -341,7 +342,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -362,13 +363,13 @@ that one is beaten too.
   too once it is beaten.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
-  and never over a boss. Home Field also has one for each gun, and Special Delivery, Fill Her Up and Roll Call one for the
-  first time the bonus slips away. In Tryouts, Crossfire, Roll Call and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  and never over a boss. Home Field also has one for each gun, and Special Delivery, Fill Her Up, Roll Call and Both Wings one for the
+  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings and Victory Lap some lines (`Cue`) answer what happens instead, each once
   a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
   next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
-  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders and 45 for running out of time. A win after the first is judged by how it was
+  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in and 45 for running out of time. A win after the first is judged by how it was
   flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
   one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
@@ -456,6 +457,19 @@ that one is beaten too.
     Caught before that, all five count; later they fly apart into a fan, and a shot breaks one and frees the rest.
   - *Act 3:* the Eighth's and the Ninth's from 46 recorders, one every 5 seconds, the Ninth's falling a third faster. They have been hit
     before: the first shot only cracks one, and the second breaks it. A machine aims at a recorder within 240 units of it, if the ship isn't closer. Kane's own comes last, and again if it is lost.
+- **Both Wings** (`wings.hpp`, `world_wings.cpp`) is a Defend with Wren in place of the station. The ship she is building stands in the
+  lower half of the field, and she welds along it, one seam after another. The script of an act starts over until its seams are done. The bar at
+  the top shows them, with the patches left on her suit and, while the bonus can be won, how often she has had to stop.
+  - A machine within 330 units of her shoots at whoever is closer, her or the ship. A shot within 18 units of her is used up. It costs one of
+    her suit's 9 patches, and she stays behind the wing for 2 seconds. After that nothing hits her for 1.5 seconds. A machine that flies into her does
+    the same. Each finished seam mends a patch, and each act starts with all 9. Without any left she has to come in, and the mission is lost.
+  - *Act 1, the left one:* five seams of 18 seconds.
+  - *Act 2, the right one:* five of 14 seconds, and each needs a part first. Parts drift down the field, no more than two at a time and 5 seconds
+    apart. The ship catches one by touching it, is 26% slower with it, and hands it over within 78 units of Wren. She takes them ahead of time. A
+    hit to the hull shakes it off. One that is missed comes again. Thieves hook a part in 1.1 seconds and climb away with it, and drop it when they are shot.
+  - *Act 3, the last weld:* five of 18 seconds, where the wings join the hull and at the engine. Raiders put a torch on her line: she can't weld
+    meanwhile, and every 4 seconds it costs a patch.
+  - Each wing that is on has a gun that works like those of the Perch. When the last seam is done the ship flies off for a moment by itself.
 - **Hold** (`RingPlan`). A ring fills while the ship is inside it and drains at a fifth of that speed when it
   leaves. One that has been full doesn't drain by itself any more. The rings drift further than their own
   radius, so the ship has to follow them. An act ends when all its rings are full at once.
@@ -485,7 +499,7 @@ that one is beaten too.
   - **Tanaka** is a mark on the bar that crosses it in 370 seconds. An act tried again has no Tanaka and no bonus, and
     starts with the clock as it was then, but with 45 seconds or more.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
-- **Catch, Hold and Race repeat the script of an act** until its objective is met, one threat harder each time
+- **Catch, Hold and Race, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as
@@ -552,7 +566,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and between 6 and 9 after the first seven, by class. Each
+  all). The demo pilot is level 3 after the first mission and between 6 and 10 after the nine there are, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

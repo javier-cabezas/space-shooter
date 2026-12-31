@@ -33,13 +33,13 @@ std::vector<float> beam_columns(const World& world, Vec2 pos) {
 /// closest one that can be shot at, or nullptr.
 const Enemy* robber(const World& world, Vec2 pos) {
     const auto& m = world.mission();
-    if (!m || (m->spec->kind != MissionKind::Catch && m->spec->kind != MissionKind::Hold)) {
+    if (!m || (m->spec->kind != MissionKind::Catch && m->spec->kind != MissionKind::Hold && m->weld_plan() == nullptr)) {
         return nullptr;
     }
     const Enemy* best = nullptr;
     for (const Enemy& e : world.enemies()) {
-        const bool raider = e.kind == EnemyKind::Raider && (!m->couriers.empty() || m->hauler);
-        const bool thief = e.kind == EnemyKind::Thief && (e.hose > 0.0f || e.stolen > 0.0f);
+        const bool raider = e.kind == EnemyKind::Raider && (!m->couriers.empty() || m->hauler || e.cutting);
+        const bool thief = e.kind == EnemyKind::Thief && (e.hose > 0.0f || e.stolen > 0.0f || e.loot >= 0);
         if ((raider || thief) && e.targetable() && (best == nullptr || (e.pos - pos).length() < (best->pos - pos).length())) {
             best = &e;
         }
@@ -60,6 +60,21 @@ std::optional<Vec2> objective_spot(const World& world, Vec2 pos) {
     }
     if (const Wingman* bear = m->escorted()) {
         return Vec2{bear->pos.x + std::clamp(pos.x - bear->pos.x, -45.0f, 45.0f), bear->pos.y + 40.0f};  // inside his shield
+    }
+    if (const WeldPlan* plan = m->weld_plan(); plan != nullptr && plan->parts) {
+        const Yard& y = m->yard;
+        if (y.carried) {
+            return y.wren.pos;
+        }
+        const LoosePart* next = nullptr;
+        for (const LoosePart& p : y.loose) {
+            if (p.pos.y > 180.0f && p.pos.y < World::kHeight - 60.0f && (next == nullptr || (p.pos - pos).length() < (next->pos - pos).length())) {
+                next = &p;
+            }
+        }
+        if (next != nullptr) {
+            return next->pos + next->vel * 0.3f;
+        }
     }
     // A bundle before its strap gives, or else the lowest recorder that can be reached.
     const Recorder* catching = nullptr;
@@ -420,7 +435,19 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
             }
         }
     }
-    const float want_y = World::kHeight - 140.0f;
+    float want_y = World::kHeight - 140.0f;
+    if (const Welder* wren = world.welder()) {
+        // Closer to them than she is, but to one side, so that what misses the ship misses her too. Without a free
+        // aim it has to line up, and only keeps from right in front of her.
+        const float gap = aim == DemoAim::Free ? 130.0f : 48.0f;
+        float side = aim == DemoAim::Free ? pos.x - wren->pos.x : want_x - wren->pos.x;
+        if (std::abs(side) < 20.0f) {
+            side = World::kWidth * 0.5f - wren->pos.x + 1.0f;
+        }
+        want_y = wren->pos.y - 120.0f;
+        want_x = side < 0.0f ? std::min(want_x, wren->pos.x - gap) : std::max(want_x, wren->pos.x + gap);
+        want_x = std::clamp(want_x, 40.0f, World::kWidth - 40.0f);
+    }
     in.move.x = std::clamp((want_x - pos.x) / 40.0f, -1.0f, 1.0f);
     in.move.y = std::clamp((want_y - pos.y) / 60.0f, -1.0f, 1.0f);
     return in;

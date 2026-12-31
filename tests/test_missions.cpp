@@ -299,7 +299,8 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK(mission_objective(m).size() <= 41);  // one line of the banner, at its text size
         CHECK_FALSE(mission_kind_name(m.kind).empty());
         CHECK(m.xp > 0);
-        CHECK((m.kind == MissionKind::Defend) == (m.station_hp > 0));
+        CHECK((m.kind == MissionKind::Defend) == (m.station_hp > 0 || !m.welds.empty()));
+        CHECK((m.station_hp == 0 || m.welds.empty()));  // one or the other
         CHECK((m.kind == MissionKind::Catch) == (m.parcels_needed > 0 || !m.rolls.empty()));
         CHECK((m.parcels_needed == 0 || m.rolls.empty()));  // one or the other
         CHECK((m.kind == MissionKind::Hold) == !m.rings.empty());
@@ -2163,7 +2164,7 @@ TEST_CASE("a script with no breathers gets a pickup with every act, and between 
     }
 }
 
-TEST_CASE("a new pilot is level 3 after the first mission and 6 to 9 after all of them") {
+TEST_CASE("a new pilot is level 3 after the first mission and 6 to 10 after all of them") {
     for (const HullSpec& hull : kHulls) {
         INFO(hull.name);
         std::int64_t xp = 0;
@@ -2182,7 +2183,7 @@ TEST_CASE("a new pilot is level 3 after the first mission and 6 to 9 after all o
             }
         }
         CHECK(pilot_level(xp) >= 6);
-        CHECK(pilot_level(xp) <= 9);
+        CHECK(pilot_level(xp) <= 10);
     }
 }
 

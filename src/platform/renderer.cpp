@@ -161,7 +161,8 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch", "recorder_box", "recorder_drum",
-                                    "recorder_ball", "recorder_kane", "scrap_mine", "scow"};
+                                    "recorder_ball", "recorder_kane", "scrap_mine", "scow", "yard_hull", "yard_stand", "yard_ribs_left", "yard_ribs_right", "yard_wing_left", "yard_wing_right",
+                                    "yard_wren", "yard_part_spar", "yard_part_rib", "yard_part_tank", "yard_part_flap", "yard_part_gun"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
     }
@@ -528,7 +529,7 @@ void Renderer::draw_hud(const World& world) {
     }
     // Wave number, live run salvage, and pilot level/XP bar under the score.
     const auto& mission = world.mission();
-    const bool counted = mission && !mission_repeats(mission->spec->kind);  // a script with an end in sight
+    const bool counted = mission && !mission_repeats(*mission->spec);  // a script with an end in sight
     draw_text(counted   ? std::format("WAVE {}/{}", world.wave().number, mission->spec->waves.size())
               : mission ? std::format("ACT {}/{}", mission->act + 1, mission->spec->acts.size())
                         : std::format("WAVE {}", world.wave().number),
@@ -733,6 +734,22 @@ void Renderer::draw_objective_bar(const World& world) {
             break;
         }
         case MissionKind::Defend: {
+            if (const WeldPlan* plan = m.weld_plan()) {
+                const Welder& w = m.yard.wren;
+                const bool waiting = !m.yard.supplied(*plan) && m.outcome == MissionState::Outcome::Flying;
+                const std::string_view job = waiting ? "BRING A PART" : plan->first >= 2 * Frame::kWing ? "LAST WELD" : plan->first > 0 ? "RIGHT WING" : "LEFT WING";
+                const bool counts = !m.bonus_missed && !m.retried;
+                labels(job, counts ? std::format("SUIT {}/{}  STOPS {}/{}", w.suit, Welder::kSuit, w.stops, MissionBonus::kStops)
+                                   : std::format("SUIT {}/{}", w.suit, Welder::kSuit),
+                       w.suit > Welder::kSuit / 2 ? kGood : (w.suit > Welder::kLow ? kWarn : kBad));
+                bar(kBarX, kBarW, m.outcome == MissionState::Outcome::Won ? 1.0f : m.yard.progress(*plan), waiting ? kWarn : SDL_Color{120, 215, 255, 255});
+                SDL_SetRenderDrawColor(sdl_, 8, 8, 14, 255);
+                for (int i = 1; i < plan->seams; ++i) {
+                    const SDL_FRect gap{kBarX + kBarW * static_cast<float>(i) / static_cast<float>(plan->seams) - 1.0f, kBarY - 1.0f, 2.0f, 10.0f};
+                    SDL_RenderFillRect(sdl_, &gap);
+                }
+                break;
+            }
             const float left = static_cast<float>(m.station.hp) / static_cast<float>(std::max(m.station.max_hp, 1));
             const SDL_Color color = left > 0.5f ? kGood : (left > 0.25f ? kWarn : kBad);
             labels("THE PERCH", std::format("{}/{}", m.station.hp, m.station.max_hp), color);
@@ -1037,7 +1054,7 @@ void Renderer::draw_banners(const World& world) {
             }
             return;
         }
-        if (mission && mission_repeats(mission->spec->kind)) {
+        if (mission && mission_repeats(*mission->spec)) {
             return;  // its waves aren't what is counted
         }
         draw_text_centered(std::format("WAVE {}", w.number), kUiHeight * 0.36f, 6.0f,
@@ -1177,6 +1194,9 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         draw_patches(*world.mission(), false);
         if (world.player().alive()) {
             draw_embers(world.mission()->overdrive, world.player().position(), world.player().facing());
+        }
+        if (world.mission()->weld_plan() != nullptr) {
+            draw_loose_parts(world, time_seconds);
         }
         draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a parcel or a gift
     }
@@ -1347,7 +1367,10 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
         }
     }
     draw_targets(m, time_seconds);
-    if (m.spec->kind == MissionKind::Defend) {
+    if (m.weld_plan() != nullptr) {
+        draw_yard_ground(m, time_seconds);
+        draw_welder(m, time_seconds);
+    } else if (m.spec->kind == MissionKind::Defend) {
         const Vec2 at{World::kWidth * 0.5f, World::kHeight - 36.0f};  // the station itself is 72 tall
         if (m.station.hp > 0) {
             draw_model("station_perch", at);
