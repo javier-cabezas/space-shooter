@@ -535,10 +535,10 @@ that one is beaten too.
     16 hits, which each act gives back, and then the mission is lost. Machines shoot at whoever of the two is closer.
   - **Swinging** at 165 or more the shield breaks what it meets and loses nothing: rocks, drones, darts and raiders at once, and anything larger, or an elite, takes 26 at a speed of 300, times the wave's scale, once
     every 0.35 seconds, and throws him back. Slower, a machine costs it 1 and a rock 2.
-  - *Act 1:* a **rock** every 4.2 seconds, 20 to 36 units across the radius, with 0.42 hit points for each. They cost the ship a hull point.
+  - *Act 1:* a **rock** every 4.2 seconds, 20 to 36 units across the radius, with 0.42 hit points for each, times the wave's scale. They cost the ship a hull point.
   - *Act 2:* five pairs of **raiders** go for the middle of the line, one from each side, and fewer rocks. One is through it in 2.4 seconds, two in half of that, and it mends in 2.5 once they are gone. Then Bear
     **drifts**, the raiders leave, the bonus is gone, and he is lost after 11 seconds unless he is hooked again. When the ship is lost he waits where he is, and that is no cut.
-  - *Act 3:* rows of ten **mines** on a chain, right across the field, every 15 seconds. Shots don't get through their plates. One that Bear touches costs his shield 2, or him 3 without it, and sets off two more to each side of it, which leaves a gap of
+  - *Act 3:* rows of ten **mines** on a chain, right across the field, every 15 seconds. Shots don't get through their plates. One that Bear touches costs his shield 2, or him 3 without it, but only the first of each row, and sets off two more to each side of it, which leaves a gap of
     300 units. One that the ship touches costs a hull point and sets off one to each side. A mine hurts machines within 54 units for 22, times the scale. Bombs, the Rail Lance and Phase Mines clear them too. Two pairs of raiders come in this act as well.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
 - **Catch, Hold, Race and Tow, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time

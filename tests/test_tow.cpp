@@ -797,6 +797,8 @@ TEST_CASE("a ship that is lost in the last moment of the way brings nobody home,
         CHECK(w.mission()->outcome == Outcome::Flying);
         CHECK(tow(w).cuts == 0);
         CHECK_FALSE(w.mission()->bonus_missed);
+        CHECK_FALSE(tow(w).hooked);  // at once: the line has nothing to hang on
+        CHECK(tow(w).cut == 0.0f);
         run(w, 0.1f);
         CHECK_FALSE(tow(w).hooked);
         CHECK_FALSE(tow(w).adrift);
@@ -953,11 +955,57 @@ TEST_CASE("each time that the line is cut there is as long to get him back") {
     CHECK(tow(w).away < 0.1f);
 }
 
+TEST_CASE("Bear pays once for a row that he sweeps along, however fast") {
+    for (const float speed : {170.0f, 250.0f, 350.0f, 500.0f}) {
+        for (const bool bare : {false, true}) {
+            for (float x = 60.0f; x <= 300.0f; x += 24.0f) {
+                INFO(speed << " from " << x);
+                World w = flying(2);
+                w.player().teleport({x, 860.0f}, World::play_bounds());
+                Tow& t = tow(w);
+                t.hooked = false;
+                t.loose = 1000.0f;
+                t.pos = {x, 440.0f};
+                t.vel = {speed, 0.0f};
+                t.shield_down = bare;
+                t.shield = bare ? 0.0f : Tow::kCharge;
+                row_at(w, 400.0f, 1);
+                run(w, 1.0f);
+                CHECK(mines(w) <= 7);  // fewer are beside it at the edge
+                CHECK(t.hits == Tow::kHits - (bare ? 3 : 0));
+                if (!bare) {
+                    CHECK(t.shield == Approx(Tow::kCharge - 2.0f));
+                }
+                // The next row costs him again.
+                t.pos = {270.0f, 420.0f};
+                t.vel = {};
+                t.calm = 0.0f;
+                t.hazards.clear();
+                row_at(w, 400.0f, 2);
+                run(w, 0.1f);
+                CHECK((bare ? t.hits == Tow::kHits - 6 : t.shield == Approx(Tow::kCharge - 4.0f)));
+            }
+        }
+    }
+}
+
+TEST_CASE("the moment in which the line snaps brings nobody closer to home") {
+    World w = flying(1);
+    raider(w, 1.0f);
+    run(w, 0.1f);
+    REQUIRE(tow(w).cut > 0.0f);
+    tow(w).cut = 0.9999f;
+    const float hauled = tow(w).hauled;
+    run(w, kTick);
+    REQUIRE(tow(w).adrift);
+    CHECK(tow(w).hauled == hauled);
+}
+
 TEST_CASE("a cut that was begun is over as they are home") {
     World w = flying(2);
     tow(w).cut = 0.5f;
     tow(w).hauled = bring().tows[2].seconds - 0.001f;
-    run(w, 2.0f * kTick);
+    run(w, kTick);
     REQUIRE(w.mission_won());
     CHECK(tow(w).cut == 0.0f);
 }

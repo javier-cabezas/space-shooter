@@ -109,9 +109,7 @@ void World::swing_towed(MissionState& m, float dt) {
     Tow& t = m.tow;
     const bool won = m.outcome == MissionState::Outcome::Won;
     if (t.hooked && !player_.alive()) {
-        t.hooked = false;  // the line went with the ship. It wasn't cut, and he waits where he is
-        t.cut = 0.0f;
-        t.vel = t.vel * 0.3f;
+        t.let_go();
     }
     if (t.hooked) {
         const Vec2 tied = player_.position();
@@ -348,14 +346,20 @@ void World::ram_with_towed(MissionState& m, float dt) {
         if (m.outcome != MissionState::Outcome::Flying) {
             return;
         }
-        // A mine whose fuse burns already goes with the one that he ran into: he pays for a row once.
+        // A mine whose fuse burns goes by itself, and costs him nothing.
         if (h.gone || h.fuse > 0.0f || !circles_overlap(h.pos, h.mine ? TowHazard::kTowedReach : h.radius, t.pos, t.radius())) {
             continue;
         }
         const bool free = t.swinging();
         if (h.mine) {
-            set_off_mine(m, h, TowHazard::kChain);
-            hurt_towed(m, t.shield_down ? 3.0f : 2.0f, h.pos);
+            // He pays for a row once, however fast he sweeps along it.
+            if (t.paid != h.row) {
+                t.paid = h.row;
+                hurt_towed(m, t.shield_down ? 3.0f : 2.0f, h.pos);
+                set_off_mine(m, h, TowHazard::kChain);
+            } else {
+                set_off_mine(m, h, 0);
+            }
             cue(Cue::MinesOpened);
             continue;
         }
@@ -415,7 +419,10 @@ void World::update_tow(MissionState& m, float dt) {
     if (!t.hooked && player_.alive() && t.loose <= 0.0f && (player_.position() - t.pos).length() < Tow::kHook) {
         hook_towed(m);
     }
-    const bool held = t.hooked && player_.alive();  // a ship that has just gone holds nobody
+    if (t.hooked && !player_.alive()) {
+        t.let_go();  // a ship that has just gone holds nobody
+    }
+    const bool held = t.hooked;
     if (held) {
         t.cut = t.cutters > 0 ? t.cut + static_cast<float>(t.cutters) * dt / Tow::kCutSeconds : std::max(t.cut - Tow::kMend * dt, 0.0f);
         if (t.cut >= 1.0f) {
@@ -433,6 +440,7 @@ void World::update_tow(MissionState& m, float dt) {
     if (held && t.hooked && !(wave_.phase == WavePhase::Intro && wave_.intro == kMissionIntroSeconds)) {
         t.hauled += dt;
         if (t.hauled >= plan.seconds) {
+            t.cut = 0.0f;
             next_act();
         }
     }

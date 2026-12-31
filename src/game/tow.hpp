@@ -95,10 +95,17 @@ struct Tow {
     float rock_timer = 0.0f;
     float mine_timer = 0.0f;
     int rows = 0;
+    int paid = 0;          // the last row of mines that he ran into: it costs him only once
     std::vector<TowHazard> hazards;
 
     [[nodiscard]] float radius() const { return shield_down ? kHull : kShield; }
     [[nodiscard]] bool swinging() const { return !shield_down && vel.length() >= kSwing; }
+    /// The line goes with the ship that it was tied to. It wasn't cut, and he waits where he is.
+    void let_go() {
+        hooked = taut = false;
+        cut = 0.0f;
+        vel = vel * 0.3f;
+    }
     /// The place on the line that the raiders go for.
     [[nodiscard]] Vec2 middle() const { return end + (pos - end) * 0.5f; }
 };
