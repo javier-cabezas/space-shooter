@@ -621,7 +621,7 @@ never elites.
 from the lower corners, and flankers come in level with the ship. The edge blinks for about a second where
 any of them is about to come in, once for a line of drones. Nothing comes from below in Home Field, where the station is.
 
-**Six that come only where a mission's script calls them** (Home Field, Special Delivery, Fill Her Up, Tryouts and Crossfire so far). They have no
+**Six that come only where a mission's script calls them** (Home Field, Special Delivery, Fill Her Up, Tryouts, Crossfire and Both Wings so far). They have no
 variants and no elites.
 
 | Machine | What it does | Answer | How you see it |

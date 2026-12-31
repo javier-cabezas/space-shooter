@@ -8,6 +8,18 @@
 
 namespace shooter {
 
+namespace {
+
+/// Flies it straight to `post`. The guns of the wings aim by its `vel`.
+void go_to(Enemy& e, Vec2 post, float speed, float dt) {
+    const Vec2 way = post - e.pos;
+    const Vec2 from = e.pos;
+    e.pos = way.length() <= speed * dt ? post : e.pos + way.normalized() * (speed * dt);
+    e.vel = (e.pos - from) * (1.0f / dt);
+}
+
+}  // namespace
+
 // ---------------------------------------------------------------- the act
 
 void World::open_yard(MissionState& m) {
@@ -70,11 +82,12 @@ void World::hurt_welder(MissionState& m) {
         lose_mission(MissionState::Loss::WrenIn);
         return;
     }
-    if (w.stops > MissionBonus::kStops && !m.bonus_missed) {
-        m.bonus_missed = true;
+    const bool missed = w.stops > MissionBonus::kStops && !m.bonus_missed;
+    m.bonus_missed = m.bonus_missed || missed;
+    if (w.suit == Welder::kLow) {
+        cue(Cue::SuitLow);  // says how many are left, so it can't wait for another line
+    } else if (missed) {
         say(mishap_call(m.spec->id));
-    } else if (w.suit <= Welder::kLow) {
-        cue(Cue::SuitLow);
     } else {
         cue(Cue::WrenHides);
     }
@@ -151,9 +164,10 @@ void World::rob_yard(Enemy& e, float dt) {
     MissionState& m = *mission_;
     if (e.loot >= 0 || e.fleeing || m.outcome != MissionState::Outcome::Flying) {
         const float way = e.pos.x < kWidth * 0.5f ? -1.0f : 1.0f;
+        const float x = e.pos.x;
         e.vel = {way * 34.0f, -kThiefHaul};
         e.pos += e.vel * dt;
-        e.pos.x = std::clamp(e.pos.x, 26.0f, kWidth - 26.0f);
+        e.pos.x = std::clamp(e.pos.x, std::min(x, 26.0f), std::max(x, kWidth - 26.0f));  // one still outside stays out
         e.facing = turn_towards(e.facing, heading_of(e.vel), 5.0f * dt);
         e.hose = 0.0f;
         if (e.pos.y < -e.radius()) {
@@ -172,17 +186,14 @@ void World::rob_yard(Enemy& e, float dt) {
         // It waits about, high up, and gives up in the end.
         e.dry += dt;
         const Vec2 post{kWidth * 0.5f + e.phase * 190.0f, 300.0f + 24.0f * std::sin(e.age * 1.3f)};
-        const Vec2 way = post - e.pos;
-        const float step = kThiefSpeed * 0.7f * dt;
-        e.pos = way.length() <= step ? post : e.pos + way.normalized() * step;
+        go_to(e, post, kThiefSpeed * 0.7f, dt);
         e.facing = turn_towards(e.facing, Enemy::kDown, 4.0f * dt);
         e.fleeing = e.dry > kThiefPatience;
         return;
     }
-    const Vec2 post = prey->pos + Vec2{e.phase * 34.0f, -34.0f};
+    const Vec2 post{std::clamp(prey->pos.x + e.phase * 34.0f, 26.0f, kWidth - 26.0f), prey->pos.y - 34.0f};
     const Vec2 way = post - e.pos;
-    const float step = kThiefSpeed * dt;
-    e.pos = way.length() <= step ? post : e.pos + way.normalized() * step;
+    go_to(e, post, kThiefSpeed, dt);
     e.facing = turn_towards(e.facing, heading_of(aim_direction(e.pos, prey->pos)), 6.0f * dt);
     e.grip = prey->pos;
     e.hose = std::clamp(e.hose + (way.length() < 14.0f ? dt : -dt) / kThiefHookSeconds, 0.0f, 1.0f);
@@ -206,8 +217,7 @@ void World::cut_line(Enemy& e, float dt) {
     }
     const Vec2 post{std::clamp(w.pos.x + e.phase * 66.0f, 26.0f, kWidth - 26.0f), w.pos.y - 46.0f};
     const Vec2 way = post - e.pos;
-    const float step = kRaiderSpeed * dt;
-    e.pos = way.length() <= step ? post : e.pos + way.normalized() * step;
+    go_to(e, post, kRaiderSpeed, dt);
     e.facing = turn_towards(e.facing, heading_of(aim_direction(e.pos, w.pos)), 4.0f * dt);
     if (way.length() > 8.0f) {
         return;
@@ -319,8 +329,10 @@ void World::drift_yard(MissionState& m, float dt) {
         p.age += dt;
         p.free = std::max(p.free - dt, 0.0f);
         p.pos += p.vel * dt;
-        float anchor = 0.0f;
-        tractor(p.pos, anchor, LoosePart::kRadius, dt);
+        if (player_.alive() && m.outcome == MissionState::Outcome::Flying && !y.carried && p.free <= 0.0f) {
+            float anchor = 0.0f;
+            tractor(p.pos, anchor, LoosePart::kRadius, dt);
+        }
         p.gone = p.gone || p.pos.y > kHeight + 30.0f;  // it comes round again
     }
     std::erase_if(y.loose, [](const LoosePart& p) { return p.gone; });

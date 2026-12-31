@@ -369,7 +369,7 @@ that one is beaten too.
   next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
-  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders and 45 for running out of time. A win after the first is judged by how it was
+  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in and 45 for running out of time. A win after the first is judged by how it was
   flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
   one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
@@ -499,7 +499,7 @@ that one is beaten too.
   - **Tanaka** is a mark on the bar that crosses it in 370 seconds. An act tried again has no Tanaka and no bonus, and
     starts with the clock as it was then, but with 45 seconds or more.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
-- **Catch, Hold and Race repeat the script of an act** until its objective is met, one threat harder each time
+- **Catch, Hold and Race, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as

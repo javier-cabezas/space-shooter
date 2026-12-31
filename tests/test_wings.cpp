@@ -314,6 +314,26 @@ TEST_CASE("without a patch left she has to come in, and the mission is lost") {
     CHECK(wren(w).suit == suit);  // it is decided
 }
 
+TEST_CASE("a hit on her suit says how many patches are left, whatever else it costs") {
+    const auto hit = [](World& w) {
+        wren(w).hide = wren(w).peek = 0.0f;
+        enemy_shot(w, wren(w).pos);
+        tick(w);
+    };
+    World w = scene();
+    run(w, 0.5f);
+    hit(w);
+    CHECK(w.mission()->radio == cue_call("both_wings", Cue::WrenHides));
+    wren(w).suit = Welder::kLow + 1;
+    wren(w).stops = MissionBonus::kStops;  // and this one takes the bonus as well
+    hit(w);
+    CHECK(wren(w).suit == Welder::kLow);
+    CHECK(w.mission()->bonus_missed);
+    CHECK(w.mission()->radio == cue_call("both_wings", Cue::SuitLow));
+    CHECK(cue_call("both_wings", Cue::SuitLow)->text.find("TWO PATCHES") != std::string_view::npos);
+    CHECK(Welder::kLow == 2);
+}
+
 TEST_CASE("the bonus allows her so many stops and no more") {
     World w = scene();
     run(w, 0.5f);
@@ -371,6 +391,19 @@ TEST_CASE("nobody is outside in the other missions") {
     CHECK_FALSE(w.welder_target({300.0f, 400.0f}));
 }
 
+TEST_CASE("once the ship is lost they shoot at Wren, however close the wreck is") {
+    World w = scene();
+    run(w, 0.5f);
+    const Vec2 from = wren(w).pos + Vec2{0.0f, -200.0f};
+    move_to(w, from);
+    REQUIRE_FALSE(w.welder_target(from));
+    while (w.player().alive()) {
+        enemy_shot(w, w.player().position());
+        run(w, 0.05f, false);
+    }
+    CHECK(w.welder_target(from));
+}
+
 // ---------------------------------------------------------------- the parts
 
 TEST_CASE("the right wing waits for its parts") {
@@ -399,6 +432,87 @@ TEST_CASE("she takes parts ahead of time") {
     CHECK(wren(w).working);
 }
 
+TEST_CASE("parts drift past in the second act only, and none is left over from it") {
+    for (const int act : {0, 2}) {
+        World w = scene(act, false);
+        run(w, World::kMissionIntroSeconds + Yard::kFirstPart + 2.0f);
+        CHECK(yard(w).loose.empty());
+    }
+    World w = scene(1);
+    run(w, 0.5f);
+    move_to(w, {60.0f, 860.0f});
+    yard(w).carried = adrift(1, w.player().position());
+    yard(w).loose = {adrift(2, {200.0f, 300.0f})};
+    wren(w).seam = 9;
+    wren(w).pos = Frame::seam(9);
+    wren(w).parts = 5;
+    wren(w).welded = 0.999f;
+    run(w, 0.2f);
+    REQUIRE(w.mission()->act == 2);
+    CHECK(yard(w).loose.empty());
+    CHECK_FALSE(yard(w).carried);
+}
+
+TEST_CASE("she takes a part only from close by, and it pays") {
+    World w = scene(1);
+    run(w, 0.5f);
+    yard(w).carried = adrift(1, {});
+    move_to(w, wren(w).pos + Vec2{0.0f, Welder::kReach + 3.0f});
+    tick(w);
+    CHECK(wren(w).parts == 0);
+    REQUIRE(yard(w).carried);
+    const auto score = w.score();
+    move_to(w, wren(w).pos + Vec2{0.0f, Welder::kReach - 3.0f});
+    tick(w);
+    CHECK(wren(w).parts == 1);
+    CHECK(w.score() == score + 200);
+    CHECK(w.mission()->radio == cue_call("both_wings", Cue::PartGiven));
+    wren(w).welded = 0.999f;
+    run(w, 0.3f);
+    REQUIRE(wren(w).seam == 6);
+    CHECK(w.score() == score + 500);
+}
+
+TEST_CASE("a tractor module draws in a part, but only one, and not at once after a hit") {
+    const Outfit plain = stock_outfit(Hull::Lance);
+    Outfit pulls = plain;
+    pulls.parts.at(6) = standard_part(PartKind::Module, 0, 3);
+    for (const bool tractor : {false, true}) {
+        World w(Hull::Lance, 11, 1, tractor ? pulls : plain);
+        w.set_auto_restart(false);
+        w.resume_mission(wings(), {.act = 1});
+        w.set_spawning(false);
+        yard(w).timer = 1000.0f;
+        run(w, 0.5f);
+        const Vec2 at{100.0f, 300.0f};
+        const auto beside = [&](float free) {
+            move_to(w, at);
+            yard(w).loose = {adrift(1, at + Vec2{60.0f, 0.0f})};
+            yard(w).loose[0].free = free;
+        };
+        beside(0.0f);
+        run(w, 0.1f);
+        CHECK((yard(w).loose.empty() || yard(w).loose[0].pos.x < at.x + 59.0f) == tractor);
+        beside(0.8f);
+        run(w, 0.1f);
+        CHECK(yard(w).loose.at(0).pos.x == at.x + 60.0f);
+        yard(w).carried = adrift(0, at);
+        beside(0.0f);
+        run(w, 0.5f);
+        CHECK(yard(w).loose.at(0).pos.x == at.x + 60.0f);  // it has one on the rope
+        yard(w).carried.reset();
+        beside(0.0f);
+        while (w.player().alive()) {
+            enemy_shot(w, w.player().position());
+            run(w, 0.05f, false);
+        }
+        yard(w).carried.reset();
+        yard(w).loose = {adrift(1, at + Vec2{60.0f, 0.0f})};
+        run(w, 0.1f, false);
+        CHECK(yard(w).loose.at(0).pos.x == at.x + 60.0f);  // and there is nobody to pull
+    }
+}
+
 TEST_CASE("the ship catches a part, one at a time, and is slower with it") {
     World w = scene(1);
     run(w, 0.5f);
@@ -410,6 +524,7 @@ TEST_CASE("the ship catches a part, one at a time, and is slower with it") {
     yard(w).loose = {adrift(0, w.player().position()), adrift(1, w.player().position())};
     tick(w);
     REQUIRE(yard(w).carried);
+    CHECK(w.mission()->radio == cue_call("both_wings", Cue::PartCaught));
     CHECK(yard(w).loose.size() == 1);
     run(w, 0.6f, true, right);
     CHECK(w.player().velocity().x == Approx(fast * Yard::kLoaded).margin(1.0f));
@@ -510,6 +625,17 @@ TEST_CASE("the parts that thieves have count among those adrift") {
     CHECK(yard(w).loose.empty());
 }
 
+TEST_CASE("the part on the rope counts among those adrift too") {
+    World w = scene(1, false);
+    run(w, World::kMissionIntroSeconds + 1.0f);
+    move_to(w, {40.0f, 850.0f});
+    yard(w).carried = adrift(0, {40.0f, 850.0f});
+    yard(w).loose = {adrift(1, {300.0f, 200.0f})};
+    run(w, Yard::kPartGap + 1.0f);
+    REQUIRE(yard(w).carried);
+    CHECK(yard(w).loose.size() == Yard::kAdrift - 1);
+}
+
 TEST_CASE("parts drift all the way down inside the field") {
     for (unsigned seed = 1; seed < 40; ++seed) {
         World w(Hull::Lance, seed);
@@ -539,6 +665,7 @@ TEST_CASE("a thief hooks a part and climbs away with it, and lets go when it is 
     run(w, 3.0f);
     REQUIRE(w.enemies().size() == 1);
     CHECK(w.enemies()[0].loot == 3);
+    CHECK(w.mission()->radio == cue_call("both_wings", Cue::PartStolen));
     CHECK(yard(w).loose.empty());
     const float y = w.enemies()[0].pos.y;
     run(w, 0.5f);
@@ -568,6 +695,57 @@ TEST_CASE("a part that a thief gets away with turns up again") {
     run(w, Yard::kPartGap + 0.2f);
     REQUIRE_FALSE(yard(w).loose.empty());
     CHECK(yard(w).loose[0].kind == 0);
+}
+
+TEST_CASE("a thief hooks a part at the edge from inside the field") {
+    for (const float side : {-1.0f, 1.0f}) {
+        World w = scene(1);
+        run(w, 0.5f);
+        w.mission()->station.guns.clear();
+        move_to(w, {300.0f, 850.0f});
+        LoosePart p = adrift(3, {side < 0.0f ? 8.0f : kFieldWidth - 8.0f, 300.0f});
+        yard(w).loose = {p};
+        put(w, EnemyKind::Thief, {300.0f, 280.0f}, side);
+        for (int i = 0; i < 120 * 5 && w.enemies()[0].loot < 0; ++i) {
+            run(w, 0.008f);
+            REQUIRE(w.enemies()[0].pos.x > 20.0f);
+            REQUIRE(w.enemies()[0].pos.x < kFieldWidth - 20.0f);
+        }
+        CHECK(w.enemies()[0].loot == 3);
+    }
+}
+
+TEST_CASE("thieves that are still outside as the wing is done don't jump into the field") {
+    World w = scene(1);
+    run(w, 0.5f);
+    w.mission()->station.guns.clear();
+    put(w, EnemyKind::Thief, {-78.0f, 300.0f}, -1.0f).fleeing = true;
+    put(w, EnemyKind::Thief, {kFieldWidth + 78.0f, 300.0f}, 1.0f).fleeing = true;
+    put(w, EnemyKind::Thief, {40.0f, 300.0f}, 1.0f).fleeing = true;
+    for (int i = 0; i < 120 * 3; ++i) {
+        tick(w);
+        REQUIRE(w.enemies().size() == 3);
+        REQUIRE(w.enemies()[0].pos.x <= -78.0f);
+        REQUIRE(w.enemies()[1].pos.x >= kFieldWidth + 78.0f);
+        REQUIRE(w.enemies()[2].pos.x >= 26.0f);
+    }
+}
+
+TEST_CASE("what flies in the yard has the speed that the guns of the wings aim by") {
+    for (const EnemyKind kind : {EnemyKind::Thief, EnemyKind::Raider}) {
+        World w = scene(2);
+        run(w, 0.5f);
+        w.mission()->station.guns.clear();
+        put(w, kind, {120.0f, 280.0f}, 1.0f);
+        yard(w).loose = {adrift(3, {420.0f, 350.0f})};
+        for (int i = 0; i < 100; ++i) {
+            const Vec2 before = w.enemies()[0].pos;
+            tick(w);
+            const Vec2 went = (w.enemies()[0].pos - before) * 120.0f;
+            REQUIRE((went - w.enemies()[0].vel).length() < 1.0f);
+        }
+        CHECK(w.enemies()[0].vel.length() > 40.0f);
+    }
 }
 
 TEST_CASE("a thief with nothing to steal goes home in the end") {
@@ -615,6 +793,8 @@ TEST_CASE("a raider on her line stops the weld, and hurts her if it is left ther
     CHECK(wren(w).stops == 0);
     run(w, 0.6f);
     CHECK(wren(w).stops == 1);
+    run(w, Yard::kTorchSeconds);
+    CHECK(wren(w).stops == 2);  // and goes on
     shoot_down(w, w.enemies()[0]);
     run(w, Welder::kHideSeconds + 0.3f);
     CHECK_FALSE(yard(w).cut);
