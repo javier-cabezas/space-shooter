@@ -554,7 +554,7 @@ that one is beaten too.
   - Then it is **dark** for 7.5 seconds. The last machines arrive, aim at each other instead of the ship, and hurt each other for 9 a shot. Nobody else comes, and the ship can't be hurt any more.
 - **Escort** (`convoy.hpp`, `world_convoy.cpp`). Three freighters without guns fly in the lower part of the field in Straight Through: Bear's in front (78 hits), and one with flour and one with water behind him (52 each). Half of what is
   missing is mended before each act.
-  - They **move only while the ship is within 200 units** of the middle of them, 150 in the last act, and only that time counts for the act. A dashed ring shows it. Machines aim at whichever ship is closest to them, so standing in the way works.
+  - They **move only while the ship is within 200 units** of the middle of them, 150 in the last act, and only that time counts for the act. A dashed ring shows it, red while they wait for the ship and yellow while it is at the guns of a gate. Machines aim at whichever ship is closest to them, so standing in the way works.
     A shot costs a freighter 1, a drone or a dart that breaks up on it 2, which pays nothing, and a larger machine 2 every half second. The ship's own shots fly over them.
   - **Raiders** fly to the side of the closest one and cut 1 off it every 1.1 seconds until they are shot.
   - *Act 2:* four **toll gates**, the first after 5 seconds on the move and then one every 22. Each has four guns (28 hit points, times the wave's scale) which shoot an orb every 2.6 seconds at what is within 320 units. A curtain hangs 170

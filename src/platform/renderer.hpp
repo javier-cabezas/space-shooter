@@ -162,7 +162,7 @@ private:
     void draw_dark(const World& world, float time_seconds);
     /// How well the ship ahead is still on the scope, between these two edges, in UI units.
     void draw_signal(const MissionState& m, float left, float right);
-    void draw_mission_traffic(const MissionState& m, float time_seconds);
+    void draw_mission_traffic(const MissionState& m, Vec2 ship, float time_seconds);
     // Who flies beside the ship, Wren's targets and Kane's show (squad.cpp).
     void draw_squad(const MissionState& m, float time_seconds);
     void draw_bear_shield(const Wingman& bear, float time_seconds);
@@ -190,9 +190,9 @@ private:
     /// or towards black if it is below 0.
     void draw_recorder(RecorderKind kind, int squadron, Vec2 at, float turn, float tumble, float scale, float pale = 0.0f);
     void draw_recorders(const MissionState& m, float time_seconds);
-    void draw_convoy(const MissionState& m, float time_seconds);
+    void draw_convoy(const MissionState& m, Vec2 ship, float time_seconds);
     void draw_toll_gate(const TollGate& gate, float time_seconds);
-    void draw_near_ring(const Convoy& c, float time_seconds);
+    void draw_near_ring(const Convoy& c, Vec2 ship, float time_seconds);
     void draw_relay(const MissionState& m, float time_seconds);
     void draw_cable(const Relay& r, int circuit, float time_seconds);
     void draw_fuses(const Relay& r, float time_seconds);

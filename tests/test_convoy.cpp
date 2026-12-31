@@ -643,10 +643,13 @@ TEST_CASE("the guns are marked while the ship is inside the curtain") {
     CHECK(w.toll_marks().empty());
     w.player().teleport({300.0f, 300.0f}, World::play_bounds());
     CHECK(w.toll_marks().size() == 4);
+    CHECK(convoy(w).at_gate(w.player().position()));
+    CHECK_FALSE(convoy(w).at_gate({300.0f, 500.0f}));
     convoy(w).gate->guns[2].hp = 0.0f;
     CHECK(w.toll_marks().size() == 3);
     convoy(w).gate->open = 0.1f;
     CHECK(w.toll_marks().empty());
+    CHECK_FALSE(convoy(w).at_gate(w.player().position()));
 }
 
 // ---------------------------------------------------------------- the last mile

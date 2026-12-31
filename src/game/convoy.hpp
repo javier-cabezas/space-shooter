@@ -106,6 +106,8 @@ struct Convoy {
     /// Where your ship should be, and how close to it.
     [[nodiscard]] Vec2 middle() const;
     [[nodiscard]] float near() const { return lame >= 0 ? kNearLame : kNear; }
+    /// Whether a ship at `at` is behind the curtain of a shut gate, where it is needed more than beside them.
+    [[nodiscard]] bool at_gate(Vec2 at) const { return gate && gate->shut() && gate->inside(at); }
     [[nodiscard]] int left() const { return (ships[0].lost ? 0 : 1) + (ships[1].lost ? 0 : 1) + (ships[2].lost ? 0 : 1); }
 };
 

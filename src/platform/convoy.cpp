@@ -59,10 +59,10 @@ void Renderer::draw_toll_gate(const TollGate& gate, float time_seconds) {
     }
 }
 
-void Renderer::draw_near_ring(const Convoy& c, float time_seconds) {
-    // Dashes that go round while they are moving. They stand still and turn red when the ship is too far away.
+void Renderer::draw_near_ring(const Convoy& c, Vec2 ship, float time_seconds) {
+    // Dashes that go round while they are moving. They stand still for a gate, and turn red when the ship is too far away.
     const Vec2 at = c.middle();
-    const bool waiting = c.alone > 0.0f;
+    const bool waiting = c.alone > 0.0f && !c.at_gate(ship);
     const float beat = 0.5f + 0.5f * std::sin(time_seconds * 7.0f);
     const SDL_FColor colour = waiting ? SDL_FColor{1.0f, 0.45f, 0.25f, 0.45f + 0.4f * beat} : c.moving ? SDL_FColor{0.45f, 1.0f, 0.75f, 0.32f} : SDL_FColor{1.0f, 0.88f, 0.45f, 0.45f};
     constexpr int kDashes = 36;
@@ -74,14 +74,14 @@ void Renderer::draw_near_ring(const Convoy& c, float time_seconds) {
     }
 }
 
-void Renderer::draw_convoy(const MissionState& m, float time_seconds) {
+void Renderer::draw_convoy(const MissionState& m, Vec2 ship, float time_seconds) {
     const Convoy& c = m.convoy;
     const bool flying = m.outcome == MissionState::Outcome::Flying;
     if (c.gate) {
         draw_toll_gate(*c.gate, time_seconds);
     }
     if (flying) {
-        draw_near_ring(c, time_seconds);
+        draw_near_ring(c, ship, time_seconds);
     }
     for (int i = 0; i < Convoy::kShips; ++i) {
         const Freighter& f = c.ships[static_cast<std::size_t>(i)];

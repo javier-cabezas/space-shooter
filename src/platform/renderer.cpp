@@ -812,8 +812,8 @@ void Renderer::draw_objective_bar(const World& world) {
             } else if (boarded) {
                 state = "RAIDER ALONGSIDE";
                 colour = kBad;
-            } else if (c.held) {
-                state = "STOPPED: GATE SHUT";
+            } else if (c.held || (c.alone > 0.0f && c.at_gate(world.player().position()))) {
+                state = "STOPPED: GATE SHUT";  // and whoever is up there at its guns needn't be told off
                 colour = kWarn;
             } else if (c.stall > 0.0f) {
                 state = std::format("ENGINE OUT: {}", static_cast<int>(std::ceil(c.stall)));
@@ -1299,7 +1299,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         if (world.mission()->weld_plan() != nullptr) {
             draw_loose_parts(world, time_seconds);
         }
-        draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a parcel or a gift
+        draw_mission_traffic(*world.mission(), world.player().position(), time_seconds);  // over the enemies, so none hides a parcel or a gift
     }
 
     if (const auto& boss = world.boss()) {
@@ -1637,7 +1637,7 @@ void Renderer::draw_hauler(const Hauler& h, bool guarded, float time_seconds) {
     }
 }
 
-void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
+void Renderer::draw_mission_traffic(const MissionState& m, Vec2 ship, float time_seconds) {
     draw_lane_notes(m.lane);
     for (const Courier& r : m.couriers) {
         const float angle = r.direction > 0.0f ? 0.0f : 180.0f;  // its sheet starts with the nose to the right
@@ -1663,7 +1663,7 @@ void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
         return;
     }
     if (m.convoy_plan() != nullptr) {
-        draw_convoy(m, time_seconds);
+        draw_convoy(m, ship, time_seconds);
         return;
     }
     if (m.relay_plan() != nullptr) {
