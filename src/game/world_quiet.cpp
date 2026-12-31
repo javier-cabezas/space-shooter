@@ -276,9 +276,6 @@ void World::update_quiet(MissionState& m, bool skip, float dt) {
     q.lit = false;
     std::optional<float> seen_from;  // where the light on the ship comes from
     const Vec2 ship = player_.position();
-    if (!player_.alive()) {
-        q.heat = 0.0f;
-    }
     for (Searcher& s : q.searchers) {
         s.advance(s.kind == QuietThing::Kind::Post ? dt * flow : dt);
         s.listens = std::max(s.listens - dt, 0.0f);
@@ -309,6 +306,9 @@ void World::update_quiet(MissionState& m, bool skip, float dt) {
         return;
     }
     knock_on_hulks(q);
+    if (!player_.alive()) {
+        q.heat = 0.0f;
+    }
     if (game_over_timer_ > 0.0f) {
         return;
     }

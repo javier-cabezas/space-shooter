@@ -611,7 +611,8 @@ TEST_CASE("a button goes on to his next call, but doesn't skip the wait before t
 TEST_CASE("being seen as the next thing comes up reads the light that saw, not the list as it was") {
     World w = scene(2);
     Quiet& q = quiet(w);
-    lamp(w, {300.0f, 400.0f});
+    lamp(w, {240.0f, 400.0f}, 163.0f);
+    lamp(w, {560.0f, 400.0f}, 0.0f);  // which doesn't see it
     q.searchers.shrink_to_fit();  // so that one more moves them all
     const auto things = hour().quiets[2].things;
     const auto it = std::ranges::find_if(things, [](const QuietThing& t) { return t.kind == Kind::Wall; });
@@ -620,9 +621,15 @@ TEST_CASE("being seen as the next thing comes up reads the light that saw, not t
     q.run = it->at;
     q.heat = 1.0f;
     q.notice = 0.999f;
+    (void)w.take_sounds();
     hold(w, kTick, towards({0.0f, 0.3f}));
     CHECK(q.seen == 1);
-    CHECK(q.searchers.size() == 2);
+    CHECK(q.searchers.size() == 3);
+    // The warning comes from where that light is, on the left.
+    const auto sounds = w.take_sounds();
+    const auto warning = std::ranges::find(sounds, Sound::Warning, &SoundCue::sound);
+    REQUIRE(warning != sounds.end());
+    CHECK(warning->pan == Approx(240.0f / (kFieldWidth * 0.5f) - 1.0f));
 }
 
 TEST_CASE("nothing hurts the ship once Hale has stopped") {
@@ -699,8 +706,6 @@ TEST_CASE("a ship that is lost leaves no warm engine behind") {
         w.tick(towards({0.2f, 0.0f}));
     }
     REQUIRE_FALSE(w.player().alive());
-    quiet(w).hulks.clear();
-    run(w, kTick, towards({0.2f, 0.0f}));
     CHECK(quiet(w).cold());
 }
 

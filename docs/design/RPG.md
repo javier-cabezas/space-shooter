@@ -572,7 +572,7 @@ that one is beaten too.
     and loses him after 8 seconds. Hale's own engine goes out 0.8 seconds before a light gets to him, which is the warning.
   - *At 21:14* he stops. Nothing can be lost any more, and he calls the eight squadrons, 3.1 seconds each. A button goes on to the next call.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
-- **Catch, Hold, Race, Tow, Crack and Escort, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
+- **Catch, Hold, Race, Tow, Crack, Escort and Quiet, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.
 - **Winning** clears the field, pays the XP and salvage, adds one part of `Tuned` or better to the
   hold and pulls in crates still falling, best rarity first. Parts that don't fit are counted as
