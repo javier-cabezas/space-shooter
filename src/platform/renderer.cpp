@@ -160,7 +160,8 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     }
     std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
-                                    "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch"};
+                                    "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch", "recorder_box", "recorder_drum",
+                                    "recorder_ball", "recorder_kane", "scrap_mine", "scow"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
     }
@@ -745,6 +746,10 @@ void Renderer::draw_objective_bar(const World& world) {
             break;
         }
         case MissionKind::Catch: {
+            if (m.roll_plan() != nullptr) {
+                draw_roll_call(m);
+                break;
+            }
             // How many can still be missed, since running short ends the mission at once.
             const int spare = std::max(m.caught + m.parcels_left() - m.spec->parcels_needed, 0);
             const bool enough = m.caught >= m.spec->parcels_needed;
@@ -1335,6 +1340,12 @@ void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
     if (m.spec->overdrive.points > 0) {
         draw_depot_ground(m);
     }
+    if (m.roll_plan() != nullptr) {
+        draw_wreck_ground(m);
+        if (m.roll.scow) {
+            draw_scow(*m.roll.scow, time_seconds);
+        }
+    }
     draw_targets(m, time_seconds);
     if (m.spec->kind == MissionKind::Defend) {
         const Vec2 at{World::kWidth * 0.5f, World::kHeight - 36.0f};  // the station itself is 72 tall
@@ -1513,6 +1524,11 @@ void Renderer::draw_mission_traffic(const MissionState& m, float time_seconds) {
         if (r.hp < Courier::kHp) {
             draw_ship_bar(r.pos + Vec2{0.0f, 26.0f}, 44.0f, static_cast<float>(r.hp) / static_cast<float>(Courier::kHp));
         }
+    }
+    if (m.roll_plan() != nullptr) {
+        draw_recorders(m, time_seconds);
+        draw_scrap_mines(m, time_seconds);
+        return;
     }
     for (const Parcel& t : m.parcels) {
         // Parcels spin like tossed coins; gifts only rock, so their shape stays readable.

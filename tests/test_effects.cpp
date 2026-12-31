@@ -159,6 +159,9 @@ TEST_CASE("only wrecks and rocks throw debris, and more the bigger they are") {
     CHECK_FALSE(rock.debris().empty());
     CHECK(std::ranges::all_of(rock.debris(), [](const Debris& d) { return d.piece == Debris::Piece::Rock; }));
     CHECK(std::ranges::none_of(small.debris(), [](const Debris& d) { return d.piece == Debris::Piece::Rock; }));
+    const Effects plate = after(26.0f, Blast::Casing);
+    CHECK(plate.debris().size() == 6);
+    CHECK(std::ranges::all_of(plate.debris(), [](const Debris& d) { return d.piece == Debris::Piece::Shard; }));
     for (const Blast kind : {Blast::Fire, Blast::Shield, Blast::Plasma, Blast::Shell, Blast::Refuel, Blast::Bomb}) {
         CHECK(after(100.0f, kind).debris().empty());
     }
@@ -166,7 +169,7 @@ TEST_CASE("only wrecks and rocks throw debris, and more the bigger they are") {
 
 TEST_CASE("every effect runs out, or goes at once when cleared") {
     Effects fx;
-    for (const Blast kind : {Blast::Wreck, Blast::Fire, Blast::Rock, Blast::Shield, Blast::Plasma, Blast::Shell, Blast::Refuel, Blast::Bomb}) {
+    for (const Blast kind : {Blast::Wreck, Blast::Fire, Blast::Rock, Blast::Casing, Blast::Shield, Blast::Plasma, Blast::Shell, Blast::Refuel, Blast::Bomb}) {
         fx.explode({300.0f, 300.0f}, 220.0f, kind);
     }
     fx.hit(BulletKind::Missile, {300.0f, 300.0f}, 0.0f);

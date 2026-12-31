@@ -581,6 +581,58 @@ constexpr std::array kCrossfireActs{
     MissionAct{10, "NO SIGNAL", "GET THROUGH TO THE HEART OF THE DEPOT"},
 };
 
+// ---------------------------------------------------------------- Roll Call
+
+constexpr std::array kRoll1{
+    after(1.5f, DroneVee, 300.0f),   after(2.5f, FighterPair, 420.0f), after(2.5f, DroneColumn, 140.0f),
+    rest(DartPair, 300.0f),          after(2.5f, DroneSwarm, 400.0f),  after(2.5f, FighterFlank, 300.0f),
+};
+constexpr std::array kRoll2{
+    after(0.0f, DroneWall, 300.0f),  after(2.5f, DartSweep, 300.0f),   after(2.5f, FighterPair, 180.0f),
+    rest(DroneCross, 300.0f),        after(2.5f, TankEscort, 300.0f),  after(2.5f, DartPair, 460.0f),
+};
+constexpr std::array kRoll3{
+    after(0.0f, FighterTrio, 300.0f), after(2.5f, DroneSwarm, 180.0f), after(2.5f, DartAmbush, 300.0f),
+    rest(SplitterDrop, 400.0f),       after(2.5f, DroneVee, 200.0f),   after(2.5f, FighterFlank, 300.0f),
+};
+// Shots that come across the field are what a bundle has to fear, so these come from the sides.
+constexpr std::array kRoll4{
+    after(0.0f, FighterFlank, 300.0f), after(2.5f, DroneCross, 300.0f), after(2.5f, DroneColumn, 460.0f),
+    rest(FighterPair, 300.0f),         after(2.5f, DartSweep, 300.0f),  after(2.5f, DroneSwarm, 300.0f),
+};
+constexpr std::array kRoll5{
+    after(0.0f, DroneWall, 300.0f),    after(2.5f, FighterTrio, 300.0f), after(2.5f, DroneCross, 300.0f),
+    rest(SplitterDrop, 160.0f),        with(SplitterDrop, 440.0f),       after(2.5f, FighterFlank, 300.0f),
+};
+constexpr std::array kRoll6{
+    after(0.0f, TankEscort, 180.0f),   after(2.5f, DartAmbush, 300.0f),  after(2.5f, DroneSwarm, 420.0f),
+    rest(FighterFlank, 300.0f),        after(2.5f, SowerRun, 300.0f),    after(2.5f, FighterPair, 420.0f),
+};
+// Gunners, who go for the Ninth's recorders.
+constexpr std::array kRoll7{
+    after(0.0f, FighterTrio, 300.0f),  after(2.5f, DroneCross, 300.0f),  after(2.5f, FighterPair, 160.0f),
+    rest(FighterFlank, 300.0f),        after(2.5f, TankPair, 300.0f),    after(2.5f, FighterPair, 440.0f),
+};
+constexpr std::array kRoll8{
+    after(0.0f, StrikeGroup, 300.0f),  after(2.5f, FighterFlank, 300.0f), after(2.5f, DroneSwarm, 300.0f),
+    rest(FighterTrio, 300.0f),         after(2.5f, DartSweep, 300.0f),    after(2.5f, FighterPair, 300.0f),
+};
+constexpr std::array kRoll{
+    MissionWave{3, kRoll1}, MissionWave{3, kRoll2}, MissionWave{4, kRoll3}, MissionWave{4, kRoll4},
+    MissionWave{5, kRoll5}, MissionWave{5, kRoll6}, MissionWave{5, kRoll7}, MissionWave{6, kRoll8},
+};
+constexpr std::array kRollActs{
+    MissionAct{1, "SCRAP METAL", "CATCH THE RECORDERS OF THREE SQUADRONS"},
+    MissionAct{4, "IN BUNDLES", "CATCH THE BUNDLES BEFORE THEY BREAK UP"},
+    MissionAct{7, "THE NINTH", "THEY ARE SHOOTING AT OUR RECORDERS"},
+};
+constexpr std::array kRollPlans{
+    RollPlan{.first = 0, .squadrons = 3, .load = 46, .gap = 4.0f, .mines = 6},
+    RollPlan{.first = 3, .squadrons = 4, .load = 62, .gap = 11.0f, .bundle = 5, .mines = 4},
+    // The Eighth's come down with the Ninth's, so there is one to choose.
+    RollPlan{.first = 7, .squadrons = 2, .load = 46, .gap = 5.0f, .mines = 5, .shot_at = true, .last = true},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
@@ -643,13 +695,14 @@ constexpr std::array<std::string_view, 1> kAfterTryouts{"tryouts"};
 constexpr std::array<std::string_view, 1> kAfterHomeField{"home_field"};
 constexpr std::array<std::string_view, 1> kAfterFillHerUp{"fill_her_up"};
 constexpr std::array<std::string_view, 1> kAfterDelivery{"special_delivery"};
+constexpr std::array<std::string_view, 1> kAfterDinner{"late_for_dinner"};
 
 constexpr std::array kMissions{
     MissionSpec{.id = "tryouts",
                 .name = "TRYOUTS",
                 .kind = MissionKind::Waves,
                 .briefing = "BEAT TEN WAVES OF RAIDERS AND YOU'RE IN THE NINTH. TANAKA'S MONEY IS ON WAVE SIX.",
-                .chart = {86.0f, 290.0f},
+                .chart = {56.0f, 306.0f},
                 .waves = kTryouts,
                 .acts = kTryoutsActs,
                 .tasks = kTryoutsTasks,
@@ -662,7 +715,7 @@ constexpr std::array kMissions{
                 .name = "HOME FIELD",
                 .kind = MissionKind::Defend,
                 .briefing = "WREN HAS THE PERCH'S GUNS IN PIECES ON THE FLOOR, AND KANE HAS NOTICED.",
-                .chart = {112.0f, 186.0f},
+                .chart = {56.0f, 206.0f},
                 .after = kAfterTryouts,
                 .waves = kHomeField,
                 .acts = kHomeFieldActs,
@@ -676,7 +729,7 @@ constexpr std::array kMissions{
                 .name = "SPECIAL DELIVERY",
                 .kind = MissionKind::Catch,
                 .briefing = "DOV DROPS OUR SUPPLIES ON THE MOVE. THE RED ONES ARE FROM KANE.",
-                .chart = {214.0f, 104.0f},
+                .chart = {78.0f, 120.0f},
                 .after = kAfterHomeField,
                 .waves = kDelivery,
                 .acts = kDeliveryActs,
@@ -691,7 +744,7 @@ constexpr std::array kMissions{
                 .kind = MissionKind::Hold,
                 .role = MissionRole::Contract,
                 .briefing = "DOV WANTS HIS FUEL RINGS FILLED. HE SAYS IT'S EASY, SO WHY IS HE PAYING?",
-                .chart = {236.0f, 268.0f},
+                .chart = {236.0f, 306.0f},
                 .after = kAfterTryouts,
                 .waves = kFillUp,
                 .acts = kFillUpActs,
@@ -705,7 +758,7 @@ constexpr std::array kMissions{
                 .kind = MissionKind::Race,
                 .role = MissionRole::Contract,
                 .briefing = "BE THROUGH THE LANE BEFORE THE GATE SHUTS, AND BEFORE BEAR STARTS.",
-                .chart = {350.0f, 228.0f},
+                .chart = {360.0f, 214.0f},
                 .after = kAfterFillHerUp,
                 .waves = kDinner,
                 .acts = kDinnerActs,
@@ -721,7 +774,7 @@ constexpr std::array kMissions{
                 .kind = MissionKind::Waves,
                 .role = MissionRole::Contract,
                 .briefing = "KANE HAS OPENED A DEPOT FROM THE WAR AND ARMS HIS RAIDERS THERE. BURN IT.",
-                .chart = {310.0f, 154.0f},
+                .chart = {150.0f, 66.0f},
                 .after = kAfterDelivery,
                 .waves = kCrossfire,
                 .acts = kCrossfireActs,
@@ -731,11 +784,25 @@ constexpr std::array kMissions{
                 .place = {2, 2.2f, {520.0f, 560.0f}, {0.82f, 1.05f, 0.86f}},
                 .xp = 350,
                 .salvage = 60},
+    MissionSpec{.id = "roll_call",
+                .name = "ROLL CALL",
+                .kind = MissionKind::Catch,
+                .role = MissionRole::Character,
+                .briefing = "KANE IS SCRAPPING THE FLIGHT RECORDERS OF THE LOST SQUADRONS. CATCH THEM.",
+                .chart = {288.0f, 188.0f},
+                .after = kAfterDinner,
+                .waves = kRoll,
+                .acts = kRollActs,
+                .bonus = {"LOSE NONE OF THE NINTH'S RECORDERS", 30},
+                .place = {1, 2.0f, {80.0f, 640.0f}, {1.22f, 0.86f, 0.9f}},
+                .xp = 350,
+                .salvage = 60,
+                .rolls = kRollPlans},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
                 .briefing = "KANE IN THE VICTORY, HIS FLAGSHIP. HE HAS INVITED PEOPLE.",
-                .chart = {356.0f, 74.0f},
+                .chart = {328.0f, 42.0f},
                 .waves = kLap,
                 .acts = kLapActs,
                 .tasks = kLapTasks,
@@ -775,6 +842,7 @@ std::string_view mission_role_name(MissionRole role) {
     switch (role) {
         case MissionRole::Story: return "STORY";
         case MissionRole::Contract: return "CONTRACT";
+        case MissionRole::Character: return "CHARACTER";
     }
     return "";
 }
@@ -783,7 +851,11 @@ std::string mission_objective(const MissionSpec& spec) {
     switch (spec.kind) {
         case MissionKind::Waves: return std::format("SURVIVE {} WAVES", spec.waves.size());
         case MissionKind::Defend: return std::format("KEEP THE PERCH STANDING FOR {} WAVES", spec.waves.size());
-        case MissionKind::Catch: return std::format("CATCH {} PARCELS AND SAVE THE BIG ORDER", spec.parcels_needed);
+        case MissionKind::Catch:
+            if (!spec.rolls.empty()) {
+                return "CATCH THE RECORDERS OF NINE SQUADRONS";
+            }
+            return std::format("CATCH {} PARCELS AND SAVE THE BIG ORDER", spec.parcels_needed);
         case MissionKind::Hold: return "STAY INSIDE EACH RING UNTIL IT FILLS";
         case MissionKind::Race: return "GATES ADD TIME. FLY HIGH TO GO FASTER";
         case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
@@ -810,6 +882,7 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
         case MissionState::Loss::OutOfTime: return "OUT OF TIME";
         case MissionState::Loss::OrderLost: return "THE BIG ORDER IS LOST";
         case MissionState::Loss::BearDown: return "BEAR WAS SHOT DOWN";
+        case MissionState::Loss::RecordersLost: return "TOO MANY RECORDERS LOST";
     }
     return "";
 }

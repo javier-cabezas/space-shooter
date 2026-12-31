@@ -2,8 +2,8 @@
 
 This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
 after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
-**Built so far:** seven missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
-Dinner, Crossfire and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+**Built so far:** eight missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
+Dinner, Crossfire, Roll Call and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
 the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
 things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
 loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
@@ -99,7 +99,8 @@ What really happened, so that every mission can be written against it.
 5. **Viktor Kane**, eleven years on Hale's wing, had already broken formation to chase an enemy ace.
    He missed. He found the Eighth a pilot short, and stayed with them so as not to face Hale. Then
    his engine stalled, and the machines ignored a cold ship. That is how the great Viktor Kane
-   survived Lantern: parked. He is loud so that nobody asks.
+   survived Lantern: parked. He cut the time out of his own flight recorder, because it is
+   later than everybody else's, and is loud so that nobody asks.
 6. Eight squadrons stayed, 96 pilots. One left early. Seven came back, one from each of the others.
    Thorne told them that Hale had run and that the enemy came through the hole he left. It was the
    truth about somebody, only not about Hale. Then he gave each of them a lane and a seat on the
@@ -140,6 +141,9 @@ believe Hale ran.
 | 1 | Finch: `I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT.` | He is bored with his job. In fact he cannot say that Kane is winning |
 | 1 | The two sentries of Crossfire shoot at each other. The socket for their signal is empty, and Hale ends the talk about it | Old machines, badly kept |
 | 1 | Every crate in Kane's depot is stamped First Squadron | Somebody forgot it after the war |
+| 1 | The recorders of eight squadrons all stop within four minutes. They are the ones from the tail, with a name and a time on them. The ones with the voices were never found, and those of the eight are still at Lantern. Hale asks for the names without the times | He doesn't want to hear about the dead |
+| 1 | Kane throws the recorders out, and the time is cut out of his own | He is vain, and careless with scrap |
+| 1 | One of the Fifth's recorders has Tanaka's name on it | A joke about the Board's list, until it isn't |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
 | 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
 | 2 | The oldest machine in the ring has its transponder bay welded shut from the factory | Shoddy work |
@@ -334,7 +338,7 @@ first lane.
 | **Story:** Bring It Back | Tow | Tow Bear home, for once. He gives directions |
 | **Story:** Name in Lights | Crack | Take down the forty-metre sign that powers Kane's defences, letter by letter |
 | **Boss:** Victory Lap | Boss | Kane in the Victory. He has invited people, with grandstands, fireworks and show lights. Shoot the lights out, or he fights you with them |
-| **Character:** The Empty Table | Catch | The mess is laid for nine squadrons. Kane took the plates when he left. Catch them as he dumps them, and dodge the exploding souvenirs |
+| **Character:** Roll Call | Catch | Kane has bought a scow of scrap from the war and throws out the flight recorders of nine squadrons. Catch them, bundles before the strap gives, and shoot the mines he has hidden among them. The Ninth's own come last, with machines shooting at them, and then Kane's, with the time cut out of it. Bear puts them on the empty tables of the mess |
 | **Character:** Keeping Count | Race | Tanaka wants to know exactly how much better she is |
 | **Character:** Sunday Lunch | Escort | Get Bear's shopping home. He is flying it himself and will not go round |
 | **Character:** Both Wings | Defend | Wren is outside with a welder, and will not come in for a raid. She has nearly finished |
@@ -357,7 +361,7 @@ whose it all was.
 | **Story:** Finders | Quiet | Photograph three wrecks without waking what sleeps in them. On the way home you ask Hale. `YES. I TURNED BACK.` He does not say why, and you can hear that he is not saying it |
 | **Story:** Stripped | Bare | Thorne promotes you to a desk. The transfer ship takes your parts with it. Win them back in flight |
 | **Story:** Bigger Numbers | Tow | Bring home the bridge of a dead battleship, because its dials are huge. Then Wren tells you who they are for, and makes you promise |
-| **Story:** Fair Swap | Catch | Kane stalls Grice with charm while you shoot open her scrap chute. Catch his tail fin and the Ninth's old recorder. Leave the mines |
+| **Story:** Fair Swap | Catch | Kane stalls Grice with charm while you shoot open her scrap chute. Catch his tail fin and the Ninth's old cockpit recorder. Leave the mines |
 | **Story:** Read the Wall | Hold | Copy the names on Grice's wall. She gives you her side of it, and she is not lying |
 | **Boss:** The Broker | Boss | Her crane takes a part off your ship and she writes the label. Hit the arm to get it back |
 | **Character:** House Guest | Defend | Kane has moved into the spare room. So have his enemies |
@@ -386,7 +390,7 @@ has the only complete record of that night.
 | **Story:** Rush Hour | Escort | Get a town's convoy through at once. Someone on the gate waves you past and says well flown |
 | **Boss:** The Gate | Boss | Pym's fortress: two halves that open on ten |
 | **Character:** Kane Is Early | Chase | He steals your ship to beat Pym's clock, arrives four minutes early and blames the seat |
-| **Character:** Roll Call | Hold | **Wing.** *After.* Pym counts his squadron in, out loud, and the machines will not let him finish. Hold the ring until he does |
+| **Character:** All Present | Hold | **Wing.** *After.* Pym counts his squadron in, out loud, and the machines will not let him finish. Hold the ring until he does |
 | **Character:** Half a Point | Decoy | Tanaka's thrusters jam. Draw the fire while she shoots. She leaves you the last one, and will not discuss it |
 | **Character:** Both Sides | Decoy | Keep Pym's customs drones off Dov's barge, until you see whose frigate it is meeting |
 | **Character:** Class | Class | The second job with your companion |
@@ -440,8 +444,8 @@ opens.
 | **Story:** No Entry | Dark | Cross an unlit field past sleeping machines while Finch reads you the regulations. They turn out to be directions |
 | **Story:** Seven of You | Decoy | Everyone who can fly pretends to be you, Dov included, at his usual rate. Kovar logs all seven, with remarks |
 | **Story:** Day 4,340 | Crack | Get into Lantern station. The light is wound by hand, and Kovar has never been let inside |
-| **Story:** Friendly Lights | Quiet | Fly the night again, from the flight recorders. Every hole is from behind. The only mission in the region without a shot |
-| **Story:** The Log | Tow | Tow the recorders out through the ice. Drop the line to dodge, then hook it again |
+| **Story:** Friendly Lights | Quiet | Fly the night again, from the cockpit recorders, the ones with the voices. Every hole is from behind. The only mission in the region without a shot |
+| **Story:** The Log | Tow | Tow the cockpit recorders out through the ice. Drop the line to dodge, then hook it again |
 | **Boss:** The Dredge | Boss | Kovar's ice cutter, digging after you. She thinks you have robbed the graves, until she plays one |
 | **Character:** Wrong Order | Escort | *After.* Fly Hale home. He tells you what he saw, and who he warned first |
 | **Character:** The Right Size | Defend | *After.* Guard Bear's tug while he pulls the last plates from the ice. He tells you who he reported them to, and that he liked the answer |

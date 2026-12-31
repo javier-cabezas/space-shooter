@@ -189,15 +189,16 @@ void Renderer::draw_blasts(const World& world, bool on_boss) {
         if (x.kind == Blast::Wreck || x.kind == Blast::Fire || x.kind == Blast::Shell) {
             draw_fx_glow(x.pos, x.size * 2.6f, {1.0f, 0.42f, 0.12f}, 0.55f * fading(std::min(t * 1.7f, 1.0f)));
             draw_blast_frames(x);
-        } else if (x.kind == Blast::Rock) {
-            // Dust: a few brown puffs that spread and thin out.
+        } else if (x.kind == Blast::Rock || x.kind == Blast::Casing) {
+            // Dust: a few puffs that spread and thin out, brown for stone and grey for a casing.
+            const Tint3 dust = x.kind == Blast::Casing ? Tint3{0.74f, 0.74f, 0.78f} : Tint3{0.68f, 0.58f, 0.50f};
             for (std::uint32_t i = 0; i < 5; ++i) {
                 const float angle = static_cast<float>(x.look % 628U) * 0.01f + static_cast<float>(i) * 1.2566f;
                 const float out = x.size * (0.08f + 0.26f * std::sqrt(t));
                 const float shade = 0.75f + 0.08f * static_cast<float>(i % 3U);
                 draw_fx(kPuffs[(x.look + i) % kPuffs.size()], x.pos + from_angle(angle, out),
                         {.scale = both(x.size / 32.0f * (0.45f + 0.5f * std::sqrt(t))), .angle = angle * 2.0f,
-                         .tint = {0.68f * shade, 0.58f * shade, 0.50f * shade}, .alpha = 0.75f * (1.0f - t),
+                         .tint = {dust.r * shade, dust.g * shade, dust.b * shade}, .alpha = 0.75f * (1.0f - t),
                          .blend = SDL_BLENDMODE_BLEND});
             }
         }
@@ -209,7 +210,7 @@ void Renderer::draw_blasts(const World& world, bool on_boss) {
         }
         const float left = 1.0f - d.age / d.lifetime;
         const float burning = std::clamp(1.0f - d.age / 0.45f, 0.0f, 1.0f);
-        if (d.piece != Debris::Piece::Rock) {
+        if (d.piece != Debris::Piece::Rock && d.piece != Debris::Piece::Shard) {
             draw_fx_glow(d.pos, 15.0f * d.size, {1.0f, 0.45f, 0.14f}, 0.7f * burning);
         }
         const ModelLook look{.scale = d.size, .alpha = std::min(left * 3.0f, 1.0f)};
@@ -248,6 +249,7 @@ void Renderer::draw_blast_light(const World& world) {
                 ring(x.size * (0.4f + 1.6f * std::sqrt(t)), 0.8f * fading(t));
                 break;
             case Blast::Rock:
+            case Blast::Casing:
                 star(x.size * 0.9f);
                 break;
             case Blast::Shield:

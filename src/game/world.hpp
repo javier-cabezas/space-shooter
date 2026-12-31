@@ -321,6 +321,8 @@ public:
     }
 
     [[nodiscard]] const Player& player() const { return player_; }
+    /// Where a machine at `from` aims at a recorder that is falling, if that is closer than the ship.
+    [[nodiscard]] std::optional<Vec2> recorder_target(Vec2 from) const;
     [[nodiscard]] Player& player() { return player_; }
     [[nodiscard]] const BackgroundSim& background() const { return background_; }
     [[nodiscard]] BackgroundSim& background() { return background_; }
@@ -605,6 +607,19 @@ private:
     void update_sentry(Enemy& e, float dt);
     /// Whether it is a sentry's shot that hits another machine, which is used up if so.
     bool rival_stops(Bullet& b);
+    // The flight recorders of Roll Call (world_roll_call.cpp).
+    /// Fills Kane's scow for the act, and forgets what was found of its squadrons.
+    void restock_scow(MissionState& m);
+    void shake_scow(float damage);
+    void throw_recorder(MissionState& m, const RollPlan& plan);
+    /// The bundle at this index comes apart, with so many of it broken already.
+    void burst_bundle(MissionState& m, std::size_t at, int broken);
+    /// One is broken, or has gone by.
+    void lose_recorder(MissionState& m, const Recorder& d);
+    /// Whether an enemy's shot hits a recorder, which uses it up.
+    bool recorder_stops(Bullet& b);
+    void drift_recorders(MissionState& m, float dt);
+    void update_roll_call(MissionState& m, float dt);
     void win_mission();
     /// The ship on its own once a mission is won: it waggles its wings and flies off.
     void fly_home(const MissionState& m, float dt);

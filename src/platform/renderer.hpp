@@ -166,6 +166,16 @@ private:
     void draw_sentries(const World& world, float time_seconds);
     void draw_sentry_names(const World& world);
     void draw_overdrive_words(const Overdrive& a);
+    // Roll Call (roll_call.cpp).
+    void draw_wreck_ground(const MissionState& m);
+    void draw_scow(const Scow& s, float time_seconds);
+    /// One recorder in its squadron's colour, `tumble` turns end over end. `pale` takes it that far towards white,
+    /// or towards black if it is below 0.
+    void draw_recorder(RecorderKind kind, int squadron, Vec2 at, float turn, float tumble, float scale, float pale = 0.0f);
+    void draw_recorders(const MissionState& m, float time_seconds);
+    void draw_scrap_mines(const MissionState& m, float time_seconds);
+    /// What has been found of each squadron, at the top, in UI units, and what is on its way there.
+    void draw_roll_call(const MissionState& m);
     /// The column that the captain of the raiders is about to come down.
     void draw_captain_dive(const Enemy& captain, float time_seconds);
     /// Additive, tinted atlas region stretched into `dst` (the flames in the hangar, the stars rushing by).

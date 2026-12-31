@@ -457,6 +457,12 @@ bool World::props_stop(Bullet& b) {
             return true;
         }
     }
+    if (m.roll.scow && m.outcome == MissionState::Outcome::Flying && m.roll.scow->touches(b.pos, b.radius)) {
+        b.dead = true;
+        effects_.hit(b);
+        shake_scow(b.damage);
+        return true;
+    }
     return false;
 }
 
@@ -477,6 +483,14 @@ void World::strike_props(const std::function<bool(Vec2, float)>& struck, float d
     for (Patch& p : mission_->patches) {
         if (p.pos.y > 0.0f && struck(p.pos, Patch::kRadius)) {
             hurt_patch(p, damage);
+        }
+    }
+    if (mission_->roll.scow && mission_->outcome == MissionState::Outcome::Flying) {
+        // It is much wider than it is tall.
+        const Vec2 at = mission_->roll.scow->pos;
+        constexpr float kOut = Scow::kHalfWidth - Scow::kHalfHeight;
+        if (struck(at, Scow::kHalfHeight) || struck(at - Vec2{kOut, 0.0f}, Scow::kHalfHeight) || struck(at + Vec2{kOut, 0.0f}, Scow::kHalfHeight)) {
+            shake_scow(damage);
         }
     }
 }

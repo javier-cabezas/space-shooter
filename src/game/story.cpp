@@ -205,6 +205,43 @@ constexpr std::array kCrossfireCues{
     CueLine{Cue::OneSentry, {Kane, "THERE'S STILL ONE? IT SHOT AT ME THIS MORNING! AT ME! I'D ONLY KNOCKED!"}},
 };
 
+// ---------------------------------------------------------------- Roll Call
+
+constexpr std::array kRollBrief{
+    Speech{Bear, "KANE'S BOUGHT A SCOW OF SCRAP FROM THE WAR. THERE ARE FLIGHT RECORDERS IN IT, FROM ALL NINE SQUADRONS. HE'S THROWING THEM OUT."},
+    Speech{Wren, "THESE ARE THE ONES FROM THE TAIL. A NAME AND A TIME, NO MORE. THE ONES WITH THE VOICES WERE NEVER FOUND."},
+    Speech{Tanaka, "THEY'RE DEAD, BEAR. THEY WON'T KNOW."},
+    Speech{Bear, "I TOWED HOME WHAT I COULD, AT THE END. I NEVER GOT TO THESE."},
+};
+constexpr std::array kRollReplies{
+    Reply{"HOW DO I CATCH ONE?", {Tanaka, "FLY UNDER IT. YOUR GUNS WON'T HURT IT. THEIRS WILL."}},
+    Reply{"WHY IS HE THROWING THEM OUT?", {Hale, "HE SAYS THE SCOW'S TOO HEAVY. HE'S NEVER MINDED HEAVY."}},
+};
+constexpr std::array kRollDebrief{
+    Speech{Bear, "EIGHTY-ONE. THEY'RE ON THE EMPTY TABLES IN THE MESS, EACH WITH ITS OWN SQUADRON. NOBODY SITS THERE TONIGHT."},
+    Speech{Wren, "EIGHT OF THE SQUADRONS ALL STOP WITHIN FOUR MINUTES. THAT'S NOT A BATTLE. BATTLES ARE UNTIDY."},
+    Speech{Tanaka, "ONE OF THE FIFTH'S HAS MY NAME ON IT. I'M KEEPING THAT ONE."},
+    Speech{Wren, "AND THERE'S NO TIME ON KANE'S. SOMEBODY HAS CUT IT OUT."},
+    Speech{Hale, "READ ME THE NAMES, BEAR. YOU CAN LEAVE OUT THE TIMES."},
+};
+constexpr std::array kRollRadio{
+    RadioCall{1, {Kane, "IT'S OLD JUNK, MARCUS! NOBODY NEEDS TO READ ANY OF IT! OVER THE SIDE!"}},
+    RadioCall{2, {Bear, "THE RED ONES WITH SPIKES ARE HIS. HE'S MINED THE LOAD. SHOOT THOSE."}},
+    RadioCall{4, {Bear, "HE'S TIPPING THEM OUT IN BUNDLES. GET UP THERE BEFORE THE STRAP GIVES."}},
+    RadioCall{5, {Finch, "THE BOARD LISTS THESE AS NEVER FOUND. I TYPED THE LIST. NOBODY HAD LOOKED."}},
+    RadioCall{7, {Hale, "GUNNERS FIRST. THEY'RE AIMING AT THE RECORDERS NOW, AND THE LAST ONES ARE OURS."}},
+    RadioCall{8, {Bear, "OURS HAVE BEEN HIT BEFORE. THEY CAN TAKE ONE MORE. ONE."}},
+};
+constexpr std::array kRollMishap{
+    Speech{Bear, "THAT WAS ONE OF OURS. I KNEW THE NAME ON IT. KEEP FLYING, ROOKIE."},
+};
+constexpr std::array kRollCues{
+    CueLine{Cue::SquadronFound, {Bear, "THAT'S A WHOLE SQUADRON. NINE OUT OF NINE. KEEP THEM COMING."}},
+    CueLine{Cue::ScowShaken, {Tanaka, "HIT THE SCOW AND MORE FALLS OUT. HE NEVER COULD PACK."}},
+    CueLine{Cue::BundleBroke, {Wren, "THE STRAP'S GONE! THEY'RE GOING EVERYWHERE! GET THE LOW ONES FIRST!"}},
+    CueLine{Cue::LastThrown, {Hale, "THERE'S ONE MORE. THAT'S KANE'S, FROM WHEN HE FLEW WITH US. BRING IT ANYWAY."}},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLapBrief{
@@ -256,6 +293,8 @@ constexpr std::array kStories{
                  "SPEEDING. WE KNOW ABOUT THE STEW.", 265},
     MissionStory{"crossfire", {kCrossfireBrief, kCrossfireReplies}, {kCrossfireDebrief}, kCrossfireRadio,
                  "BURNING A DEPOT THAT IS NOT THERE.", 480, {}, {}, {}, kCrossfireCues},
+    MissionStory{"roll_call", {kRollBrief, kRollReplies}, {kRollDebrief}, kRollRadio,
+                 "REMOVING RUBBISH WITH NAMES ON IT.", 440, {}, {}, kRollMishap, kRollCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
                  "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };
@@ -364,6 +403,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::OutOfParcels: return {"REFUSING DELIVERY. REPEATEDLY.", 60};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
         case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
+        case MissionState::Loss::RecordersLost: return {"LITTERING WITH MILITARY RECORDS.", 70};
         case MissionState::Loss::BearDown: return {"RETURNING A BEAR IN PIECES.", 170};
     }
     return {};

@@ -106,6 +106,11 @@ nothing in it is Kane's black and red: a riveter is a round orange machine with 
 wide grey gunship, worn and dusty, one with red lamps and one with blue. The patches are grey with an orange edge and a
 blue magnet at each corner. The racks of shells in the background are a model too (`depot_rack`), and the game draws them dark.
 
+The flight recorders of Roll Call (`recorders.py`) are pale casings, scorched, with a lamp still lit, and the game tints them in the colour of
+their squadron; the Ninth's stay white. There is a box, a drum and a ball, and Kane's own is gilded, with an open hatch and nothing behind it. They tumble end over
+end. Kane's scow is crimson with gold rails and an open hopper full of scrap with orange recorders in it, his mines are red with gold spikes and
+a hot light on top, and wrecks from the lane drift by dark in the background.
+
 The bosses are `dreadnought.py` and `victory.py`, about 210 by 144 units, at five angles of roll up to 14
 degrees. Each has four sheets, because its wing guns come off: `boss_victory` with both, `_0` without the
 one on the left of the screen, `_1` without the right one and `_01` without either. `Boss::kGunBoxes` and
@@ -228,7 +233,7 @@ as it holds the ship.
 
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
 Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
-right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, and Victory Lap the moon again,
+right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, Roll Call the blue planet low on the left under a dusky one, and Victory Lap the moon again,
 larger and under a gold one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 

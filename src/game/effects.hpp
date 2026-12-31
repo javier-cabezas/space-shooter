@@ -16,6 +16,7 @@ enum class Blast {
     Wreck,   // a machine: fire, smoke and pieces of its hull
     Fire,    // a shell or a mine: fire and smoke only
     Rock,    // an asteroid: dust and stones
+    Casing,  // a flight recorder: a grey puff and shards
     Shield,  // a shield that stops a hit or breaks: a cyan ring
     Plasma,  // a phase mine: a violet one
     Shell,   // a firework: a golden burst
@@ -75,7 +76,7 @@ struct Smoke {
 
 /// A piece of a hull or a stone, tumbling away.
 struct Debris {
-    enum class Piece { Plate, Wing, Strut, Rock };
+    enum class Piece { Plate, Wing, Strut, Rock, Shard };
     Piece piece = Piece::Plate;
     Vec2 pos;
     Vec2 vel;

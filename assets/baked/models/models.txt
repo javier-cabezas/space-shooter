@@ -47,6 +47,12 @@ armour_patch 186 198 3 1 1 360 1
 sentry_red 192 192 2 8 32 360 1
 sentry_blue 192 192 2 8 32 360 1
 depot_rack 280 344 2 1 1 360 1
+recorder_box 108 108 3 8 16 360 1
+recorder_drum 108 108 3 8 16 360 1
+recorder_ball 108 108 3 8 16 360 1
+recorder_kane 126 126 3 8 16 360 1
+scrap_mine 132 132 3 1 1 360 1
+scow 396 240 3 1 1 360 1
 target 108 108 2 8 16 360 1
 target_face 108 108 2 8 16 360 1
 lap_light 124 124 2 1 1 360 1
@@ -57,6 +63,7 @@ debris_plate 72 72 4 8 16 360 1
 debris_wing 72 72 4 8 16 360 1
 debris_strut 72 72 4 8 16 360 1
 debris_rock 72 72 4 8 16 360 1
+debris_shard 72 72 4 8 16 360 1
 boss_dreadnought 480 352 2 1 1 360 5
 boss_dreadnought_0 480 352 2 1 1 360 5
 boss_dreadnought_1 480 352 2 1 1 360 5
