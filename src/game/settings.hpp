@@ -9,6 +9,7 @@ namespace shooter {
 struct Settings {
     bool fullscreen = false;
     bool rumble = true;
+    int sound = 80;  // how loud, in percent; 0 is off
 
     bool operator==(const Settings&) const = default;
 };

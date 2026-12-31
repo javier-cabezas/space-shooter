@@ -6,6 +6,8 @@
 #include "core/math.hpp"
 #include "core/rng.hpp"
 #include "game/combat.hpp"
+#include "game/field.hpp"
+#include "game/sound.hpp"
 
 namespace shooter {
 
@@ -84,7 +86,7 @@ struct Debris {
     float lifetime = 1.0f;
 };
 
-/// Everything that only shows what happened. Nothing in the simulation reads it, and it has a random
+/// Everything that only shows what happened, or is only heard. Nothing in the simulation reads it, and it has a random
 /// stream of its own, so the effects never change what a seed plays out.
 class Effects {
 public:
@@ -106,6 +108,13 @@ public:
     /// The trail of a missile that has just flown for `dt`.
     void missile_smoke(const Bullet& b, float dt);
 
+    /// Something is heard at `x` on the field. Explosions, enemies' shots and hits do this themselves.
+    void sound(Sound s, float x, float gain = 1.0f, float pitch = 1.0f) {
+        sounds_.add({.sound = s, .gain = gain, .pitch = pitch, .pan = x / (kFieldWidth * 0.5f) - 1.0f});
+    }
+    void stop_sound(Sound s) { sounds_.add({.sound = s, .stop = true}); }
+    [[nodiscard]] SoundQueue& sounds() { return sounds_; }
+
     [[nodiscard]] const std::vector<Explosion>& explosions() const { return explosions_; }
     [[nodiscard]] const std::vector<Spark>& sparks() const { return sparks_; }
     [[nodiscard]] const std::vector<MuzzleFlash>& flashes() const { return flashes_; }
@@ -120,11 +129,14 @@ private:
     std::vector<ShotHit> hits_;
     std::vector<Smoke> smoke_;
     std::vector<Debris> debris_;
+    SoundQueue sounds_;
     Rng rng_{0x5fa7c0de};
 };
 
 /// The colour of the sparks an explosion or a shot throws.
 [[nodiscard]] SparkHue spark_hue(Blast kind);
 [[nodiscard]] SparkHue spark_hue(BulletKind kind);
+/// The gun that fires it.
+[[nodiscard]] Sound gun_sound(BulletKind kind);
 
 }  // namespace shooter

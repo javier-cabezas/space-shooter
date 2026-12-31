@@ -49,6 +49,8 @@ add_library(shooter_core STATIC
     src/game/attempts.cpp
     src/game/story.cpp
     src/game/settings.cpp
+    src/game/sound.cpp
+    src/audio/mixer.cpp
     src/game/hangar.cpp
     src/game/parts.cpp
     src/game/skills.cpp
@@ -63,6 +65,7 @@ shooter_set_warnings(shooter_core)
 add_executable(space_shooter
     src/main.cpp
     src/platform/app.cpp
+    src/platform/audio.cpp
     src/platform/input.cpp
     src/platform/texture.cpp
     src/platform/renderer.cpp

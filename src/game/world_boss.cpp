@@ -221,12 +221,17 @@ void World::begin_boss_step(Boss& b) {
         case BossMove::Spotlights:
             // One more for each gun already gone.
             light_spotlights(b, step.count + (b.armoured() ? Boss::kGuns - b.guns_working() : 0));
+            effects_.sound(Sound::Alert, b.pos.x);
             break;
         case BossMove::Lap:
             // Down the side the player is further from, so there is time to get out of the way.
             b.lap_side = target.x < kWidth * 0.5f ? 1.0f : -1.0f;
+            effects_.sound(Sound::Alert, b.pos.x);
             break;
-        case BossMove::Dive: b.dive_x = std::clamp(target.x, kDiveLeft, kDiveRight); break;
+        case BossMove::Dive:
+            b.dive_x = std::clamp(target.x, kDiveLeft, kDiveRight);
+            effects_.sound(Sound::Alert, b.dive_x);
+            break;
     }
 }
 

@@ -50,3 +50,5 @@ the branch is gone: `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/d
   The portraits of the squadron and the aces are 3D renders kept as PNG in `assets/src/portraits/`.
   Baked PNGs and `icon.ico` under `assets/baked/` are committed so normal builds need neither Python,
   Blender nor `resvg`.
+- Sounds are synthesized by code in `tools/audio/` following `docs/audio/STYLE.md`, and committed as WAV in
+  `assets/baked/sounds/`. `Sound` and `kSoundSpecs` in `src/game/sound.hpp` list them.

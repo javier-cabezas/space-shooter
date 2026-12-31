@@ -1,5 +1,7 @@
 #include "game/settings.hpp"
 
+#include <algorithm>
+#include <cstdint>
 #include <format>
 #include <string>
 
@@ -32,14 +34,18 @@ Settings parse_settings(std::string_view text) {
             read_bool(value, s.fullscreen);
         } else if (key == "rumble") {
             read_bool(value, s.rumble);
+        } else if (key == "sound") {
+            if (const auto percent = read_number(value)) {
+                s.sound = static_cast<int>(std::clamp(*percent, std::int64_t{0}, std::int64_t{100}));
+            }
         }
     });
     return s;
 }
 
 std::string format_settings(const Settings& settings) {
-    return std::format("# Space Shooter settings\nfullscreen={}\nrumble={}\n", settings.fullscreen ? 1 : 0,
-                       settings.rumble ? 1 : 0);
+    return std::format("# Space Shooter settings\nfullscreen={}\nrumble={}\nsound={}\n", settings.fullscreen ? 1 : 0,
+                       settings.rumble ? 1 : 0, settings.sound);
 }
 
 }  // namespace shooter
