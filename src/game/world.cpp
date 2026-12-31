@@ -2805,7 +2805,7 @@ void World::lay_out(Formation formation, float x) {
             for (const float side : {-1.0f, 1.0f}) {
                 spawn_enemy(EnemyKind::Sentry, {x + side * 165.0f, -60.0f}, side);
             }
-            enemies_.back().fire_timer *= 1.5f;  // they never speak at once
+            enemies_.back().fire_timer *= 1.5f;  // they take turns to fire
             break;
         case Formation::ThiefPair:
             for (const float side : {-1.0f, 1.0f}) {  // which is also the side of the ring it works from

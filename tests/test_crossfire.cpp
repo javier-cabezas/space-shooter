@@ -190,9 +190,10 @@ TEST_CASE("the guns charge with what is shot down, and go into overdrive when th
     REQUIRE(w.mission()->radio != nullptr);
     CHECK(w.mission()->radio == cue_call("crossfire", Cue::Overdriven));
 
-    // It can't get any louder, and once it is over it starts from nothing.
+    // Nothing more goes in while it lasts, and once it is over it starts from nothing.
     shoot_down(w, points());
     CHECK(a.surges == 1);
+    CHECK(a.burn > Overdrive::kBurnSeconds - 1.0f);
     run(w, Overdrive::kBurnSeconds);
     CHECK(a.burn == 0.0f);
     CHECK(a.level == 0.0f);
@@ -240,7 +241,17 @@ TEST_CASE("the charge runs down while there is something to shoot at and nobody 
     run(w, Overdrive::kPatience - 0.1f);
     CHECK(a.level == Catch::Approx(left + 1.0f / static_cast<float>(points())));
     run(w, 30.0f);
-    CHECK(a.level >= 0.0f);
+    CHECK(a.level == 0.0f);
+
+    // The wait doesn't go on either while there is nothing.
+    World calm = scene();
+    calm.mission()->overdrive.level = 0.8f;
+    run(calm, Overdrive::kPatience + 1.0f);
+    calm.spawn_enemy(EnemyKind::Tank, {300.0f, 100.0f});
+    run(calm, Overdrive::kPatience - 0.1f);
+    CHECK(calm.mission()->overdrive.level == 0.8f);
+    run(calm, 0.5f);
+    CHECK(calm.mission()->overdrive.level < 0.8f);
 
     // Something that is not on the screen yet is no reason either.
     World out = scene();
@@ -266,15 +277,17 @@ TEST_CASE("a hit on the hull halves the charge, and one on the shield doesn't") 
     CHECK(a.level == Catch::Approx(0.4f));
     CHECK(a.jolted > 0.0f);
 
-    // With the house down there is no booing.
-    World loud = scene();
-    expose(loud);
-    loud.mission()->overdrive.burn = Overdrive::kBurnSeconds;
-    enemy_shot(loud, loud.player().position());
-    tick(loud);
-    CHECK(loud.mission()->hull_hits == 1);
-    CHECK(loud.mission()->overdrive.jolted == 0.0f);
-    CHECK(loud.mission()->overdrive.level > 0.9f);
+    // An overdrive goes on through it.
+    World hot = scene();
+    expose(hot);
+    hot.mission()->overdrive.level = 1.0f;
+    hot.mission()->overdrive.burn = Overdrive::kBurnSeconds;
+    enemy_shot(hot, hot.player().position());
+    tick(hot);
+    CHECK(hot.mission()->hull_hits == 1);
+    CHECK(hot.mission()->overdrive.jolted == 0.0f);
+    CHECK(hot.mission()->overdrive.burn > Overdrive::kBurnSeconds - 0.02f);
+    CHECK(hot.mission()->overdrive.level > 0.9f);
 
     World safe = scene();
     safe.add_power_up(PowerUpKind::Shield, safe.player().position());
@@ -313,7 +326,7 @@ TEST_CASE("the bonus of Crossfire is for charging the guns full often enough") {
         a.level = a.sweep = 1.0f;
         const float lit = a.lit;
         run(w, Overdrive::kSweepSeconds * 0.5f);
-        CHECK(a.lit == Catch::Approx(lit + Overdrive::kSweepSeconds * 0.5f).margin(0.02));  // the confetti falls on
+        CHECK(a.lit == Catch::Approx(lit + Overdrive::kSweepSeconds * 0.5f).margin(0.02));  // what is drawn of it goes on
         CHECK(a.level == Catch::Approx(0.5f).margin(0.03));
         run(w, Overdrive::kSweepSeconds * 0.5f + 0.1f);
         CHECK(a.burn == 0.0f);
@@ -413,6 +426,7 @@ TEST_CASE("a patch sticks to the nose, stops the ship's own shots, and comes off
     tick(w);
     REQUIRE(w.mission()->patches.size() == 1);
     CHECK(w.mission()->patches.front().stuck > 0.0f);
+    CHECK((w.mission()->patches.front().pos - w.player().mount({0.0f, -Patch::kNose})).length() < 0.01f);  // at once
     CHECK(w.player().hp() == hull);  // it only gets in the way
     CHECK(w.mission()->radio == cue_call("crossfire", Cue::PatchStuck));
 
@@ -801,4 +815,187 @@ TEST_CASE("the last wave of Crossfire waits for the sentries") {
     CHECK(seen);
     CHECK(w.mission()->outcome == Outcome::Flying);
     CHECK((w.mission()->said & (1u << static_cast<unsigned>(Cue::Sentries))) != 0);
+}
+
+TEST_CASE("the riveters wait for the next ship when one is lost, and throw nothing meanwhile") {
+    World w = scene(1);
+    expose(w);
+    w.spawn_formation(Formation::RiveterCrew, 300.0f);
+    run(w, 1.0f);  // still on their way in
+    while (w.player().hp() > 1) {
+        w.player().take_hit(1);
+        run(w, 3.0f, false);
+        w.enemies().clear();
+    }
+    w.mission()->patches.clear();
+    w.spawn_formation(Formation::RiveterCrew, 300.0f);
+    run(w, 0.5f, false);
+    enemy_shot(w, w.player().position());
+    tick(w);
+    REQUIRE_FALSE(w.player().alive());
+    for (Enemy& e : w.enemies()) {
+        e.fire_timer = 0.1f;
+    }
+    while (!w.player().alive()) {
+        tick(w);
+        CHECK(w.mission()->patches.empty());
+        CHECK(std::ranges::none_of(w.enemies(), &Enemy::fleeing));
+    }
+    run(w, 3.0f);
+    CHECK(std::ranges::count(w.enemies(), EnemyKind::Riveter, &Enemy::kind) == 3);
+    CHECK(std::ranges::all_of(w.enemies(), &Enemy::targetable));
+    CHECK_FALSE(w.mission()->patches.empty());
+}
+
+TEST_CASE("a riveter throws its patch at the ship, and only from the screen") {
+    World w = scene(1);
+    w.player().teleport({500.0f, 700.0f}, World::play_bounds());
+    w.spawn_enemy(EnemyKind::Riveter, {200.0f, 400.0f}, 0.0f);
+    w.enemies().front().fire_timer = 0.0f;
+    w.player().make_invulnerable(0.05f);
+    tick(w);
+    REQUIRE(w.mission()->patches.size() == 1);
+    const Patch& p = w.mission()->patches.front();
+    const Vec2 way = (w.player().position() - Vec2{200.0f, 400.0f}).normalized();
+    CHECK(p.vel.length() == Catch::Approx(Patch::kSpeed));
+    CHECK((p.vel.normalized() - way).length() < 0.05f);
+    for (const Vec2 at : {Vec2{-10.0f, 400.0f}, Vec2{610.0f, 400.0f}, Vec2{300.0f, -10.0f}}) {
+        World out = scene(1);
+        out.spawn_enemy(EnemyKind::Riveter, at, 0.0f);
+        out.enemies().front().vel = {};
+        out.enemies().front().fire_timer = 0.0f;
+        tick(out);
+        CHECK(out.mission()->patches.empty());
+    }
+}
+
+TEST_CASE("a riveter that is pushed to the side stays on the screen") {
+    World w = scene(1);
+    w.spawn_enemy(EnemyKind::Riveter, {300.0f, 300.0f}, 1.0f);
+    run(w, World::kRiveterArriveSeconds + 0.1f);
+    for (int i = 0; i < 120 * 8; ++i) {
+        REQUIRE(w.enemies().size() == 1);
+        // Always right beside it, so that it backs into a corner.
+        w.player().teleport(w.enemies().front().pos + Vec2{-60.0f, 60.0f}, World::play_bounds());
+        w.player().make_invulnerable(0.05f);
+        w.mission()->patches.clear();
+        tick(w);
+        const Vec2 at = w.enemies().front().pos;
+        REQUIRE((at.x >= 19.9f && at.x <= World::kWidth - 19.9f && at.y >= 19.9f));
+    }
+}
+
+TEST_CASE("a bomb scores each patch once") {
+    World w = scene();
+    run(w, 0.1f);
+    hang_patch(w, {100.0f, 300.0f});
+    hang_patch(w, {500.0f, 500.0f});
+    const auto score = w.score();
+    PlayerInput in;
+    in.bomb_pressed = true;
+    tick(w, in);
+    run(w, 1.0f);
+    CHECK(w.mission()->patches.empty());
+    CHECK(w.score() == score + 100);
+}
+
+TEST_CASE("two shots at the last of a patch: one breaks it and the other goes on") {
+    World w = scene();
+    hang_patch(w, {300.0f, 400.0f}, 1.0f);
+    w.spawn_enemy(EnemyKind::Tank, {300.0f, 400.0f});
+    const float whole = w.enemies().front().hp;
+    shoot(w, {300.0f, 400.0f}, 4.0f);
+    shoot(w, {300.0f, 400.0f}, 4.0f);
+    tick(w);
+    CHECK(w.mission()->patches.empty());
+    CHECK(w.enemies().front().hp == Catch::Approx(whole - 4.0f));
+}
+
+TEST_CASE("a sentry's shot is used up by what it hits, once") {
+    World w = with_sentries();
+    enemy_shot(w, w.enemies()[0].pos, 1);
+    const std::size_t shots = w.bullets().size();
+    const float whole = w.enemies()[0].hp;
+    w.enemies()[0].fire_timer = w.enemies()[1].fire_timer = 5.0f;
+    tick(w);
+    CHECK(w.bullets().size() < shots);
+    w.enemies()[0].fire_timer = w.enemies()[1].fire_timer = 5.0f;
+    run(w, 0.1f);
+    CHECK(w.enemies()[0].hp == Catch::Approx(whole - World::kSentryHit * w.wave().difficulty.enemy_hp));
+}
+
+TEST_CASE("the sentries fire in turn: a wide fan, a narrow one, a ring, a wide fan, and then at each other") {
+    World w = with_sentries();
+    w.player().teleport({300.0f, 860.0f}, World::play_bounds());
+    CHECK(w.enemies()[1].fire_timer > w.enemies()[0].fire_timer + 0.5f);  // one after the other
+    std::vector<int> volleys;
+    int shots = 0;
+    bool quarrelled = false;
+    for (int i = 0; i < 120 * 20 && !(quarrelled && w.enemies()[0].quarrel == Quarrel::None); ++i) {
+        w.player().make_invulnerable(0.05f);
+        w.enemies()[1].fire_timer = 5.0f;  // only the first one fires
+        w.enemies()[1].quarrel = Quarrel::None;
+        tick(w);
+        const auto young = static_cast<int>(std::ranges::count_if(w.bullets(), [](const Bullet& b) { return !b.from_player() && b.age < 0.5f / 120.0f; }));
+        quarrelled = quarrelled || w.enemies()[0].quarrel == Quarrel::Firing;
+        if (quarrelled) {
+            CHECK(young <= 1);
+            shots += young;
+        } else if (young > 0) {
+            volleys.push_back(young);
+        }
+    }
+    CHECK(volleys == std::vector{5, 3, 12, 5});
+    CHECK(shots == World::kQuarrelShots);
+}
+
+TEST_CASE("nothing charges, is thrown or scored once the raid is decided") {
+    for (const Outcome outcome : {Outcome::Won, Outcome::Lost}) {
+        World w = scene(1);
+        run(w, 0.1f);
+        while (outcome == Outcome::Lost && w.mission()->outcome == Outcome::Flying) {  // to the last ship
+            if (w.player().alive() && !w.player().invulnerable()) {
+                enemy_shot(w, w.player().position());
+            }
+            tick(w);
+        }
+        hang_patch(w, {300.0f, 400.0f}, 1.0f);
+        w.spawn_enemy(EnemyKind::Riveter, {200.0f, 300.0f}, 0.0f);
+        w.enemies().front().fire_timer = 0.0f;
+        w.spawn_enemy(EnemyKind::Drone, {500.0f, 300.0f});
+        w.mission()->outcome = outcome;
+        w.mission()->won_timer = MissionState::kWonSeconds;
+        const auto score = w.score();
+        shoot(w, {300.0f, 400.0f});
+        shoot(w, {500.0f, 300.0f});
+        tick(w);
+        CHECK(w.mission()->patches.empty());
+        CHECK(w.score() == score);
+        CHECK(w.mission()->overdrive.level == 0.0f);
+    }
+}
+
+TEST_CASE("Crossfire is the contract that follows Special Delivery, and says how its guns work") {
+    const MissionSpec& m = crossfire();
+    REQUIRE(m.after.size() == 1);
+    CHECK(m.after.front() == "special_delivery");
+    CHECK(m.role == MissionRole::Contract);
+    CHECK(m.overdrive.points == 45);
+    CHECK(m.overdrive.surges == 12);
+    CHECK(m.bonus.text.contains("TWELVE"));
+    CHECK(opening_objective(m) == m.acts.front().objective);
+}
+
+TEST_CASE("the depot's machines are never elites, and drop what their size is worth") {
+    CHECK(part_drop_chance(EnemyKind::Riveter) == 0.03f);
+    CHECK(part_drop_chance(EnemyKind::Sentry) == 0.15f);
+    for (int wave = 6; wave <= 13; ++wave) {
+        World w = scene(wave >= 10 ? 2 : 1);
+        w.start_wave(wave);
+        for (const WaveGroup& g : w.wave().plan.groups) {
+            if (g.formation == Formation::RiveterCrew || g.formation == Formation::SentryPair) {
+                CHECK_FALSE(g.elite);
+            }
+        }
+    }
 }

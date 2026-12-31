@@ -186,7 +186,7 @@ constexpr std::array kCrossfireReplies{
 };
 constexpr std::array kCrossfireDebrief{
     Speech{Dov, "THAT WAS THE BIGGEST PILE OF STOCK I EVER SAW, AND I WATCHED IT BURN. NOBODY TALK TO ME."},
-    Speech{Wren, "THOSE TWO GUNSHIPS WERE ON THE SAME SIDE. SAME YARD, SAME PAINT. THERE'S AN EMPTY SOCKET WHERE THE SIGNAL GOES."},
+    Speech{Wren, "THOSE TWO GUNSHIPS WERE ON THE SAME SIDE. SAME YARD, SAME YEAR. THERE'S AN EMPTY SOCKET WHERE THE SIGNAL GOES."},
     Speech{Bear, "NO SIGNAL, AND THEY TAKE YOU FOR THE ENEMY. WHOEVER YOU ARE. EAT YOUR SOUP, WREN."},
     Speech{Wren, "BUT WHO SENDS A MACHINE OUT WITHOUT ONE?"},
     Speech{Hale, "THAT'S ENOUGH FOR TONIGHT. GOOD FLYING, ROOKIE."},
@@ -201,8 +201,8 @@ constexpr std::array kCrossfireRadio{
 constexpr std::array kCrossfireCues{
     CueLine{Cue::Overdriven, {Wren, "THEY'RE CHARGED! HOLD THE TRIGGER DOWN! I'LL WORRY ABOUT THE BARRELS!"}},
     CueLine{Cue::PatchStuck, {Bear, "THEY'VE PATCHED YOUR NOSE, ROOKIE. YOU CAN'T SHOOT PAST IT. SHOOT THROUGH IT."}},
-    CueLine{Cue::Sentries, {Hale, "BETWEEN THEM. NEITHER HAS THE SIGNAL, SO EACH TAKES THE OTHER FOR THE ENEMY."}},
-    CueLine{Cue::OneSentry, {Kane, "THAT THING'S SHOOTING MY SHIPS! TELL IT WHO I AM! SOMEBODY TELL IT WHO I AM!"}},
+    CueLine{Cue::Sentries, {Hale, "LINE THEM UP. ONE BEHIND THE OTHER. THEY SHOOT AT EACH OTHER AS WELL AS AT YOU."}},
+    CueLine{Cue::OneSentry, {Kane, "THERE'S STILL ONE? IT SHOT AT ME THIS MORNING! AT ME! I'D ONLY KNOCKED!"}},
 };
 
 // ---------------------------------------------------------------- Victory Lap

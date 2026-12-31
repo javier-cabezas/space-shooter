@@ -60,8 +60,8 @@ void Renderer::draw_patches(const MissionState& m, bool stuck) {
         const int holes = static_cast<int>((1.0f - p.hp / p.max_hp) * static_cast<float>(kHoles.size() + 1));
         for (int i = 0; i < std::min(holes, static_cast<int>(kHoles.size())); ++i) {
             const Vec2 at = on(kHoles[static_cast<std::size_t>(i)].x, kHoles[static_cast<std::size_t>(i)].y);
-            fill_circle(at, 5.6f, {0.35f, 0.16f, 0.05f, 1.0f});
-            fill_circle(at, 3.8f, {0.02f, 0.02f, 0.04f, 1.0f});
+            fill_circle(at, 5.6f * grow, {0.35f, 0.16f, 0.05f, 1.0f});
+            fill_circle(at, 3.8f * grow, {0.02f, 0.02f, 0.04f, 1.0f});
         }
         if (p.flash > 0.0f) {
             draw_model("armour_patch", p.pos, p.turn, {.scale = grow, .alpha = 0.5f, .blend = SDL_BLENDMODE_ADD});
@@ -75,7 +75,7 @@ void Renderer::draw_riveter_torch(const Enemy& e) {
     if (e.fleeing || e.fire_timer <= 0.0f || e.fire_timer > kSeconds) {
         return;
     }
-    const float k = e.fire_timer / kSeconds;
+    const float k = 1.0f - e.fire_timer / kSeconds;
     const Vec2 at = e.pos + rotated({18.0f, -14.0f}, e.facing);
     draw_tinted("fx_glow", at, 1.5f + 2.5f * k, {0.6f, 0.85f, 1.0f}, 0.4f + 0.6f * k);
 }
@@ -110,12 +110,13 @@ void Renderer::draw_sentry_names(const World& world) {
         if (e.kind != EnemyKind::Sentry || e.dead || e.pos.y < 0.0f) {
             continue;
         }
+        // Never over the radio.
         constexpr float kPixel = 1.3f;
         const bool red = e.phase < 0.0f;
         const std::string_view name = red ? "SENTRY 1" : "SENTRY 2";
         const float wide = (static_cast<float>(name.size()) * 6.0f - 1.0f) * kPixel;
         const float x = std::clamp(e.pos.x / kUiScale - wide * 0.5f, 4.0f, kUiWidth - wide - 4.0f);
-        draw_text(name, {x, (e.pos.y - 66.0f) / kUiScale}, kPixel, red ? SDL_Color{255, 150, 140, 235} : SDL_Color{150, 190, 255, 235});
+        draw_text(name, {x, std::max((e.pos.y - 66.0f) / kUiScale, 174.0f)}, kPixel, red ? SDL_Color{255, 150, 140, 235} : SDL_Color{150, 190, 255, 235});
     }
 }
 
@@ -126,7 +127,7 @@ void Renderer::draw_overdrive_words(const Overdrive& a) {
     }
     const float alpha = std::clamp(std::min(age / 0.12f, (1.3f - age) / 0.4f), 0.0f, 1.0f) * a.sweep;
     const float pixel = 4.2f + 1.6f * std::exp(-9.0f * age);
-    draw_text_centered("OVERDRIVE", kUiHeight * 0.30f - 3.5f * pixel, pixel, {255, 214, 100, to_byte(alpha)});
+    draw_text_centered("OVERDRIVE", kUiHeight * 0.46f - 3.5f * pixel, pixel, {255, 214, 100, to_byte(alpha)});
 }
 
 }  // namespace shooter

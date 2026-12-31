@@ -578,7 +578,7 @@ constexpr std::array kCrossfire{
 constexpr std::array kCrossfireActs{
     MissionAct{1, "OLD STOCK", "SHOOT THINGS DOWN TO CHARGE YOUR GUNS"},
     MissionAct{6, "REPAIRS", "SHOOT THROUGH THE ARMOUR PATCHES"},
-    MissionAct{10, "NO SIGNAL", "LET THE SENTRIES HIT EACH OTHER"},
+    MissionAct{10, "NO SIGNAL", "GET THROUGH TO THE HEART OF THE DEPOT"},
 };
 
 // ---------------------------------------------------------------- Victory Lap
@@ -793,7 +793,7 @@ std::string mission_objective(const MissionSpec& spec) {
 
 std::string opening_objective(const MissionSpec& spec) {
     const bool targets = !spec.tasks.empty() && spec.tasks.front().targets > 0;
-    return targets ? std::string(spec.acts.front().objective) : mission_objective(spec);
+    return targets || spec.overdrive.points > 0 ? std::string(spec.acts.front().objective) : mission_objective(spec);
 }
 
 int act_starting(const MissionSpec& spec, int wave) {

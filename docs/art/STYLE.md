@@ -41,9 +41,9 @@ bare steel, tinted glass and lamps. `render.py` renders them into sheets of fram
   the last few degrees itself (`Renderer::draw_turntable`), so the ship turns smoothly. For that it needs to know
   how high each point of the ship stands, which is in the `relief_` sheets: render them again when a hull changes.
 - **One model unit is 10 game units**, nose along +Y, up along +Z. Frames are rendered at 2 pixels a game
-  unit, 4 for missiles and debris, 5 in the hangar and 6 on the loadout screen.
+  unit, 3 for the armour patches, 4 for missiles and debris, 5 in the hangar and 6 on the loadout screen.
 - **Lamps are saturated and dim** (a strength of about 1.5 to 2.5). Brighter ones wash out to white, which
-  is right only for engines. `render.py` adds the glow around them.
+  is right only for engines, torches and the lamps of the depot's machines, which stay on in the dark. `render.py` adds the glow around them.
 - Parts must read at game size: large shapes in two or three tones first, small machinery last.
 - **A planet is a map** (`space.py`): its whole surface at 2048x1024, worked out on the sphere so that nothing
   is stretched at the poles, with the light on its hills from the west. The game wraps it round a sphere, turns

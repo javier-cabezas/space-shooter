@@ -91,10 +91,12 @@ void World::update_overdrive(MissionState& m, float dt) {
         a.quiet = 0.0f;
         return;
     }
+    // Nobody is blamed for there being nothing to shoot at: the wait only goes on while there is.
+    if (std::ranges::none_of(enemies_, [](const Enemy& e) { return !e.dead && e.targetable(); })) {
+        return;
+    }
     a.quiet += dt;
-    // Nobody is blamed for there being nothing to shoot at.
-    const bool anyone = std::ranges::any_of(enemies_, [](const Enemy& e) { return !e.dead && e.targetable(); });
-    if (a.quiet > Overdrive::kPatience && anyone) {
+    if (a.quiet > Overdrive::kPatience) {
         a.level = std::max(a.level - Overdrive::kFade * dt, 0.0f);
     }
 }
@@ -147,6 +149,7 @@ void World::update_patches(MissionState& m, float dt) {
         if (!p.fallen && p.hp > 0.0f && !domed && player_hittable() && circles_overlap(p.pos, Patch::kRadius, player_.position(), player_.spec().hitbox_radius + 8.0f) &&
             std::ranges::none_of(m.patches, on_nose)) {
             p.stuck = dt;
+            p.pos = player_.mount({0.0f, -Patch::kNose});
             rumble({0.15f, 0.25f, 0.12f});
             cue(Cue::PatchStuck);
         }
@@ -189,16 +192,18 @@ bool World::patch_stops(Bullet& b) {
 // ---------------------------------------------------------------- the riveters
 
 void World::update_riveter(Enemy& e, float dt) {
+    // While there is no ship they wait round the place where the next one comes in, and throw nothing.
     const auto target = enemy_target(e.pos);
-    if (e.fleeing || e.age > kRiveterStaySeconds || !target) {
+    const Vec2 around = target.value_or(player_start());
+    if (e.fleeing || e.age > kRiveterStaySeconds) {
         // It has no plates left, and goes off to the nearer side.
         e.fleeing = true;
         const Vec2 pace{e.pos.x < kWidth * 0.5f ? -kRiveterSpeed : kRiveterSpeed, -40.0f};
         e.vel += (pace - e.vel) * std::min(4.0f * dt, 1.0f);
     } else {
         // They crowd round the ship from above and never quite touch it.
-        const Vec2 off = e.pos - *target;
-        Vec2 post = *target + from_angle(e.phase * kRiveterSpread * kDegToRad, kRiveterDistance);
+        const Vec2 off = e.pos - around;
+        Vec2 post = around + from_angle(e.phase * kRiveterSpread * kDegToRad, kRiveterDistance);
         post.x = std::clamp(post.x, 34.0f, kWidth - 34.0f);
         post.y = std::clamp(post.y + 12.0f * std::sin(e.age * 2.1f + e.phase), 120.0f, kHeight - 120.0f);
         Vec2 pace = ((post - e.pos) * 2.5f).clamped(kRiveterSpeed);
@@ -216,8 +221,8 @@ void World::update_riveter(Enemy& e, float dt) {
     if (!e.fleeing && e.age > kRiveterArriveSeconds) {
         e.pos = {std::clamp(e.pos.x, 20.0f, kWidth - 20.0f), std::clamp(e.pos.y, 20.0f, kHeight - 20.0f)};  // backing off never takes it away
     }
-    e.facing = turn_towards(e.facing, target ? heading_of(aim_direction(e.pos, *target)) : Enemy::kDown, 5.0f * dt);
-    if (e.fleeing || e.pos.x < 0.0f || e.pos.x > kWidth || e.pos.y < 0.0f || (e.fire_timer -= dt) > 0.0f) {
+    e.facing = turn_towards(e.facing, heading_of(aim_direction(e.pos, around)), 5.0f * dt);
+    if (e.fleeing || !target || e.pos.x < 0.0f || e.pos.x > kWidth || e.pos.y < 0.0f || (e.fire_timer -= dt) > 0.0f) {
         return;
     }
     e.fire_timer = kRiveterPatchSeconds * e.fire_scale;

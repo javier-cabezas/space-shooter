@@ -718,13 +718,13 @@ void Renderer::draw_objective_bar(const World& world) {
                 }
             } else if (const OverdrivePlan& plan = m.spec->overdrive; plan.points > 0) {
                 const Overdrive& a = m.overdrive;
-                const bool down = a.burn > 0.0f;
+                const bool hot = a.burn > 0.0f;
                 const bool enough = a.surges >= plan.surges;
-                labels(down ? "OVERDRIVE" : a.jolted > 0.0f ? "HIT!" : "GUN CHARGE",
+                labels(hot ? "OVERDRIVE" : a.jolted > 0.0f ? "HIT!" : "GUN CHARGE",
                        // From the middle there is no bonus to be had.
                        m.retried ? std::format("FULL {} TIMES", a.surges) : std::format("FULL {}/{}", a.surges, plan.surges),
                        enough && !m.retried ? kGood : kWarn);
-                bar(kBarX, kBarW, a.level, down ? SDL_Color{255, 224, 120, 255} : a.jolted > 0.0f ? kBad : kWarn);
+                bar(kBarX, kBarW, a.level, hot ? SDL_Color{255, 224, 120, 255} : a.jolted > 0.0f ? kBad : kWarn);
             } else if (const Enemy* e = captain(world)) {
                 labels("RAIDER CAPTAIN", "", kBad);
                 bar(kBarX, kBarW, e->hp_fraction(), {255, 200, 64, 255});
@@ -1169,10 +1169,10 @@ void Renderer::draw_world(const World& world, float time_seconds) {
 
     if (world.mission()) {
         draw_sentry_names(world);
+        draw_patches(*world.mission(), false);
         if (world.player().alive()) {
             draw_embers(world.mission()->overdrive, world.player().position(), world.player().facing());
         }
-        draw_patches(*world.mission(), false);
         draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a parcel or a gift
     }
 
