@@ -2,10 +2,8 @@
 
 #include <SDL3/SDL.h>
 
-#include <cstdint>
 #include <filesystem>
 #include <memory>
-#include <span>
 
 #include "audio/mixer.hpp"
 #include "game/sound.hpp"
@@ -22,9 +20,7 @@ public:
     Audio(const Audio&) = delete;  // the device holds on to it
     Audio& operator=(const Audio&) = delete;
 
-    void play(std::span<const SoundCue> cues);
-    /// See Mixer::follow_run().
-    void follow_run(std::uint64_t flight, bool waits);
+    void play(const SoundFrame& frame);
     /// In percent, as the options have it.
     void set_volume(int percent);
 

@@ -22,13 +22,13 @@ public:
     void add_take(Sound sound, std::vector<float> samples);
     [[nodiscard]] std::size_t takes(Sound sound) const { return takes_[static_cast<std::size_t>(sound)].size(); }
 
-    void play(const SoundCue& cue);
+    /// Plays what a frame asks for. While the run waits so does what it was playing, and goes on with it.
+    /// A new run drops what is left of the one before. One that ends rings out, unless it was waiting.
+    void play(const SoundFrame& frame);
+    /// Plays one sound, of the menus or of the run.
+    void play(const SoundCue& cue, bool of_run = false);
     /// Lets `sound` go in a few milliseconds, without a click.
     void stop(Sound sound);
-    /// The run, `flight` by number, or 0 when there is none, goes on or waits. While it waits what was
-    /// playing waits too, and goes on with it; it is dropped if another run, or none, comes after. What is
-    /// asked for in the meantime is heard.
-    void follow_run(std::uint64_t flight, bool waits);
     /// From 0 to 1, as the player sets it. It is reached within a few milliseconds. At 0 nothing starts.
     void set_volume(float volume);
 
@@ -47,6 +47,7 @@ private:
         float right = 0.0f;
         bool quiet = false;
         float fade = 1.0f;
+        bool of_run = false;
         bool held = false;      // fades out and waits there
         bool stopping = false;  // fades out and is gone
     };
@@ -61,7 +62,7 @@ private:
     std::array<Start, kSounds> last_start_{};
     std::vector<Voice> voices_;
     std::uint64_t frame_ = 0;
-    std::uint64_t held_flight_ = 0;  // the run that waits, if any
+    std::uint64_t flight_ = 0;  // the last run there was
     // What is left of the quiet sounds: `dip_` as a big one starts, and back to all of it `dip_frames_` later.
     float dip_ = 1.0f;
     float dip_age_ = 0.0f;

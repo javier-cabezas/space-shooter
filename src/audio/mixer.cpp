@@ -36,7 +36,33 @@ float Mixer::dip_now() const {
     return dip_ + (1.0f - dip_) * std::pow(dip_age_ / dip_frames_, 1.5f);
 }
 
-void Mixer::play(const SoundCue& cue) {
+void Mixer::play(const SoundFrame& frame) {
+    if (frame.flight != 0 && frame.flight != flight_) {
+        for (Voice& v : voices_) {
+            v.stopping = v.stopping || v.of_run;
+        }
+        last_start_ = {};  // the new run's sounds don't wait for those of the old one
+        flight_ = frame.flight;
+    }
+    for (const SoundCue& cue : frame.run) {
+        play(cue, true);
+    }
+    for (Voice& v : voices_) {
+        if (!v.of_run) {
+            continue;
+        }
+        if (frame.waits && v.at <= 0.0) {
+            v.fade = 0.0f;  // asked for as the run stopped: not a blip of it before it goes on
+        }
+        v.stopping = v.stopping || (v.held && frame.flight == 0);
+        v.held = frame.waits;
+    }
+    for (const SoundCue& cue : frame.menus) {
+        play(cue);
+    }
+}
+
+void Mixer::play(const SoundCue& cue, bool of_run) {
     if (cue.stop) {
         stop(cue.sound);
         return;
@@ -78,6 +104,7 @@ void Mixer::play(const SoundCue& cue) {
     v.left = cue.gain * std::cos(angle);
     v.right = cue.gain * std::sin(angle);
     v.quiet = spec.quiet;
+    v.of_run = of_run;
     voices_.push_back(v);
 
     if (spec.dip < 1.0f && spec.dip < dip_now()) {
@@ -92,28 +119,6 @@ void Mixer::stop(Sound sound) {
         v.stopping = v.stopping || v.sound == sound;
     }
     last_start_[static_cast<std::size_t>(sound)] = {};
-}
-
-void Mixer::follow_run(std::uint64_t flight, bool waits) {
-    if (waits == (held_flight_ != 0)) {
-        return;
-    }
-    if (waits) {
-        held_flight_ = flight;
-        for (Voice& v : voices_) {
-            v.held = true;
-        }
-        return;
-    }
-    const bool goes_on = flight == held_flight_;
-    for (Voice& v : voices_) {
-        v.stopping = v.stopping || (v.held && !goes_on);
-        v.held = v.held && !goes_on;
-    }
-    if (!goes_on) {
-        last_start_ = {};  // the new run's sounds don't wait for those of the old one
-    }
-    held_flight_ = 0;
 }
 
 void Mixer::set_volume(float volume) {

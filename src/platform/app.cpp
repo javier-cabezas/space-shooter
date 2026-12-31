@@ -415,7 +415,6 @@ int run_app(const AppOptions& options) {
                 save_settings(prefs, saved);
             }
         }
-        audio.follow_run(game.current_flight(), game.run_waits());
         audio.play(game.take_sounds());  // at the volume just set
         save_pilots(false);
         log_attempts(false);

@@ -147,10 +147,6 @@ bool Game::over_run() const {
     return false;
 }
 
-bool Game::run_waits() const {
-    return screen_ != Screen::Playing && screen_ != Screen::GameOver && (over_run() || docked_);
-}
-
 void Game::bank_salvage(bool extracted) {
     if (banked_ || !world_) {
         return;
@@ -1335,8 +1331,12 @@ Game::MenuState Game::menu_state() const {
 void Game::sound_menus(const MenuState& before, const PlayerInput& input) {
     const MenuState now = menu_state();
     const bool flew = before.screen == Screen::Playing;
+    if (flew && now.screen == Screen::Trader) {
+        menu_sounds_.add({.sound = Sound::Dock});
+        return;
+    }
     if (flew && now.screen != Screen::Paused && now.screen != Screen::Cargo && now.screen != Screen::Scene) {
-        return;  // a run that ends, and a dock, have sounds of their own
+        return;  // a run that ends has a sound of its own
     }
     const auto play = [&](Sound s) { menu_sounds_.add({.sound = s}); };
     if (refused_ == 0.0f) {
@@ -1358,11 +1358,13 @@ void Game::sound_menus(const MenuState& before, const PlayerInput& input) {
     }
 }
 
-std::vector<SoundCue> Game::take_sounds() {
-    std::vector<SoundCue> sounds = world_ ? world_->take_sounds() : std::vector<SoundCue>{};
-    const std::vector<SoundCue> menus = menu_sounds_.take();
-    sounds.insert(sounds.end(), menus.begin(), menus.end());
-    return sounds;
+SoundFrame Game::take_sounds() {
+    // Paused, at a trader or on a screen opened from either.
+    const bool waits = screen_ != Screen::Playing && screen_ != Screen::GameOver && (over_run() || docked_);
+    return {.run = world_ ? world_->take_sounds() : std::vector<SoundCue>{},
+            .menus = menu_sounds_.take(),
+            .flight = screen_ == Screen::Playing || waits ? runs_ : 0,
+            .waits = waits};
 }
 
 void Game::tick(const PlayerInput& input) {

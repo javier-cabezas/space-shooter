@@ -32,6 +32,8 @@ bool heard(const std::vector<SoundCue>& cues, Sound s) {
     return cue && !cue->stop;
 }
 
+bool heard(const SoundFrame& frame, Sound s) { return heard(frame.run, s) || heard(frame.menus, s); }
+
 /// Ticks up to `limit` times until `s` is heard, and returns after how many, or -1.
 int ticks_until(World& w, Sound s, const PlayerInput& input, int limit) {
     for (int i = 0; i < limit; ++i) {
@@ -70,7 +72,7 @@ PlayerInput pressed(bool PlayerInput::* button) {
 }
 
 /// One press on a menu, and what it sounds like.
-std::vector<SoundCue> press(Game& game, bool PlayerInput::* button) {
+SoundFrame press(Game& game, bool PlayerInput::* button) {
     game.tick(pressed(button));
     game.tick({});
     return game.take_sounds();
@@ -283,13 +285,13 @@ TEST_CASE("nobody listening changes nothing in the run") {
 TEST_CASE("the menus answer each press with a sound") {
     Game game({.seed = 2});
     game.tick({});
-    CHECK(game.take_sounds().empty());
+    CHECK(game.take_sounds().menus.empty());
     CHECK(heard(press(game, &PlayerInput::down_pressed), Sound::MenuMove));
     CHECK(heard(press(game, &PlayerInput::fire_pressed), Sound::MenuSelect));
     REQUIRE(game.screen() == Game::Screen::Options);
     CHECK(heard(press(game, &PlayerInput::fire_pressed), Sound::MenuSelect));  // a setting
     CHECK(heard(press(game, &PlayerInput::back_pressed), Sound::MenuBack));
-    CHECK(press(game, &PlayerInput::left_pressed).empty());  // nothing there
+    CHECK(press(game, &PlayerInput::left_pressed).menus.empty());  // nothing there
 }
 
 TEST_CASE("a press that is refused sounds like it") {
@@ -323,7 +325,7 @@ TEST_CASE("a charge is let go after a pause, and a new one is heard at once") {
     PlayerInput again = pressed(&PlayerInput::special);
     again.special_pressed = true;
     game.tick(again);
-    const auto cues = game.take_sounds();
+    const auto cues = game.take_sounds().run;
     const auto first = std::ranges::find(cues, Sound::Charge, &SoundCue::sound);
     REQUIRE(first != cues.end());
     CHECK(first->stop);
@@ -360,29 +362,31 @@ TEST_CASE("a charge ends with a mission that is lost while the ship still flies"
 
 TEST_CASE("the game tells a run that waits from one that flies or is over") {
     Game game({.seed = 2, .start_hull = Hull::Lance});
+    const auto is = [&](std::uint64_t flight, bool waits) {
+        const SoundFrame frame = game.take_sounds();
+        CHECK(frame.flight == flight);
+        CHECK(frame.waits == waits);
+    };
     game.tick({});
-    CHECK_FALSE(game.run_waits());
-    CHECK(game.current_flight() == 1);
+    is(1, false);
     REQUIRE(game.pause());
-    CHECK(game.run_waits());
-    CHECK(game.current_flight() == 1);
+    is(1, true);
     game.tick({});
     press(game, &PlayerInput::down_pressed);
     press(game, &PlayerInput::down_pressed);
     press(game, &PlayerInput::fire_pressed);
     REQUIRE(game.screen() == Game::Screen::Options);
-    CHECK(game.run_waits());
+    is(1, true);
     press(game, &PlayerInput::back_pressed);
     press(game, &PlayerInput::up_pressed);
     press(game, &PlayerInput::fire_pressed);  // restart
     REQUIRE(game.screen() == Game::Screen::Playing);
-    CHECK(game.current_flight() == 2);
+    is(2, false);
 
     REQUIRE(game.pause());
     game.tick({});
     press(game, &PlayerInput::up_pressed);
     press(game, &PlayerInput::fire_pressed);  // quit to the title
     REQUIRE(game.screen() == Game::Screen::Title);
-    CHECK_FALSE(game.run_waits());
-    CHECK(game.current_flight() == 0);
+    is(0, false);
 }

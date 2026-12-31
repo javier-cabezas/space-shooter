@@ -74,21 +74,10 @@ void SDLCALL Audio::feed(void* self, SDL_AudioStream* stream, int wanted, int /*
     }
 }
 
-void Audio::play(std::span<const SoundCue> cues) {
-    if (!stream_ || cues.empty()) {
-        return;
-    }
-    SDL_LockAudioStream(stream_.get());
-    for (const SoundCue& cue : cues) {
-        mixer_.play(cue);
-    }
-    SDL_UnlockAudioStream(stream_.get());
-}
-
-void Audio::follow_run(std::uint64_t flight, bool waits) {
+void Audio::play(const SoundFrame& frame) {
     if (stream_) {
         SDL_LockAudioStream(stream_.get());
-        mixer_.follow_run(flight, waits);
+        mixer_.play(frame);  // all of it at once: the device must not play half a frame
         SDL_UnlockAudioStream(stream_.get());
     }
 }

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -139,6 +140,14 @@ private:
         std::optional<SoundCue> start;
     };
     std::array<Waiting, kSounds> cues_{};
+};
+
+/// What is to be heard after a frame, and what the run is up to by then.
+struct SoundFrame {
+    std::vector<SoundCue> run{};
+    std::vector<SoundCue> menus{};
+    std::uint64_t flight = 0;  // the number of the run that is under way or waits, or 0
+    bool waits = false;        // it stands still behind a menu
 };
 
 }  // namespace shooter

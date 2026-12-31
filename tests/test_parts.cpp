@@ -648,6 +648,9 @@ TEST_CASE("the trader refuses what can't be paid for, and the run waits while it
     Game game = flying(new_pilot(Hull::Lance, "SKINT"));
     beat_boss(game);
     REQUIRE(game.screen() == Screen::Trader);
+    const SoundFrame docked = game.take_sounds();
+    CHECK(docked.waits);
+    CHECK(std::ranges::contains(docked.menus, Sound::Dock, &SoundCue::sound));  // heard while the run's wait
     const auto ticks = game.world().ticks();
     for (int i = 0; i < 100; ++i) {
         game.tick({});

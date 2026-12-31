@@ -429,6 +429,7 @@ void World::tick(const PlayerInput& raw_input) {
                 start_run();
             } else {
                 run_finished_ = true;
+                effects_.stop_sound(Sound::LancerAim);  // it will never fire
                 return;  // nothing more happens in a finished run
             }
         } else if (player_.alive()) {
@@ -2247,7 +2248,6 @@ void World::update_dock_beacon(float dt) {
         trader_after_boss_ = dock_beacon_->after_boss;
         dock_beacon_.reset();
         trader_pending_ = true;
-        effects_.sound(Sound::Dock, player_.position().x);
         return;
     }
     if (dock_beacon_->pos.y > kHeight + 48.0f) {

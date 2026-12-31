@@ -187,34 +187,88 @@ TEST_CASE("with every voice taken a gun is what gives way") {
     CHECK(m.playing() == Mixer::kVoices);
 }
 
-TEST_CASE("what a run was playing waits with it, and goes on or is dropped") {
+TEST_CASE("what a run was playing waits with it, and goes on") {
     Mixer m;
     m.add_take(Sound::Warning, tone(0.1f, 1.0f));
     m.add_take(Sound::MenuMove, tone(0.1f, 0.05f));
-    m.follow_run(1, false);
-    m.play({.sound = Sound::Warning});
+    m.play({.run = {{.sound = Sound::Warning}}, .flight = 1});
     const float before = level(run(m, 0.5f));
     REQUIRE(before > 0.0f);
-    m.follow_run(1, true);
+    m.play({.flight = 1, .waits = true});
     run(m, 0.02f);
     CHECK(peak(run(m, 3.0f)) == 0.0f);
     CHECK(m.playing() == 1);
-    m.play({.sound = Sound::MenuMove});  // the menu is heard over it
+    m.play({.menus = {{.sound = Sound::MenuMove}}, .flight = 1, .waits = true});  // the menu is heard over it
     CHECK(peak(run(m, 0.1f)) > 0.0f);
-    m.follow_run(1, false);
+    CHECK(m.playing() == 1);
+    m.play({.flight = 1});
     CHECK(level(run(m, 0.1f)) == Catch::Approx(before));
     CHECK(m.playing() == 1);
+}
 
-    m.follow_run(1, true);
-    run(m, 0.1f);
-    m.follow_run(2, false);  // started over
-    m.play({.sound = Sound::Warning});  // and announced at once, whatever the old run said
-    run(m, 0.05f);
-    CHECK(m.playing() == 1);
+TEST_CASE("what is asked for as the run stops waits from the start") {
+    Mixer m;
+    m.add_take(Sound::Warning, tone(0.1f, 1.0f));
+    m.add_take(Sound::Dock, tone(0.1f, 0.05f));
+    m.play({.run = {{.sound = Sound::Warning}}, .flight = 1, .waits = true});
+    CHECK(peak(run(m, 0.5f)) == 0.0f);
+    m.play({.menus = {{.sound = Sound::Dock}}, .flight = 1, .waits = true});
+    CHECK(peak(run(m, 0.1f)) > 0.0f);
+    m.play({.flight = 1});
+    CHECK(peak(run(m, 0.9f)) > 0.0f);
+    CHECK(m.playing() == 1);  // not a tenth of it is missing
+}
 
-    m.follow_run(2, true);
+TEST_CASE("a charge that was let go while the run waited is not heard again") {
+    Mixer m;
+    m.add_take(Sound::Charge, tone(0.1f, 1.0f));
+    m.play({.run = {{.sound = Sound::Charge}}, .flight = 1});
     run(m, 0.1f);
-    m.follow_run(0, false);  // left for the title
+    m.play({.flight = 1, .waits = true});
+    run(m, 0.1f);
+    m.play({.run = {{.sound = Sound::Charge, .stop = true}}, .flight = 1});
+    CHECK(peak(run(m, 0.1f)) == 0.0f);
+    CHECK(m.playing() == 0);
+}
+
+TEST_CASE("a new run drops what is left of the last one, paused or not") {
+    for (const bool paused : {false, true}) {
+        CAPTURE(paused);
+        Mixer m;
+        m.add_take(Sound::Warning, tone(0.1f, 3.0f));
+        m.add_take(Sound::MenuSelect, tone(0.0001f, 3.0f));
+        m.play({.run = {{.sound = Sound::Warning}}, .flight = 1});
+        run(m, 0.1f);
+        m.play({.menus = {{.sound = Sound::MenuSelect}}, .flight = paused ? 1u : 0u, .waits = paused});
+        run(m, 0.1f);
+        CHECK(m.playing() == 2);
+        // Announced at once, well within the gap that keeps one run from saying it twice.
+        m.play({.run = {{.sound = Sound::Warning}}, .flight = 2});
+        run(m, 0.05f);
+        CHECK(m.playing() == 2);  // that, and the menu's
+        CHECK(level(run(m, 0.05f)) > 0.05f);
+        m.play({.run = {{.sound = Sound::Warning}}, .flight = 2});
+        CHECK(m.playing() == 2);
+        // The next one starts paused already.
+        m.play({.run = {{.sound = Sound::Warning}}, .flight = 3, .waits = true});
+        run(m, 0.05f);
+        CHECK(peak(run(m, 0.05f)) < 0.001f);
+        CHECK(m.playing() == 2);
+    }
+}
+
+TEST_CASE("a run that ends rings out, and one that is left while it waits doesn't") {
+    Mixer m;
+    m.add_take(Sound::Won, tone(0.1f, 1.0f));
+    m.play({.run = {{.sound = Sound::Won}}, .flight = 1});
+    run(m, 0.1f);
+    m.play({.flight = 0});
+    CHECK(level(run(m, 0.1f)) > 0.05f);
+    m.play({.run = {{.sound = Sound::Won}}, .flight = 2});
+    run(m, 0.1f);
+    m.play({.flight = 2, .waits = true});
+    run(m, 0.1f);
+    m.play({.flight = 0});
     CHECK(peak(run(m, 0.1f)) == 0.0f);
     CHECK(m.playing() == 0);
 }
@@ -222,11 +276,11 @@ TEST_CASE("what a run was playing waits with it, and goes on or is dropped") {
 TEST_CASE("nothing starts while the sound is off, not even a blip") {
     Mixer m;
     m.add_take(Sound::MenuSelect, tone(0.1f, 0.5f));
-    m.set_volume(1.0f);
     m.set_volume(0.0f);
     m.play({.sound = Sound::MenuSelect});
-    CHECK(peak(run(m, 0.1f)) == 0.0f);
-    m.set_volume(1.0f);
+    CHECK(m.playing() == 0);
+    m.set_volume(1.0f);  // with nothing playing it is loud from the first sample
     m.play({.sound = Sound::MenuSelect});
-    CHECK(peak(run(m, 0.1f)) > 0.0f);
+    const auto out = run(m, 0.1f);
+    CHECK(out[0] == Catch::Approx(level(out)));
 }
