@@ -58,6 +58,9 @@ void Renderer::draw_lane(const MissionState& m, float time_seconds) {
     draw_lane_streaks(lane);
     draw_mast(m);
     for (const LaneThing& t : lane.things) {
+        if (t.gone) {
+            continue;  // it breaks up as this is drawn
+        }
         std::string_view name;
         switch (t.kind) {
             case LaneThing::Kind::Gate: draw_gate(t, time_seconds); continue;
@@ -74,7 +77,7 @@ void Renderer::draw_lane(const MissionState& m, float time_seconds) {
         }
     }
     for (const LaneThing& t : lane.things) {
-        if (t.kind == LaneThing::Kind::Runner) {
+        if (t.kind == LaneThing::Kind::Runner && !t.gone) {
             draw_runner(t, time_seconds);
         }
     }

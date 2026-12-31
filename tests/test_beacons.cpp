@@ -266,6 +266,24 @@ TEST_CASE("Tanaka stays on the screen however fast or slowly the ship flies, and
     }
 }
 
+TEST_CASE("Tanaka comes to rest at the bottom of her stretch, without trembling") {
+    World w = in_heat(0);
+    w.player().make_invulnerable(1000.0f);
+    w.mission()->race.hers = 30;
+    w.player().teleport({300.0f, Lane::kFastY}, World::play_bounds());
+    run(w, 8.0f);
+    int turns = 0;
+    float before = tanaka(w).vel.y;
+    for (int i = 0; i < 120 * 5; ++i) {
+        w.mission()->clock = 50.0f;
+        tick(w);
+        turns += tanaka(w).vel.y * before < 0.0f ? 1 : 0;
+        before = tanaka(w).vel.y;
+    }
+    CHECK(tanaka(w).pos.y > BeaconRace::kBack - 80.0f);
+    CHECK(turns < 15);  // she has things to fly round, too
+}
+
 TEST_CASE("right behind Tanaka the lane goes by faster") {
     const auto pace = [](Vec2 behind) {
         World w = in_heat(0);
@@ -304,6 +322,89 @@ TEST_CASE("Tanaka drops back to a ship that is down to its last hull point, once
     w.mission()->race.last_hull = 3;  // as if it had been mended and hurt again
     tick(w);
     CHECK(w.mission()->race.help == 0.0f);
+}
+
+TEST_CASE("a ship that is lost in one hit leaves Tanaka's help for the next one") {
+    World w = in_heat(0);
+    MissionState& m = *w.mission();
+    while (w.player().alive()) {
+        m.race.last_hull = 3;
+        m.race.helped = true;  // whatever happens on the way there
+        put(w, Kind::Wreck, w.player().position());
+        if (w.player().hp() == 1) {
+            m.race.helped = false;
+            m.race.last_hull = 1;
+        }
+        tick(w);
+    }
+    CHECK_FALSE(m.race.helped);
+    m.lane.things.clear();
+    while (!w.player().alive() || w.player().invulnerable()) {
+        m.clock = 50.0f;
+        tick(w);
+    }
+    REQUIRE(w.player().hp() > 1);
+    CHECK_FALSE(m.race.helped);
+    while (w.player().hp() > 1) {
+        put(w, Kind::Wreck, w.player().position());
+        tick(w);
+        m.clock = 50.0f;
+    }
+    tick(w);
+    CHECK(m.race.help > 0.0f);
+}
+
+TEST_CASE("Tanaka leaves the beacons alone while she helps") {
+    World w = in_heat(0);
+    w.player().make_invulnerable(100.0f);
+    w.player().teleport({500.0f, 600.0f}, World::play_bounds());
+    tanaka(w).pos = {200.0f, 600.0f};
+    tanaka(w).cooldown = 0.0f;
+    w.mission()->race.help = 1.0f;
+    put(w, Kind::Beacon, {200.0f, 250.0f});
+    tick(w);
+    CHECK(tanaka(w).cooldown == 0.0f);
+    w.mission()->race.help = 0.0f;
+    tick(w);
+    CHECK(tanaka(w).cooldown > 0.0f);
+}
+
+TEST_CASE("what Tanaka shoots out of her way is no score of yours") {
+    for (const bool hers : {true, false}) {
+        World w = in_heat(1);
+        LaneThing& t = put(w, Kind::Poster, {300.0f, 300.0f});
+        t.hp = 0.1f;
+        Bullet b;
+        b.pos = {300.0f, 300.0f};
+        b.radius = 4.0f;
+        b.damage = 5.0f;
+        b.wing = hers ? 0 : -1;
+        const auto score = w.score();
+        w.add_bullet(b);
+        tick(w);
+        CHECK(things(w, Kind::Poster) == 0);
+        CHECK(w.score() == score + (hers ? 0U : 50U));
+    }
+}
+
+TEST_CASE("Tanaka's lead on a lamp ends where the lane does") {
+    const auto aim = [](float left) {
+        World w = in_heat(2);
+        w.mission()->lane.run = lane_seconds(count().lane[2]) - left;
+        w.mission()->lane.speed = 1.0f;
+        tanaka(w).pos = {300.0f, 600.0f};
+        tanaka(w).cooldown = 0.0f;
+        put(w, Kind::Lamp, {400.0f, 300.0f});
+        w.player().teleport({60.0f, 850.0f}, World::play_bounds());
+        tick(w);
+        const auto shot = std::ranges::find_if(w.bullets(), [](const Bullet& b) { return b.wing >= 0; });
+        REQUIRE(shot != w.bullets().end());
+        const LaneThing& lamp = w.mission()->lane.things.front();
+        // Where it would be at the height of the lamp, from where she stands.
+        return shot->pos.x + shot->vel.x * (lamp.pos.y - shot->pos.y) / shot->vel.y - lamp.pos.x;
+    };
+    CHECK(std::abs(aim(0.0f)) < 4.0f);
+    CHECK(aim(5.0f) > 15.0f);
 }
 
 TEST_CASE("the messengers of a heat come one after another, announced, from behind and not under the ship") {
@@ -407,6 +508,53 @@ TEST_CASE("a lamp can only be hurt while its shutters are open, but it always st
     shoot(w, w.mission()->lane.things.front().pos, 5.0f);
     run(w, 2.0f * kTick);
     CHECK(w.mission()->lane.things.front().hp < LaneThing::kLampHp);
+}
+
+TEST_CASE("what is left of a heat goes out with it and counts for nobody, but a messenger flies on") {
+    World w = in_heat(1);
+    MissionState& m = *w.mission();
+    m.race.warning = 1.0f;
+    m.race.help = 3.0f;
+    m.race.own = 4;
+    put(w, Kind::Beacon, {120.0f, 300.0f});
+    put(w, Kind::Beacon, {500.0f, World::kHeight + 10.0f});
+    put(w, Kind::Wreck, {60.0f, 200.0f});
+    put(w, Kind::Runner, {300.0f, 400.0f});
+    m.lane.run = lane_seconds(count().lane[1]) - 0.001f;
+    const int lit = m.race.lit;
+    tick(w);
+    REQUIRE(m.act == 2);
+    CHECK(m.race.warning == 0.0f);
+    CHECK(m.race.help == 0.0f);
+    run(w, 0.5f);
+    CHECK(things(w, Kind::Beacon) == 0);
+    CHECK(things(w, Kind::Runner) == 1);
+    CHECK(things(w, Kind::Wreck) >= 1);
+    CHECK(m.race.own == 0);
+    CHECK(m.race.hers == 0);
+    CHECK(m.race.lit == lit);
+}
+
+TEST_CASE("the lamps of the mast don't open and shut in step") {
+    World w = in_heat(2);
+    Lane lane;
+    for (const LaneLeg& leg : count().lane[2]) {
+        for (const LaneRow& row : leg.section->rows) {
+            if (row.cells.find('L') != std::string_view::npos) {
+                lane.place(row, leg.mirrored);
+            }
+        }
+    }
+    std::erase_if(lane.things, [](const LaneThing& t) { return t.kind != Kind::Lamp; });
+    REQUIRE(lane.things.size() == 6);
+    for (float t = 0.0f; t < 8.0f; t += 0.05f) {
+        const auto open = std::ranges::count_if(lane.things, &LaneThing::open);
+        CHECK(open > 0);
+        CHECK(open < 6);
+        for (LaneThing& lamp : lane.things) {
+            lamp.swing += Lane::kSwingRate * 0.05f;
+        }
+    }
 }
 
 TEST_CASE("each heat goes to whoever has put out more, and the next starts from nothing") {
@@ -529,7 +677,7 @@ TEST_CASE("the race goes on without a ship, and Tanaka doesn't wait for the next
     CHECK(m.lane.wake == 0.0f);
 }
 
-TEST_CASE("nobody but the ship is shot at in this lane, and every wave is there from the start") {
+TEST_CASE("nobody but the ship is shot at in this lane") {
     const MissionSpec& m = count();
     CHECK(m.bonus.text == "WIN TWO HEATS OF THE THREE");
     CHECK(m.clock > 0.0f);
@@ -546,6 +694,22 @@ TEST_CASE("nobody but the ship is shot at in this lane, and every wave is there 
     run(w, 0.3f);
     CHECK(tanaka(w).hull == hull);
     CHECK(std::ranges::any_of(w.bullets(), [](const Bullet& s) { return !s.from_player() && !s.dead; }));
+    // And a machine right beside her aims at the ship.
+    World aims = in_heat(0);
+    aims.player().make_invulnerable(100.0f);
+    aims.player().teleport({500.0f, 800.0f}, World::play_bounds());
+    tanaka(aims).pos = {120.0f, 420.0f};
+    aims.spawn_enemy(EnemyKind::Fighter, {120.0f, 250.0f}, 0.0f);
+    Enemy& e = aims.enemies().back();
+    e.age = 5.0f;
+    e.fire_timer = 0.01f;
+    e.facing = Enemy::kDown;
+    run(aims, 0.1f);
+    const auto shot = std::ranges::find_if(aims.bullets(), [](const Bullet& s) { return !s.from_player(); });
+    REQUIRE(shot != aims.bullets().end());
+    const Vec2 way = (aims.player().position() - shot->pos).normalized();
+    const Vec2 heading = shot->vel.normalized();
+    CHECK(way.x * heading.x + way.y * heading.y > 0.95f);
 }
 
 TEST_CASE("Tanaka presses on when she is behind and eases off when she is ahead, but keeps to her place") {
@@ -697,7 +861,32 @@ TEST_CASE("no messenger sets off while a heat is being announced") {
     CHECK(m.race.warning == 0.0f);
 }
 
-TEST_CASE("a beam and a bomb hurt a lamp only while it is open, and a homing shot finds it only then") {
+TEST_CASE("the Rail Lance hurts a lamp only while it is open") {
+    for (const bool open : {true, false}) {
+        World w = in_heat(2);
+        w.player().make_invulnerable(100.0f);
+        put(w, Kind::Lamp, {300.0f, 300.0f});
+        w.loadout().special_charge = 1.0f;
+        PlayerInput in;
+        in.special = in.special_pressed = true;
+        bool fired = false;
+        for (float t = 0.0f; t < w.lance_charge_seconds() + 0.3f; t += kTick) {
+            w.player().teleport({300.0f, 700.0f}, World::play_bounds());
+            w.mission()->lane.things.front().swing = open ? 0.0f : LaneThing::kOpen + 0.1f;
+            tick(w, in);
+            in.special_pressed = false;
+            in.special = t < w.lance_charge_seconds() + 0.1f;
+            fired = fired || w.specials().beam_timer > 0.0f;
+            if (things(w, Kind::Lamp) == 0) {
+                break;
+            }
+        }
+        REQUIRE(fired);
+        CHECK((things(w, Kind::Lamp) == 0 || w.mission()->lane.things.front().hp < LaneThing::kLampHp) == open);
+    }
+}
+
+TEST_CASE("a bomb hurts a lamp only while it is open, and a homing shot finds it only then") {
     for (const bool open : {true, false}) {
         World w = in_heat(2);
         w.player().teleport({300.0f, 600.0f}, World::play_bounds());

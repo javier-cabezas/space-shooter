@@ -48,9 +48,12 @@ void Renderer::draw_runner(const LaneThing& t, float time_seconds) {
     draw_tinted("fx_glow", jet, 2.0f * flicker, {1.0f, 0.75f, 0.4f}, 0.95f);
     draw_tinted("fx_glow", jet + Vec2{0.0f, 15.0f}, 1.5f * flicker, {1.0f, 0.45f, 0.2f}, 0.7f);
     if (const Model* model = find_model("runner")) {
-        draw_model_between(*model, 0, model->sheet.banks, std::clamp(t.angle / 26.0f, -1.0f, 1.0f), t.pos, {});
+        // One frame for each bank, from the most to the left to the most to the right.
+        const int banks = model->sheet.banks;
+        const float level = (1.0f + std::clamp(t.angle / 26.0f, -1.0f, 1.0f)) * 0.5f * static_cast<float>(banks - 1);
+        draw_model_between(*model, 0, banks, level, t.pos, {});
         if (t.flash > 0.0f) {
-            draw_model_between(*model, 0, model->sheet.banks, std::clamp(t.angle / 26.0f, -1.0f, 1.0f), t.pos,
+            draw_model_between(*model, 0, banks, level, t.pos,
                                {.alpha = 0.7f * t.flash / LaneThing::kFlashSeconds, .blend = SDL_BLENDMODE_ADD});
         }
     }
@@ -111,20 +114,21 @@ void Renderer::draw_race_score(const MissionState& m, float left, float right) {
     constexpr float kPixel = 2.6f;
     constexpr float kName = 1.2f;
     constexpr float kTop = 78.0f;
+    constexpr float kNameTop = 86.0f;  // below the experience bar at the left
     constexpr float kIn = 48.0f;  // from the edge to the number
     const auto width = [](std::string_view text, float pixel) { return (static_cast<float>(text.size()) * 6.0f - 1.0f) * pixel; };
     const auto pips = [&](float x, float way, int won, SDL_Color color) {
         for (int i = 0; i < BeaconRace::kToWin; ++i) {
-            const SDL_FRect pip{x + way * static_cast<float>(i) * 10.0f, kTop + 12.0f, 7.0f, 6.0f};
+            const SDL_FRect pip{x + way * static_cast<float>(i) * 10.0f, kNameTop + 10.5f, 7.0f, 5.5f};
             const SDL_Color c = i < won ? color : SDL_Color{140, 142, 158, 210};
             SDL_SetRenderDrawColor(sdl_, c.r, c.g, c.b, c.a);
             i < won ? SDL_RenderFillRect(sdl_, &pip) : SDL_RenderRect(sdl_, &pip);
         }
     };
-    draw_text("YOU", {left, kTop}, kName, {205, 220, 214, 235});
+    draw_text("YOU", {left, kNameTop}, kName, {205, 220, 214, 235});
     pips(left, 1.0f, r.won(), kYou);
     draw_text(std::format("{}", r.own), {left + kIn, kTop}, kPixel, r.own >= r.hers ? kYou : kBehind);
-    draw_text("TANAKA", {right - width("TANAKA", kName), kTop}, kName, {220, 212, 194, 235});
+    draw_text("TANAKA", {right - width("TANAKA", kName), kNameTop}, kName, {220, 212, 194, 235});
     pips(right - 7.0f, -1.0f, r.lost(), kHer);
     const std::string hers = std::format("{}", r.hers);
     draw_text(hers, {right - kIn - width(hers, kPixel), kTop}, kPixel, r.hers >= r.own ? kHer : kBehind);

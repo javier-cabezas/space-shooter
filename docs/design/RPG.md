@@ -343,7 +343,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -392,7 +392,7 @@ that one is beaten too.
   all four work, the one a raider cuts at stops shooting.
   **Breakers** take 35% of the damage of the ship's own weapons and all of a gun's. They follow the ship, so
   the way to beat one is to lead it to within 78 units of the line above a gun, which green arrows mark.
-- **The squadron** (`squad.hpp`, `world_squad.cpp`) flies beside you in Tryouts and Victory Lap, and leaves with you
+- **The squadron** (`squad.hpp`, `world_squad.cpp`) flies beside you in Tryouts and Victory Lap, and Tanaka alone, by rules of her own, in Keeping Count. It leaves with you
   when you win. Tanaka is quick and shoots at what is closest, Bear is slow and throws flak, and Hale stays further up and hits
   hardest. Their shots are teal and fainter than yours, scale with the wave and don't charge your special. They
   leave targets and show lights to you, keep 84 units out of your way where there is room, and nothing hits
@@ -504,13 +504,13 @@ that one is beaten too.
   - **Beacons** (9 hit points times the wave's scale) stand all along the lane, about 50 to an act. One that the ship shoots out adds 3 seconds, and
     one that Tanaka does adds 2. One that is left lit takes 3 off. Flying into one costs hull and speed as a wall does, and it counts for nobody.
   - **Tanaka** flies in the lane beside the ship, and each beacon counts for whoever shot it last. She pulls ahead of a slow ship and drops back from a fast one,
-    crashes into things now and then, and shoots up to 60% faster when she is behind and up to 60% slower when she is ahead. Right behind her,
+    crashes into things now and then, and waits up to 60% less between two shots when she is behind and up to 60% longer when she is ahead. Right behind her,
     34 to 260 units, the lane goes by 0.3 faster. When the ship is down to its last hull point she comes back to it for 6 seconds, once an act. Nothing shoots at her.
-  - **Messengers** (50 hit points) come from behind in acts 2 and 3, three and two of them, with a warning at the edge 1.2 seconds before. They fly
+  - **Messengers** (50 hit points times the wave's scale) come from behind in acts 2 and 3, three and two of them, with a warning at the edge 1.2 seconds before. They fly
     faster and faster, so only a ship high up the screen keeps up. One counts for three beacons, and one that gets away takes 8 seconds off.
-  - *Act 1:* wrecks. *Act 2:* walls and posters. *Act 3:* walls that slide, and at the end the **mast** with six lamps (46 hit points each). Their shutters
+  - *Act 1:* wrecks. *Act 2:* walls and posters. *Act 3:* walls that slide, and at the end the **mast** with six lamps (46 hit points each, times the wave's scale). Their shutters
     are open for 62% of the time. Shots, bombs and beams only hurt a lamp that is open. The race is won when all six are out, whoever shot them.
-  - Each act is a heat, won by whoever has put out more beacons in it, and the next one starts from nothing.
+  - Each act is a heat, won by whoever has put out more beacons in it, and the next one starts from nothing. The beacons that are left go out as it does, but a messenger flies on into it.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
 - **Catch, Hold and Race, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.

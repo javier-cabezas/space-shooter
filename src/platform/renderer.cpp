@@ -817,7 +817,8 @@ void Renderer::draw_objective_bar(const World& world) {
                                                 SDL_FRect{kBarX - 8.0f, kStep, kBarW + 16.0f, kBarY + 14.0f - kStep}};
             SDL_RenderFillRects(sdl_, back.data(), static_cast<int>(back.size()));
             if (m.heat() != nullptr) {
-                const SDL_FRect more{kBarX - 8.0f, kTop, kBarW + 16.0f, kStep - kTop};
+                constexpr float kAside = 36.0f;  // the scores are as high as the time, and it ends where they begin
+                const SDL_FRect more{kBarX + kAside, kTop, kBarW - 2.0f * kAside, kStep - kTop};
                 SDL_RenderFillRect(sdl_, &more);
                 draw_race_score(m, kBarX, kBarX + kBarW);
             }

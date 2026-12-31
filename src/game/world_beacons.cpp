@@ -13,6 +13,12 @@ void World::open_heat(MissionState& m) {
     r.warning = r.help = 0.0f;
     r.helped = false;
     r.last_hull = player_.hp();
+    // What the last heat has left standing goes out with it. A messenger flies on, and counts in this one.
+    for (LaneThing& t : m.lane.things) {
+        if (t.kind == LaneThing::Kind::Beacon && !t.gone) {
+            break_lane_thing(t);
+        }
+    }
 }
 
 void World::settle_heat(MissionState& m) {
@@ -55,7 +61,7 @@ void World::steer_rival(MissionState& m, Wingman& w, float dt) {
     r.help = player_.alive() ? std::max(r.help - dt, 0.0f) : 0.0f;
     // A ship in trouble comes first. She doesn't say so.
     const int hull = player_.alive() ? player_.hp() : 0;
-    if (flying && !r.helped && hull < r.last_hull && hull <= 1) {
+    if (flying && !r.helped && hull < r.last_hull && hull == 1) {  // there is no helping a wreck
         r.helped = true;
         r.help = BeaconRace::kHelpSeconds;
     }
@@ -77,6 +83,7 @@ void World::steer_rival(MissionState& m, Wingman& w, float dt) {
     } else if (helping) {
         rise = std::clamp((w.pos.y - player_.position().y) * 2.0f, -180.0f, 180.0f);
     }
+    rise = std::max(rise, (w.pos.y - BeaconRace::kBack) * 2.5f);  // she eases off as she gets that far down, too
     rise = std::min(rise, (w.pos.y - front) * 2.5f);  // she eases off as she gets there
 
     // Across to what she is after, by a way that is clear.
@@ -128,7 +135,8 @@ void World::rival_fires(MissionState& m, Wingman& w, float dt) {
     constexpr float kShotSpeed = 760.0f;
     const float reach = std::cos(BeaconRace::kReachDeg * kDegToRad);
     const Lane& lane = m.lane;
-    const Vec2 flow{0.0f, lane.pace() * Lane::kFlow};
+    // The lane stops at its end, so nothing in it gets further than that.
+    const float left = std::max(lane_seconds(m.spec->lane[static_cast<std::size_t>(m.act)]) - lane.run, 0.0f) * Lane::kFlow;
     const LaneThing* prey = nullptr;
     Vec2 aim;
     if (m.race.help <= 0.0f) {
@@ -138,8 +146,8 @@ void World::rival_fires(MissionState& m, Wingman& w, float dt) {
                 continue;
             }
             const float far = (t.pos - w.pos).length();
-            const Vec2 drift = t.kind == LaneThing::Kind::Runner ? Vec2{} : flow;
-            const Vec2 way = aim_direction(w.pos, t.pos + drift * (far / kShotSpeed));
+            const float drift = t.kind == LaneThing::Kind::Runner ? 0.0f : std::min(lane.pace() * Lane::kFlow * far / kShotSpeed, left);
+            const Vec2 way = aim_direction(w.pos, t.pos + Vec2{0.0f, drift});
             if (-way.y < reach || (prey != nullptr && far >= (prey->pos - w.pos).length())) {
                 continue;
             }
