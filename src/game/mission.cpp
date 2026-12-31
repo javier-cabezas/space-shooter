@@ -489,6 +489,98 @@ constexpr std::array kDinnerActs{
     MissionAct{9, "MIND THE GAP", "BE THROUGH THE DOORS BEFORE THEY SHUT"},
 };
 
+// ---------------------------------------------------------------- Crossfire
+
+// Everything fires twice as fast, so nearly all of it is small and quick, and there is a lot of it: that is what
+// keeps the guns charged.
+constexpr std::array kCrossfire1{
+    after(0.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f), after(3.0f, DroneVee, 300.0f),
+    after(2.5f, DroneSwarm, 200.0f), after(2.5f, DartPair, 440.0f), after(2.0f, DroneSwarm, 400.0f),
+    after(2.5f, DroneCross, 300.0f), after(2.5f, DroneWall, 300.0f), after(2.0f, DartPair, 160.0f),
+    after(2.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kCrossfire2{
+    after(0.0f, DroneSwarm, 180.0f), after(2.0f, DartPair, 460.0f), after(2.0f, DroneCross, 300.0f),
+    after(2.5f, DartSweep, 300.0f), after(2.5f, DroneWall, 270.0f), after(2.0f, DroneVee, 220.0f),
+    with(DartPair, 480.0f), after(2.5f, DroneSwarm, 400.0f), after(2.0f, DartAmbush, 300.0f),
+    after(2.0f, DartSweep, 300.0f),
+};
+constexpr std::array kCrossfire3{
+    after(0.0f, FighterPair, 300.0f), after(2.0f, DroneSwarm, 160.0f), with(DroneColumn, 460.0f),
+    after(2.5f, FighterPair, 420.0f), after(2.0f, DroneCross, 300.0f), after(2.0f, FighterFlank, 300.0f),
+    after(2.5f, DroneWall, 330.0f), after(2.0f, FighterTrio, 300.0f), after(2.0f, DartSweep, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kCrossfire4{
+    after(0.0f, SplitterDrop, 160.0f), with(SplitterDrop, 440.0f), after(2.5f, DroneSwarm, 300.0f),
+    after(2.0f, DroneVee, 200.0f), with(DartPair, 460.0f), after(2.0f, SowerRun, 300.0f),
+    after(2.0f, DroneCross, 300.0f), after(2.0f, FighterPair, 300.0f), after(2.0f, DroneWall, 300.0f),
+    after(2.0f, DroneSwarm, 200.0f), after(2.0f, DartAmbush, 300.0f),
+};
+constexpr std::array kCrossfire5{
+    after(0.0f, TankEscort, 180.0f), with(DartPair, 460.0f), after(2.0f, TankEscort, 420.0f),
+    after(2.5f, DroneSwarm, 300.0f), after(2.0f, SplitterDrop, 300.0f), after(2.0f, DroneWall, 300.0f),
+    after(2.0f, FighterTrio, 300.0f), after(2.0f, DartAmbush, 300.0f), after(2.0f, TankPair, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kCrossfire6{
+    after(0.0f, RiveterCrew, 300.0f), after(3.0f, DroneColumn, 180.0f), with(DroneColumn, 420.0f),
+    after(2.0f, DroneVee, 300.0f), after(2.0f, DartPair, 160.0f), with(DartPair, 440.0f),
+    after(2.0f, RiveterCrew, 300.0f), after(2.0f, DroneSwarm, 200.0f), after(2.0f, DroneSwarm, 400.0f),
+    after(2.0f, DroneWall, 300.0f), after(2.0f, RiveterCrew, 300.0f), after(2.0f, DartSweep, 300.0f),
+};
+constexpr std::array kCrossfire7{
+    after(0.0f, RiveterCrew, 300.0f), after(2.0f, FighterPair, 180.0f), with(FighterPair, 420.0f),
+    after(2.0f, DroneCross, 300.0f), after(2.0f, RiveterCrew, 300.0f), after(2.0f, FighterFlank, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f), after(2.0f, RiveterCrew, 300.0f), after(2.0f, FighterTrio, 300.0f),
+    after(2.0f, DroneWall, 300.0f), after(2.0f, DartSweep, 300.0f),
+};
+constexpr std::array kCrossfire8{
+    after(0.0f, SowerRun, 300.0f), after(1.5f, RiveterCrew, 300.0f), after(2.0f, DroneSwarm, 300.0f),
+    after(2.0f, DroneVee, 200.0f), with(DartPair, 460.0f), after(2.0f, RiveterCrew, 300.0f),
+    after(2.0f, SowerRun, 300.0f), after(2.0f, DroneCross, 300.0f), after(2.0f, SplitterDrop, 300.0f),
+    after(2.0f, RiveterCrew, 300.0f), after(2.0f, DroneSwarm, 200.0f), after(2.0f, DartAmbush, 300.0f),
+};
+constexpr std::array kCrossfire9{
+    after(0.0f, RiveterCrew, 300.0f), after(1.5f, RiveterCrew, 300.0f), after(2.5f, TankEscort, 300.0f),
+    after(2.0f, DartSweep, 300.0f), after(2.0f, RiveterCrew, 300.0f), after(2.0f, LancerPair, 300.0f),
+    after(2.0f, DroneSwarm, 300.0f), after(2.0f, FighterTrio, 300.0f), after(2.0f, RiveterCrew, 300.0f),
+    after(2.0f, DroneWall, 300.0f), after(2.0f, StrikeGroup, 300.0f),
+};
+constexpr std::array kCrossfire10{
+    after(0.0f, StrikeGroup, 300.0f), after(2.0f, DroneSwarm, 160.0f), with(DartPair, 440.0f),
+    after(2.0f, FighterFlank, 300.0f), after(2.0f, DroneWall, 300.0f), after(2.0f, RiveterCrew, 300.0f),
+    after(2.0f, SplitterDrop, 180.0f), with(SplitterDrop, 420.0f), after(2.0f, DartSweep, 300.0f),
+    after(2.0f, WardenScreen, 300.0f), after(2.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kCrossfire11{
+    after(0.0f, TankPair, 300.0f), after(2.0f, DroneSwarm, 200.0f), with(DartPair, 480.0f),
+    after(2.0f, FighterTrio, 300.0f), after(2.0f, SowerRun, 300.0f), after(2.0f, RiveterCrew, 300.0f),
+    after(2.0f, DroneCross, 300.0f), after(2.0f, StrikeGroup, 300.0f), after(2.0f, DartAmbush, 300.0f),
+    after(2.0f, DroneSwarm, 400.0f), after(2.0f, DartSweep, 300.0f),
+};
+constexpr std::array kCrossfire12{
+    after(0.0f, WardenScreen, 300.0f), after(2.0f, DroneSwarm, 160.0f), with(DroneColumn, 460.0f),
+    after(2.0f, FighterFlank, 300.0f), after(2.0f, RiveterCrew, 300.0f), after(2.0f, TankEscort, 300.0f),
+    after(2.0f, DartSweep, 300.0f), after(2.0f, SplitterDrop, 300.0f), after(2.0f, DroneWall, 300.0f),
+    after(2.0f, StrikeGroup, 300.0f),
+};
+constexpr std::array kCrossfire13{
+    after(0.0f, DroneSwarm, 200.0f), after(1.5f, DroneSwarm, 400.0f), after(2.0f, RiveterCrew, 300.0f),
+    after(2.0f, FighterTrio, 300.0f), after(2.0f, DartSweep, 300.0f), rest(SentryPair, 300.0f),
+};
+constexpr std::array kCrossfire{
+    MissionWave{2, kCrossfire1}, MissionWave{3, kCrossfire2}, MissionWave{3, kCrossfire3}, MissionWave{4, kCrossfire4},
+    MissionWave{5, kCrossfire5}, MissionWave{4, kCrossfire6}, MissionWave{5, kCrossfire7}, MissionWave{5, kCrossfire8},
+    MissionWave{6, kCrossfire9}, MissionWave{6, kCrossfire10}, MissionWave{7, kCrossfire11}, MissionWave{7, kCrossfire12},
+    MissionWave{7, kCrossfire13},
+};
+constexpr std::array kCrossfireActs{
+    MissionAct{1, "OLD STOCK", "SHOOT THINGS DOWN TO CHARGE YOUR GUNS"},
+    MissionAct{6, "REPAIRS", "SHOOT THROUGH THE ARMOUR PATCHES"},
+    MissionAct{10, "NO SIGNAL", "GET THROUGH TO THE HEART OF THE DEPOT"},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
@@ -550,6 +642,7 @@ constexpr std::array kLapSquad{
 constexpr std::array<std::string_view, 1> kAfterTryouts{"tryouts"};
 constexpr std::array<std::string_view, 1> kAfterHomeField{"home_field"};
 constexpr std::array<std::string_view, 1> kAfterFillHerUp{"fill_her_up"};
+constexpr std::array<std::string_view, 1> kAfterDelivery{"special_delivery"};
 
 constexpr std::array kMissions{
     MissionSpec{.id = "tryouts",
@@ -612,7 +705,7 @@ constexpr std::array kMissions{
                 .kind = MissionKind::Race,
                 .role = MissionRole::Contract,
                 .briefing = "BE THROUGH THE LANE BEFORE THE GATE SHUTS, AND BEFORE BEAR STARTS.",
-                .chart = {350.0f, 212.0f},
+                .chart = {350.0f, 228.0f},
                 .after = kAfterFillHerUp,
                 .waves = kDinner,
                 .acts = kDinnerActs,
@@ -623,6 +716,21 @@ constexpr std::array kMissions{
                 .clock = 60.0f,
                 .par = 370.0f,
                 .lane = kDinnerLane},
+    MissionSpec{.id = "crossfire",
+                .name = "CROSSFIRE",
+                .kind = MissionKind::Waves,
+                .role = MissionRole::Contract,
+                .briefing = "KANE HAS OPENED A DEPOT FROM THE WAR AND ARMS HIS RAIDERS THERE. BURN IT.",
+                .chart = {310.0f, 154.0f},
+                .after = kAfterDelivery,
+                .waves = kCrossfire,
+                .acts = kCrossfireActs,
+                .tempo = 2.0f,
+                .overdrive = {.points = 45, .surges = 12},
+                .bonus = {"CHARGE YOUR GUNS FULL TWELVE TIMES", 30},
+                .place = {2, 2.2f, {520.0f, 560.0f}, {0.82f, 1.05f, 0.86f}},
+                .xp = 350,
+                .salvage = 60},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -685,7 +793,7 @@ std::string mission_objective(const MissionSpec& spec) {
 
 std::string opening_objective(const MissionSpec& spec) {
     const bool targets = !spec.tasks.empty() && spec.tasks.front().targets > 0;
-    return targets ? std::string(spec.acts.front().objective) : mission_objective(spec);
+    return !spec.acts.empty() && (targets || spec.overdrive.points > 0) ? std::string(spec.acts.front().objective) : mission_objective(spec);
 }
 
 int act_starting(const MissionSpec& spec, int wave) {

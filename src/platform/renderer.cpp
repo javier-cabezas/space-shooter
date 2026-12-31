@@ -49,7 +49,7 @@ bool has_objective_bar(const World& world) {
     }
     // Those two show the count of their waves, and a bar only while an act asks for more.
     const ActTask& task = mission->task();
-    return !world.boss() && (task.targets > 0 || mission->escorted() != nullptr || task.contest || task.lights > 0 || captain(world) != nullptr);
+    return !world.boss() && (task.targets > 0 || mission->escorted() != nullptr || task.contest || task.lights > 0 || captain(world) != nullptr || mission->spec->overdrive.points > 0);
 }
 
 }  // namespace
@@ -160,7 +160,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
     }
     std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
-                                    "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile"};
+                                    "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
     }
@@ -601,6 +601,9 @@ void Renderer::draw_hud(const World& world) {
     if (mission && !world.boss()) {
         draw_objective_bar(world);
     }
+    if (mission && mission->outcome == MissionState::Outcome::Flying) {
+        draw_overdrive_words(mission->overdrive);
+    }
     if (!world.game_over()) {
         draw_banners(world);
     }
@@ -713,6 +716,15 @@ void Renderer::draw_objective_bar(const World& world) {
                 for (int i = 0; i < task.lights; ++i) {
                     bar(kBarX + (w + 6.0f) * static_cast<float>(i), w, i < m.lights_out ? 1.0f : 0.0f, kGood);
                 }
+            } else if (const OverdrivePlan& plan = m.spec->overdrive; plan.points > 0) {
+                const Overdrive& a = m.overdrive;
+                const bool hot = a.burn > 0.0f;
+                const bool enough = a.surges >= plan.surges;
+                labels(hot ? "OVERDRIVE" : a.jolted > 0.0f ? "HIT!" : "GUN CHARGE",
+                       // From the middle there is no bonus to be had.
+                       m.retried ? std::format("FULL {} TIMES", a.surges) : std::format("FULL {}/{}", a.surges, plan.surges),
+                       enough && !m.retried ? kGood : kWarn);
+                bar(kBarX, kBarW, a.level, hot ? SDL_Color{255, 224, 120, 255} : a.jolted > 0.0f ? kBad : kWarn);
             } else if (const Enemy* e = captain(world)) {
                 labels("RAIDER CAPTAIN", "", kBad);
                 bar(kBarX, kBarW, e->hp_fraction(), {255, 200, 64, 255});
@@ -1150,11 +1162,17 @@ void Renderer::draw_world(const World& world, float time_seconds) {
     }
     if (world.mission()) {
         draw_show_lights(*world.mission(), time_seconds);
+        draw_sentries(world, time_seconds);
     }
     draw_enemies(world, time_seconds);
     draw_life_bars(world);
 
     if (world.mission()) {
+        draw_sentry_names(world);
+        draw_patches(*world.mission(), false);
+        if (world.player().alive()) {
+            draw_embers(world.mission()->overdrive, world.player().position(), world.player().facing());
+        }
         draw_mission_traffic(*world.mission(), time_seconds);  // over the enemies, so none hides a parcel or a gift
     }
 
@@ -1199,8 +1217,14 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         }
         draw_model(paint_sprite(p.hull(), world.outfit().paint), p.position(), degrees(p.facing()), {.bank = p.bank()});
     }
+    if (world.mission()) {
+        draw_patches(*world.mission(), true);
+    }
     if (p.alive() && !world.game_over()) {
         const Tint3 accent = hull_accent(p.hull());
+        if (world.mission() && world.mission()->overdrive.burn > 0.0f) {
+            draw_tinted("fx_glow", p.position(), 3.6f + 0.4f * std::sin(time_seconds * 18.0f), {1.0f, 0.78f, 0.3f}, 0.4f * std::min(world.mission()->overdrive.burn / 0.5f, 1.0f) * world.mission()->overdrive.sweep);
+        }
         if (world.loadout().shield_hits > 0) {
             const float strength = 0.15f + 0.08f * static_cast<float>(world.loadout().shield_hits);
             draw_tinted("fx_glow", p.position(), 3.4f, {0.45f, 0.85f, 1.0f}, strength);
@@ -1307,6 +1331,9 @@ void Renderer::draw_power_ups(const World& world) {
 void Renderer::draw_mission_ground(const MissionState& m, float time_seconds) {
     if (m.spec->show) {
         draw_show_ground(m, time_seconds);
+    }
+    if (m.spec->overdrive.points > 0) {
+        draw_depot_ground(m);
     }
     draw_targets(m, time_seconds);
     if (m.spec->kind == MissionKind::Defend) {

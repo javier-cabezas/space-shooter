@@ -2134,7 +2134,7 @@ TEST_CASE("a script with no breathers gets a pickup with every act, and between 
     }
 }
 
-TEST_CASE("a new pilot is level 3 after the first mission and 6 to 8 after all of them") {
+TEST_CASE("a new pilot is level 3 after the first mission and 6 to 9 after all of them") {
     for (const HullSpec& hull : kHulls) {
         INFO(hull.name);
         std::int64_t xp = 0;
@@ -2153,7 +2153,7 @@ TEST_CASE("a new pilot is level 3 after the first mission and 6 to 8 after all o
             }
         }
         CHECK(pilot_level(xp) >= 6);
-        CHECK(pilot_level(xp) <= 8);
+        CHECK(pilot_level(xp) <= 9);
     }
 }
 

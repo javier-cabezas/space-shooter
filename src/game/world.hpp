@@ -113,6 +113,19 @@ public:
     static constexpr float kCaptainDiveSpeed = 520.0f;
     static constexpr float kCaptainClimbSpeed = 230.0f;
     static constexpr float kCaptainBottom = 765.0f;
+    static constexpr float kRiveterSpeed = 165.0f;
+    static constexpr float kRiveterDistance = 205.0f;  // from the ship, above it,
+    static constexpr float kRiveterSpread = 50.0f;     // this many degrees apart
+    static constexpr float kRiveterClosest = 125.0f;   // they back off from a ship that comes closer
+    static constexpr float kRiveterPatchSeconds = 6.0f;  // times the fire scale, between two patches from one riveter
+    static constexpr float kRiveterStaySeconds = 15.0f;
+    static constexpr float kRiveterArriveSeconds = 2.0f;  // it is on the screen by then, and stays there
+    static constexpr float kSentryLine = 305.0f;       // below the radio
+    static constexpr float kSentryFireSeconds = 2.6f;  // times the fire scale
+    static constexpr float kSentryHit = 11.0f;         // what a shot of one takes off the other, or any machine, times the wave's hit points
+    static constexpr float kQuarrelWarnSeconds = 0.9f;    // the line between them is marked this long
+    static constexpr float kQuarrelGapSeconds = 0.11f;
+    static constexpr int kQuarrelShots = 9;
     static constexpr float kFlankerInset = 42.0f;       // flankers hold this far from their side
     static constexpr float kFlankerStaySeconds = 10.0f;
     static constexpr float kSeekerMineSpeed = 48.0f;    // sideways, towards the ship
@@ -298,6 +311,8 @@ public:
     /// The mission being flown, or nothing in the endless run.
     [[nodiscard]] const std::optional<MissionState>& mission() const { return mission_; }
     [[nodiscard]] std::optional<MissionState>& mission() { return mission_; }
+    /// How many times as often as usual the ship fires.
+    [[nodiscard]] float fire_tempo() const;
     [[nodiscard]] bool mission_won() const {
         return mission_ && mission_->outcome == MissionState::Outcome::Won;
     }
@@ -569,6 +584,20 @@ private:
     void strike_props(const std::function<bool(Vec2, float)>& struck, float damage);
     /// Has whoever it is say what they have to say about it, once in a flight.
     void cue(Cue c);
+    // The raid on the depot (world_crossfire.cpp).
+    /// Something was shot down, which charges the guns, or the ship was hit, which takes half of it.
+    void charge_up(const Enemy& e);
+    void jolt();
+    void update_overdrive(MissionState& m, float dt);
+    void throw_patch(const Enemy& e);
+    void update_patches(MissionState& m, float dt);
+    void hurt_patch(Patch& p, float damage);
+    /// Whether an armour patch stops this shot, from either side, which is used up if so.
+    bool patch_stops(Bullet& b);
+    void update_riveter(Enemy& e, float dt);
+    void update_sentry(Enemy& e, float dt);
+    /// Whether it is a sentry's shot that hits another machine, which is used up if so.
+    bool rival_stops(Bullet& b);
     void win_mission();
     /// The ship on its own once a mission is won: it waggles its wings and flies off.
     void fly_home(const MissionState& m, float dt);

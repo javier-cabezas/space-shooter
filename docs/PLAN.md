@@ -280,8 +280,10 @@ its own, and the next starts only after Javier has played it.
     - [x] Late for Dinner (PR 38): a race down a lane with gates, Kane's walls and doors that close, against Tanaka.
     - [x] Tryouts and Victory Lap (PR 40): the squadron flies beside you, and Wren, Bear and Tanaka each set a test. Then Kane's
       show, with lights to shoot out before the fight.
-  - [ ] Five missions on the kinds already built: Fan Club, The Empty Table, Keeping Count, Both
-    Wings and The Ninth Seat.
+  - [ ] Five missions on the kinds already built, one pull request each.
+    - [x] Crossfire (PR 44), in place of Fan Club, whose story Javier found silly: a depot from the war to burn down with its own ammunition,
+      guns that charge, armour patches that stop shots, and two sentries without a signal, which shoot at each other.
+    - [ ] The Empty Table, Both Wings, Keeping Count and The Ninth Seat, in that order.
   - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)
     and Hale's Hour (Quiet).
   - [x] The story missions of a region open in order (PR 26), and its boss after all five and any three

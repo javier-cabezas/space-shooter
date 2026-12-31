@@ -13,6 +13,7 @@
 #include "game/mission.hpp"
 #include "game/pilot.hpp"
 #include "game/progress.hpp"
+#include "map_steps.hpp"
 
 using namespace shooter;
 
@@ -66,13 +67,7 @@ Game on_map(const Pilot& pilot) {
 }
 
 /// From the map, to Fill Her Up.
-void to_hold(Game& game) {
-    for (int guard = 0; guard < 6 && game.highlighted_mission().kind != MissionKind::Hold; ++guard) {
-        press(game, &PlayerInput::right_pressed);
-        press(game, &PlayerInput::down_pressed);
-    }
-    REQUIRE(&game.highlighted_mission() == &mission("fill_her_up"));
-}
+void to_hold(Game& game) { go_to(game, "fill_her_up"); }
 
 /// Skips what is being said, if anybody is talking.
 void skip_scene(Game& game) {
@@ -127,6 +122,14 @@ TEST_CASE("the chart is laid out so that every marker can be read") {
         for (const MissionSpec& other : missions()) {
             if (&other != &m && other.region == m.region) {
                 CHECK((other.chart - m.chart).length() > 70.0f);
+                // Its name, below it, stays clear of the other's marker and of the corners round that.
+                INFO(other.id);
+                const float size = m.kind == MissionKind::Boss ? 1.25f : 1.0f;
+                const float reach = other.kind == MissionKind::Boss ? 35.0f : 28.0f;
+                const float half = (static_cast<float>(m.name.size()) * 6.0f - 1.0f) * 1.3f * 0.5f + 4.0f;
+                const float top = m.chart.y + 29.0f * size;
+                const float middle = std::clamp(m.chart.x, 4.0f + half, kChartWidth - 4.0f - half);  // names stay on the chart
+                CHECK((std::abs(other.chart.x - middle) >= half + reach || top >= other.chart.y + reach || top + 15.0f <= other.chart.y - reach));
             }
         }
     }
@@ -547,10 +550,7 @@ TEST_CASE("a locked mission can be looked at but not flown") {
     fire(game);
     CHECK(game.screen() == Screen::Missions);
     CHECK(game.refused() < 0.1f);
-    for (int guard = 0; guard < 6 && game.highlighted_mission().kind != MissionKind::Boss; ++guard) {
-        press(game, &PlayerInput::right_pressed);
-        press(game, &PlayerInput::up_pressed);
-    }
+    go_to(game, boss_of(1).id);
     REQUIRE(&game.highlighted_mission() == &boss_of(1));
     CHECK(game.refused() > 1.0f);  // moving on ends the flash
     fire(game);

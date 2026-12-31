@@ -47,6 +47,7 @@ struct Bullet {
     bool grazed = false;  // enemy shot that already charged the Wisp's meter by a near miss
     bool charges_special = true;  // false for shots made by a special, so specials can't refill themselves
     bool station = false;  // fired by a station's gun, so it goes through a breaker's plates
+    int rival = 0;         // -1 or 1 if one of the two sentries fired it: it hits the other machines too
     int wing = -1;         // which of the squadron fired it (a Wing), or -1
     bool crit = false;    // primary shot rolled a critical hit
     float fuse = 0.0f;    // enemy shell: seconds until it bursts into a ring of shots (0: an ordinary shot)
@@ -130,6 +131,8 @@ enum class EnemyKind {
     Breaker,   // a heavy ship that shells a station; only a station's guns get through its plates
     Thief,     // hooks a hose to a fuel ring, fills its tank and makes off with it
     Captain,   // leads the raiders: fans, rings, a dive down a marked column, and a call for help
+    Riveter,   // a repair machine that stays round the ship and throws armour patches at it, which stop shots
+    Sentry,    // one of the two gunships of the depot: they shoot at each other as well as at the ship
 };
 
 struct EnemySpec {
@@ -140,7 +143,7 @@ struct EnemySpec {
     float radius;
 };
 
-inline constexpr std::array<EnemySpec, 13> kEnemySpecs{{
+inline constexpr std::array<EnemySpec, 15> kEnemySpecs{{
     {EnemyKind::Drone, "drone", 3.0f, 100, 17.0f},
     {EnemyKind::Dart, "dart", 2.0f, 150, 14.0f},
     {EnemyKind::Fighter, "fighter", 8.0f, 300, 20.0f},
@@ -154,6 +157,8 @@ inline constexpr std::array<EnemySpec, 13> kEnemySpecs{{
     {EnemyKind::Breaker, "breaker", 480.0f, 3000, 42.0f},
     {EnemyKind::Thief, "thief", 22.0f, 350, 20.0f},
     {EnemyKind::Captain, "captain", 520.0f, 4000, 38.0f},
+    {EnemyKind::Riveter, "riveter", 34.0f, 400, 19.0f},
+    {EnemyKind::Sentry, "sentry_red", 1000.0f, 4000, 36.0f},
 }};
 static_assert([] {
     for (std::size_t i = 0; i < kEnemySpecs.size(); ++i) {
@@ -266,10 +271,14 @@ struct Enemy {
     float hose = 0.0f;        // thief: how far its hose is out, from 0 to 1, when it is hooked on
     float stolen = 0.0f;      // thief: seconds of fuel in its tank
     float dry = 0.0f;         // thief: seconds it has been waiting at a dry ring
-    bool fleeing = false;     // thief: off with it
+    bool fleeing = false;     // thief: off with it. Riveter: it has no patches left
     enum class Dive { None, Warning, Down, Up };
     Dive dive = Dive::None;   // captain: diving down the column at anchor_x, or about to
-    int calls = 0;            // captain: how often it has called for help
+    int calls = 0;            // captain: how often it has called for help. Sentry: whether it is alone now, and has said so
+    enum class Quarrel { None, Warning, Firing };
+    Quarrel quarrel = Quarrel::None;  // sentry: turning on the other one, or shooting at them
+    int bursts = 0;           // sentry: shots left of that
+    bool settled = false;     // sentry: in its place
     bool minion = false;      // launched by the boss: no score, no drops, destroyed with it
     bool dead = false;
 
@@ -281,7 +290,7 @@ struct Enemy {
         return static_cast<int>(base) * (elite ? kEliteScore : 1);
     }
     /// It neither leaves nor runs out of shells: the wave isn't over before it is beaten.
-    [[nodiscard]] bool stays() const { return kind == EnemyKind::Breaker || kind == EnemyKind::Captain; }
+    [[nodiscard]] bool stays() const { return kind == EnemyKind::Breaker || kind == EnemyKind::Captain || kind == EnemyKind::Sentry; }
     [[nodiscard]] float hp_fraction() const { return max_hp > 0.0f ? std::clamp(hp / max_hp, 0.0f, 1.0f) : 0.0f; }
     /// The unit vector its nose points along.
     [[nodiscard]] Vec2 forward() const { return {std::sin(facing), -std::cos(facing)}; }
@@ -334,7 +343,9 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
         case EnemyKind::Tank:
         case EnemyKind::Warden:
         case EnemyKind::Lancer: return 0.02f;
+        case EnemyKind::Riveter: return 0.03f;
         case EnemyKind::Breaker:
+        case EnemyKind::Sentry:
         case EnemyKind::Captain: return 0.15f;
         case EnemyKind::Raider:
         case EnemyKind::Thief:
@@ -362,7 +373,9 @@ inline constexpr float kPowerUpSpinSeconds = 1.1f;  // one full turn of the gimb
         case EnemyKind::Lancer: return 0.22f;
         case EnemyKind::Raider:
         case EnemyKind::Thief: return 0.1f;
+        case EnemyKind::Riveter: return 0.08f;
         case EnemyKind::Breaker:
+        case EnemyKind::Sentry:
         case EnemyKind::Captain: return 1.0f;
     }
     return 0.0f;

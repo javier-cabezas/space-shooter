@@ -55,6 +55,10 @@ enum class Cue {
     Captain,         // the raiders' captain is coming in
     LightsOut,       // Kane has no light left
     LightsLeft,      // or he has some, and turns them on you
+    Overdriven,      // the guns have gone into overdrive for the first time
+    PatchStuck,      // an armour patch is on the ship's nose
+    Sentries,        // both sentries are here
+    OneSentry,       // and now there is one
 };
 struct CueLine {
     Cue cue;

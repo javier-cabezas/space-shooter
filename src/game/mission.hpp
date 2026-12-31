@@ -11,6 +11,7 @@
 
 #include "core/math.hpp"
 #include "game/boss.hpp"
+#include "game/crossfire.hpp"
 #include "game/field.hpp"
 #include "game/player.hpp"
 #include "game/lane.hpp"
@@ -59,7 +60,8 @@ struct MissionAct {
 /// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
 /// from the start.
 /// Defend asks that the station never falls low, Hold that no thief gets away with fuel, Catch that no
-/// driver is lost, and Race that the ship is there before Tanaka. An act with a count or with lights asks to
+/// driver is lost, and Race that the ship is there before Tanaka. The raid on the depot asks to
+/// charge the guns full so many times. An act with a count or with lights asks to
 /// beat Tanaka's count, or to leave no light on.
 struct MissionBonus {
     static constexpr float kStationLeft = 1.0f / 3.0f;  // Defend: never less of the station than this
@@ -125,6 +127,8 @@ struct MissionSpec {
     std::span<const ActTask> tasks{};  // one for each act, or none
     std::span<const WingPlan> squad{};  // who flies beside you, and when
     bool show = false;  // it is flown between Kane's grandstands, and he goes by first
+    float tempo = 1.0f;  // how many times as often everything fires, the ship too
+    OverdrivePlan overdrive{};  // ammunition that fires faster the more it hits, or the usual kind
     MissionBonus bonus{};
     MissionPlace place{};
     int xp = 0;       // paid for finishing it, on top of what the flight earned
@@ -336,6 +340,8 @@ struct MissionState {
     std::vector<ShowLight> lights;
     int lights_out = 0;
     int lights_left = 0;  // that got away and shine on you in the fight with Kane
+    Overdrive overdrive;
+    std::vector<Patch> patches;
     float show_time = 0.0f;  // seconds since the start of a show
     std::uint32_t said = 0;  // a bit for each Cue that has been spoken about
     const Speech* radio = nullptr;  // what is being said over the radio

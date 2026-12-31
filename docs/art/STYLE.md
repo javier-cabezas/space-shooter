@@ -41,9 +41,9 @@ bare steel, tinted glass and lamps. `render.py` renders them into sheets of fram
   the last few degrees itself (`Renderer::draw_turntable`), so the ship turns smoothly. For that it needs to know
   how high each point of the ship stands, which is in the `relief_` sheets: render them again when a hull changes.
 - **One model unit is 10 game units**, nose along +Y, up along +Z. Frames are rendered at 2 pixels a game
-  unit, 4 for missiles and debris, 5 in the hangar and 6 on the loadout screen.
+  unit, 3 for the armour patches, 4 for missiles and debris, 5 in the hangar and 6 on the loadout screen.
 - **Lamps are saturated and dim** (a strength of about 1.5 to 2.5). Brighter ones wash out to white, which
-  is right only for engines. `render.py` adds the glow around them.
+  is right only for engines, torches and the lamps of the depot's machines, which stay on in the dark. `render.py` adds the glow around them.
 - Parts must read at game size: large shapes in two or three tones first, small machinery last.
 - **A planet is a map** (`space.py`): its whole surface at 2048x1024, worked out on the sphere so that nothing
   is stretched at the poles, with the light on its hills from the west. The game wraps it round a sphere, turns
@@ -94,14 +94,17 @@ and `kVariants` and rendered at 32 headings, except the mine, which doesn't turn
 
 A variant has a colour and an outline of its own, because its colour alone is hard to see behind shots:
 barrels, fins, pods or a dish where the standard machine has none. An elite (`src/platform/enemies.cpp`) is
-1.3 times as large, with a gold halo and two gold arcs turning round it. Gold is kept for elites, the raider captain and
-Kane's ship and show.
+1.3 times as large, with a gold halo and two gold arcs turning round it. Gold is kept for elites, the raider captain,
+and Kane's ship and show.
 
-Four have no variants and come only where a mission's script calls them. The raider is a tug in hazard yellow
+Six have no variants and come only where a mission's script calls them. The raider is a tug in hazard yellow
 and black with two claws and a blue torch, whose beam the game draws while it cuts. The breaker is a dark slab
 behind a red ram, the largest of the ordinary machines. The thief is a small purple pump under a dented tank
 twice too big for it, and the game draws its hose, with the fuel going through it. The raider captain (`captain.py`) is Kane's: twice a fighter, black and red with gold claws, and
-the game marks the column of the captain's dive in gold.
+the game marks the column of the captain's dive in gold. The depot of Crossfire (`depot.py`) is from the war, so
+nothing in it is Kane's black and red: a riveter is a round orange machine with a rack of plates and a torch, and the two sentries are the same
+wide grey gunship, worn and dusty, one with red lamps and one with blue. The patches are grey with an orange edge and a
+blue magnet at each corner. The racks of shells in the background are a model too (`depot_rack`), and the game draws them dark.
 
 The bosses are `dreadnought.py` and `victory.py`, about 210 by 144 units, at five angles of roll up to 14
 degrees. Each has four sheets, because its wing guns come off: `boss_victory` with both, `_0` without the
@@ -225,7 +228,7 @@ as it holds the ship.
 
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
 Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
-right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, and Victory Lap the moon again,
+right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, and Victory Lap the moon again,
 larger and under a gold one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 

@@ -163,8 +163,9 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
 
   | Enemy | Base crate chance (scaled by Item Find) |
   | --- | --- |
-  | Breaker, raider captain | 15% |
+  | Breaker, raider captain, sentry | 15% |
   | Any elite | 10% |
+  | Riveter | 3% |
   | Tank, warden, lancer | 2% |
   | Fighter, splitter, sower, raider, thief | 0.75% |
   | Drone, dart, mine | 0.2% |
@@ -180,7 +181,7 @@ lv 6–12, Mk III at lv 13–30) and four active rarities (`Scrap`, `Standard`, 
   | --- | --- | --- |
   | Kills | 2.5% (drone) to 30% (tank, warden) | A fifth of that |
   | Elites | 35% | 35% |
-  | Breaker, raider captain | 100% | 20% |
+  | Breaker, raider captain, sentry | 100% | 20% |
   | Asteroids | 8% | 1.6% |
   | The middle of a wave | 1, of any kind | 1, a weapon until the guns are at level 3 |
   | The start of an act | 1, likewise | 1, likewise |
@@ -295,6 +296,7 @@ region's story or a contract on the side, which decides what it opens.
 | Special Delivery | Story | Catch | Catch 110 of the 206 parcels that 30 drivers and a hauler throw, in three acts, and see the hauler across. Bonus: lose no driver | 300 | 1 a parcel, and 30 for the bonus |
 | Fill Her Up | Contract | Hold | Fill two rings, 54 seconds each, then a third in 62 while thieves drain them, then a towed one in 105. Bonus: no thief gets away with fuel | 300 | 50, and 30 for the bonus |
 | Late for Dinner | Contract | Race | Fly the whole lane in three acts, starting with a minute on the clock, and be through the doors before they shut. Bonus: get there before Tanaka, who takes 6:10 | 350 | 60, and 30 for the bonus |
+| Crossfire | Contract | Waves | Survive 13 waves in three acts, with everything firing twice as fast. Bonus: charge the guns full 12 times | 350 | 60, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -307,9 +309,9 @@ amber while the one it leads to is still locked, and bright once that is open. I
 that one is beaten too.
 
 - **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
-  Up; Home Field opens Special Delivery, and Fill Her Up opens Late for Dinner. The story missions of
+  Up; Home Field opens Special Delivery, Special Delivery opens Crossfire, and Fill Her Up opens Late for Dinner. The story missions of
   a region open in order. Its boss opens after all of them and any three of the other nine, or
-  the same share of those built so far, rounded up: with two contracts that is either one.
+  the same share of those built so far, rounded up: with the three there are now that is any one.
   A locked mission can be looked at but not flown.
 - **Rank** (`board_rank`). A new pilot is 912th on the Board. Each mission beaten in the first region
   moves them up, to 655th, 471st, 338th, 243rd, 174th and so on to 10th with all 14, whichever they are.
@@ -360,8 +362,8 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery and Fill Her Up one for the
-  first time the bonus slips away. In Tryouts and Victory Lap some lines (`Cue`) answer what happens instead, each once
-  a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out. These are heard out when the
+  first time the bonus slips away. In Tryouts, Crossfire and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
   next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
@@ -407,6 +409,22 @@ that one is beaten too.
     beams follow the ship at 86 units a second. After 1.25 seconds in one a volley lands there that costs 1 hull and throws ten shots
     outwards, and that light is dark for 2.4 seconds. Hale and Tanaka are with you.
   - *Act 3, the star* (7): Kane, alone. Of the lights left on, one or two bring one more spotlight to his, three or four bring two, and five or six bring three.
+- **Crossfire** (`crossfire.hpp`, `world_crossfire.cpp`). Both sides fire ammunition from the depot, so everything fires twice as fast here
+  (`MissionSpec::tempo`): the ship's guns, its missiles and every machine. Specials, and how fast shots fly, are as they are elsewhere.
+  - *The gun charge.* The bar at the top fills with 45 points: 1 for a drone or a dart, 2 for most others, 4 for a tank or a warden and
+    12 for a sentry, twice that for an elite and nothing for a mine. Nothing shot down for 1.7 seconds, with a ship there and something to shoot
+    at, and it goes down 12% a second. A hit to the hull halves it, but not during an overdrive. When it is full the guns go into **overdrive**: for 5 seconds the ship
+    fires another half as fast, and then the bar starts from nothing.
+  - *Riveters* (from the second act on) are repair machines. They come up to 205 units above the ship, 50 degrees apart, and back off if it comes within 125.
+    They have no guns. Every 6 seconds, times the wave's fire scale, each throws an **armour patch**, and after 15 they leave. While there is no ship, nor a decoy of one, they wait for the next one and throw nothing.
+    A patch is 25 units across from its middle and drifts at the ship at 105 units a second. It stops every shot, theirs too, and has 24 hit points times the
+    wave's scale. If it reaches the ship it sticks to its nose for 6 seconds and stops what the ship fires, until it is
+    shot through. It does no damage. There are at most 7 at once, a bomb breaks them all up and the Aegis's dome burns them.
+  - *The two sentries* (act 3) have 1000 hit points times the wave's scale each. They throw fans of five and of three and rings of twelve at the
+    ship, and after every four volleys each turns on the other: a line between them for 0.9 seconds, then nine shots along it. Whatever
+    one fires takes 11 times the wave's scale off the other, and off any machine that it hits, so the quick way is to stand where one is
+    behind the other. The one that is left is joined by three riveters, once. It fires 25% more often, its rings are of eighteen, and there is one more where it would have turned on the other.
+  - Once it is won, the depot goes up.
 - **Pauses.** A wave's first formation comes in under its banner, half a second after the last wave is
   cleared. The calm in the middle of a wave lasts 0.8 seconds, and once two enemies or fewer are left the
   next formation comes 0.4 seconds later, unless one of them is still on its way in. The start of an act has 4 seconds of quiet. The way to a boss
@@ -520,7 +538,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and between 6 and 8 after the six there are, by class. Each
+  all). The demo pilot is level 3 after the first mission and between 6 and 9 after the seven there are, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

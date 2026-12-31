@@ -172,6 +172,39 @@ constexpr std::array kDinnerRadio{
     RadioCall{9, {Finch, "TRAFFIC NOTICE. THE DOORS ARE DUE TO CLOSE. THEY ALWAYS STICK A LITTLE. THANK YOU."}},
 };
 
+// ---------------------------------------------------------------- Crossfire
+
+constexpr std::array kCrossfireBrief{
+    Speech{Dov, "KANE'S RAIDERS ARE FIRING TWICE AS MUCH AS LAST WEEK, AND NOBODY'S BUYING AMMUNITION. I'D KNOW. I SELL IT."},
+    Speech{Hale, "HE'S BROKEN OPEN A DEPOT FROM THE WAR. IT'S BEEN SHUT FOR TWELVE YEARS. IT SHOULD HAVE STAYED SHUT."},
+    Speech{Wren, "BEAR GOT US ONE CRATE OF IT. YOUR GUNS WILL FIRE TWICE AS FAST. SO WILL EVERYTHING ELSE OUT THERE."},
+    Speech{Hale, "USE THAT CRATE AND BURN THE REST. IF ANYTHING IN THERE WAKES UP, DON'T CALL IT ON THE RADIO. IT WON'T BE LISTENING."},
+};
+constexpr std::array kCrossfireReplies{
+    Reply{"WHAT WOULD WAKE UP?", {Hale, "WHATEVER THEY LEFT TO GUARD IT. NOBODY WENT BACK TO TELL IT THE WAR WAS OVER."}},
+    Reply{"CAN WE KEEP SOME OF IT?", {Wren, "NO. IT'S MADE FOR MACHINES. THEY DON'T MIND WHEN A BARREL MELTS. I DO."}},
+};
+constexpr std::array kCrossfireDebrief{
+    Speech{Dov, "THAT WAS THE BIGGEST PILE OF STOCK I EVER SAW, AND I WATCHED IT BURN. NOBODY TALK TO ME."},
+    Speech{Wren, "THOSE TWO GUNSHIPS WERE ON THE SAME SIDE. SAME YARD, SAME YEAR. THERE'S AN EMPTY SOCKET WHERE THE SIGNAL GOES."},
+    Speech{Bear, "NO SIGNAL, AND THEY TAKE YOU FOR THE ENEMY. WHOEVER YOU ARE. EAT YOUR SOUP, WREN."},
+    Speech{Wren, "BUT WHO SENDS A MACHINE OUT WITHOUT ONE?"},
+    Speech{Hale, "THAT'S ENOUGH FOR TONIGHT. GOOD FLYING, ROOKIE."},
+};
+constexpr std::array kCrossfireRadio{
+    RadioCall{1, {Kane, "THAT'S MY DEPOT, MARCUS! I FOUND IT! WELL, I FOUND THE DOOR!"}},
+    RadioCall{3, {Dov, "EVERY CRATE'S STAMPED FIRST SQUADRON. WHO WALKS AWAY FROM THIS MUCH STOCK?"}},
+    RadioCall{6, {Wren, "REPAIR MACHINES! THEY THROW ARMOUR ON ANY SHIP THEY SEE. YOU'RE A SHIP. SHOOT IT OFF."}},
+    RadioCall{8, {Finch, "THE BOARD HAS NO RECORD OF THIS DEPOT. I WAS ASKED TO SAY SO. I WAS NOT ASKED WHY."}},
+    RadioCall{10, {Hale, "ENGINES. TWO BIG ONES, WARMING UP BEHIND THIS LOT. KEEP YOUR GUNS CHARGED."}},
+};
+constexpr std::array kCrossfireCues{
+    CueLine{Cue::Overdriven, {Wren, "THEY'RE CHARGED! HOLD THE TRIGGER DOWN! I'LL WORRY ABOUT THE BARRELS!"}},
+    CueLine{Cue::PatchStuck, {Bear, "THEY'VE PATCHED YOUR NOSE, ROOKIE. YOU CAN'T SHOOT PAST IT. SHOOT THROUGH IT."}},
+    CueLine{Cue::Sentries, {Hale, "LINE THEM UP. ONE BEHIND THE OTHER. THEY SHOOT AT EACH OTHER AS WELL AS AT YOU."}},
+    CueLine{Cue::OneSentry, {Kane, "THERE'S STILL ONE? IT SHOT AT ME THIS MORNING! AT ME! I'D ONLY KNOCKED!"}},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLapBrief{
@@ -221,6 +254,8 @@ constexpr std::array kStories{
                  "LOITERING WITH INTENT TO REFUEL.", 420, {}, {}, kFillUpMishap},
     MissionStory{"late_for_dinner", {kDinnerBrief, kDinnerReplies}, {kDinnerDebrief}, kDinnerRadio,
                  "SPEEDING. WE KNOW ABOUT THE STEW.", 265},
+    MissionStory{"crossfire", {kCrossfireBrief, kCrossfireReplies}, {kCrossfireDebrief}, kCrossfireRadio,
+                 "BURNING A DEPOT THAT IS NOT THERE.", 480, {}, {}, {}, kCrossfireCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
                  "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };

@@ -461,7 +461,7 @@ void World::tick(const PlayerInput& raw_input) {
                 fire_rate_scale *= 1.0f + 0.08f * static_cast<float>(skill(PhantomSkill::EdgeAdrenaline));
             }
             const float cooldown = primary_weapon(hull_).cooldown *
-                                   (loadout_.rapid_timer > 0.0f ? kRapidCooldownScale : 1.0f) / fire_rate_scale;
+                                   (loadout_.rapid_timer > 0.0f ? kRapidCooldownScale : 1.0f) / (fire_rate_scale * fire_tempo());
             if (player_.tick_weapon(input.fire || input.fire_pressed, cooldown, dt)) {
                 fire_primary();
             }
@@ -806,6 +806,15 @@ Enemy World::make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
             e.vel = {0.0f, 95.0f};
             e.target_y = kCaptainLine;
             e.fire_timer = kCaptainFireSeconds;
+            break;
+        case EnemyKind::Riveter:
+            e.vel = {0.0f, kRiveterSpeed};
+            e.fire_timer = rng_.range(0.25f, 0.6f) * kRiveterPatchSeconds * e.fire_scale;
+            break;
+        case EnemyKind::Sentry:
+            e.vel = {0.0f, 95.0f};
+            e.target_y = kSentryLine;
+            e.fire_timer = kSentryFireSeconds * e.fire_scale;
             break;
     }
     e.max_hp = e.hp;
@@ -1459,6 +1468,17 @@ void World::update_enemies(float dt) {
                     help = e.calls++ == 0 ? Formation::DartAmbush : Formation::FighterFlank;
                 }
                 break;
+            case EnemyKind::Riveter:
+                update_riveter(e, dt);
+                break;
+            case EnemyKind::Sentry:
+                update_sentry(e, dt);
+                if (e.calls == 1) {  // it is alone, and the repair machines come
+                    e.calls = 2;
+                    help = Formation::RiveterCrew;
+                    cue(Cue::OneSentry);
+                }
+                break;
         }
         update_guns(e, dt);
         if (e.inbound && e.pos.x > 0.0f && e.pos.x < kWidth && e.pos.y < kHeight) {
@@ -1479,7 +1499,7 @@ void World::update_enemies(float dt) {
 
 void World::kill_enemy(Enemy& e, const Bullet* shot) {
     e.dead = true;
-    explode(e.pos, e.radius() * 3.0f, e.elite || e.kind == EnemyKind::Captain ? 36 : e.kind == EnemyKind::Tank ? 24 : 12);
+    explode(e.pos, e.radius() * 3.0f, e.elite || e.kind == EnemyKind::Captain || e.kind == EnemyKind::Sentry ? 36 : e.kind == EnemyKind::Tank ? 24 : 12);
     if (e.minion) {
         return;  // the boss's escorts can't be farmed for score or power-ups
     }
@@ -1490,6 +1510,9 @@ void World::kill_enemy(Enemy& e, const Bullet* shot) {
                    by != mission_->squad.end() && ++by->kills == 10 && by->who == Wing::Tanaka) {
             cue(Cue::TanakaCounts);
         }
+    }
+    if (mission_ && !ending()) {
+        charge_up(e);
     }
     if (e.kind == EnemyKind::Splitter) {
         // It breaks in two: a dart flies out to each side and dives soon after.
@@ -1660,6 +1683,7 @@ bool World::damage_player(int damage) {
     effects_.sound(Sound::HullHit, player_.position().x);
     if (mission_ && player_.hp() < hull) {
         ++mission_->hull_hits;
+        jolt();
     }
     if (!died && hull_ == Hull::Aegis) {
         if (const int unb = skill(VanguardSkill::Unbreakable); unb > 0) {
@@ -1707,7 +1731,7 @@ void World::resolve_collisions() {
     // invulnerable (or dead), and later shots must then pass through rather than be consumed.
 
     for (auto& b : bullets_) {
-        if (b.dead || lane_stops(b)) {
+        if (b.dead || lane_stops(b) || patch_stops(b)) {
             continue;
         }
         if (b.from_player()) {
@@ -1813,6 +1837,9 @@ void World::resolve_collisions() {
                 }
             }
         } else {
+            if (rival_stops(b)) {
+                continue;
+            }
             const Vec2 p = player_.position();
             // Bulwark: enemy shots meeting the dome, from any side, come back as flak.
             if (specials_.dome_timer > 0.0f && player_.alive() &&
@@ -1829,6 +1856,7 @@ void World::resolve_collisions() {
                 b.age = 0.0f;
                 b.charges_special = false;
                 b.fuse = 0.0f;
+                b.rival = 0;
                 record_block();
                 continue;
             }
@@ -1933,7 +1961,7 @@ void World::fire_missiles(float dt) {
     if ((loadout_.missile_cooldown -= dt) > 0.0f) {
         return;
     }
-    loadout_.missile_cooldown = kMissileInterval;
+    loadout_.missile_cooldown = kMissileInterval / fire_tempo();
     effects_.sound(Sound::Missile, player_.position().x);
     for (const float side : {-1.0f, 1.0f}) {
         Bullet m;
@@ -2147,6 +2175,11 @@ void World::use_bomb() {
             if (t.pos.y > 0.0f && t.pos.y < kHeight) {
                 damage_lane_thing(t, dmg);
             }
+        }
+    }
+    if (mission_) {
+        for (Patch& p : mission_->patches) {
+            hurt_patch(p, p.hp);
         }
     }
     strike_props([](Vec2, float) { return true; }, dmg);
@@ -2432,6 +2465,9 @@ void World::start_wave(int n) {
     }
     fit_out_wave(wave_.plan, wave_.threat, rng_);
     wave_.difficulty = difficulty(wave_.threat);
+    if (mission_) {
+        wave_.difficulty.fire_interval /= mission_->spec->tempo;
+    }
     wave_.next_group = 0;
     wave_.calm = false;
     wave_.breather_done = false;
@@ -2504,6 +2540,8 @@ void World::update_waves(float dt) {
                 spawn_formation(g.formation, g.x, g.variant, g.elite);
                 if (g.formation == Formation::CaptainDrop) {
                     cue(Cue::Captain);
+                } else if (g.formation == Formation::SentryPair) {
+                    cue(Cue::Sentries);
                 }
                 ++w.next_group;
                 if (w.next_group < groups.size()) {
@@ -2755,6 +2793,20 @@ void World::lay_out(Formation formation, float x) {
             break;
         case Formation::BreakerDrop: spawn_enemy(EnemyKind::Breaker, {x, -60.0f}); break;
         case Formation::CaptainDrop: spawn_enemy(EnemyKind::Captain, {x, -60.0f}); break;
+        case Formation::RiveterCrew:
+            for (const float side : {-1.0f, 0.0f, 1.0f}) {  // which is also where round the ship it wants to be
+                const bool above = side == 0.0f;
+                spawn_enemy(EnemyKind::Riveter, {above ? x : x + side * (kWidth * 0.5f + 60.0f), above ? -40.0f : 260.0f}, side);
+                enemies_.back().vel = {-side * kRiveterSpeed, above ? kRiveterSpeed : 0.0f};
+                enemies_.back().inbound = !above;
+            }
+            break;
+        case Formation::SentryPair:
+            for (const float side : {-1.0f, 1.0f}) {
+                spawn_enemy(EnemyKind::Sentry, {x + side * 165.0f, -60.0f}, side);
+            }
+            enemies_.back().fire_timer *= 1.5f;  // they take turns to fire
+            break;
         case Formation::ThiefPair:
             for (const float side : {-1.0f, 1.0f}) {  // which is also the side of the ring it works from
                 const bool left = x < kWidth * 0.5f;
@@ -2795,6 +2847,8 @@ void World::update_mission(float dt, bool skip) {
     update_squad(m, dt);
     update_targets(m, dt);
     update_show(m, dt);
+    update_overdrive(m, dt);
+    update_patches(m, dt);
     if (m.spec->kind == MissionKind::Hold) {
         drift_rings(m, dt);
     } else if (m.spec->kind == MissionKind::Race) {
@@ -3235,6 +3289,8 @@ void World::win_mission() {
     m.parcels.clear();
     m.targets.clear();
     m.lights.clear();
+    m.patches.clear();
+    m.bonus_missed = m.bonus_missed || m.overdrive.surges < m.spec->overdrive.surges;
     earn_xp(m.spec->xp);
     earn_salvage(m.spec->salvage);
     if (!m.spec->bonus.text.empty() && !m.bonus_missed && !m.retried) {
