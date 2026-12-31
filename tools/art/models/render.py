@@ -105,11 +105,12 @@ for who, room in (("tanaka", 72), ("bear", 76), ("hale", 76)):
     SHEETS["wing_" + who] = Sheet("squad", (room, room), build=dict(who=who), banks=5, max_bank=32, columns=5, samples=96)
 SHEETS["captain"] = Sheet("captain", (100, 100), headings=32, facing=180, columns=8, samples=48)
 
-# Kane's fan club: a fan, the two presidents, and the frame of the portraits behind it all.
-SHEETS["fan"] = Sheet("fans", (62, 62), build=dict(kind="fan"), headings=32, facing=180, columns=8, samples=48)
+# The depot: a repair machine, the plate it throws, the two sentries, and the racks behind it all.
+SHEETS["riveter"] = Sheet("depot", (62, 62), build=dict(kind="riveter"), headings=32, facing=180, columns=8, samples=48)
+SHEETS["armour_patch"] = Sheet("depot", (62, 66), build=dict(kind="patch"), tilt=0, samples=96, scale=3)
 for colour in ("red", "blue"):
-    SHEETS["president_" + colour] = Sheet("fans", (96, 96), build=dict(kind="president", colour=colour), headings=32, facing=180, columns=8, samples=48)
-SHEETS["fan_frame"] = Sheet("fans", (140, 172), build=dict(kind="frame"), tilt=0, samples=96)
+    SHEETS["sentry_" + colour] = Sheet("depot", (96, 96), build=dict(kind="sentry", colour=colour), headings=32, facing=180, columns=8, samples=48)
+SHEETS["depot_rack"] = Sheet("depot", (140, 172), build=dict(kind="rack"), tilt=0, samples=96)
 
 # Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
 SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)

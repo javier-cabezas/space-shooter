@@ -25,7 +25,7 @@ void Renderer::draw_enemies(const World& world, float time_seconds) {
         // A seeking mine is a mine with the variant of the sower that dropped it.
         const VariantSpec* v = variant_spec(e.variant);
         const std::string_view machine = v != nullptr && v->kind == e.kind ? v->sprite
-                                         : e.kind == EnemyKind::President && e.phase > 0.0f ? "president_blue"
+                                         : e.kind == EnemyKind::Sentry && e.phase > 0.0f ? "sentry_blue"
                                                                                             : e.spec().sprite;
         const float turn = (e.facing - Enemy::kDown) * kDegrees;  // the models have their nose down the screen
         if (e.elite) {
@@ -70,8 +70,8 @@ void Renderer::draw_enemies(const World& world, float time_seconds) {
             thick_line(from, to, 2.4f, {0.85f, 0.95f, 1.0f, 0.95f});
             draw_tinted("fx_glow", from, 0.9f, {0.5f, 0.8f, 1.0f}, 0.8f);
             draw_tinted("fx_glow", to, 1.7f * flicker, {1.0f, 0.75f, 0.4f}, 0.95f);
-        } else if (e.kind == EnemyKind::Fan) {
-            draw_fan_flash(e);
+        } else if (e.kind == EnemyKind::Riveter) {
+            draw_riveter_torch(e);
         } else if (e.kind == EnemyKind::Thief) {
             if (e.hose > 0.0f) {
                 draw_hose(e, time_seconds);
@@ -128,7 +128,7 @@ void Renderer::draw_life_bars(const World& world) {
             continue;
         }
         const float w = std::clamp(e.radius() * 1.7f, 24.0f, 72.0f);
-        const float h = e.elite || e.kind == EnemyKind::President ? 5.0f : 3.0f;
+        const float h = e.elite || e.kind == EnemyKind::Sentry ? 5.0f : 3.0f;
         // Whole at the top of the screen too, with the chevrons over an elite's.
         const float y = std::max(e.pos.y - e.radius() - (e.elite ? 24.0f : 13.0f), e.elite ? 15.0f : 5.0f);
         const float left = e.hp_fraction();

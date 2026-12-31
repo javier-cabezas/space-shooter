@@ -51,8 +51,8 @@ seven so far are from the first region of the story:
 - Fill Her Up: fill the fuel rings by staying inside them, and stop the thieves who drain them
 - Late for Dinner: race down the lane. Fly high to go faster, take the gates for more time, shoot through Kane's posters
   and be through the doors before they shut
-- Fan Club: fly in front of Viktor Kane's fans, with everything firing twice as fast, you included. Keep the applause up, and
-  let the club's two presidents shoot each other
+- Crossfire: burn down a depot from the war with its own ammunition, which fires twice as fast on both sides. Keep shooting things down to
+  charge your guns, and let the depot's two sentries shoot each other
 - Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and one of the other three are beaten
 
 Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;

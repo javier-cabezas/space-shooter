@@ -95,16 +95,16 @@ and `kVariants` and rendered at 32 headings, except the mine, which doesn't turn
 A variant has a colour and an outline of its own, because its colour alone is hard to see behind shots:
 barrels, fins, pods or a dish where the standard machine has none. An elite (`src/platform/enemies.cpp`) is
 1.3 times as large, with a gold halo and two gold arcs turning round it. Gold is kept for elites, the raider captain,
-Kane's ship and show, and his fan club.
+and Kane's ship and show.
 
 Six have no variants and come only where a mission's script calls them. The raider is a tug in hazard yellow
 and black with two claws and a blue torch, whose beam the game draws while it cuts. The breaker is a dark slab
 behind a red ram, the largest of the ordinary machines. The thief is a small purple pump under a dented tank
 twice too big for it, and the game draws its hose, with the fuel going through it. The raider captain (`captain.py`) is Kane's: twice a fighter, black and red with gold claws, and
-the game marks the column of the captain's dive in gold. Kane's fan club (`fans.py`) paints its own ships:
-a fan is a round runabout in pink and cream with a foam hand and a camera, and the two presidents have the same white parade ship with gold
-loudhailers, a sash and a rosette, one red and one blue. His portraits in
-the background hang in a gilt frame that is a model too (`fan_frame`).
+the game marks the column of the captain's dive in gold. The depot of Crossfire (`depot.py`) is from the war, so
+nothing in it is Kane's black and red: a riveter is a round orange machine with a rack of plates and a torch, and the two sentries are the same
+wide grey gunship, worn and dusty, one with red lamps and one with blue. The patches are grey with an orange edge and a
+blue magnet at each corner. The racks of shells in the background are a model too (`depot_rack`), and the game draws them dark.
 
 The bosses are `dreadnought.py` and `victory.py`, about 210 by 144 units, at five angles of roll up to 14
 degrees. Each has four sheets, because its wing guns come off: `boss_victory` with both, `_0` without the
@@ -228,7 +228,7 @@ as it holds the ship.
 
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
 Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
-right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Fan Club the same one under a violet sky, and Victory Lap the moon again,
+right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, and Victory Lap the moon again,
 larger and under a gold one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 

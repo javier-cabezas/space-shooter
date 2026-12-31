@@ -3,7 +3,7 @@
 This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
 after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
 **Built so far:** seven missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
-Dinner, Fan Club and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+Dinner, Crossfire and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
 the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
 things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
 loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
@@ -138,6 +138,8 @@ believe Hale ran.
 | 1 | You reach ninth and stop | The Board is petty |
 | 1 | The Board lists an L. Hale in third. He says: `NO RELATION. ANY MORE.` | A joke, and it is also a joke |
 | 1 | Finch: `I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT.` | He is bored with his job. In fact he cannot say that Kane is winning |
+| 1 | The two sentries of Crossfire shoot at each other. The socket for their signal is empty, and Hale ends the talk about it | Old machines, badly kept |
+| 1 | Every crate in Kane's depot is stamped First Squadron | Somebody forgot it after the war |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
 | 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
 | 2 | The oldest machine in the ring has its transponder bay welded shut from the factory | Shoddy work |
@@ -338,7 +340,7 @@ first lane.
 | **Character:** Both Wings | Defend | Wren is outside with a welder, and will not come in for a raid. She has nearly finished |
 | **Character:** Hale's Hour | Quiet | He flies out alone each week and switches off the radio. Follow him |
 | **Contract:** Fill Her Up | Hold | Three fuel rings, thieves with hoses and one ring on tow |
-| **Contract:** Fan Club | Waves | Kane has a fan club, and Dov sold it 300 trigger kits. Everything fires twice as fast, you included. It has two real members, and both are its president |
+| **Contract:** Crossfire | Waves | Kane has broken open a depot from the war and arms his raiders from it. You burn it down, using its own ammunition, so everything fires twice as fast. The two sentries that wake up have no signal, and shoot at each other as well as at you |
 | **Contract:** Late for Dinner | Race | Take the short way past wrecks and Kane's walls, and be through the doors before they shut and Bear starts. Tanaka races you |
 | **Hidden:** The Ninth Seat | Race | Somebody leaves parts in scrapyards at night. Keep her on your scope until she drops the crate. You will not catch her |
 
@@ -614,7 +616,7 @@ never elites.
 from the lower corners, and flankers come in level with the ship. The edge blinks for about a second where
 any of them is about to come in, once for a line of drones. Nothing comes from below in Home Field, where the station is.
 
-**Six that come only where a mission's script calls them** (Home Field, Special Delivery, Fill Her Up, Tryouts and Fan Club so far). They have no
+**Six that come only where a mission's script calls them** (Home Field, Special Delivery, Fill Her Up, Tryouts and Crossfire so far). They have no
 variants and no elites.
 
 | Machine | What it does | Answer | How you see it |
@@ -623,8 +625,8 @@ variants and no elites.
 | Breaker | Comes down to a third of the field, throws shells at the Perch and fans at you, and shrugs off two thirds of what you hit it with | It follows you, so lead it in front of the Perch's guns | A broad dark hull behind a red ram, and green arrows above each gun that works |
 | Thief | Comes in from a side, hooks a hose to a fuel ring and makes off with a full tank | Shoot it before it is gone and the fuel goes back | A small purple pump under a tank twice too big for it |
 | Raider captain | Leads the raiders at the end of Tryouts: fans, rings and a dive straight down a marked column, and twice calls for help | Lead the dive to one side, then shoot while the captain climbs back | A black and red ship with gold claws, and a name on the bar at the top |
-| Fan | Crowds round the ship and holds up signed photographs of Kane, which stop every shot and stick to the ship's nose | Shoot the fan first, or shoot the photograph to pieces. A bomb clears them all | A round pink and cream runabout with a yellow foam hand and a camera that flashes |
-| Club president | Two of them, with fans and rings for you, who break off to shoot at each other | Get one behind the other and let them talk it over | A white parade ship with two gold loudhailers and a rosette, one red and one blue, and a name over each |
+| Riveter | A repair machine that stays round the ship and throws armour patches at it, which stop every shot and stick to the ship's nose | Shoot the riveter first, or shoot the patch to pieces. A bomb clears them all | A round orange machine with a rack of plates on one side and a blue torch on the other |
+| Sentry | Two of them, with fans and rings for you, who break off to shoot at each other, and hit any machine in between | Get one behind the other and let them fight it out | A wide grey gunship with a turret, one with red lamps and one with blue, and a number over each |
 
 **Life bars.** Every enemy but the mines has a small bar over it that goes from green to amber to red. A
 warden's shield has a second one. Bosses and the raider captain have a bar at the top of the screen instead.

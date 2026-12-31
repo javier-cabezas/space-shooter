@@ -172,36 +172,37 @@ constexpr std::array kDinnerRadio{
     RadioCall{9, {Finch, "TRAFFIC NOTICE. THE DOORS ARE DUE TO CLOSE. THEY ALWAYS STICK A LITTLE. THANK YOU."}},
 };
 
-// ---------------------------------------------------------------- Fan Club
+// ---------------------------------------------------------------- Crossfire
 
-constexpr std::array kFansBrief{
-    Speech{Dov, "KANE HAS A FAN CLUB. I SOLD IT THREE HUNDRED TRIGGER KITS. SHOOT LIKE VIKTOR, TWICE THE SHOTS. NOBODY'S PAID."},
-    Speech{Tanaka, "HE HAS THREE HUNDRED FANS?"},
-    Speech{Dov, "TWO. THE REST ARE MACHINES. THEY SIGNED THEM UP TO MAKE THE HALL LOOK FULL."},
-    Speech{Wren, "I'VE FITTED YOU THE LAST KIT. IT LISTENS FOR APPLAUSE AND SPEEDS UP. I DIDN'T DESIGN IT. I'D HAVE GIVEN IT A SWITCH."},
+constexpr std::array kCrossfireBrief{
+    Speech{Dov, "KANE'S RAIDERS ARE FIRING TWICE AS MUCH AS LAST WEEK, AND NOBODY'S BUYING AMMUNITION. I'D KNOW. I SELL IT."},
+    Speech{Hale, "HE'S BROKEN OPEN A DEPOT FROM THE WAR. IT'S BEEN SHUT FOR TWELVE YEARS. IT SHOULD HAVE STAYED SHUT."},
+    Speech{Wren, "BEAR GOT US ONE CRATE OF IT. YOUR GUNS WILL FIRE TWICE AS FAST. SO WILL EVERYTHING ELSE OUT THERE."},
+    Speech{Hale, "USE THAT CRATE AND BURN THE REST. IF ANYTHING IN THERE WAKES UP, DON'T CALL IT ON THE RADIO. IT WON'T BE LISTENING."},
 };
-constexpr std::array kFansReplies{
-    Reply{"DO THEY GIVE AUTOGRAPHS?", {Dov, "THEY HAND OUT HIS. I SIGN THEM. I'M CHEAPER THAN HE IS, AND I CAN SPELL IT."}},
-    Reply{"WHO RUNS THIS CLUB?", {Dov, "THEY BOTH SAY THEY DO. SO THE BILL GOES ROUND AND ROUND."}},
+constexpr std::array kCrossfireReplies{
+    Reply{"WHAT WOULD WAKE UP?", {Hale, "WHATEVER THEY LEFT TO GUARD IT. NOBODY WENT BACK TO TELL IT THE WAR WAS OVER."}},
+    Reply{"CAN WE KEEP SOME OF IT?", {Wren, "NO. IT'S MADE FOR MACHINES. THEY DON'T MIND WHEN A BARREL MELTS. I DO."}},
 };
-constexpr std::array kFansDebrief{
-    Speech{Dov, "THEY'VE PAID. TWICE. EACH OF THEM PAID THE LOT, SO THE OTHER ONE COULDN'T."},
-    Speech{Wren, "THE KIT'S OUT OF YOUR SHIP. IT'S IN A DRAWER. IT GOES OFF WHEN SOMEBODY LAUGHS."},
-    Speech{Kane, "I HAVE A FAN CLUB? SINCE WHEN? WHAT DO THEY SAY? NO, DON'T TELL ME. WRITE IT DOWN."},
-    Speech{Tanaka, "THERE'S A LETTER FOR YOU, ROOKIE. THEY'D LIKE TO START A CLUB FOR YOU. THERE ARE TWO LETTERS."},
+constexpr std::array kCrossfireDebrief{
+    Speech{Dov, "THAT WAS THE BIGGEST PILE OF STOCK I EVER SAW, AND I WATCHED IT BURN. NOBODY TALK TO ME."},
+    Speech{Wren, "THOSE TWO GUNSHIPS WERE ON THE SAME SIDE. SAME YARD, SAME PAINT. THERE'S AN EMPTY SOCKET WHERE THE SIGNAL GOES."},
+    Speech{Bear, "NO SIGNAL, AND THEY TAKE YOU FOR THE ENEMY. WHOEVER YOU ARE. EAT YOUR SOUP, WREN."},
+    Speech{Wren, "BUT WHO SENDS A MACHINE OUT WITHOUT ONE?"},
+    Speech{Hale, "THAT'S ENOUGH FOR TONIGHT. GOOD FLYING, ROOKIE."},
 };
-constexpr std::array kFansRadio{
-    RadioCall{1, {Wren, "THEY'RE SET TO CLAP WHEN ANYTHING BLOWS UP. THEY AREN'T FUSSY WHAT."}},
-    RadioCall{3, {Dov, "EVERY SHOT THEY FIRE IS ONE I HAVEN'T BEEN PAID FOR. I'M KEEPING A LIST."}},
-    RadioCall{6, {Tanaka, "FANS. THEY CROWD YOU AND HOLD HIS PICTURE UP. PUT A HOLE IN IT. THAT'S MY AUTOGRAPH."}},
-    RadioCall{8, {Finch, "THE BOARD REMINDS MEMBERS THAT A PHOTOGRAPH IS NOT A SHIELD. IT MERELY WORKS AS ONE."}},
-    RadioCall{10, {Dov, "THAT'S THE COMMITTEE. DON'T BREAK THE ONES WITH WALLETS."}},
+constexpr std::array kCrossfireRadio{
+    RadioCall{1, {Kane, "THAT'S MY DEPOT, MARCUS! I FOUND IT! WELL, I FOUND THE DOOR!"}},
+    RadioCall{3, {Dov, "EVERY CRATE'S STAMPED FIRST SQUADRON. WHO WALKS AWAY FROM THIS MUCH STOCK?"}},
+    RadioCall{6, {Wren, "REPAIR MACHINES! THEY THROW ARMOUR ON ANY SHIP THEY SEE. YOU'RE A SHIP. SHOOT IT OFF."}},
+    RadioCall{8, {Finch, "THE BOARD HAS NO RECORD OF THIS DEPOT. I WAS ASKED TO SAY SO. I WAS NOT ASKED WHY."}},
+    RadioCall{10, {Hale, "ENGINES. TWO BIG ONES, WARMING UP BEHIND THIS LOT. KEEP YOUR GUNS CHARGED."}},
 };
-constexpr std::array kFansCues{
-    CueLine{Cue::HouseDown, {Wren, "THEY'RE ON THEIR FEET! YOUR TRIGGER'S GOING MAD! LET IT! IT'S HAPPY!"}},
-    CueLine{Cue::PhotoStuck, {Bear, "YOU'VE GOT KANE ON YOUR WINDSCREEN, ROOKIE. KEEP SHOOTING. HE'LL COME OFF."}},
-    CueLine{Cue::Presidents, {Hale, "TWO PRESIDENTS, ONE CLUB. GET ONE BEHIND THE OTHER AND LET THEM TALK IT OVER."}},
-    CueLine{Cue::OnePresident, {Dov, "ONE PRESIDENT LEFT. THAT'S A SPEECH THEY'RE FIRING. IT WAS WRITTEN YEARS AGO."}},
+constexpr std::array kCrossfireCues{
+    CueLine{Cue::Overdriven, {Wren, "THEY'RE CHARGED! HOLD THE TRIGGER DOWN! I'LL WORRY ABOUT THE BARRELS!"}},
+    CueLine{Cue::PatchStuck, {Bear, "THEY'VE PATCHED YOUR NOSE, ROOKIE. YOU CAN'T SHOOT PAST IT. SHOOT THROUGH IT."}},
+    CueLine{Cue::Sentries, {Hale, "BETWEEN THEM. NEITHER HAS THE SIGNAL, SO EACH TAKES THE OTHER FOR THE ENEMY."}},
+    CueLine{Cue::OneSentry, {Kane, "THAT THING'S SHOOTING MY SHIPS! TELL IT WHO I AM! SOMEBODY TELL IT WHO I AM!"}},
 };
 
 // ---------------------------------------------------------------- Victory Lap
@@ -253,8 +254,8 @@ constexpr std::array kStories{
                  "LOITERING WITH INTENT TO REFUEL.", 420, {}, {}, kFillUpMishap},
     MissionStory{"late_for_dinner", {kDinnerBrief, kDinnerReplies}, {kDinnerDebrief}, kDinnerRadio,
                  "SPEEDING. WE KNOW ABOUT THE STEW.", 265},
-    MissionStory{"fan_club", {kFansBrief, kFansReplies}, {kFansDebrief}, kFansRadio,
-                 "DISTURBING A FAN CLUB. TWO COMPLAINTS.", 480, {}, {}, {}, kFansCues},
+    MissionStory{"crossfire", {kCrossfireBrief, kCrossfireReplies}, {kCrossfireDebrief}, kCrossfireRadio,
+                 "BURNING A DEPOT THAT IS NOT THERE.", 480, {}, {}, {}, kCrossfireCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
                  "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };

@@ -49,8 +49,8 @@ float formation_half_width(Formation f) {
         case Formation::BreakerDrop: return 44.0f;
         case Formation::CaptainDrop: return 40.0f;
         // From both sides, and one to each.
-        case Formation::FanCrowd:
-        case Formation::PresidentPair: return kFieldWidth * 0.5f - 20.0f;
+        case Formation::RiveterCrew:
+        case Formation::SentryPair: return kFieldWidth * 0.5f - 20.0f;
     }
     return 60.0f;
 }
@@ -64,7 +64,7 @@ bool is_heavy(Formation f) {
         case Formation::StrikeGroup:
         case Formation::BreakerDrop:
         case Formation::CaptainDrop:
-        case Formation::PresidentPair:
+        case Formation::SentryPair:
             return true;
         default:
             return false;
@@ -96,8 +96,8 @@ bool formation_has(Formation f, EnemyKind kind) {
         case Formation::ThiefPair: return kind == EnemyKind::Thief;
         case Formation::BreakerDrop: return kind == EnemyKind::Breaker;
         case Formation::CaptainDrop: return kind == EnemyKind::Captain;
-        case Formation::FanCrowd: return kind == EnemyKind::Fan;
-        case Formation::PresidentPair: return kind == EnemyKind::President;
+        case Formation::RiveterCrew: return kind == EnemyKind::Riveter;
+        case Formation::SentryPair: return kind == EnemyKind::Sentry;
     }
     return false;
 }

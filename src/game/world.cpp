@@ -807,14 +807,14 @@ Enemy World::make_enemy(EnemyKind kind, Vec2 pos, std::optional<float> weave_pha
             e.target_y = kCaptainLine;
             e.fire_timer = kCaptainFireSeconds;
             break;
-        case EnemyKind::Fan:
-            e.vel = {0.0f, kFanSpeed};
-            e.fire_timer = rng_.range(0.25f, 0.6f) * kFanPhotoSeconds * e.fire_scale;
+        case EnemyKind::Riveter:
+            e.vel = {0.0f, kRiveterSpeed};
+            e.fire_timer = rng_.range(0.25f, 0.6f) * kRiveterPatchSeconds * e.fire_scale;
             break;
-        case EnemyKind::President:
+        case EnemyKind::Sentry:
             e.vel = {0.0f, 95.0f};
-            e.target_y = kPresidentLine;
-            e.fire_timer = kPresidentFireSeconds * e.fire_scale;
+            e.target_y = kSentryLine;
+            e.fire_timer = kSentryFireSeconds * e.fire_scale;
             break;
     }
     e.max_hp = e.hp;
@@ -1468,15 +1468,15 @@ void World::update_enemies(float dt) {
                     help = e.calls++ == 0 ? Formation::DartAmbush : Formation::FighterFlank;
                 }
                 break;
-            case EnemyKind::Fan:
-                update_fan(e, dt);
+            case EnemyKind::Riveter:
+                update_riveter(e, dt);
                 break;
-            case EnemyKind::President:
-                update_president(e, dt);
-                if (e.calls == 1) {  // it is alone, and the club has noticed
+            case EnemyKind::Sentry:
+                update_sentry(e, dt);
+                if (e.calls == 1) {  // it is alone, and the repair machines come
                     e.calls = 2;
-                    help = Formation::FanCrowd;
-                    cue(Cue::OnePresident);
+                    help = Formation::RiveterCrew;
+                    cue(Cue::OneSentry);
                 }
                 break;
         }
@@ -1499,7 +1499,7 @@ void World::update_enemies(float dt) {
 
 void World::kill_enemy(Enemy& e, const Bullet* shot) {
     e.dead = true;
-    explode(e.pos, e.radius() * 3.0f, e.elite || e.kind == EnemyKind::Captain || e.kind == EnemyKind::President ? 36 : e.kind == EnemyKind::Tank ? 24 : 12);
+    explode(e.pos, e.radius() * 3.0f, e.elite || e.kind == EnemyKind::Captain || e.kind == EnemyKind::Sentry ? 36 : e.kind == EnemyKind::Tank ? 24 : 12);
     if (e.minion) {
         return;  // the boss's escorts can't be farmed for score or power-ups
     }
@@ -1512,7 +1512,7 @@ void World::kill_enemy(Enemy& e, const Bullet* shot) {
         }
     }
     if (mission_ && !ending()) {
-        applaud(e);
+        charge_up(e);
     }
     if (e.kind == EnemyKind::Splitter) {
         // It breaks in two: a dart flies out to each side and dives soon after.
@@ -1683,7 +1683,7 @@ bool World::damage_player(int damage) {
     effects_.sound(Sound::HullHit, player_.position().x);
     if (mission_ && player_.hp() < hull) {
         ++mission_->hull_hits;
-        boo();
+        jolt();
     }
     if (!died && hull_ == Hull::Aegis) {
         if (const int unb = skill(VanguardSkill::Unbreakable); unb > 0) {
@@ -1731,7 +1731,7 @@ void World::resolve_collisions() {
     // invulnerable (or dead), and later shots must then pass through rather than be consumed.
 
     for (auto& b : bullets_) {
-        if (b.dead || lane_stops(b) || photo_stops(b)) {
+        if (b.dead || lane_stops(b) || patch_stops(b)) {
             continue;
         }
         if (b.from_player()) {
@@ -2178,8 +2178,8 @@ void World::use_bomb() {
         }
     }
     if (mission_) {
-        for (Photo& p : mission_->photos) {
-            hurt_photo(p, p.hp);  // paper
+        for (Patch& p : mission_->patches) {
+            hurt_patch(p, p.hp);
         }
     }
     strike_props([](Vec2, float) { return true; }, dmg);
@@ -2540,8 +2540,8 @@ void World::update_waves(float dt) {
                 spawn_formation(g.formation, g.x, g.variant, g.elite);
                 if (g.formation == Formation::CaptainDrop) {
                     cue(Cue::Captain);
-                } else if (g.formation == Formation::PresidentPair) {
-                    cue(Cue::Presidents);
+                } else if (g.formation == Formation::SentryPair) {
+                    cue(Cue::Sentries);
                 }
                 ++w.next_group;
                 if (w.next_group < groups.size()) {
@@ -2793,17 +2793,17 @@ void World::lay_out(Formation formation, float x) {
             break;
         case Formation::BreakerDrop: spawn_enemy(EnemyKind::Breaker, {x, -60.0f}); break;
         case Formation::CaptainDrop: spawn_enemy(EnemyKind::Captain, {x, -60.0f}); break;
-        case Formation::FanCrowd:
-            for (const float side : {-1.0f, 0.0f, 1.0f}) {  // which is also where in the crowd it wants to be
+        case Formation::RiveterCrew:
+            for (const float side : {-1.0f, 0.0f, 1.0f}) {  // which is also where round the ship it wants to be
                 const bool above = side == 0.0f;
-                spawn_enemy(EnemyKind::Fan, {above ? x : x + side * (kWidth * 0.5f + 60.0f), above ? -40.0f : 260.0f}, side);
-                enemies_.back().vel = {-side * kFanSpeed, above ? kFanSpeed : 0.0f};
+                spawn_enemy(EnemyKind::Riveter, {above ? x : x + side * (kWidth * 0.5f + 60.0f), above ? -40.0f : 260.0f}, side);
+                enemies_.back().vel = {-side * kRiveterSpeed, above ? kRiveterSpeed : 0.0f};
                 enemies_.back().inbound = !above;
             }
             break;
-        case Formation::PresidentPair:
+        case Formation::SentryPair:
             for (const float side : {-1.0f, 1.0f}) {
-                spawn_enemy(EnemyKind::President, {x + side * 165.0f, -60.0f}, side);
+                spawn_enemy(EnemyKind::Sentry, {x + side * 165.0f, -60.0f}, side);
             }
             enemies_.back().fire_timer *= 1.5f;  // they never speak at once
             break;
@@ -2847,8 +2847,8 @@ void World::update_mission(float dt, bool skip) {
     update_squad(m, dt);
     update_targets(m, dt);
     update_show(m, dt);
-    update_applause(m, dt);
-    update_photos(m, dt);
+    update_overdrive(m, dt);
+    update_patches(m, dt);
     if (m.spec->kind == MissionKind::Hold) {
         drift_rings(m, dt);
     } else if (m.spec->kind == MissionKind::Race) {
@@ -3289,8 +3289,8 @@ void World::win_mission() {
     m.parcels.clear();
     m.targets.clear();
     m.lights.clear();
-    m.photos.clear();
-    m.bonus_missed = m.bonus_missed || m.applause.houses < m.spec->applause.houses;
+    m.patches.clear();
+    m.bonus_missed = m.bonus_missed || m.overdrive.surges < m.spec->overdrive.surges;
     earn_xp(m.spec->xp);
     earn_salvage(m.spec->salvage);
     if (!m.spec->bonus.text.empty() && !m.bonus_missed && !m.retried) {

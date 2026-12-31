@@ -35,7 +35,7 @@ add_library(shooter_core STATIC
     src/game/world.cpp
     src/game/world_boss.cpp
     src/game/world_lane.cpp
-    src/game/world_fans.cpp
+    src/game/world_crossfire.cpp
     src/game/world_squad.cpp
     src/game/lane.cpp
     src/game/boss.cpp
@@ -72,7 +72,7 @@ add_executable(space_shooter
     src/platform/background.cpp
     src/platform/enemies.cpp
     src/platform/lane.cpp
-    src/platform/fans.cpp
+    src/platform/crossfire.cpp
     src/platform/squad.cpp
     src/platform/effects.cpp
     src/platform/menus.cpp
@@ -134,7 +134,7 @@ if(SPACE_SHOOTER_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
     # The missions that draw things of their own: a station, parcels and gifts, rings, a lane,
     # painted targets, and a show with its stands.
-    foreach(mission tryouts victory_lap home_field special_delivery fill_her_up late_for_dinner fan_club)
+    foreach(mission tryouts victory_lap home_field special_delivery fill_her_up late_for_dinner crossfire)
         add_test(NAME smoke_${mission}
                  COMMAND space_shooter --demo --mission ${mission} --frames 420 --seed 7)
         set_tests_properties(smoke_${mission} PROPERTIES
@@ -142,10 +142,10 @@ if(SPACE_SHOOTER_BUILD_TESTS)
     endforeach()
     # And what only their later acts bring, each for as long as it takes to come: raiders cutting at the
     # drivers and at the hauler, a thief's hose, the ring on tow, walls, Bear's shield, the count, the show lights,
-    # and photographs.
+    # and armour patches.
     foreach(act "tryouts 2 600" "tryouts 3 600" "victory_lap 2 600" "victory_lap 3 900"
                 "special_delivery 2 360" "special_delivery 3 900" "fill_her_up 2 720" "fill_her_up 3 240"
-                "late_for_dinner 2 900" "late_for_dinner 3 900" "fan_club 2 900" "fan_club 3 900")
+                "late_for_dinner 2 900" "late_for_dinner 3 900" "crossfire 2 900" "crossfire 3 900")
         separate_arguments(act)
         list(GET act 0 mission)
         list(GET act 1 number)
