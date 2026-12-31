@@ -877,6 +877,8 @@ TEST_CASE("the hangar opens at a trader stop: the hold's parts can be fitted and
     tap(game, fire());
     REQUIRE(game.screen() == Screen::Loadout);
     CHECK(game.docked());
+    CHECK(game.music() == Music::Hangar);
+    CHECK(game.take_sounds().waits);
     // The plating left the hold for the spares; it still takes its room.
     CHECK(w.found().empty());
     CHECK(game.pilot()->spares.size() == 2);
@@ -1342,6 +1344,10 @@ TEST_CASE("the cargo key opens and closes the cargo hold from flight, pause, loa
     tap(game, key(&PlayerInput::cargo_pressed));
     REQUIRE(game.screen() == Screen::Cargo);
     CHECK(game.cargo_return() == Screen::Trader);
+    const SoundFrame docked = game.take_sounds();
+    CHECK(docked.music == Music::Hangar);
+    CHECK(docked.waits);
+    CHECK(docked.flight == game.flights());
     tap(game, key(&PlayerInput::back_pressed));
     CHECK(game.screen() == Screen::Trader);
 }

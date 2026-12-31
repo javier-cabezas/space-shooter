@@ -117,7 +117,7 @@ void fly_out(Game& game) {
 }
 
 /// Wins the Hold mission in flight.
-void win_fill_up(Game& game) {
+void fill_rings(Game& game) {
     REQUIRE(game.screen() == Screen::Playing);
     REQUIRE(game.world().mission()->rings.size() == 2);
     for (int i = 0; i < 5; ++i) {
@@ -126,6 +126,11 @@ void win_fill_up(Game& game) {
         }
         game.tick({});
     }
+}
+
+/// And flies on until it is over.
+void win_fill_up(Game& game) {
+    fill_rings(game);
     fly_out(game);
 }
 
@@ -361,6 +366,7 @@ TEST_CASE("a mission not beaten yet is briefed, with a reply, and then flown") {
     fire(game);
     REQUIRE(game.screen() == Screen::Scene);
     CHECK(game.scene_leaves_for_map());
+    CHECK(game.music() == Music::Hangar);
     CHECK(game.scene_mission() == &mission("tryouts"));
     CHECK(game.scene_line() == &story->briefing.lines[0]);
     CHECK(game.scene_said() < 5);  // it is written out
@@ -418,6 +424,27 @@ TEST_CASE("a briefing can be skipped, or left for the map") {
         press(game, button);  // too soon after it opened: ignored
         CHECK(game.screen() == Screen::Scene);
     }
+}
+
+TEST_CASE("a win skipped into its debrief keeps its fanfare") {
+    Game game = on_fill_up();
+    fire(game);
+    wait(game, 0.5f);
+    press(game, &PlayerInput::bomb_pressed);
+    REQUIRE(game.screen() == Screen::Playing);
+    fill_rings(game);
+    REQUIRE(game.world().mission_won());
+    while (game.world().beaten_age() < MissionState::kSkipAfter) {
+        game.tick({});
+    }
+    press(game, &PlayerInput::start_pressed);
+    REQUIRE(game.screen() == Screen::Scene);
+    CHECK(game.music() == Music::None);
+    wait(game, World::kJingleSeconds - MissionState::kSkipAfter + 0.05f);
+    REQUIRE(game.screen() == Screen::Scene);
+    CHECK(game.music() == Music::Victory);
+    wait(game, 0.3f);
+    CHECK(game.music() == Music::Hangar);
 }
 
 TEST_CASE("the first win is talked over before the result, and later ones are not") {
