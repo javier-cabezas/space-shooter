@@ -159,6 +159,34 @@ TEST_CASE("the freighters stay on the field and apart from each other, whichever
     }
 }
 
+TEST_CASE("the freighters keep their places among each other") {
+    for (const int act : {0, 2}) {
+        World w = scene(act);
+        Convoy& c = convoy(w);
+        c.stall_in = 1000.0f;
+        if (act == 2) {
+            c.moved = through().convoys[2].seconds * 0.5f;
+        }
+        for (int i = 0; i < 60; ++i) {
+            follow(w, 1.0f);
+            w.enemies().clear();
+            c.moved = std::min(c.moved, through().convoys[static_cast<std::size_t>(act)].seconds * 0.6f);
+            REQUIRE(w.mission()->act == act);
+            for (int a = 0; a < Convoy::kShips; ++a) {
+                for (int b = a + 1; b < Convoy::kShips; ++b) {
+                    const Freighter& one = c.ships[static_cast<std::size_t>(a)];
+                    const Freighter& two = c.ships[static_cast<std::size_t>(b)];
+                    if (one.here() && two.here() && i > 9) {
+                        const Vec2 off = one.pos - two.pos;
+                        CHECK((std::abs(off.x) > 2.0f * Freighter::kRadius || std::abs(off.y) > 2.0f * (Freighter::kRadius + Freighter::kHalfLength)));
+                        CHECK(off.length() < 200.0f);
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- on the way
 
 TEST_CASE("they come up from below while the act is announced, and only go on after that") {
@@ -502,6 +530,13 @@ TEST_CASE("the curtain stops a shot from just outside it, and while the gate com
         CHECK(std::ranges::none_of(w.bullets(), [&](const Bullet& b) { return !b.dead && b.from_player() && b.pos.y < hem; }));
     }
     CHECK(convoy(w).gate->guns[1].hp == hp);
+    // Nobody says a word about one that is caught above the screen.
+    World early = gated(-35.0f);
+    early.player().teleport({300.0f, 800.0f}, World::play_bounds());
+    shot(early, {100.0f, -12.0f}, true, 1.0f, {0.0f, -600.0f});
+    run(early, 0.05f);
+    CHECK(shots(early, true) == 0);
+    CHECK_FALSE(said(early, Cue::CurtainHit));
     // One that hangs still is caught as the curtain comes down to it.
     World down = gated(20.0f);
     down.player().teleport({300.0f, 800.0f}, World::play_bounds());
@@ -520,6 +555,43 @@ TEST_CASE("a shot from inside still counts after the ship has left") {
     w.player().teleport({300.0f, 800.0f}, World::play_bounds());
     run(w, 0.2f);
     CHECK(convoy(w).gate->guns[1].hp == Approx(hp - 3.0f));
+}
+
+TEST_CASE("the echoes of a blink across the curtain hit what is on their side") {
+    // Down and out from the guns, and up and in from a machine outside.
+    for (const bool out : {true, false}) {
+        INFO(out);
+        World wisp = opened(1, Hull::Wisp);
+        while (wisp.wave().phase == World::WavePhase::Intro) {
+            run(wisp, kTick);
+        }
+        wisp.set_spawning(false);
+        wisp.enemies().clear();
+        wisp.mission()->radio = nullptr;
+        wisp.mission()->said = 0;
+        TollGate& gate = convoy(wisp).gate.emplace();
+        gate.y = 200.0f;
+        for (TollGate::Gun& gun : gate.guns) {
+            gun.timer = 1000.0f;
+        }
+        const float hem = gate.curtain();
+        wisp.player().teleport({230.0f, out ? hem - 60.0f : hem + 60.0f}, World::play_bounds());
+        shots_of(wisp).clear();
+        const float hp = gate.guns[1].hp;
+        wisp.loadout().special_charge = 1.0f;
+        PlayerInput in;
+        in.special = in.special_pressed = true;
+        in.move = {0.0f, out ? 1.0f : -1.0f};
+        wisp.tick(in);
+        REQUIRE((wisp.player().position().y > hem) == out);
+        const auto on = [&](int side) {
+            return std::ranges::count_if(wisp.bullets(), [&](const Bullet& b) { return !b.dead && b.from_player() && b.side == side; });
+        };
+        CHECK(on(1) > 0);
+        CHECK(on(-1) > 0);
+        run(wisp, 0.6f);
+        CHECK((gate.guns[1].hp < hp || !out));
+    }
 }
 
 TEST_CASE("the guns neither shoot nor can be shot while the gate is above the screen") {
@@ -807,9 +879,9 @@ TEST_CASE("one that turns round in sight does so from where it is, and is out of
     REQUIRE(l.ships[far].pos.y < -40.0f);
     CHECK(l.ships[far].pos.y > -75.0f);
     const float hull = l.ships[far].hull;
-    shot(late, l.ships[far].pos, false);
     late.spawn_enemy(EnemyKind::Drone, {l.ships[far].pos.x, 3.0f});
     l.ships[far].pos.y = -20.0f;
+    shot(late, {l.ships[far].pos.x, 2.0f}, false);  // at its tail
     late.player().teleport({300.0f, 860.0f}, World::play_bounds());
     CHECK(late.enemy_target(Vec2{l.ships[far].pos.x, 5.0f}) == late.player().position());
     run(late, kTick);

@@ -144,6 +144,7 @@ void World::spawn_echo_swarm(Vec2 from, int count) {
         b.damage = 1.8f * stats_.scale(PartStat::Damage);
         make_homing(b);
         b.charges_special = false;
+        b.side = curtain_side(from);
         bullets_.push_back(b);
     }
 }
@@ -550,6 +551,7 @@ void World::tick(const PlayerInput& raw_input) {
             b.damage = 1.5f * (1.0f + 0.15f * static_cast<float>(firing_echoes)) * stats_.scale(PartStat::Damage);
             make_homing(b);
             b.charges_special = false;
+            b.side = curtain_side(a.pos);
             bullets_.push_back(b);
         }
     }
@@ -655,6 +657,7 @@ void World::fire_primary() {
         if (homing) {
             make_homing(b);
         }
+        b.side = curtain_side(player_.position());  // not the nose, which gets through first
         bullets_.push_back(b);
         effects_.player_fires(kind, offset, angle_deg * kDegToRad);
     };
@@ -1865,6 +1868,7 @@ void World::resolve_collisions() {
                                 sb.damage = dmg;
                                 make_homing(sb);
                                 sb.charges_special = false;
+                                sb.side = b.side;
                                 bullet_births_.push_back(sb);
                             }
                         }
@@ -2209,6 +2213,7 @@ void World::phase_drift(Vec2 move) {
             b.damage = bolt_dmg;
             make_homing(b);
             b.charges_special = false;
+            b.side = curtain_side(at);
             bullets_.push_back(b);
         }
     }

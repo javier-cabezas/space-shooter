@@ -331,6 +331,8 @@ public:
     /// The freighters on their way to the town, or nullptr. And the guns of a toll gate that can be hit from here.
     [[nodiscard]] const Convoy* convoy() const;
     [[nodiscard]] std::vector<Vec2> toll_marks() const;
+    /// Which side of a shut gate's curtain that is: 1 inside, -1 outside, or 0 with no such gate.
+    [[nodiscard]] int curtain_side(Vec2 at) const;
     /// What enemies aim at: the holo decoy while one is up, else the ship, or nothing if it is dead. While
     /// Bear is looked after, one at `from` aims at him if he is closer.
     [[nodiscard]] std::optional<Vec2> enemy_target(std::optional<Vec2> from = std::nullopt) const;

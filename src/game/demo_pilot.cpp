@@ -120,14 +120,15 @@ std::optional<Vec2> convoy_spot(const World& world, Vec2 pos, bool ahead) {
         return std::nullopt;
     }
     const bool boarded = std::ranges::any_of(world.enemies(), [](const Enemy& e) { return e.cutting; });
-    if (c->gate && c->gate->shut() && c->gate->y > 20.0f && !boarded) {
+    const float below = world.hull() == Hull::Aegis ? 95.0f : 140.0f;  // the guns
+    if (c->gate && c->gate->shut() && c->gate->inside({0.0f, c->gate->y + below + 15.0f}) && !boarded) {
         Vec2 best{};
         float least = 1e9f;
         for (int i = 0; i < TollGate::kGuns; ++i) {
             const Vec2 at = c->gate->gun_pos(i);
             if (!c->gate->guns[static_cast<std::size_t>(i)].gone() && std::abs(at.x - pos.x) < least) {
                 least = std::abs(at.x - pos.x);
-                best = {at.x + (ahead ? 0.0f : 30.0f), at.y + (world.hull() == Hull::Aegis ? 95.0f : 140.0f)};
+                best = {at.x + (ahead ? 0.0f : 30.0f), at.y + below};
             }
         }
         return best;
@@ -662,7 +663,7 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
             const Enemy* prey = nullptr;
             for (const Enemy& e : world.enemies()) {
                 if (e.targetable() && e.pos.y < pos.y - 40.0f && std::abs(e.pos.x - c.middle().x) < c.near() * 0.75f &&
-                    (prey == nullptr || e.cutting || std::abs(e.pos.x - pos.x) < std::abs(prey->pos.x - pos.x))) {
+                    (prey == nullptr || (e.cutting != prey->cutting ? e.cutting : std::abs(e.pos.x - pos.x) < std::abs(prey->pos.x - pos.x)))) {
                     prey = &e;
                 }
             }

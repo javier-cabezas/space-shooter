@@ -100,6 +100,11 @@ void World::hurt_freighter(MissionState& m, Freighter& f, float amount) {
     }
 }
 
+int World::curtain_side(Vec2 at) const {
+    const Convoy* c = convoy();
+    return c == nullptr || !c->gate || !c->gate->shut() ? 0 : c->gate->inside(at) ? 1 : -1;
+}
+
 bool World::convoy_stops(Bullet& b) {
     if (convoy() == nullptr || mission_->outcome != MissionState::Outcome::Flying) {
         return false;
@@ -120,14 +125,14 @@ bool World::convoy_stops(Bullet& b) {
         return false;
     }
     TollGate& gate = *c.gate;
-    // Neither in nor out: what the ship fires stays on its own side, wherever it starts and however the gate moves.
+    // Neither in nor out: what is fired stays on the side that it was fired from, wherever it starts and however the gate moves.
     if (b.side == 0) {
-        b.side = gate.inside(player_.position()) ? 1 : -1;
+        b.side = curtain_side(player_.position());
     }
     if (gate.inside(b.pos) != (b.side > 0)) {
         b.dead = true;
         effects_.hit(b);
-        if (b.side < 0) {
+        if (b.side < 0 && b.pos.y > 0.0f) {
             aside(Cue::CurtainHit);  // not over what they say about the gate
         }
         return true;
