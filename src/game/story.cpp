@@ -242,6 +242,45 @@ constexpr std::array kRollCues{
     CueLine{Cue::LastThrown, {Hale, "THERE'S ONE MORE. THAT'S KANE'S, FROM WHEN HE FLEW WITH US. BRING IT ANYWAY."}},
 };
 
+// ---------------------------------------------------------------- Both Wings
+
+constexpr std::array kWingsBrief{
+    Speech{Wren, "I'M BUILDING A FIFTH SHIP. SO FAR IT HAS A NOSE, AN ENGINE AND A SEAT. TODAY IT GETS WINGS. I'LL BE OUTSIDE."},
+    Speech{Hale, "KANE CAN COUNT TO FIVE. HE WANTS US KEPT AT FOUR, AND HE'S ON HIS WAY. COME IN, WREN."},
+    Speech{Wren, "NO. SORRY. IF I LEAVE IT NOW IT'LL NEVER BE STRAIGHT. TELL THEM TO SHOOT SOMEWHERE ELSE."},
+    Speech{Bear, "SHE HAS A WELDER AND THIRTY METRES OF LINE. NO GUN. NO ENGINE. SO SHE HAS US, ROOKIE."},
+};
+constexpr std::array kWingsReplies{
+    Reply{"WHERE DID YOU FIND TWO WINGS?", {Wren, "IN A YARD I'D ALREADY SEARCHED. TWICE. THEY WERE SIDE BY SIDE, AND THERE WAS NO DUST ON THEM."}},
+    Reply{"WHO'S GOING TO FLY IT?", {Wren, "NOBODY. IT WAS BROKEN AND I WAS WALKING PAST. THAT'S ALL IT IS."}},
+};
+constexpr std::array kWingsDebrief{
+    Speech{Wren, "IT FLEW! ELEVEN SECONDS! THEN THE ENGINE REMEMBERED HOW OLD IT IS. BEAR'S GONE OUT TO GET IT."},
+    Speech{Tanaka, "I WATCHED IT TURN. AN EMPTY SHIP DOESN'T TURN LIKE THAT. WHO HAD THE REMOTE?"},
+    Speech{Wren, "I DID. IT WAS ONLY A TEST. IT DOESN'T COUNT AS FLYING."},
+    Speech{Wren, "THE NUMBERS ON THE WINGS ARE ONE APART. MADE THE SAME DAY, AND SOMEBODY KEPT THEM TOGETHER FOR TWELVE YEARS."},
+    Speech{Hale, "THEN SOMEBODY TOOK CARE OF THEM. LEAVE IT AT THAT, WREN. IT'S A GOOD SHIP."},
+};
+constexpr std::array kWingsRadio{
+    RadioCall{1, {Wren, "THEY SHOOT AT WHOEVER'S CLOSEST. COULD THAT BE YOU? SORRY. PLEASE."}},
+    RadioCall{2, {Kane, "FIVE SHIPS, MARCUS? YOU'VE ONLY GOT FOUR PILOTS! I'D KNOW! I USED TO BE ONE!"}},
+    RadioCall{4, {Wren, "THEY HIT MY PARTS RACK! THE RIGHT WING'S DRIFTING OFF IN BITS! BRING ME ANY OF THEM!"}},
+    RadioCall{5, {Tanaka, "SHOOT A THIEF AND IT LETS GO. WORKS ON BEAR TOO, AT BREAKFAST."}},
+    RadioCall{7, {Hale, "THEY'RE GOING FOR HER LINE NOW. SHE CAN'T WORK WITH A TORCH ON IT. GET THEM OFF."}},
+    RadioCall{8, {Finch, "THE BOARD ASKS WHO WILL FLY THE FIFTH SHIP. I HAVE WRITTEN: NOT DECIDED."}},
+};
+constexpr std::array kWingsMishap{
+    Speech{Wren, "THAT'S ELEVEN TIMES I'VE STOPPED. I'M NOT CROSS. THE WELD'S A BIT CROSS."},
+};
+constexpr std::array kWingsCues{
+    CueLine{Cue::WrenHides, {Wren, "I'M FINE! I'M BEHIND THE WING! I'LL START AGAIN WHEN MY HANDS DO!"}},
+    CueLine{Cue::SuitLow, {Bear, "THERE ARE TWO PATCHES LEFT ON THAT SUIT. GET BETWEEN THEM AND HER."}},
+    CueLine{Cue::PartCaught, {Bear, "GOT IT ON THE ROPE? YOU'LL FEEL SLOW. THAT'S WHAT MY WHOLE LIFE'S LIKE."}},
+    CueLine{Cue::PartGiven, {Wren, "THAT'S THE RIGHT ONE! THEY'RE ALL THE RIGHT ONE! KEEP THEM COMING!"}},
+    CueLine{Cue::WingOn, {Wren, "THE LEFT WING'S ON, AND ITS GUN WORKS! IT PICKS ITS OWN TARGETS! I LIKE IT!"}},
+    CueLine{Cue::PartStolen, {Wren, "THAT THING'S GOT A PIECE OF MY WING! DON'T LET IT GO UP WITH IT!"}},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLapBrief{
@@ -295,6 +334,8 @@ constexpr std::array kStories{
                  "BURNING A DEPOT THAT IS NOT THERE.", 480, {}, {}, {}, kCrossfireCues},
     MissionStory{"roll_call", {kRollBrief, kRollReplies}, {kRollDebrief}, kRollRadio,
                  "REMOVING RUBBISH WITH NAMES ON IT.", 440, {}, {}, kRollMishap, kRollCues},
+    MissionStory{"both_wings", {kWingsBrief, kWingsReplies}, {kWingsDebrief}, kWingsRadio,
+                 "OWNING ONE SHIP TOO MANY.", 460, {}, {}, kWingsMishap, kWingsCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
                  "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };
@@ -403,6 +444,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::OutOfParcels: return {"REFUSING DELIVERY. REPEATEDLY.", 60};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
         case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
+        case MissionState::Loss::WrenIn: return {"KEEPING AN ENGINEER OUT TOO LONG.", 75};
         case MissionState::Loss::RecordersLost: return {"LITTERING WITH MILITARY RECORDS.", 70};
         case MissionState::Loss::BearDown: return {"RETURNING A BEAR IN PIECES.", 170};
     }

@@ -104,6 +104,8 @@ public:
     static constexpr float kThiefDrain = 1.5f;          // seconds of fuel it takes in a second
     static constexpr float kThiefTank = 12.0f;          // and all it can carry
     static constexpr float kThiefEnough = 3.0f;         // what it leaves with when every ring is dry
+    static constexpr float kThiefHookSeconds = 1.1f;    // to get a hook into a part of the wing
+    static constexpr float kThiefHaul = 62.0f;          // and how fast it climbs away with it
     static constexpr float kThiefPatience = 10.0f;      // how long it waits at a dry one with less
     static constexpr float kBreakerLine = 330.0f;       // a breaker comes down to here
     static constexpr float kBreakerDrift = 46.0f;       // and drifts after the ship this fast
@@ -323,6 +325,10 @@ public:
     [[nodiscard]] const Player& player() const { return player_; }
     /// Where a machine at `from` aims at a recorder that is falling, if that is closer than the ship.
     [[nodiscard]] std::optional<Vec2> recorder_target(Vec2 from) const;
+    /// Wren while she is outside with her torch, or nullptr.
+    [[nodiscard]] const Welder* welder() const;
+    /// Where she is, if a machine at `from` sees her and the ship is no closer to it.
+    [[nodiscard]] std::optional<Vec2> welder_target(Vec2 from) const;
     [[nodiscard]] Player& player() { return player_; }
     [[nodiscard]] const BackgroundSim& background() const { return background_; }
     [[nodiscard]] BackgroundSim& background() { return background_; }
@@ -620,6 +626,20 @@ private:
     bool recorder_stops(Bullet& b);
     void drift_recorders(MissionState& m, float dt);
     void update_roll_call(MissionState& m, float dt);
+    // Wren and the ship she is building in Both Wings (world_wings.cpp).
+    void open_yard(MissionState& m);
+    /// Something came too close: she loses a patch of her suit and stays behind the wing for a moment.
+    void hurt_welder(MissionState& m);
+    /// Whether an enemy's shot hits the ship beside her, which uses it up.
+    bool welder_stops(Bullet& b);
+    /// Sends the next part past, if it is time.
+    void set_adrift(MissionState& m, float dt);
+    void drop_part(MissionState& m, int kind, Vec2 from);
+    /// A thief after the parts, and a raider after Wren's line.
+    void rob_yard(Enemy& e, float dt);
+    void cut_line(Enemy& e, float dt);
+    void update_yard(MissionState& m, float dt);
+    void drift_yard(MissionState& m, float dt);
     void win_mission();
     /// The ship on its own once a mission is won: it waggles its wings and flies off.
     void fly_home(const MissionState& m, float dt);

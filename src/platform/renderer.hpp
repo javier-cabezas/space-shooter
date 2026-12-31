@@ -176,6 +176,14 @@ private:
     void draw_scrap_mines(const MissionState& m, float time_seconds);
     /// What has been found of each squadron, at the top, in UI units, and what is on its way there.
     void draw_roll_call(const MissionState& m);
+    // Both Wings (wings.cpp).
+    void draw_yard_ground(const MissionState& m, float time_seconds);
+    /// The left wing (-1) or the right one of the fifth ship, with this much of its skin on, from 0 to 1.
+    void draw_wing(int side, float skin, Vec2 at, float lean, Tint3 tint);
+    void draw_welder(const MissionState& m, float time_seconds);
+    void draw_part(int kind, Vec2 at, float turn, float glow);
+    /// The parts adrift, and those that a thief or the ship has.
+    void draw_loose_parts(const World& world, float time_seconds);
     /// The column that the captain of the raiders is about to come down.
     void draw_captain_dive(const Enemy& captain, float time_seconds);
     /// Additive, tinted atlas region stretched into `dst` (the flames in the hangar, the stars rushing by).

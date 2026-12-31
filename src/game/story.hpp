@@ -63,6 +63,12 @@ enum class Cue {
     ScowShaken,      // shooting Kane's scow has shaken more out of it
     BundleBroke,     // a bundle of recorders came apart before anybody caught it
     LastThrown,      // Kane's own is on its way down
+    WrenHides,       // something came close enough to make her stop welding
+    SuitLow,         // and her suit has little left
+    PartCaught,      // the ship has a part of the wing behind it
+    PartGiven,       // and Wren has it
+    PartStolen,      // or a thief has
+    WingOn,          // the first wing is on, and its gun works
 };
 struct CueLine {
     Cue cue;

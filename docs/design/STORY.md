@@ -2,8 +2,8 @@
 
 This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
 after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
-**Built so far:** eight missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
-Dinner, Crossfire, Roll Call and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+**Built so far:** nine missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
+Dinner, Crossfire, Roll Call, Both Wings and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
 the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
 things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
 loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
@@ -135,7 +135,8 @@ believe Hale ran.
 | Region | Clue | How it passes at the time |
 | --- | --- | --- |
 | 1 | In a fight, Hale puts the important word first | A commander's habit |
-| 1 | Two perfectly matching wings turn up in a yard Wren had already searched | She is good at finding things |
+| 1 | Two perfectly matching wings turn up in a yard Wren had already searched, twice, with no dust on them. Their numbers are one apart, and there is a mark with two bars under the paint. Hale asks her to leave it at that | She is good at finding things |
+| 1 | Tanaka asks who had the remote when the fifth ship flew, because an empty ship does not turn like that | Wren says it does not count as flying |
 | 1 | You reach ninth and stop | The Board is petty |
 | 1 | The Board lists an L. Hale in third. He says: `NO RELATION. ANY MORE.` | A joke, and it is also a joke |
 | 1 | Finch: `I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT.` | He is bored with his job. In fact he cannot say that Kane is winning |
@@ -341,7 +342,7 @@ first lane.
 | **Character:** Roll Call | Catch | Kane has bought a scow of scrap from the war and throws out the flight recorders of nine squadrons. Catch them, bundles before the strap gives, and shoot the mines he has hidden among them. The Ninth's own come last, with machines shooting at them, and then Kane's, with the time cut out of it. Bear puts them on the empty tables of the mess |
 | **Character:** Keeping Count | Race | Tanaka wants to know exactly how much better she is |
 | **Character:** Sunday Lunch | Escort | Get Bear's shopping home. He is flying it himself and will not go round |
-| **Character:** Both Wings | Defend | Wren is outside with a welder, and will not come in for a raid. She has nearly finished |
+| **Character:** Both Wings | Defend | Wren is outside on a line, welding the wings onto a fifth ship, and will not come in for a raid. The machines shoot at whoever is closer, so it had better be you. Then her parts rack is hit, and you fetch the right wing in pieces from under the noses of thieves. Then raiders go for her line. The ship flies for eleven seconds |
 | **Character:** Hale's Hour | Quiet | He flies out alone each week and switches off the radio. Follow him |
 | **Contract:** Fill Her Up | Hold | Three fuel rings, thieves with hoses and one ring on tow |
 | **Contract:** Crossfire | Waves | Kane has broken open a depot from the war and arms his raiders from it. You burn it down, using its own ammunition, so everything fires twice as fast. The two sentries that wake up have no signal, and shoot at each other as well as at you |
@@ -625,9 +626,9 @@ variants and no elites.
 
 | Machine | What it does | Answer | How you see it |
 | --- | --- | --- | --- |
-| Raider | Comes in low from a side, stops above the gun Wren is mending, or below one of Dov's ships, and cuts at it with a torch | Turn round and shoot it, it is weak | A yellow wrecking tug with two claws and a blue torch |
+| Raider | Comes in low from a side, stops above the gun Wren is mending, beside her line, or below one of Dov's ships, and cuts at it with a torch | Turn round and shoot it, it is weak | A yellow wrecking tug with two claws and a blue torch |
 | Breaker | Comes down to a third of the field, throws shells at the Perch and fans at you, and shrugs off two thirds of what you hit it with | It follows you, so lead it in front of the Perch's guns | A broad dark hull behind a red ram, and green arrows above each gun that works |
-| Thief | Comes in from a side, hooks a hose to a fuel ring and makes off with a full tank | Shoot it before it is gone and the fuel goes back | A small purple pump under a tank twice too big for it |
+| Thief | Comes in from a side, hooks a hose to a fuel ring and makes off with a full tank, or with a part of the fifth ship's wing | Shoot it before it is gone and the fuel goes back, or the part falls free | A small purple pump under a tank twice too big for it |
 | Raider captain | Leads the raiders at the end of Tryouts: fans, rings and a dive straight down a marked column, and twice calls for help | Lead the dive to one side, then shoot while the captain climbs back | A black and red ship with gold claws, and a name on the bar at the top |
 | Riveter | A repair machine that stays round the ship and throws armour patches at it, which stop every shot and stick to the ship's nose | Shoot the riveter first, or shoot the patch to pieces. A bomb clears them all | A round orange machine with a rack of plates on one side and a blue torch on the other |
 | Sentry | Two of them, with fans and rings for you, who break off to shoot at each other, and hit any machine in between | Get one behind the other and let them fight it out | A wide grey gunship with a turret, one with red lamps and one with blue, and a number over each |

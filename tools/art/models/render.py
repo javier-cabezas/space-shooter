@@ -118,6 +118,16 @@ for what, room in (("box", 36), ("drum", 36), ("ball", 36), ("kane", 42)):
 SHEETS["scrap_mine"] = Sheet("recorders", (44, 44), build=dict(kind="mine"), samples=128, scale=3)
 SHEETS["scow"] = Sheet("recorders", (132, 80), build=dict(kind="scow"), facing=180, samples=128, scale=3)
 
+# The yard of Both Wings: the ship, its wings with and without their skin, and its stand all fill the same frame.
+SHEETS["yard_hull"] = Sheet("yard", (344, 220), build=dict(kind="hull"), samples=128)
+SHEETS["yard_stand"] = Sheet("yard", (344, 220), build=dict(kind="stand"), samples=128)
+for side, s in (("left", -1), ("right", 1)):
+    SHEETS["yard_ribs_" + side] = Sheet("yard", (344, 220), build=dict(kind="wing", side=s), samples=128)
+    SHEETS["yard_wing_" + side] = Sheet("yard", (344, 220), build=dict(kind="wing", side=s, skin=True), samples=128)
+SHEETS["yard_wren"] = Sheet("yard", (44, 44), build=dict(kind="wren"), headings=16, columns=8, samples=64, scale=3)
+for what in ("spar", "rib", "tank", "flap", "gun"):
+    SHEETS["yard_part_" + what] = Sheet("yard", (44, 44), build=dict(kind="part", what=what), samples=128, scale=3)
+
 # Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
 SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)
 SHEETS["target_face"] = Sheet("show", (54, 54), build=dict(kind="target", face=True), headings=16, columns=8, samples=64)

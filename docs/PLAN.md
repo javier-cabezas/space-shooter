@@ -285,7 +285,8 @@ its own, and the next starts only after Javier has played it.
     - [x] Crossfire (PR 44), in place of Fan Club, whose story Javier found silly: a depot from the war to burn down with its own ammunition,
       guns that charge, armour patches that stop shots, and two sentries without a signal, which shoot at each other.
     - [x] Roll Call (PR 46), in place of The Empty Table: flight recorders to catch in place of plates, for the same reason.
-    - [ ] Both Wings, Keeping Count and The Ninth Seat, in that order.
+    - [x] Both Wings: Wren welds the wings onto a fifth ship while the machines shoot at whoever is closer to them.
+    - [ ] Keeping Count and The Ninth Seat, in that order.
   - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)
     and Hale's Hour (Quiet).
   - [x] The story missions of a region open in order (PR 26), and its boss after all five and any three

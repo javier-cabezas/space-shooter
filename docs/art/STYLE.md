@@ -111,6 +111,12 @@ their squadron; the Ninth's stay white. There is a box, a drum and a ball, and K
 end. Kane's scow is crimson with gold rails and an open hopper full of scrap with orange recorders in it, his mines are red with gold spikes and
 a hot light on top, and wrecks from the lane drift by dark in the background.
 
+The yard of Both Wings (`yard.py`) is the fifth ship on its stand: a heavy fighter in worn pale grey with the amber bands of the Ninth, its
+deck still open to the wiring. The hull, the stand and each wing are separate models that fill frames of the same size, so that the game
+can lay them over each other. A wing has two: bare ribs, and with its skin on, which the game uncovers from the root out as it is welded. Under its
+paint there is a ring with two bars, the mark of the squadron it came from. Its five loose parts carry an orange lamp. Wren is
+in a white suit with orange sleeves, with a lit pack on her back, on a yellow line.
+
 The bosses are `dreadnought.py` and `victory.py`, about 210 by 144 units, at five angles of roll up to 14
 degrees. Each has four sheets, because its wing guns come off: `boss_victory` with both, `_0` without the
 one on the left of the screen, `_1` without the right one and `_01` without either. `Boss::kGunBoxes` and
@@ -233,7 +239,7 @@ as it holds the ship.
 
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
 Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
-right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, Roll Call the blue planet low on the left under a dusky one, and Victory Lap the moon again,
+right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, Roll Call the blue planet low on the left under a dusky one, Both Wings the moon under a cold blue one, and Victory Lap the moon again,
 larger and under a gold one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 

@@ -633,6 +633,62 @@ constexpr std::array kRollPlans{
     RollPlan{.first = 7, .squadrons = 2, .load = 46, .gap = 5.0f, .mines = 5, .shot_at = true, .last = true},
 };
 
+// ---------------------------------------------------------------- Both Wings
+
+// They come down the side that she is working on, so there is somewhere to be.
+constexpr std::array kWings1{
+    after(1.5f, DroneVee, 220.0f),    after(3.0f, FighterPair, 180.0f), after(3.0f, DroneColumn, 120.0f),
+    rest(DartPair, 200.0f),           after(3.0f, DroneCross, 300.0f),  after(3.0f, FighterPair, 260.0f),
+};
+constexpr std::array kWings2{
+    after(0.0f, FighterPair, 180.0f), after(3.0f, DroneWall, 300.0f),   after(3.0f, DartPair, 140.0f),
+    rest(DroneVee, 240.0f),           after(3.0f, FighterFlank, 300.0f), after(3.0f, DroneColumn, 180.0f),
+};
+constexpr std::array kWings3{
+    after(0.0f, FighterTrio, 240.0f), after(3.0f, DroneSwarm, 200.0f),  after(3.0f, DartSweep, 300.0f),
+    rest(TankEscort, 200.0f),         after(3.0f, DroneCross, 300.0f),  after(3.0f, FighterPair, 160.0f),
+};
+// The thieves are after the parts of the right wing.
+constexpr std::array kWings4{
+    after(0.0f, DroneColumn, 420.0f), after(4.0f, ThiefPair, 480.0f),   after(3.0f, FighterPair, 380.0f),
+    after(4.0f, DroneVee, 380.0f),    after(3.0f, DartPair, 440.0f),    after(3.0f, ThiefPair, 120.0f),
+};
+constexpr std::array kWings5{
+    after(0.0f, FighterPair, 420.0f), after(3.0f, ThiefPair, 120.0f),   after(3.0f, DroneCross, 300.0f),
+    after(4.0f, SplitterDrop, 400.0f), after(3.0f, ThiefPair, 480.0f),  after(3.0f, FighterFlank, 300.0f),
+};
+constexpr std::array kWings6{
+    after(0.0f, ThiefPair, 480.0f),   after(3.0f, DroneSwarm, 400.0f),  after(3.0f, FighterTrio, 360.0f),
+    after(4.0f, DartSweep, 300.0f),   after(3.0f, ThiefPair, 120.0f),   after(3.0f, DroneWall, 300.0f),
+};
+// Raiders for her line, and everything else that Kane has left.
+constexpr std::array kWings7{
+    after(0.0f, RaidPair, 160.0f),    after(3.5f, FighterPair, 300.0f), after(3.5f, DroneWall, 300.0f),
+    after(3.0f, RaidPair, 440.0f),    after(3.5f, DartSweep, 300.0f),   after(3.0f, DroneVee, 300.0f),
+};
+constexpr std::array kWings8{
+    after(0.0f, FighterPair, 180.0f), after(3.0f, RaidPair, 440.0f),    after(3.5f, DroneSwarm, 300.0f),
+    after(3.0f, FighterFlank, 300.0f), after(2.0f, RaidPair, 160.0f),   after(4.0f, DroneCross, 300.0f),
+};
+constexpr std::array kWings9{
+    after(0.0f, RaidPair, 160.0f),    after(4.0f, DroneSwarm, 300.0f),  after(3.5f, DroneCross, 300.0f),
+    after(3.5f, DartPair, 300.0f),    after(3.5f, RaidPair, 440.0f),    after(3.5f, FighterPair, 420.0f),
+};
+constexpr std::array kWings{
+    MissionWave{3, kWings1}, MissionWave{3, kWings2}, MissionWave{4, kWings3}, MissionWave{4, kWings4}, MissionWave{4, kWings5},
+    MissionWave{5, kWings6}, MissionWave{3, kWings7}, MissionWave{4, kWings8}, MissionWave{4, kWings9},
+};
+constexpr std::array kWingsActs{
+    MissionAct{1, "THE LEFT ONE", "KEEP THEIR SHOTS AWAY FROM WREN"},
+    MissionAct{4, "THE RIGHT ONE", "CATCH THE PARTS AND TAKE THEM TO WREN"},
+    MissionAct{7, "THE LAST WELD", "SHOOT THE RAIDERS OFF HER LINE"},
+};
+constexpr std::array kWingsWelds{
+    WeldPlan{.first = 0, .seams = 5, .seconds = 18.0f},
+    WeldPlan{.first = 5, .seams = 5, .seconds = 14.0f, .parts = true},
+    WeldPlan{.first = 10, .seams = 5, .seconds = 18.0f},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
@@ -798,6 +854,20 @@ constexpr std::array kMissions{
                 .xp = 350,
                 .salvage = 60,
                 .rolls = kRollPlans},
+    MissionSpec{.id = "both_wings",
+                .name = "BOTH WINGS",
+                .kind = MissionKind::Defend,
+                .role = MissionRole::Character,
+                .briefing = "WREN IS WELDING THE WINGS ON A FIFTH SHIP. SHE WON'T COME IN FOR A RAID.",
+                .chart = {130.0f, 252.0f},
+                .after = kAfterHomeField,
+                .waves = kWings,
+                .acts = kWingsActs,
+                .bonus = {"WREN STOPS NO MORE THAN 10 TIMES", 30},
+                .place = {4, 1.8f, {470.0f, 250.0f}, {0.8f, 0.9f, 1.15f}},
+                .xp = 350,
+                .salvage = 60,
+                .welds = kWingsWelds},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -850,7 +920,11 @@ std::string_view mission_role_name(MissionRole role) {
 std::string mission_objective(const MissionSpec& spec) {
     switch (spec.kind) {
         case MissionKind::Waves: return std::format("SURVIVE {} WAVES", spec.waves.size());
-        case MissionKind::Defend: return std::format("KEEP THE PERCH STANDING FOR {} WAVES", spec.waves.size());
+        case MissionKind::Defend:
+            if (!spec.welds.empty()) {
+                return "COVER WREN WHILE SHE WELDS BOTH WINGS ON";
+            }
+            return std::format("KEEP THE PERCH STANDING FOR {} WAVES", spec.waves.size());
         case MissionKind::Catch:
             if (!spec.rolls.empty()) {
                 return "CATCH THE RECORDERS OF NINE SQUADRONS";
@@ -882,6 +956,7 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
         case MissionState::Loss::OutOfTime: return "OUT OF TIME";
         case MissionState::Loss::OrderLost: return "THE BIG ORDER IS LOST";
         case MissionState::Loss::BearDown: return "BEAR WAS SHOT DOWN";
+        case MissionState::Loss::WrenIn: return "WREN HAD TO COME IN";
         case MissionState::Loss::RecordersLost: return "TOO MANY RECORDERS LOST";
     }
     return "";
