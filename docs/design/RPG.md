@@ -341,7 +341,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `table_bare` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.

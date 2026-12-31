@@ -403,7 +403,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::OutOfParcels: return {"REFUSING DELIVERY. REPEATEDLY.", 60};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
         case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
-        case MissionState::Loss::RecordersLost: return {"BREAKING PLATES. NOT AT A WEDDING.", 70};
+        case MissionState::Loss::RecordersLost: return {"LITTERING WITH MILITARY RECORDS.", 70};
         case MissionState::Loss::BearDown: return {"RETURNING A BEAR IN PIECES.", 170};
     }
     return {};
