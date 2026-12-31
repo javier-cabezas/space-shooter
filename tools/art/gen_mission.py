@@ -246,6 +246,8 @@ KINDS = {
                   ("M14 15.4 L17.6 11.6", 2, False), ("M20.6 7.4 L22 8.8", 1.8, False)]),
     # three ships, one ahead of the others
     "escort": kind([("M14 5 L18 12 H10 Z", 1.9, False), ("M8.5 14.5 L12 21 H5 Z M19.5 14.5 L23 21 H16 Z", 1.7, False)]),
+    # an eye that is shut
+    "quiet": kind([("M5 12 Q14 20.5 23 12", 2, False), ("M14 16.4 V20.4 M8.6 15 L6.4 18.6 M19.4 15 L21.6 18.6", 1.7, False)]),
     # a fuse, with the current through it
     "crack": kind([("M8.5 5.5 H19.5 V9.5 H8.5 Z M8.5 18.5 H19.5 V22.5 H8.5 Z", 1.9, False), ("M10 9.5 V18.5 M18 9.5 V18.5", 1.6, False),
                    ("M15.2 10.4 L12.6 14.2 H15.4 L12.8 17.6", 1.6, False)]),

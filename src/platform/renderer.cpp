@@ -162,7 +162,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch", "recorder_box", "recorder_drum",
                                     "recorder_ball", "recorder_kane", "scrap_mine", "scow", "tow_bear", "chain_mine", "freighter_bear", "freighter_flour", "freighter_water", "freighter_flour_lame", "freighter_water_lame",
-                                    "toll_bar_left", "toll_bar_right", "toll_gun", "toll_gun_wreck", "relay_body_fuses", "relay_body_ring", "relay_body_core", "relay_gun", "relay_gun_wreck", "relay_fuse",
+                                    "search_post", "search_patrol", "search_wall_left", "search_wall_right", "toll_bar_left", "toll_bar_right", "toll_gun", "toll_gun_wreck", "relay_body_fuses", "relay_body_ring", "relay_body_core", "relay_gun", "relay_gun_wreck", "relay_fuse",
                                     "relay_socket", "relay_plate", "relay_plate_inner", "relay_core", "relay_lid_left", "relay_lid_right", "relay_lock", "relay_lock_broken", "yard_hull", "yard_stand", "yard_ribs_left", "yard_ribs_right", "yard_wing_left", "yard_wing_right",
                                     "yard_wren", "yard_part_spar", "yard_part_rib", "yard_part_tank", "yard_part_flap", "yard_part_gun", "beacon", "runner", "mast", "mast_lamp_open", "mast_lamp_shut", "quarry", "sleeper", "watchlight", "seat_crate"};
     for (const std::string_view piece : kDebrisModels) {
@@ -570,9 +570,11 @@ void Renderer::draw_hud(const World& world) {
     }
 
     // Special meter, bottom left, with the special's name above it.
-    const Tint3 accent = hull_accent(p.hull());
-    const float charge = lo.special_charge;
-    draw_text(upper(p.spec().special), {12.0f, kUiHeight - 44.0f}, 1.5f, to_color(accent, 220));
+    // In Hale's hour nothing shoots, and what counts is how warm the engine is.
+    const Quiet* quiet = world.mission_won() ? nullptr : world.quiet();
+    const Tint3 accent = quiet == nullptr ? hull_accent(p.hull()) : quiet->cold() ? Tint3{0.55f, 0.95f, 0.80f} : Tint3{1.0f, 0.62f, 0.28f};
+    const float charge = quiet == nullptr ? lo.special_charge : quiet->heat;
+    draw_text(quiet == nullptr ? upper(p.spec().special) : std::string(quiet->cold() ? "ENGINE OFF" : "ENGINE ON"), {12.0f, kUiHeight - 44.0f}, 1.5f, to_color(accent, 220));
     const SDL_FRect meter_bg{12.0f, kUiHeight - 30.0f, 140.0f, 9.0f};
     SDL_SetRenderDrawColor(sdl_, 30, 30, 40, 200);
     SDL_RenderFillRect(sdl_, &meter_bg);
@@ -598,7 +600,7 @@ void Renderer::draw_hud(const World& world) {
     timed("pu_missile", lo.missile_timer, World::kMissileSeconds);
 
     // Smart bombs, bottom right.
-    for (int i = 0; i < lo.bombs; ++i) {
+    for (int i = 0; i < lo.bombs && quiet == nullptr; ++i) {
         draw_sprite("pu_bomb", {kUiWidth - 20.0f - static_cast<float>(i) * 22.0f, kUiHeight - 26.0f}, 0.6f);
     }
     draw_boss_bar(world);
@@ -824,6 +826,25 @@ void Renderer::draw_objective_bar(const World& world) {
             }
             labels(c.gate && c.gate->shut() ? std::format("GATE {}/{}", c.gates, m.convoy_plan()->gates) : std::string("THE WAY"), state, colour);
             bar(kBarX, kBarW, m.outcome == MissionState::Outcome::Won ? 1.0f : std::min(c.moved / m.convoy_plan()->seconds, 1.0f), {120, 215, 255, 255});
+            break;
+        }
+        case MissionKind::Quiet: {
+            const Quiet& q = m.quiet;
+            const QuietPlan& plan = *m.quiet_plan();
+            const float done = std::min(q.run / plan.seconds, 1.0f);
+            const int clock = plan.from + static_cast<int>(done * static_cast<float>(plan.to - plan.from));
+            std::string state = q.seen > 0 ? std::format("SEEN {}/{}", q.seen, Quiet::kTimes) : "NOT SEEN";
+            SDL_Color colour = q.seen > 0 ? kWarn : kGood;
+            if (q.stopped > 0.0f) {
+                state = "";
+            } else if (q.alarm > 0.0f) {
+                colour = kBad;
+            } else if (q.behind > 0.5f) {
+                state = std::format("LOSING HIM: {}", static_cast<int>(std::ceil(Quiet::kBehindSeconds - q.behind)));
+                colour = kBad;
+            }
+            labels(std::format("{:02}:{:02}", 20 + clock / 60, clock % 60), state, colour);
+            bar(kBarX, kBarW, done, {150, 200, 255, 255});
             break;
         }
         case MissionKind::Crack: {
@@ -1259,8 +1280,8 @@ void Renderer::draw_afterburner(const Player& p, float burn, float time_seconds)
 void Renderer::draw_world(const World& world, float time_seconds) {
     SDL_SetRenderDrawColor(sdl_, 2, 3, 8, 255);
     SDL_RenderClear(sdl_);
-    // In the dark of a chase a comet would pass for somebody's lamp.
-    draw_background(world.background(), time_seconds, true, !world.mission() || world.mission()->chase_plan() == nullptr);
+    // In the dark a comet would pass for somebody's lamp.
+    draw_background(world.background(), time_seconds, true, !world.mission() || (world.mission()->chase_plan() == nullptr && world.quiet() == nullptr));
     const World::Specials& sp = world.specials();
     // Not on the result screen: a player who skips the flight leaves the ship where it was.
     const float burn = world.mission_won() && !world.run_finished() ? world.mission()->won_age() - MissionState::kBurnAt : -1.0f;
@@ -1299,6 +1320,7 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         if (world.mission()->weld_plan() != nullptr) {
             draw_loose_parts(world, time_seconds);
         }
+        draw_quiet(world, time_seconds);
         draw_mission_traffic(*world.mission(), world.player().position(), time_seconds);  // over the enemies, so none hides a parcel or a gift
     }
 
@@ -1336,13 +1358,18 @@ void Renderer::draw_world(const World& world, float time_seconds) {
         // Engine flame flickers and grows when thrusting forward.
         const float thrust = std::clamp(-rotated(p.velocity(), -p.facing()).y / p.max_speed(), 0.0f, 1.0f);
         const float flicker = 0.9f + 0.1f * std::sin(time_seconds * 40.0f);
-        draw_flames(p.hull(), world.outfit(), p.position(), degrees(p.facing()), {.bank = p.bank(), .alpha = 0.9f},
-                    (0.7f + 0.5f * thrust) * flicker);
+        const float heat = world.quiet() != nullptr && !world.mission_won() ? world.quiet()->heat : 1.0f;  // a cold ship has none
+        if (heat > 0.0f) {
+            draw_flames(p.hull(), world.outfit(), p.position(), degrees(p.facing()), {.bank = p.bank(), .alpha = 0.9f * heat},
+                        (0.7f + 0.5f * thrust) * flicker * (0.4f + 0.6f * heat));
+        }
         if (burn > 0.0f) {
             draw_afterburner(p, burn, time_seconds);
         }
-        draw_model(paint_sprite(p.hull(), world.outfit().paint), p.position(), degrees(p.facing()), {.bank = p.bank()});
+        const float shade = 0.62f + 0.38f * heat;
+        draw_model(paint_sprite(p.hull(), world.outfit().paint), p.position(), degrees(p.facing()), {.bank = p.bank(), .tint = {shade, shade, std::min(shade * 1.08f, 1.0f)}});
     }
+    draw_noticed(world);
     if (world.mission()) {
         draw_patches(*world.mission(), true);
     }

@@ -41,6 +41,7 @@ std::string_view kind_icon(MissionKind kind) {
         case MissionKind::Race: return "kind_race";
         case MissionKind::Tow: return "kind_tow";
         case MissionKind::Escort: return "kind_escort";
+        case MissionKind::Quiet: return "kind_quiet";
         case MissionKind::Crack: return "kind_crack";
         case MissionKind::Boss: return "kind_boss";
     }

@@ -2,8 +2,8 @@
 
 This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
 after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
-**Built so far:** fourteen missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
-Dinner, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back, Blackout, Straight Through and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+**Built so far:** all fifteen missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
+Dinner, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back, Blackout, Straight Through, Hale's Hour and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
 the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
 things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
 loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
@@ -148,6 +148,9 @@ believe Hale ran.
 | 1 | The seat has the same two bars as the wings had, unpicked and with a nine sewn over them, and a note that is only about the left pedal. Wren says she knows what they are | She doesn't want to talk about it |
 | 1 | Finch says that all eight aces report at midnight, that seven did, and that he is not to say who didn't | He is bored with his job |
 | 1 | A woman in the town who flew for the other side asks Bear whose machines those were, at Lantern. Everybody on our side knows that they were hers. Bear changes the subject | An old soldier who doesn't want it to be her side's fault |
+| 1 | The machines take a ship with its engine off for a wreck, and Hale says to remember that if yours ever stalls. It is how Kane lived through Lantern | How this mission is flown |
+| 1 | The machines out there never stopped searching. Bear says that nobody told them the war is over | Old machines, badly kept |
+| 1 | Hale calls every squadron in the same words, and says please only to the Third. The L. Hale on the Board led it | He is tired |
 | 1 | One of the Fifth's recorders has Tanaka's name on it | A joke about the Board's list, until it isn't |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
 | 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
@@ -347,7 +350,7 @@ first lane.
 | **Character:** Keeping Count | Race | Kane's beacons read every ship in his lane and call it in. You put them out in three heats against Tanaka, who wants to know exactly how much better she is, and chase the messenger drones that carry the news themselves. Nothing shoots at her. The mast's log has only one ship in it all night |
 | **Character:** Straight Through | Escort | Kane has closed the lane to a town of miners, and the way round takes nine days. Bear flies them food every week and will not go round. Three freighters without guns, which stop when you leave, because nobody flies alone out here. Raiders board them, and Kane's toll gates have curtains that only a ship gets through. Then one of them is damaged, and you stay behind with her until Bear turns back. A woman at the table in the town flew for the other side, and asks Bear whose machines those were, at Lantern |
 | **Character:** Both Wings | Defend | Wren is outside on a line, welding the wings onto a fifth ship, and will not come in for a raid. The machines shoot at whoever is closer, so it had better be you. Then her parts rack is hit, and you fetch the right wing in pieces from under the noses of thieves. Then raiders go for her line. The ship flies for eleven seconds |
-| **Character:** Hale's Hour | Quiet | He flies out alone each week and switches off the radio. Follow him |
+| **Character:** Hale's Hour | Quiet | He flies out alone every Thursday with the radio off, and the others don't ask. You follow him, without guns, through a field where machines from the war still search for engines and pass over anything cold. At 21:14 he stops, turns the radio on and calls the eight squadrons one after another, at the minute they were lost. Nobody answers. He knew you were there before the first wreck |
 | **Contract:** Fill Her Up | Hold | Three fuel rings, thieves with hoses and one ring on tow |
 | **Contract:** Crossfire | Waves | Kane has broken open a depot from the war and arms his raiders from it. You burn it down, using its own ammunition, so everything fires twice as fast. The two sentries that wake up have no signal, and shoot at each other as well as at you |
 | **Contract:** Late for Dinner | Race | Take the short way past wrecks and Kane's walls, and be through the doors before they shut and Bear starts. Tanaka races you |

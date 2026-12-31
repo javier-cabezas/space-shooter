@@ -78,7 +78,7 @@ World scene(int act) {
     convoy(w).moved = 0.0f;
     convoy(w).gate.reset();
     convoy(w).gates = 0;
-    w.mission()->said = 0;
+    w.mission()->said.reset();
     w.mission()->radio = nullptr;
     return w;
 }
@@ -118,7 +118,7 @@ World gated(float y = 200.0f) {
     return w;
 }
 
-bool said(const World& w, Cue cue) { return ((w.mission()->said >> static_cast<unsigned>(cue)) & 1U) != 0; }
+bool said(const World& w, Cue cue) { return w.mission()->said.test(static_cast<std::size_t>(cue)); }
 
 }  // namespace
 

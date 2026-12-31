@@ -197,6 +197,10 @@ TEST_CASE("everything said fits its screen, in characters the font has") {
             once(c.line.text);
             CHECK(cue_call(s.id, c.cue) == &c.line);
         }
+        for (const Speech& line : s.calls) {
+            check_text(line.text, kRadioRow, kRadioRows);
+            once(line.text);
+        }
         check_text(s.charge, kChargeRow, 1);
         once(s.charge);
         CHECK(s.amount > 0);
@@ -294,6 +298,9 @@ TEST_CASE("the Board has a notice for every way a mission can end") {
     expect({.hull_hits = 1, .loss = Loss::OutOfTime}, "SIGHTSEEING DURING A DOGFIGHT.", 45);
     expect({.hull_hits = 1, .loss = Loss::AlarmRaised}, "SETTING OFF AN ALARM. SLOWLY.", 55);
     expect({.hull_hits = 1, .loss = Loss::QuarryLost}, "LOITERING IN A SCRAPYARD AT NIGHT.", 35);
+    expect({.hull_hits = 1, .loss = Loss::HaleTurnedBack}, "WAKING MACHINES THAT WERE BUSY.", 65);
+    expect({.hull_hits = 1, .loss = Loss::HaleLost}, "MISLAYING A COMMANDER.", 50);
+    expect({.hull_hits = 1, .loss = Loss::ConvoyLost}, "SPILLING A LOT OF FLOUR.", 90);
     expect({.hull_hits = 1, .loss = Loss::OrderLost}, "SPILLING A LORRY.", 130);
     expect({.hull_hits = 1, .loss = Loss::BearDown}, "RETURNING A BEAR IN PIECES.", 170);
     expect({.hull_hits = 1, .loss = Loss::RecordersLost}, "LITTERING WITH MILITARY RECORDS.", 70);

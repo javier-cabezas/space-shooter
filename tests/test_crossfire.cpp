@@ -485,7 +485,7 @@ TEST_CASE("a patch that is shot to pieces as it arrives doesn't stick") {
     hang_patch(w, {300.0f, 570.0f}).hp = 0.0f;
     tick(w);
     CHECK(w.mission()->patches.empty());
-    CHECK((w.mission()->said & (1u << static_cast<unsigned>(Cue::PatchStuck))) == 0);
+    CHECK_FALSE(w.mission()->said.test(static_cast<std::size_t>(Cue::PatchStuck)));
 }
 
 TEST_CASE("a patch is as tough as the wave, and pays a little") {
@@ -820,7 +820,7 @@ TEST_CASE("the last wave of Crossfire waits for the sentries") {
     }
     CHECK(seen);
     CHECK(w.mission()->outcome == Outcome::Flying);
-    CHECK((w.mission()->said & (1u << static_cast<unsigned>(Cue::Sentries))) != 0);
+    CHECK(w.mission()->said.test(static_cast<std::size_t>(Cue::Sentries)));
 }
 
 TEST_CASE("the riveters wait for the next ship when one is lost, and throw nothing meanwhile") {

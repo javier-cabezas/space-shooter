@@ -104,6 +104,26 @@ void Player::update(const PlayerInput& input, float dt, const Rect& bounds, floa
     bank_ += (sideways - bank_) * bank_k;
 }
 
+void Player::drift(Vec2 fall, Vec2 rate, const PlayerInput& input, float dt, const Rect& bounds) {
+    vel_.x += (fall.x - vel_.x) * (1.0f - std::exp(-rate.x * dt));
+    vel_.y += (fall.y - vel_.y) * (1.0f - std::exp(-rate.y * dt));
+    pos_ += vel_ * dt;
+    const Vec2 clamped = clamp_to(pos_, bounds);
+    vel_ = {clamped.x != pos_.x ? 0.0f : vel_.x, clamped.y != pos_.y ? 0.0f : vel_.y};
+    pos_ = clamped;
+    invulnerable_ = std::max(invulnerable_ - dt, 0.0f);
+    turn(input, dt);
+    bank_ *= std::exp(-3.0f * dt);
+}
+
+void Player::bounce(Vec2 pos, Vec2 out, const Rect& bounds) {
+    pos_ = clamp_to(pos, bounds);
+    const float in = vel_.x * out.x + vel_.y * out.y;
+    if (in < 0.0f) {
+        vel_ += out * (-1.4f * in);
+    }
+}
+
 void Player::coast_to(Vec2 hold, float bank, float dt) {
     // Critically damped: it keeps the speed it had and comes to rest without swinging past.
     constexpr float kPull = 4.5f;

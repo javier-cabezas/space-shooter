@@ -941,7 +941,7 @@ TEST_CASE("after a loss the rest falls, and nothing of it counts") {
 // ---------------------------------------------------------------- what is said, and the edges of it all
 
 TEST_CASE("a finished squadron, a broken strap and Kane's own recorder are each called out") {
-    const auto said = [](const World& w, Cue cue) { return ((w.mission()->said >> static_cast<unsigned>(cue)) & 1U) != 0; };
+    const auto said = [](const World& w, Cue cue) { return w.mission()->said.test(static_cast<std::size_t>(cue)); };
     World w = flying(1);
     hand_over(w, 3);
     CHECK_FALSE(said(w, Cue::SquadronFound));
@@ -964,7 +964,7 @@ TEST_CASE("a finished squadron, a broken strap and Kane's own recorder are each 
 }
 
 TEST_CASE("Tanaka has something to say once a recorder is shot out of the scow") {
-    const auto said = [](const World& w) { return ((w.mission()->said >> static_cast<unsigned>(Cue::ScowShaken)) & 1U) != 0; };
+    const auto said = [](const World& w) { return w.mission()->said.test(static_cast<std::size_t>(Cue::ScowShaken)); };
     World w = flying();
     Scow& scow = *roll(w).scow;
     scow.since = 100.0f;

@@ -46,7 +46,7 @@ Synth sounds, so a pickup or a fanfare never clashes with it.
 
 | Piece | When | What it is |
 |---|---|---|
-| `hangar` | The menus, the talks, a trader | **Deck**, the crew at work: a slow, heavy groove of struck iron, steam and a low growl. 46 s |
+| `hangar` | The menus, the talks, a trader, and Hale's Hour until he stops. His calls have no music | **Deck**, the crew at work: a slow, heavy groove of struck iron, steam and a low growl. 46 s |
 | `flight` | Waves of enemies | **Breaks**: a drummer's syncopated breakbeat, with a calm of eight bars in the middle. 2:04 |
 | `boss_warning` | The three seconds of the warning | Seven beats that climb to the boss's first |
 | `boss` | From the moment it arrives | **Machines**: rolling toms and struck iron over a growling riff, with two sections at half speed. 1:50 |

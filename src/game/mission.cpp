@@ -1083,6 +1083,49 @@ constexpr std::array kLapSquad{
     WingPlan{Wing::Tanaka, 1, 6}, WingPlan{Wing::Bear, 1, 3}, WingPlan{Wing::Hale, 4, 6},
 };
 
+// ---------------------------------------------------------------- Hale's Hour
+
+constexpr QuietThing hulk(float at, float x, float size) { return {.at = at, .kind = QuietThing::Kind::Hulk, .x = x, .size = size}; }
+constexpr QuietThing post(float at, float x, float angle, float swing) { return {.at = at, .kind = QuietThing::Kind::Post, .x = x, .angle = angle, .swing = swing}; }
+constexpr QuietThing across(float at, float x, float y) { return {.at = at, .kind = QuietThing::Kind::Across, .x = x, .y = y}; }
+constexpr QuietThing down(float at, float x, float y) { return {.at = at, .kind = QuietThing::Kind::Down, .x = x, .y = y}; }
+constexpr QuietThing wall(float at, bool up) { return {.at = at, .kind = QuietThing::Kind::Wall, .y = up ? 1.0f : 0.0f}; }
+
+// Lights that only swing, and time in between.
+constexpr std::array kHourOut{
+    hulk(2.0f, 130.0f, 44.0f), hulk(5.0f, 470.0f, 28.0f), post(7.0f, 60.0f, 130.0f, 35.0f), hulk(14.0f, 330.0f, 44.0f),
+    post(17.0f, 540.0f, 230.0f, 35.0f), hulk(25.0f, 120.0f, 28.0f), post(27.0f, 300.0f, 180.0f, 45.0f),
+    hulk(35.0f, 440.0f, 44.0f), hulk(38.0f, 210.0f, 16.0f), post(41.0f, 60.0f, 110.0f, 30.0f), post(44.0f, 540.0f, 250.0f, 30.0f),
+    hulk(53.0f, 300.0f, 44.0f), post(57.0f, 150.0f, 180.0f, 40.0f), hulk(62.0f, 480.0f, 28.0f),
+    post(66.0f, 450.0f, 180.0f, 40.0f), hulk(72.0f, 200.0f, 44.0f),
+};
+// Machines that turn round and come back, and wrecks to have between them and the ship.
+constexpr std::array kHourPatrol{
+    hulk(1.0f, 150.0f, 44.0f), across(3.0f, 0.0f, 380.0f), hulk(8.0f, 420.0f, 44.0f), down(14.0f, 300.0f, 560.0f),
+    hulk(18.0f, 120.0f, 28.0f), hulk(20.0f, 500.0f, 44.0f), across(26.0f, 600.0f, 450.0f), hulk(31.0f, 280.0f, 44.0f),
+    post(34.0f, 60.0f, 120.0f, 30.0f), across(40.0f, 0.0f, 330.0f), hulk(43.0f, 460.0f, 44.0f), across(46.0f, 600.0f, 560.0f),
+    hulk(52.0f, 150.0f, 44.0f), down(56.0f, 160.0f, 600.0f), down(60.0f, 440.0f, 500.0f), hulk(64.0f, 330.0f, 28.0f),
+    across(70.0f, 0.0f, 480.0f), hulk(73.0f, 480.0f, 44.0f), post(78.0f, 540.0f, 240.0f, 30.0f), hulk(82.0f, 200.0f, 44.0f),
+};
+// Hardly a wreck, and walls of light that there is no way round.
+constexpr std::array kHourLate{
+    wall(3.0f, false), post(11.0f, 60.0f, 115.0f, 35.0f), post(14.0f, 540.0f, 245.0f, 35.0f), wall(22.0f, true),
+    wall(29.0f, false), across(34.0f, 0.0f, 420.0f), hulk(37.0f, 420.0f, 28.0f), across(41.0f, 600.0f, 560.0f),
+    wall(49.0f, false), wall(52.0f, true), post(57.0f, 300.0f, 180.0f, 60.0f), post(61.0f, 120.0f, 160.0f, 40.0f),
+    post(63.0f, 480.0f, 200.0f, 40.0f), wall(71.0f, true), wall(77.0f, false),
+};
+constexpr std::array kHourPlaces{
+    QuietPlan{.seconds = 85.0f, .things = kHourOut, .from = 20, .to = 38},
+    QuietPlan{.seconds = 95.0f, .things = kHourPatrol, .from = 38, .to = 58},
+    QuietPlan{.seconds = 87.0f, .things = kHourLate, .from = 58, .to = 74},
+};
+constexpr std::array kHour{MissionWave{1, {}}, MissionWave{1, {}}, MissionWave{1, {}}};
+constexpr std::array kHourActs{
+    MissionAct{1, "OUT", "LET GO, AND THEY TAKE YOU FOR A WRECK"},
+    MissionAct{2, "THE PATROL", "THEY COME BACK. WRECKS STOP THEIR LIGHT"},
+    MissionAct{3, "21:14", "BE COLD WHEN THE WALL OF LIGHT COMES"},
+};
+
 // ---------------------------------------------------------------- the list
 
 // What has to be beaten before a mission opens. What a boss needs is in progress.cpp.
@@ -1092,9 +1135,9 @@ constexpr std::array<std::string_view, 1> kAfterBring{"bring_it_back"};
 constexpr std::array<std::string_view, 1> kAfterFillHerUp{"fill_her_up"};
 constexpr std::array<std::string_view, 1> kAfterDelivery{"special_delivery"};
 constexpr std::array<std::string_view, 1> kAfterDinner{"late_for_dinner"};
+constexpr std::array<std::string_view, 1> kAfterRollCall{"roll_call"};
 constexpr std::array<std::string_view, 3> kAfterFriends{"roll_call", "both_wings", "keeping_count"};
 
-// The chart has room for the two that Victory Lane still lacks at {180, 158} and {366, 124}.
 constexpr std::array kMissions{
     MissionSpec{.id = "tryouts",
                 .name = "TRYOUTS",
@@ -1282,6 +1325,20 @@ constexpr std::array kMissions{
                 .xp = 380,
                 .salvage = 60,
                 .convoys = kThroughWay},
+    MissionSpec{.id = "hales_hour",
+                .name = "HALE'S HOUR",
+                .kind = MissionKind::Quiet,
+                .role = MissionRole::Character,
+                .briefing = "HE FLIES OUT ALONE EVERY WEEK, WITH THE RADIO OFF. FOLLOW HIM, AND STAY UNSEEN.",
+                .chart = {366.0f, 124.0f},
+                .after = kAfterRollCall,
+                .waves = kHour,
+                .acts = kHourActs,
+                .bonus = {"NOTHING EVER SEES YOU", 30},
+                .place = {2, 1.5f, {120.0f, 760.0f}, {0.50f, 0.60f, 0.80f}},
+                .xp = 400,
+                .salvage = 60,
+                .quiets = kHourPlaces},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -1319,6 +1376,7 @@ std::string_view mission_kind_name(MissionKind kind) {
         case MissionKind::Race: return "RACE";
         case MissionKind::Tow: return "TOW";
         case MissionKind::Escort: return "ESCORT";
+        case MissionKind::Quiet: return "QUIET";
         case MissionKind::Crack: return "CRACK";
         case MissionKind::Boss: return "BOSS";
     }
@@ -1359,6 +1417,7 @@ std::string mission_objective(const MissionSpec& spec) {
             return "GATES ADD TIME. FLY HIGH TO GO FASTER";
         case MissionKind::Tow: return "TOW BEAR HOME";
         case MissionKind::Escort: return "SEE THE FREIGHTERS THROUGH TO THE TOWN";
+        case MissionKind::Quiet: return "FOLLOW HALE WITHOUT BEING SEEN";
         case MissionKind::Crack: return "TURN OFF KANE'S RELAY";
         case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
     }
@@ -1367,7 +1426,7 @@ std::string mission_objective(const MissionSpec& spec) {
 
 std::string opening_objective(const MissionSpec& spec) {
     const bool targets = !spec.tasks.empty() && spec.tasks.front().targets > 0;
-    return !spec.acts.empty() && (targets || spec.overdrive.points > 0 || !spec.tows.empty() || !spec.relays.empty() || !spec.convoys.empty()) ? std::string(spec.acts.front().objective) : mission_objective(spec);
+    return !spec.acts.empty() && (targets || spec.overdrive.points > 0 || !spec.tows.empty() || !spec.relays.empty() || !spec.convoys.empty() || !spec.quiets.empty()) ? std::string(spec.acts.front().objective) : mission_objective(spec);
 }
 
 int act_starting(const MissionSpec& spec, int wave) {
@@ -1385,6 +1444,8 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
         case MissionState::Loss::OrderLost: return "THE BIG ORDER IS LOST";
         case MissionState::Loss::BearDown: return "BEAR WAS SHOT DOWN";
         case MissionState::Loss::ConvoyLost: return "THE TOWN GOT NOTHING TO EAT";
+        case MissionState::Loss::HaleTurnedBack: return "HALE TURNED BACK TO GET YOU";
+        case MissionState::Loss::HaleLost: return "YOU LOST HIM IN THE DARK";
         case MissionState::Loss::BearAdrift: return "BEAR DRIFTED OUT OF REACH";
         case MissionState::Loss::WrenIn: return "WREN HAD TO COME IN";
         case MissionState::Loss::AlarmRaised: return "THE ALARM GOT THROUGH TO KANE";

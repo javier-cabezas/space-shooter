@@ -170,6 +170,12 @@ for side, s_ in (("left", -1), ("right", 1)):
 SHEETS["toll_gun"] = Sheet("convoy", (68, 68), build=dict(kind="gun"), headings=32, tilt=0, columns=8, samples=48)
 SHEETS["toll_gun_wreck"] = Sheet("convoy", (56, 56), build=dict(kind="gun", wreck=True), tilt=0, samples=96)
 
+# Hale's Hour: the machines that still search.
+SHEETS["search_post"] = Sheet("quiet", (54, 54), build=dict(kind="post"), headings=32, columns=8, samples=48, scale=3)
+SHEETS["search_patrol"] = Sheet("quiet", (84, 84), build=dict(kind="patrol"), headings=32, columns=8, samples=48)
+for side, s_ in (("left", -1), ("right", 1)):
+    SHEETS["search_wall_" + side] = Sheet("quiet", (56, 112), build=dict(kind="wall", side=s_), tilt=0, samples=96)
+
 # Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
 SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)
 SHEETS["target_face"] = Sheet("show", (54, 54), build=dict(kind="target", face=True), headings=16, columns=8, samples=64)

@@ -19,6 +19,7 @@ add_executable(shooter_tests
     test_tow.cpp
     test_relay.cpp
     test_convoy.cpp
+    test_quiet.cpp
     test_wings.cpp
     test_beacons.cpp
     test_chase.cpp

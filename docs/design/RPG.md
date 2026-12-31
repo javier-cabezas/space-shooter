@@ -304,6 +304,7 @@ region's story, about one of the squadron, a contract on the side, or hidden, wh
 | Bring It Back | Story | Tow | Tow Bear home in three acts of 95, 105 and 110 seconds with him on the line. Bonus: nobody cuts it | 380 | 70, and 30 for the bonus |
 | Blackout | Story | Crack | Take Kane's relay apart in three acts: six guns and their fuses, the core behind two rings, and the core behind three locks. Bonus: set off no surge | 420 | 70, and 30 for the bonus |
 | Straight Through | Character | Escort | See three freighters through a closed lane in three acts of 95, 90 and 90 seconds on the move. It is lost with Bear's, or with both of the others. Bonus: all three arrive | 380 | 60, and 30 for the bonus |
+| Hale's Hour | Character | Quiet | Follow Hale for three acts of 85, 95 and 87 seconds, unarmed, past lights that see a running engine. It is lost at the third time seen in one act, or after 8 seconds too far behind him. Bonus: never seen in any act flown | 400 | 60, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -316,10 +317,10 @@ amber while the one it leads to is still locked, and bright once that is open. I
 that one is beaten too.
 
 - **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
-  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire and Bring It Back, and that opens Blackout and Straight Through, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count. Roll Call, Both Wings and Keeping Count together open The Ninth Seat. A **hidden** mission isn't on the map, and isn't counted
+  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire and Bring It Back, and that opens Blackout and Straight Through, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count, Roll Call opens Hale's Hour. Roll Call, Both Wings and Keeping Count together open The Ninth Seat. A **hidden** mission isn't on the map, and isn't counted
   in what is left there, until it opens. Then it counts for the boss as the others do. The story missions of
   a region open in order. Its boss opens after all of them and any three of the other nine, or
-  the same share of those built so far, rounded up: with the seven there are now, the hidden one aside, that is any three.
+  the same share of those built so far, rounded up: with the eight there are now, the hidden one aside, that is any three.
   A locked mission can be looked at but not flown.
 - **Rank** (`board_rank`). A new pilot is 912th on the Board. Each mission beaten in the first region
   moves them up, to 655th, 471st, 338th, 243rd, 174th and so on to 10th with all 14, whichever they are.
@@ -348,7 +349,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised`, `quarry_lost`, `bear_adrift`, `convoy_lost` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised`, `quarry_lost`, `bear_adrift`, `convoy_lost`, `hale_turned_back`, `hale_lost` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -370,12 +371,12 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery, Fill Her Up, Roll Call and Both Wings one for the
-  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back, Blackout, Straight Through and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat, Bring It Back, Blackout, Straight Through, Hale's Hour and Victory Lap some lines (`Cue`) answer what happens instead, each once
   a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
   next wave begins, and its own line waits. What can wait (`World::aside`) is only said while nobody is speaking. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
-  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in, 45 for running out of time, 55 for letting the alarm through, 35 for losing the ship in the dark, 85 for letting Bear drift off and 90 for losing the freighters. A win after the first is judged by how it was
+  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in, 45 for running out of time, 55 for letting the alarm through, 35 for losing the ship in the dark, 85 for letting Bear drift off, 90 for losing the freighters, 65 for Hale turning back and 50 for losing Hale. A win after the first is judged by how it was
   flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
   one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
@@ -561,6 +562,15 @@ that one is beaten too.
     units in front of the bar, and no shot of the ship's gets through it from either side, nor do bombs, the Rail Lance or Phase Mines hurt the guns from outside. A Phase Mine that is left inside still does. The flak of the Aegis hurts them twice as much. Ships and enemy shots do get through. The freighters stop in front of it until all four guns are gone.
   - *Act 3:* the others go on ahead, and the ship stays with the worse of the two behind. It sways further, and its engine cuts out for 5 seconds every 21, the first time after 13. Halfway Bear comes back and flies in front of it. If
     it is lost, the other one has to be brought in instead.
+- **Quiet** (`quiet.hpp`, `world_quiet.cpp`). In Hale's Hour nothing is shot at: the ship has no guns, bombs or special here, and no power-ups come. Hale flies ahead of it, and the ship can't pass him.
+  - **Any steering is the engine.** It shows 0.1 seconds after the stick is touched and is **cold** 0.55 seconds after it is let go. A cold ship drifts back at 58 units a second and keeps some of its way to the side. With the engine on it
+    flies at 85% of its speed. `ENGINE ON` or `OFF` and a meter stand where the special does.
+  - **Lights** see a ship that has its engine on, after half a second in them, and take a cold one for a wreck. That pays 150 points, once for each light. Wrecks stop light, and a ship that runs into one, or into a machine, takes 1.
+    *Buoys* swing a light of 350 units over an arc. *Patrols* carry one of 290, turn round and come back, and hear an engine within 135 units, in the dark too: they stop and look there for as long as it runs, and 1.6 seconds more.
+    A *wall* of light 96 units deep goes from one end of the field to the other after a warning of 1.6 seconds, and there is no way round it.
+  - **Seen** is counted in each act, and the count starts again with the next. After each time there are 3.2 seconds in which nothing is noticed. At the third, Hale turns back. Below the bottom 85 units of the field the ship is falling behind,
+    and loses him after 8 seconds. Hale's own engine goes out 0.8 seconds before a light gets to him, which is the warning.
+  - *At 21:14* he stops. Nothing can be lost any more, and he calls the eight squadrons, 3.1 seconds each. A button goes on to the next call.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
 - **Catch, Hold, Race, Tow, Crack and Escort, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.

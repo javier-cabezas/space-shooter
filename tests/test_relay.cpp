@@ -105,7 +105,7 @@ Vec2 plate(const Relay& r, int place, bool inner = false) {
     return Relay::kRing + Vec2{std::sin(a), -std::cos(a)} * (inner ? Relay::kInner : Relay::kOuter);
 }
 
-bool said(const World& w, Cue cue) { return ((w.mission()->said >> static_cast<unsigned>(cue)) & 1U) != 0; }
+bool said(const World& w, Cue cue) { return w.mission()->said.test(static_cast<std::size_t>(cue)); }
 
 /// Breaks all three locks at once.
 void open_core(World& w) {

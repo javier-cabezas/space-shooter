@@ -432,6 +432,52 @@ constexpr std::array kThroughCues{
     CueLine{Cue::BearTurns, {Bear, "I'M NOT LEAVING HER OUT HERE. COMING BACK. MOVE OVER, ROOKIE."}},
 };
 
+// ---------------------------------------------------------------- Hale's Hour
+
+constexpr std::array kHourBrief{
+    Speech{Wren, "EVERY THURSDAY AT EIGHT THE COMMANDER TAKES HIS SHIP OUT ALONE, AND TURNS THE RADIO OFF. HE'S BACK BY TEN."},
+    Speech{Tanaka, "IT'S HIS HOUR. WE DON'T ASK."},
+    Speech{Bear, "WHERE HE GOES, MACHINES FROM THE WAR ARE STILL SEARCHING. NOBODY EVER TOLD THEM IT'S OVER."},
+    Speech{Wren, "SO GO AFTER HIM, AND DON'T SHOOT. THEY LOOK FOR ENGINES. LET GO OF THE STICK AND YOU'RE ONE MORE WRECK."},
+};
+constexpr std::array kHourReplies{
+    Reply{"ISN'T THIS SPYING?", {Tanaka, "IT'S LOOKING AFTER SOMEBODY WHO WOULDN'T LIKE IT. SO, YES."}},
+    Reply{"DID ANYBODY EVER ASK HIM?", {Bear, "I DID, ONCE. HE SAID HE WAS CHECKING THE LIGHTS. THERE ARE NO LIGHTS OUT THERE. NOT OURS."}},
+};
+constexpr std::array kHourDebrief{
+    Speech{Hale, "YOU FLY TOO CLOSE. I KNEW YOU WERE THERE BEFORE THE FIRST WRECK."},
+    Speech{Hale, "EIGHT SQUADRONS. I CALL THEM AT THE MINUTE WE LOST THEM. SOMEBODY SHOULD."},
+    Speech{Wren, "HAS ANYBODY EVER ANSWERED?"},
+    Speech{Hale, "NOT YET. AND ROOKIE: THOSE MACHINES NEVER LOOK TWICE AT A COLD SHIP. IF YOUR ENGINE STALLS, REMEMBER THAT."},
+};
+constexpr std::array kHourRadio{
+    RadioCall{1, {Wren, "YOU CAN HEAR US. DON'T ANSWER. HE'S RIGHT IN FRONT OF YOU."}},
+    RadioCall{2, {Bear, "THOSE ARE PATROLS. THEY GO OUT, TURN ROUND AND COME BACK. SAME AS TWELVE YEARS AGO."}},
+    RadioCall{3, {Tanaka, "IT'S NEARLY A QUARTER PAST NINE. HE NEVER SAID WHAT HAPPENS THEN. WE'LL BE QUIET NOW."}},
+};
+constexpr std::array kHourCues{
+    CueLine{Cue::HaleDark, {Wren, "HIS ENGINE JUST WENT OUT! THAT MEANS THERE'S A LIGHT COMING. DO WHAT HE DOES."}},
+    CueLine{Cue::TakenForWreck, {Wren, "IT LOOKED RIGHT AT YOU AND WENT ON. IT THINKS YOU'RE SCRAP. WELL DONE."}},
+    CueLine{Cue::Spotted, {Tanaka, "IT HAS SEEN YOU! ENGINE OFF, AND DON'T TOUCH ANYTHING!"}},
+    CueLine{Cue::Heard, {Bear, "A PATROL HEARS AN ENGINE THAT CLOSE, EVEN IN THE DARK. GIVE IT MORE ROOM."}},
+    CueLine{Cue::WallComes, {Tanaka, "TWO OF THEM, WITH LIGHT ALL THE WAY ACROSS. THERE'S NO WAY ROUND. BE COLD."}},
+    CueLine{Cue::Knocked, {Bear, "A COLD SHIP DOESN'T STEER. LOOK WHERE YOU'RE GOING BEFORE YOU LET GO."}},
+    CueLine{Cue::FallsBehind, {Wren, "YOU'RE LOSING HIM. DRIFTING TAKES YOU BACK. CATCH UP WHILE IT'S DARK."}},
+};
+// At the minute they were lost, one after another. He says please once.
+constexpr std::array kHourCalls{
+    Speech{Hale, "FIRST SQUADRON, THIS IS THE NINTH. COME IN."},
+    Speech{Hale, "SECOND SQUADRON, COME IN."},
+    Speech{Hale, "THIRD SQUADRON, COME IN. PLEASE."},
+    Speech{Hale, "FOURTH SQUADRON, COME IN."},
+    Speech{Hale, "FIFTH SQUADRON, COME IN."},
+    Speech{Hale, "SIXTH SQUADRON, COME IN."},
+    Speech{Hale, "SEVENTH SQUADRON, COME IN."},
+    Speech{Hale, "EIGHTH SQUADRON, COME IN."},
+    Speech{Hale, "21:14. NOTHING HEARD. THE NINTH IS GOING HOME."},
+    Speech{Hale, "THAT MEANS YOU TOO, ROOKIE. START YOUR ENGINE."},
+};
+
 // ---------------------------------------------------------------- Bring It Back
 
 constexpr std::array kBringBrief{
@@ -535,6 +581,8 @@ constexpr std::array kStories{
                  "FEEDING PEOPLE WITHOUT A PERMIT.", 380, {}, {}, {}, kThroughCues},
     MissionStory{"bring_it_back", {kBringBrief, kBringReplies}, {kBringDebrief}, kBringRadio,
                  "REMOVING A WRECK WITH A MAN IN IT.", 420, {}, {}, {}, kBringCues},
+    MissionStory{"hales_hour", {kHourBrief, kHourReplies}, {kHourDebrief}, kHourRadio,
+                 "FOLLOWING AN OFFICER, WITH CONCERN.", 400, {}, {}, {}, kHourCues, kHourCalls},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
                  "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };
@@ -646,6 +694,8 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
         case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
         case MissionState::Loss::ConvoyLost: return {"SPILLING A LOT OF FLOUR.", 90};
+        case MissionState::Loss::HaleTurnedBack: return {"WAKING MACHINES THAT WERE BUSY.", 65};
+        case MissionState::Loss::HaleLost: return {"MISLAYING A COMMANDER.", 50};
         case MissionState::Loss::BearAdrift: return {"LITTERING. WITH A LARGE MAN.", 85};
         case MissionState::Loss::WrenIn: return {"KEEPING AN ENGINEER OUT TOO LONG.", 75};
         case MissionState::Loss::RecordersLost: return {"LITTERING WITH MILITARY RECORDS.", 70};

@@ -98,6 +98,10 @@ public:
     explicit Player(Hull hull, Vec2 start, const ShipStats& stats = {});
 
     void update(const PlayerInput& input, float dt, const Rect& bounds, float speed_scale = 1.0f);
+    /// Drifts with the engine off, towards the speed `fall` at `rate` a second, across and along. It turns all the same.
+    void drift(Vec2 fall, Vec2 rate, const PlayerInput& input, float dt, const Rect& bounds);
+    /// Put at `pos` by something it has run into, and thrown back off it along `out`.
+    void bounce(Vec2 pos, Vec2 out, const Rect& bounds);
     /// Flies by itself, nose up the screen: settles at `hold`, rolled to `bank`.
     void coast_to(Vec2 hold, float bank, float dt);
     /// Races off the top of the screen.

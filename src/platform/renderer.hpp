@@ -190,6 +190,11 @@ private:
     /// or towards black if it is below 0.
     void draw_recorder(RecorderKind kind, int squadron, Vec2 at, float turn, float tumble, float scale, float pale = 0.0f);
     void draw_recorders(const MissionState& m, float time_seconds);
+    void draw_quiet(const World& world, float time_seconds);
+    void draw_search_light(const Quiet& q, const Searcher& s, SDL_FColor color);
+    void draw_light_wall(const Searcher& s, SDL_FColor color, float time_seconds);
+    /// How nearly the ship has been seen, round it.
+    void draw_noticed(const World& world);
     void draw_convoy(const MissionState& m, Vec2 ship, float time_seconds);
     void draw_toll_gate(const TollGate& gate, float time_seconds);
     void draw_near_ring(const Convoy& c, Vec2 ship, float time_seconds);

@@ -333,6 +333,8 @@ public:
     [[nodiscard]] std::vector<Vec2> toll_marks() const;
     /// Which side of a shut gate's curtain that is: 1 inside, -1 outside, or 0 with no such gate.
     [[nodiscard]] int curtain_side(Vec2 at) const;
+    /// Hale's hour, with everything that searches for a warm engine, or nullptr.
+    [[nodiscard]] const Quiet* quiet() const;
     /// What enemies aim at: the holo decoy while one is up, else the ship, or nothing if it is dead. While
     /// Bear is looked after, one at `from` aims at him if he is closer.
     [[nodiscard]] std::optional<Vec2> enemy_target(std::optional<Vec2> from = std::nullopt) const;
@@ -680,6 +682,17 @@ private:
     void hear(Vec2 at, float reach, float stir);
     void wake_up(LaneThing& t);
     // The relay of Blackout (world_relay.cpp).
+    // Hale's Hour (world_quiet.cpp)
+    void open_quiet(MissionState& m);
+    /// Flies the ship with its engine low, or lets it drift. False in any other mission.
+    bool steer_quietly(const PlayerInput& input, float dt);
+    void bring_quiet_things(MissionState& m);
+    void steer_hale(MissionState& m, float dt);
+    void knock_on_hulks(Quiet& q);
+    void spotted(MissionState& m, const Searcher& by);
+    void update_quiet(MissionState& m, bool skip, float dt);
+    void hale_calls(MissionState& m, bool skip, float dt);
+
     void open_convoy(MissionState& m);
     void bring_back(Convoy& c, Freighter& f);
     void hurt_freighter(MissionState& m, Freighter& f, float amount);

@@ -144,6 +144,57 @@ std::optional<Vec2> convoy_spot(const World& world, Vec2 pos, bool ahead) {
     return c->middle() + Vec2{0.0f, c->near() * (world.hull() == Hull::Aegis && !ahead ? -0.85f : 0.55f)};
 }
 
+/// Flies Hale's hour: up behind him while it is dark, round the wrecks, and cold before a light comes.
+PlayerInput quiet_input(const World& world, const Quiet& q) {
+    PlayerInput in;
+    const Vec2 pos = world.player().position();
+    const Vec2 vel = world.player().velocity();
+    constexpr float kRoom = 30.0f;
+    const auto coming = [&](const Hulk& h, float seconds) {
+        // Where it will be from the ship if neither does anything about it.
+        const Vec2 off = h.pos + Vec2{0.0f, Quiet::kFlow} * seconds - (pos + vel * seconds);
+        return off.length() < h.radius + kRoom;
+    };
+    std::vector<Hulk> solid = q.hulks;
+    for (const Searcher& s : q.searchers) {
+        if (!s.wall()) {
+            solid.push_back({s.pos, Searcher::kBody});
+        }
+    }
+    const bool knock = std::ranges::any_of(solid, [&](const Hulk& h) { return coming(h, 0.3f) || coming(h, 0.7f); });
+    if (q.alarm > 0.0f && !knock) {
+        return in;
+    }
+    for (float ahead = 0.0f; ahead < 0.95f && !knock; ahead += 0.15f) {
+        if (q.searched(pos + vel * ahead, ahead)) {
+            return in;
+        }
+    }
+    if (knock && q.searched(pos)) {
+        return in;  // better a scratch
+    }
+    Vec2 want{std::clamp(q.hale.x, 120.0f, 480.0f), 520.0f};
+    // Away from a patrol that could hear it.
+    for (const Searcher& s : q.searchers) {
+        if (s.patrol() && (s.pos - pos).length() < Searcher::kHears + 70.0f) {
+            want = pos + (pos - s.pos).normalized() * 120.0f;
+        }
+    }
+    for (const Hulk& h : solid) {
+        const float room = h.radius + kRoom + 14.0f;
+        if (h.pos.y > pos.y - 260.0f && h.pos.y < pos.y + room && std::abs(want.x - h.pos.x) < room) {
+            const bool left = h.pos.x > 600.0f - room - 20.0f || (h.pos.x > room + 20.0f && pos.x < h.pos.x);
+            want.x = h.pos.x + (left ? -room : room);
+        }
+    }
+    const Vec2 to = want - pos;
+    if (to.length() < 26.0f && pos.y < 640.0f) {
+        return in;
+    }
+    in.move = {std::clamp(to.x / 45.0f, -1.0f, 1.0f), std::clamp(to.y / 60.0f, -1.0f, 1.0f)};
+    return in;
+}
+
 /// What of the relay to go for, the closest of what can be hurt, with nothing under power in the line to it.
 std::optional<Vec2> relay_mark(const World& world, Vec2 pos) {
     const Relay* r = world.relay();
@@ -534,6 +585,9 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
         return in;
     }
     const Vec2 pos = p.position();
+    if (const Quiet* q = world.quiet()) {
+        return quiet_input(world, *q);
+    }
     // Specials: press when the meter is full. The Lance holds until its beam has charged,
     // then lets go (the release fires it). The Aegis waits for its dome to drop, or the
     // press would be refused and stay held, so no fresh press would ever follow.

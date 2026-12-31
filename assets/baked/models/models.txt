@@ -99,6 +99,10 @@ toll_bar_left 660 128 2 1 1 360 1
 toll_bar_right 660 128 2 1 1 360 1
 toll_gun 136 136 2 8 32 360 1
 toll_gun_wreck 112 112 2 1 1 360 1
+search_post 162 162 3 8 32 360 1
+search_patrol 168 168 2 8 32 360 1
+search_wall_left 112 224 2 1 1 360 1
+search_wall_right 112 224 2 1 1 360 1
 target 108 108 2 8 16 360 1
 target_face 108 108 2 8 16 360 1
 lap_light 124 124 2 1 1 360 1

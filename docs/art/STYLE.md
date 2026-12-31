@@ -137,6 +137,9 @@ The freighters of Straight Through (`convoy.py`) are blunt working ships with th
 engine. Kane's toll gate is a dark bar in two halves with his gold on it, `TOLL` on one and his name on the other, which slide apart when it opens. The curtain under it is a thin sheet of gold light with a bright hem, drawn by the game.
 The dashed ring round the freighters is teal while they move, gold while the act opens or something holds them, and orange while they wait for the ship.
 
+The searching machines of Hale's Hour (`quiet.py`) are blue grey with orange clamps and rust, like the relay, and have one lamp each: a buoy, a patrol with two short wings, and the two ends of the wall. Their light is a pale cone drawn by the game, cut where a wreck
+stands in it, and it turns red with the lamp once they have seen the ship. Hale's own flame is out while he is cold, and so is the player's.
+
 The bosses are `dreadnought.py` and `victory.py`, about 210 by 144 units, at five angles of roll up to 14
 degrees. Each has four sheets, because its wing guns come off: `boss_victory` with both, `_0` without the
 one on the left of the screen, `_1` without the right one and `_01` without either. `Boss::kGunBoxes` and
@@ -259,14 +262,14 @@ as it holds the ship.
 
 A mission can have a planet of its own, larger and nearly still, and a tint over the sky (`MissionPlace`):
 Home Field has the moon, 1.9 times its size, under a cold blue sky, Special Delivery the green planet low on the
-right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, Roll Call the blue planet low on the left under a dusky one, Both Wings the moon under a cold blue one, Keeping Count the gas giant under a deep blue one, The Ninth Seat the ice planet under a cold one, Bring It Back the volcanic planet low on the left under a rusty one, Blackout the ringed one behind the relay under a cold grey one, Straight Through the blue planet on the right under a pale warm one, and Victory Lap the moon again,
+right, Fill Her Up the gas giant under a warm one, Late for Dinner the volcanic planet under a dark red one, Tryouts the ice planet, Crossfire the same one under a green one, Roll Call the blue planet low on the left under a dusky one, Both Wings the moon under a cold blue one, Keeping Count the gas giant under a deep blue one, The Ninth Seat the ice planet under a cold one, Bring It Back the volcanic planet low on the left under a rusty one, Blackout the ringed one behind the relay under a cold grey one, Straight Through the blue planet on the right under a pale warm one, Hale's Hour the moon low on the left under a dark blue one, and Victory Lap the moon again,
 larger and under a gold one. A planet that close is drawn darker, so that
 shots and words stand out from it, and is kept off the counters at the top left.
 
 The star chart's markers are 52-unit dark discs: `map_open` with an amber rim, `map_beaten` with a
 green rim and a tick, `map_locked` with a grey rim and a padlock, so the state reads without the
 colour. A 28-unit glyph for the kind of mission sits on top (`kind_waves`, `kind_defend`,
-`kind_catch`, `kind_hold`, `kind_race`, `kind_tow`, `kind_crack`, `kind_escort`, `kind_boss`), drawn in lines about 2 units wide. The
+`kind_catch`, `kind_hold`, `kind_race`, `kind_tow`, `kind_crack`, `kind_escort`, `kind_quiet`, `kind_boss`), drawn in lines about 2 units wide. The
 renderer draws the routes, the glow, the corners around the highlighted marker and the gold star of a
 bonus.
 

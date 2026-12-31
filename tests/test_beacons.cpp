@@ -165,7 +165,7 @@ TEST_CASE("a beacon that is left lit brings the alarm closer, once, and Wren say
     run(w, 0.3f);
     CHECK(w.mission()->race.lit == 1);
     CHECK(w.mission()->clock == Catch::Approx(clock - 0.3f - BeaconRace::kLitSeconds).margin(0.05));
-    CHECK((w.mission()->said & (1u << static_cast<unsigned>(Cue::LeftLit))) != 0);
+    CHECK(w.mission()->said.test(static_cast<std::size_t>(Cue::LeftLit)));
     REQUIRE(w.mission()->lane.notes.size() == 1);
     CHECK(w.mission()->lane.notes.front().seconds == -static_cast<int>(BeaconRace::kLitSeconds));
     run(w, 1.0f);
@@ -592,8 +592,8 @@ TEST_CASE("each heat goes to whoever has put out more, and the next starts from 
         CHECK(m.race.hers == 0);
         CHECK(m.race.runners == 0);
         CHECK_FALSE(m.race.helped);
-        CHECK(((m.said >> static_cast<unsigned>(Cue::HeatWon)) & 1u) == (own > hers ? 1u : 0u));
-        CHECK(((m.said >> static_cast<unsigned>(Cue::HeatLost)) & 1u) == (own < hers ? 1u : 0u));
+        CHECK(m.said.test(static_cast<std::size_t>(Cue::HeatWon)) == (own > hers));
+        CHECK(m.said.test(static_cast<std::size_t>(Cue::HeatLost)) == (own < hers));
         CHECK_FALSE(m.bonus_missed);
     }
 }
@@ -847,7 +847,7 @@ TEST_CASE("the wake is felt little by little, and a ship that is lost is out of 
 }
 
 TEST_CASE("the messengers and the mast are called out as they come, and as one gets away") {
-    const auto said = [](const World& w, Cue cue) { return ((w.mission()->said >> static_cast<unsigned>(cue)) & 1u) != 0; };
+    const auto said = [](const World& w, Cue cue) { return w.mission()->said.test(static_cast<std::size_t>(cue)); };
     World w = in_heat(1);
     w.mission()->race.runners = 0;
     w.mission()->lane.run = count().heats[1].first_runner;

@@ -25,11 +25,12 @@ bool light_enemy(const Enemy& e) { return e.minion || e.kind == EnemyKind::Drone
 }  // namespace
 
 bool World::cue(Cue c) {
-    const std::uint64_t bit = std::uint64_t{1} << static_cast<unsigned>(c);
-    if (!mission_ || (mission_->said & bit) != 0 || ending()) {
+    static_assert(static_cast<std::size_t>(Cue::MinesOpened) < decltype(MissionState::said){}.size());  // the last of them
+    const auto bit = static_cast<std::size_t>(c);
+    if (!mission_ || mission_->said.test(bit) || ending()) {
         return false;
     }
-    mission_->said |= bit;
+    mission_->said.set(bit);
     if (const Speech* line = cue_call(mission_->spec->id, c)) {
         say(line);
         mission_->radio_cue = true;

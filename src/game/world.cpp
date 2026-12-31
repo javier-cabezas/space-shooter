@@ -316,6 +316,9 @@ void World::furnish_act(MissionState& m) {
     if (m.convoy_plan() != nullptr) {
         open_convoy(m);
     }
+    if (m.quiet_plan() != nullptr) {
+        open_quiet(m);
+    }
     if (m.relay_plan() != nullptr) {
         open_relay(m);
     }
@@ -439,7 +442,7 @@ void World::tick(const PlayerInput& raw_input) {
     const auto dt = static_cast<float>(kTickSeconds);
     ++ticks_;
     background_.update(dt);
-    if (mission_ && mission_->tow_plan() != nullptr) {
+    if (mission_ && (mission_->tow_plan() != nullptr || mission_->quiet_plan() != nullptr)) {
         background_.asteroids().clear();  // a rock out here is one to keep clear of, so none is only for show
     }
 
@@ -487,7 +490,10 @@ void World::tick(const PlayerInput& raw_input) {
             if (mission_ && mission_->tow.hooked) {
                 speed_scale *= hull_ == Hull::Aegis ? 1.0f : Tow::kLoaded;  // which is heavy enough not to notice him
             }
-            player_.update(input, dt, play_bounds(), speed_scale);
+            const bool quietly = steer_quietly(input, dt);  // and without a shot
+            if (!quietly) {
+                player_.update(input, dt, play_bounds(), speed_scale);
+            }
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);
             float fire_rate_scale = stats_.scale(PartStat::FireRate);
             if (hull_ == Hull::Wisp && specials_.graze_buff_timer > 0.0f) {
@@ -495,13 +501,15 @@ void World::tick(const PlayerInput& raw_input) {
             }
             const float cooldown = primary_weapon(hull_).cooldown *
                                    (loadout_.rapid_timer > 0.0f ? kRapidCooldownScale : 1.0f) / (fire_rate_scale * fire_tempo());
-            if (player_.tick_weapon(input.fire || input.fire_pressed, cooldown, dt)) {
+            if (!quietly && player_.tick_weapon(input.fire || input.fire_pressed, cooldown, dt)) {
                 fire_primary();
             }
-            fire_missiles(dt);
             recharge_shield(dt);
-            update_specials(input, dt);
-            if (input.bomb_pressed || (input.bomb && !prev_input_.bomb)) {
+            if (!quietly) {
+                fire_missiles(dt);
+                update_specials(input, dt);
+            }
+            if (!quietly && (input.bomb_pressed || (input.bomb && !prev_input_.bomb))) {
                 use_bomb();
             }
         }
@@ -2584,7 +2592,9 @@ void World::start_wave(int n) {
         mission_->act = act;
         checkpoint_ = Checkpoint{act, loadout_.weapon_level, loadout_.bombs, player_.thrust_level(), mission_->station, mission_->caught,
                                  std::max(mission_->clock, Lane::kLeastClock), mission_->lights_left};
-        drift_in_power_up();
+        if (mission_->quiet_plan() == nullptr) {
+            drift_in_power_up();
+        }
     }
     if (act >= 0) {
         furnish_act(*mission_);
@@ -2607,6 +2617,9 @@ void World::update_waves(float dt) {
     WaveState& w = wave_;
     if ((mission_ && mission_->chase.parting > 0.0f) || relay_out()) {
         return;  // the yard is still while the ship ahead puts its crate down, and nobody calls Kane's machines without the relay
+    }
+    if (mission_ && mission_->quiet_plan() != nullptr && w.phase != WavePhase::Intro) {
+        return;  // nobody comes to fight
     }
     w.timer -= dt;
     w.banner = std::max(w.banner - dt, 0.0f);
@@ -2960,6 +2973,9 @@ void World::update_mission(float dt, bool skip) {
     if (m.convoy_plan() != nullptr) {
         fly_freighters(m, dt);
     }
+    if (m.quiet_plan() != nullptr) {
+        update_quiet(m, skip, dt);
+    }
     if (m.spec->kind == MissionKind::Hold) {
         drift_rings(m, dt);
     } else if (m.spec->kind == MissionKind::Race) {
@@ -3001,6 +3017,7 @@ void World::update_mission(float dt, bool skip) {
                 update_parcels(m, dt);
             }
             break;
+        case MissionKind::Quiet: break;  // update_quiet does
         case MissionKind::Race: break;  // update_lane does it all
         case MissionKind::Tow: update_tow(m, dt); break;
         case MissionKind::Escort: update_convoy(m, dt); break;
@@ -3406,6 +3423,9 @@ Music World::music() const {
     }
     if (fanfare()) {
         return beaten_age() < kJingleSeconds ? Music::None : Music::Victory;
+    }
+    if (const Quiet* q = quiet()) {
+        return q->stopped > 0.0f ? Music::None : Music::Hangar;  // no drums out there, and nothing at all over his calls
     }
     return Music::Flight;
 }

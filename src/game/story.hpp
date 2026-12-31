@@ -108,6 +108,13 @@ enum class Cue {
     LineCut,         // raiders have cut the line
     MinesAhead,      // the first row of mines is coming
     MinesPlated,     // somebody has shot at them
+    HaleDark,        // Hale has switched his engine off, because a light is coming
+    TakenForWreck,   // a light has gone over the ship while it was cold
+    Spotted,         // or while it was not, for too long
+    Heard,           // a patrol has heard its engine close by
+    WallComes,       // the first wall of light is about to come
+    Knocked,         // the ship has drifted into a wreck
+    FallsBehind,     // it is losing him
     MinesOpened,     // Bear's shield has set some of them off
 };
 struct CueLine {
@@ -132,6 +139,7 @@ struct MissionStory {
     std::span<const Speech> guns{};  // one as each of the station's guns comes back on, or none
     std::span<const Speech> mishap{};  // one as the bonus is missed for the first time, or none
     std::span<const CueLine> cues{};
+    std::span<const Speech> calls{};  // that Hale makes at the end of his hour, one after another, or none
 };
 
 // What fits on the screens these are drawn on, in characters (see draw_scene and draw_radio).

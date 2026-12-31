@@ -29,7 +29,7 @@ const MissionSpec& night() {
 
 Chase& chase(World& w) { return w.mission()->chase; }
 
-bool said(const World& w, Cue cue) { return ((w.mission()->said >> static_cast<unsigned>(cue)) & 1U) != 0; }
+bool said(const World& w, Cue cue) { return w.mission()->said.test(static_cast<std::size_t>(cue)); }
 
 void tick(World& w, const PlayerInput& in = {}) {
     w.background().asteroids().clear();

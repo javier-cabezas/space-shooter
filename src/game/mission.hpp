@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -20,6 +21,7 @@
 #include "game/squad.hpp"
 #include "game/relay.hpp"
 #include "game/convoy.hpp"
+#include "game/quiet.hpp"
 #include "game/tow.hpp"
 #include "game/roll_call.hpp"
 #include "game/wings.hpp"
@@ -40,6 +42,7 @@ enum class MissionKind {
     Hold,    // stay inside each marked ring until it fills
     Race,    // be at the end of the lane before the clock runs out
     Escort,  // see others across who only go on while you are with them
+    Quiet,   // follow somebody without being seen, and without a shot
     Crack,   // take one huge machine apart in the right order
     Tow,     // bring somebody home on a line
     Boss,    // beat the boss at the end of the script
@@ -72,7 +75,7 @@ struct MissionAct {
 /// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
 /// from the start.
 /// Defend asks that the station never falls low or that Wren hardly ever has to stop, Hold that no thief gets away with fuel, Catch that no
-/// driver is lost or none of the Ninth's recorders is, and Race that the ship is there before Tanaka, or wins most heats against her. Tow asks that nobody cuts the line, Escort that no freighter is lost, and Crack that no surge is set off. The raid on the depot asks to
+/// driver is lost or none of the Ninth's recorders is, and Race that the ship is there before Tanaka, or wins most heats against her. Tow asks that nobody cuts the line, Escort that no freighter is lost, Quiet that nothing ever sees the ship, and Crack that no surge is set off. The raid on the depot asks to
 /// charge the guns full so many times. An act with a count or with lights asks to
 /// beat Tanaka's count, or to leave no light on.
 struct MissionBonus {
@@ -160,6 +163,7 @@ struct MissionSpec {
     std::span<const HeatPlan> heats{};  // Race: against Tanaka for Kane's beacons, one for each act, instead of through gates to the doors
     std::span<const ChasePlan> chases{};  // Race: after somebody through the dark, one for each act, without a clock
     std::span<const ConvoyPlan> convoys{};  // Escort: the way, one plan for each act
+    std::span<const QuietPlan> quiets{};  // Quiet: what searches the place, one plan for each act
     std::span<const RelayPlan> relays{};  // Crack: what to take apart, one plan for each act
     std::span<const TowPlan> tows{};    // Tow: the way home, one plan for each act
     BossKind boss = BossKind::Dreadnought;  // Boss: who is waiting at the end
@@ -181,7 +185,7 @@ struct MissionSpec {
 /// Whether the objective ends the acts and the mission. The script of an act starts over until it is met.
 [[nodiscard]] constexpr bool mission_repeats(const MissionSpec& spec) {
     return spec.kind == MissionKind::Catch || spec.kind == MissionKind::Hold || spec.kind == MissionKind::Race || spec.kind == MissionKind::Tow || spec.kind == MissionKind::Crack ||
-           spec.kind == MissionKind::Escort ||
+           spec.kind == MissionKind::Escort || spec.kind == MissionKind::Quiet ||
            !spec.welds.empty();
 }
 
@@ -317,7 +321,7 @@ struct Parcel {
 struct MissionState {
     enum class Outcome { Flying, Won, Lost };
     /// Why it was lost.
-    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown, RecordersLost, WrenIn, AlarmRaised, QuarryLost, BearAdrift, ConvoyLost };
+    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown, RecordersLost, WrenIn, AlarmRaised, QuarryLost, BearAdrift, ConvoyLost, HaleTurnedBack, HaleLost };
     static constexpr float kWonSeconds = 3.3f;       // from winning to the result: the ship flies off
     static constexpr float kWaggleAt = 0.5f;         // seconds into that, it waggles its wings,
     static constexpr float kBurnAt = 1.7f;           // and lights its engines and leaves
@@ -370,9 +374,10 @@ struct MissionState {
     Chase chase;
     Relay relay;
     Convoy convoy;
+    Quiet quiet;
     Tow tow;
     float show_time = 0.0f;  // seconds since the start of a show
-    std::uint64_t said = 0;  // a bit for each Cue that has been spoken about
+    std::bitset<96> said;    // a bit for each Cue that has been spoken about
     const Speech* radio = nullptr;  // what is being said over the radio
     float radio_age = 0.0f;       // for how long so far
     float radio_seconds = kRadioSeconds;  // and how long it stays
@@ -415,6 +420,11 @@ struct MissionState {
     [[nodiscard]] const ConvoyPlan* convoy_plan() const {
         const auto now = static_cast<std::size_t>(act);
         return now < spec->convoys.size() ? &spec->convoys[now] : nullptr;
+    }
+    /// What searches the place in the act being flown, or nullptr.
+    [[nodiscard]] const QuietPlan* quiet_plan() const {
+        const auto now = static_cast<std::size_t>(act);
+        return now < spec->quiets.size() ? &spec->quiets[now] : nullptr;
     }
     /// The way home in the act being flown, with Bear on the line, or nullptr.
     [[nodiscard]] const TowPlan* tow_plan() const {

@@ -309,6 +309,7 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK((m.kind == MissionKind::Tow) == !m.tows.empty());
         CHECK((m.kind == MissionKind::Crack) == !m.relays.empty());
         CHECK((m.kind == MissionKind::Escort) == !m.convoys.empty());
+        CHECK((m.kind == MissionKind::Quiet) == !m.quiets.empty());
         if (m.parcels_needed > 0) {
             // Enough is thrown that a good third can be missed.
             REQUIRE(m.couriers.size() == m.acts.size());
@@ -324,7 +325,7 @@ TEST_CASE("every mission is complete and can be found by its id") {
             CHECK(ring.last_act < static_cast<int>(m.acts.size()));
         }
     }
-    CHECK(kinds.size() == 9);
+    CHECK(kinds.size() == 10);
     CHECK(find_mission("no_such_mission") == nullptr);
 }
 
@@ -337,7 +338,7 @@ TEST_CASE("scripted formations fit on the field and boss waves only end a boss m
             INFO("wave " << i + 1);
             CHECK(wave.threat >= 1);
             CHECK(wave.boss == (m.kind == MissionKind::Boss && i + 1 == m.waves.size()));
-            CHECK(wave.boss == wave.groups.empty());
+            CHECK((wave.boss || m.kind == MissionKind::Quiet) == wave.groups.empty());  // where nobody comes to fight
             int breathers = 0;
             for (std::size_t g = 0; g < wave.groups.size(); ++g) {
                 const WaveGroup& group = wave.groups[g];

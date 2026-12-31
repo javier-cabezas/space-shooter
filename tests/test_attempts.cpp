@@ -113,7 +113,8 @@ TEST_CASE("an attempt is one line, with as many columns as the header") {
                                        std::pair{Loss::StationLost, "station_lost"},
                                        std::pair{Loss::OutOfParcels, "out_of_parcels"},
                                        std::pair{Loss::OutOfTime, "out_of_time"},
-                                       std::pair{Loss::AlarmRaised, "alarm_raised"}, std::pair{Loss::QuarryLost, "quarry_lost"},
+                                       std::pair{Loss::AlarmRaised, "alarm_raised"}, std::pair{Loss::HaleTurnedBack, "hale_turned_back"}, std::pair{Loss::HaleLost, "hale_lost"},
+                                       std::pair{Loss::ConvoyLost, "convoy_lost"}, std::pair{Loss::BearAdrift, "bear_adrift"}, std::pair{Loss::QuarryLost, "quarry_lost"},
                                        std::pair{Loss::OrderLost, "order_lost"},
                                        std::pair{Loss::BearDown, "bear_down"},
                                        std::pair{Loss::RecordersLost, "recorders_lost"}}) {

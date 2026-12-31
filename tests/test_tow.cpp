@@ -137,7 +137,7 @@ void raider(World& w, float phase) {
     w.enemies().back().hp = 1000.0f;
 }
 
-bool said(const World& w, Cue cue) { return ((w.mission()->said >> static_cast<unsigned>(cue)) & 1U) != 0; }
+bool said(const World& w, Cue cue) { return w.mission()->said.test(static_cast<std::size_t>(cue)); }
 
 void lose_ship(World& w) {
     while (w.player().alive()) {
