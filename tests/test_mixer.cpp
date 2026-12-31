@@ -279,6 +279,7 @@ TEST_CASE("nothing starts while the sound is off, not even a blip") {
     m.set_volume(0.0f);
     m.play({.sound = Sound::MenuSelect});
     CHECK(m.playing() == 0);
+    run(m, 0.1f);
     m.set_volume(1.0f);  // with nothing playing it is loud from the first sample
     m.play({.sound = Sound::MenuSelect});
     const auto out = run(m, 0.1f);
