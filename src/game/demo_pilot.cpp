@@ -126,6 +126,14 @@ std::optional<Vec2> demo_aim(const World& world, Vec2 pos) {
                 best = light.pos;
             }
         }
+        for (const LaneThing& t : m->lane.things) {
+            const float far = (t.pos - pos).length();
+            if (t.counts() && t.open() && t.pos.y > 0.0f && t.pos.y < pos.y && (!best || far < (*best - pos).length())) {
+                // Where it will be as the shots get there.
+                const float speed = primary_weapon(world.player().spec().hull).speed;
+                best = t.pos + Vec2{0.0f, t.kind == LaneThing::Kind::Beacon ? m->lane.pace() * Lane::kFlow * far / speed : 0.0f};
+            }
+        }
         for (const Target& t : m->targets) {
             if (m->targets_wanted() && t.on_screen() && (!best || (t.pos - pos).length() < (*best - pos).length())) {
                 best = t.pos;
@@ -208,14 +216,22 @@ std::optional<Vec2> show_escape(const World& world, Vec2 pos) {
 
 /// How to fly down a lane: across to the column that has the least in it for the next moment, and a gate if
 /// there is one, as high up as that allows.
-std::optional<Vec2> lane_course(const World& world, Vec2 pos) {
+std::optional<Vec2> lane_course(const World& world, Vec2 pos, bool ahead) {
     const auto& m = world.mission();
     if (!m || m->spec->kind != MissionKind::Race || m->outcome != MissionState::Outcome::Flying) {
         return std::nullopt;
     }
     const Lane& lane = m->lane;
     const float ship = world.player().spec().hitbox_radius;
-    if (m->last_leg() && lane.door_y(m->spec->lane[static_cast<std::size_t>(m->act)]) > -60.0f && lane.things.empty()) {
+    // What Tanaka mustn't have: the closest beacon that is still above.
+    const LaneThing* beacon = nullptr;
+    for (const LaneThing& t : lane.things) {
+        const auto far = [&](const LaneThing& u) { return std::abs(u.pos.x - pos.x) - 0.3f * u.pos.y + (u.open() ? 0.0f : 200.0f); };
+        if (t.counts() && t.pos.y > -40.0f && t.pos.y < pos.y - 60.0f && (beacon == nullptr || far(t) < far(*beacon))) {
+            beacon = &t;
+        }
+    }
+    if (m->doors() && lane.door_y(m->spec->lane[static_cast<std::size_t>(m->act)]) > -60.0f && lane.things.empty()) {
         // The doors are in sight: up through the middle.
         const float off = World::kWidth * 0.5f - pos.x;
         return Vec2{std::clamp(off / 20.0f, -1.0f, 1.0f), std::abs(off) < 25.0f ? -1.0f : 0.0f};
@@ -225,9 +241,12 @@ std::optional<Vec2> lane_course(const World& world, Vec2 pos) {
     const auto danger = [&](float x) {
         const float way = std::abs(x - pos.x);
         float cost = way * 0.06f;
+        if (beacon != nullptr) {
+            cost += std::min(std::abs(x - beacon->pos.x), 200.0f) * (ahead ? 0.6f : 0.1f);  // a free aim gets it from further off
+        }
         for (const LaneThing& t : lane.things) {
             const float in = (pos.y - t.pos.y) / flow;
-            if (in < -0.15f || in > 2.3f) {
+            if (in < -0.15f || in > 2.3f || t.kind == LaneThing::Kind::Lamp || t.kind == LaneThing::Kind::Runner) {
                 continue;
             }
             const float at = t.anchor_x + std::sin(t.swing + Lane::kSwingRate * std::max(in, 0.0f)) * t.slide;
@@ -236,7 +255,10 @@ std::optional<Vec2> lane_course(const World& world, Vec2 pos) {
                 cost += t.passed || t.missed || off < LaneThing::kGateHalf - 14.0f ? 0.0f : 45.0f;
                 continue;
             }
-            const float room = (t.kind == LaneThing::Kind::Wreck ? t.radius : LaneThing::kCell * 0.5f) + ship + 9.0f;
+            if (&t == beacon && in > 0.7f) {
+                continue;  // it won't be there by then
+            }
+            const float room = t.reach() + ship + 9.0f;
             // On the way there counts as well as there.
             const float passing = pos.x + std::copysign(std::min(way, reach * std::max(in, 0.0f)), x - pos.x);
             if (off < room || std::abs(passing - at) < room) {
@@ -351,7 +373,7 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
         return in;
     }
 
-    if (const auto course = lane_course(world, pos)) {
+    if (const auto course = lane_course(world, pos, aim != DemoAim::Free)) {
         in.move = *course;
         return in;
     }

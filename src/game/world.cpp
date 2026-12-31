@@ -303,6 +303,9 @@ void World::furnish_act(MissionState& m) {
     if (m.weld_plan() != nullptr) {
         open_yard(m);
     }
+    if (m.heat() != nullptr) {
+        open_heat(m);
+    }
     if (static_cast<std::size_t>(m.act) < m.spec->couriers.size()) {
         const CourierRun& run = m.spec->couriers[static_cast<std::size_t>(m.act)];
         m.launches = 0;
@@ -700,6 +703,11 @@ std::optional<Vec2> World::nearest_target(const Bullet& shot) const {
         for (const ShowLight& light : mission_->lights) {
             if (light.there()) {
                 consider(light.pos);
+            }
+        }
+        for (const LaneThing& t : mission_->lane.things) {
+            if (t.counts() && !t.gone && t.open() && t.pos.y > 0.0f && t.pos.y < kHeight) {
+                consider(t.pos);
             }
         }
     }
@@ -2107,7 +2115,7 @@ void World::fire_rail_lance() {
         if (mission_) {
             for (LaneThing& t : mission_->lane.things) {
                 if (t.pos.y > 0.0f && t.pos.y < kHeight &&
-                    in_lane(t.pos, t.kind == LaneThing::Kind::Wreck ? t.radius : LaneThing::kCell * 0.5f)) {
+                    in_lane(t.pos, t.reach())) {
                     damage_lane_thing(t, dmg);
                 }
             }
@@ -3413,7 +3421,7 @@ void World::fly_home(const MissionState& m, float dt) {
     // just before it goes.
     constexpr float kMargin = 110.0f;
     const Vec2 at = player_.position();
-    if (m.spec->kind == MissionKind::Race) {
+    if (m.spec->kind == MissionKind::Race && m.spec->heats.empty()) {
         player_.coast_to({at.x, std::min(at.y, 130.0f)}, 0.0f, dt);  // through the doors already, and never back
         return;
     }

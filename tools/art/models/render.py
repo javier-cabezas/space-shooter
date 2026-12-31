@@ -128,6 +128,13 @@ SHEETS["yard_wren"] = Sheet("yard", (44, 44), build=dict(kind="wren"), headings=
 for what in ("spar", "rib", "tank", "flap", "gun"):
     SHEETS["yard_part_" + what] = Sheet("yard", (44, 44), build=dict(kind="part", what=what), samples=128, scale=3)
 
+# Keeping Count: Kane's beacons, his messenger, and the mast at the end of the lane with its lamps.
+SHEETS["beacon"] = Sheet("beacons", (60, 60), build=dict(kind="beacon"), samples=128, scale=3)
+SHEETS["runner"] = Sheet("beacons", (62, 62), build=dict(kind="runner"), banks=5, max_bank=36, columns=5, samples=96, scale=3)
+SHEETS["mast_lamp_open"] = Sheet("beacons", (62, 62), build=dict(kind="lamp"), tilt=0, samples=128, scale=3)
+SHEETS["mast_lamp_shut"] = Sheet("beacons", (62, 62), build=dict(kind="lamp", lit=False), tilt=0, samples=128, scale=3)
+SHEETS["mast"] = Sheet("beacons", (540, 160), build=dict(kind="mast"), tilt=0, samples=96)
+
 # Wren's targets, one of them with a face, and the lights and grandstands of Kane's show.
 SHEETS["target"] = Sheet("show", (54, 54), build=dict(kind="target"), headings=16, columns=8, samples=64)
 SHEETS["target_face"] = Sheet("show", (54, 54), build=dict(kind="target", face=True), headings=16, columns=8, samples=64)

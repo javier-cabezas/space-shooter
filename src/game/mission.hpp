@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/math.hpp"
+#include "game/beacons.hpp"
 #include "game/boss.hpp"
 #include "game/crossfire.hpp"
 #include "game/field.hpp"
@@ -63,7 +64,7 @@ struct MissionAct {
 /// Something extra to manage in a mission, for a gold mark on the map. It has to be done in one flight
 /// from the start.
 /// Defend asks that the station never falls low or that Wren hardly ever has to stop, Hold that no thief gets away with fuel, Catch that no
-/// driver is lost or none of the Ninth's recorders is, and Race that the ship is there before Tanaka. The raid on the depot asks to
+/// driver is lost or none of the Ninth's recorders is, and Race that the ship is there before Tanaka, or wins most heats against her. The raid on the depot asks to
 /// charge the guns full so many times. An act with a count or with lights asks to
 /// beat Tanaka's count, or to leave no light on.
 struct MissionBonus {
@@ -148,6 +149,7 @@ struct MissionSpec {
     float clock = 0.0f;          // Race: seconds to start with
     float par = 0.0f;            // Race: how long Tanaka takes
     std::span<const LanePlan> lane{};  // Race: what is in the way, one plan for each act
+    std::span<const HeatPlan> heats{};  // Race: against Tanaka for Kane's beacons, one for each act, instead of through gates to the doors
     BossKind boss = BossKind::Dreadnought;  // Boss: who is waiting at the end
 };
 
@@ -301,7 +303,7 @@ struct Parcel {
 struct MissionState {
     enum class Outcome { Flying, Won, Lost };
     /// Why it was lost.
-    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown, RecordersLost, WrenIn };
+    enum class Loss { None, ShipLost, StationLost, OutOfParcels, OutOfTime, OrderLost, BearDown, RecordersLost, WrenIn, AlarmRaised };
     static constexpr float kWonSeconds = 3.3f;       // from winning to the result: the ship flies off
     static constexpr float kWaggleAt = 0.5f;         // seconds into that, it waggles its wings,
     static constexpr float kBurnAt = 1.7f;           // and lights its engines and leaves
@@ -350,6 +352,7 @@ struct MissionState {
     std::vector<Patch> patches;
     RollCall roll;
     Yard yard;
+    BeaconRace race;
     float show_time = 0.0f;  // seconds since the start of a show
     std::uint32_t said = 0;  // a bit for each Cue that has been spoken about
     const Speech* radio = nullptr;  // what is being said over the radio
@@ -372,8 +375,14 @@ struct MissionState {
         const bool decided = outcome == Outcome::Won || rival_done() >= 1.0f;
         return decided ? !bonus_missed : lane_done() >= rival_done();
     }
-    /// Whether the doors at the end of the lane are in this act.
+    /// Whether the end of the lane is in this act, and whether that is the doors.
     [[nodiscard]] bool last_leg() const { return static_cast<std::size_t>(act) + 1 >= spec->lane.size(); }
+    [[nodiscard]] bool doors() const { return last_leg() && spec->heats.empty(); }
+    /// The heat against Tanaka that is being flown, or nullptr.
+    [[nodiscard]] const HeatPlan* heat() const {
+        const auto now = static_cast<std::size_t>(act);
+        return now < spec->heats.size() ? &spec->heats[now] : nullptr;
+    }
     /// What the act being flown asks for, on top of the rest.
     [[nodiscard]] const ActTask& task() const {
         static constexpr ActTask kNone{};

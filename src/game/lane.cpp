@@ -2,14 +2,17 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace shooter {
+
+bool LaneThing::open() const { return kind != Kind::Lamp || wrap(swing, 2.0f * std::numbers::pi_v<float>) < kOpen; }
 
 bool LaneThing::touches(Vec2 at, float r) const {
     if (gone || kind == Kind::Gate) {
         return false;
     }
-    if (kind == Kind::Wreck) {
+    if (round()) {
         return (at - pos).length() < r + radius;
     }
     const float dx = std::max(std::abs(at.x - pos.x) - kCell * 0.5f, 0.0f);
@@ -46,6 +49,17 @@ void Lane::place(const LaneRow& from, bool mirrored) {
                 t.kind = LaneThing::Kind::Poster;
                 t.hp = LaneThing::kPosterHp;
                 break;
+            case 'B':
+                t.kind = LaneThing::Kind::Beacon;
+                t.hp = LaneThing::kBeaconHp;
+                t.radius = LaneThing::kBeaconRadius;
+                break;
+            case 'L':
+                t.kind = LaneThing::Kind::Lamp;
+                t.hp = LaneThing::kLampHp;
+                t.radius = LaneThing::kLampRadius;
+                t.swing = static_cast<float>(cell) * 1.3f;  // not all of them open at once
+                break;
             default:
                 t.kind = LaneThing::Kind::Wreck;
                 t.radius = what == 'O' ? 44.0f : (what == 'o' ? 31.0f : 19.0f);
@@ -75,7 +89,7 @@ void Lane::place(const LaneRow& from, bool mirrored) {
 void Lane::advance(LanePlan plan, float ship_y, bool held, float dt) {
     // It comes to rest at the doors, or wherever they were as the race was lost.
     const bool there = run >= lane_seconds(plan) || (held && leg >= plan.size());
-    const float wanted = there ? 0.0f : throttle(ship_y);
+    const float wanted = there ? 0.0f : throttle(ship_y) + kWake * wake;
     speed += std::clamp(wanted - speed, -kPickUp * dt, kPickUp * dt);
     drag = std::max(drag - dt, 0.0f);
     float gone_by = pace() * dt;
@@ -100,11 +114,14 @@ void Lane::advance(LanePlan plan, float ship_y, bool held, float dt) {
     }
     travelled += gone_by * kFlow;
     for (LaneThing& t : things) {
+        t.flash = std::max(t.flash - dt, 0.0f);
+        if (t.kind == LaneThing::Kind::Runner) {
+            continue;  // flies by itself
+        }
         t.pos.y += gone_by * kFlow;
         t.swing += kSwingRate * dt;
         t.pos.x = t.anchor_x + std::sin(t.swing) * t.slide;
         t.angle = wrap(t.angle + t.spin * dt, 360.0f);
-        t.flash = std::max(t.flash - dt, 0.0f);
     }
     for (Note& n : notes) {
         n.age += dt;
@@ -124,6 +141,46 @@ float Lane::door_gap(float clock) const {
 LaneThing* Lane::hit(Vec2 at, float r) {
     const auto it = std::ranges::find_if(things, [&](const LaneThing& t) { return t.touches(at, r); });
     return it != things.end() ? &*it : nullptr;
+}
+
+LaneThing* Lane::crash(Vec2 at, float r) {
+    const auto it = std::ranges::find_if(things, [&](const LaneThing& t) { return t.solid() && t.touches(at, r); });
+    return it != things.end() ? &*it : nullptr;
+}
+
+float Lane::way_through(Vec2 at, float want, float across, float room) const {
+    const float flow = kFlow * std::max(pace(), 0.4f);
+    constexpr float kAhead = 2.4f;  // seconds
+    const auto cost = [&](float x) {
+        const float way = std::abs(x - at.x);
+        float sum = std::abs(x - want) * 0.25f + way * 0.03f;
+        for (const LaneThing& t : things) {
+            const float in = (at.y - t.pos.y) / flow;
+            if (!t.solid() || in < -0.2f || in > kAhead) {
+                continue;
+            }
+            const float clear = t.reach() + room;
+            const float there = t.anchor_x + std::sin(t.swing + kSwingRate * std::max(in, 0.0f)) * t.slide;
+            // Wherever it has got to on the way there as this comes by.
+            const float passing = at.x + std::copysign(std::min(way, across * std::max(in, 0.0f)), x - at.x);
+            if (std::abs(x - there) < clear) {
+                sum += (t.hp > 0.0f ? 90.0f : 260.0f) / (0.4f + std::max(in, 0.0f));
+            }
+            if (std::abs(passing - there) < clear) {
+                sum += (t.hp > 0.0f ? 160.0f : 700.0f) / (0.4f + std::max(in, 0.0f));
+            }
+        }
+        return sum;
+    };
+    float best = at.x;
+    float least = cost(at.x) - 2.0f;  // it doesn't dither
+    for (float x = 30.0f; x <= kFieldWidth - 30.0f; x += 10.0f) {
+        if (const float c = cost(x); c < least) {
+            least = c;
+            best = x;
+        }
+    }
+    return best;
 }
 
 }  // namespace shooter

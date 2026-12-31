@@ -162,7 +162,7 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",
                                     "supernova", "planet_gas", "planet_terran", "planet_ice", "planet_volcanic", "planet_moon", "missile", "sentry_blue", "depot_rack", "armour_patch", "recorder_box", "recorder_drum",
                                     "recorder_ball", "recorder_kane", "scrap_mine", "scow", "yard_hull", "yard_stand", "yard_ribs_left", "yard_ribs_right", "yard_wing_left", "yard_wing_right",
-                                    "yard_wren", "yard_part_spar", "yard_part_rib", "yard_part_tank", "yard_part_flap", "yard_part_gun"};
+                                    "yard_wren", "yard_part_spar", "yard_part_rib", "yard_part_tank", "yard_part_flap", "yard_part_gun", "beacon", "runner", "mast", "mast_lamp_open", "mast_lamp_shut"};
     for (const std::string_view piece : kDebrisModels) {
         needed.emplace_back(piece);
     }
@@ -816,11 +816,16 @@ void Renderer::draw_objective_bar(const World& world) {
             const std::array<SDL_FRect, 2> back{SDL_FRect{(kUiWidth - w) * 0.5f - 8.0f, kTop, w + 16.0f, kStep - kTop},
                                                 SDL_FRect{kBarX - 8.0f, kStep, kBarW + 16.0f, kBarY + 14.0f - kStep}};
             SDL_RenderFillRects(sdl_, back.data(), static_cast<int>(back.size()));
+            if (m.heat() != nullptr) {
+                const SDL_FRect more{kBarX - 8.0f, kTop, kBarW + 16.0f, kStep - kTop};
+                SDL_RenderFillRect(sdl_, &more);
+                draw_race_score(m, kBarX, kBarX + kBarW);
+            }
             draw_text(time, {(kUiWidth - w) * 0.5f, 78.0f}, kPixel, color);
             // How far there is to go, and where Tanaka is while she can still be beaten.
             const float done = m.lane_done();
             bar(kBarX, kBarW, done, {150, 170, 200, 230});
-            if (!m.retried) {
+            if (!m.retried && m.heat() == nullptr) {
                 const bool ahead = m.ahead();
                 if (!stuck) {
                     draw_text(ahead ? "AHEAD OF TANAKA" : "TANAKA LEADS", {kBarX, 90.0f}, 1.1f, ahead ? kGood : kWarn);
@@ -829,7 +834,7 @@ void Renderer::draw_objective_bar(const World& world) {
                 const SDL_FRect mark{kBarX + kBarW * m.rival_done() - 1.5f, kBarY - 3.0f, 3.0f, 14.0f};
                 SDL_RenderFillRect(sdl_, &mark);
             }
-            if (!stuck) {
+            if (!stuck && m.heat() == nullptr) {
                 const std::string speed = std::format("SPEED {}%", static_cast<int>(std::lround(m.lane.pace() * 100.0f)));
                 draw_text(speed, {kBarX + kBarW - (static_cast<float>(speed.size()) * 6.0f - 1.0f) * 1.1f, 90.0f}, 1.1f, {200, 210, 225, 230});
             }

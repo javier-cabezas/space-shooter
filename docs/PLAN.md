@@ -286,7 +286,9 @@ its own, and the next starts only after Javier has played it.
       guns that charge, armour patches that stop shots, and two sentries without a signal, which shoot at each other.
     - [x] Roll Call (PR 46), in place of The Empty Table: flight recorders to catch in place of plates, for the same reason.
     - [x] Both Wings (PR 48): Wren welds the wings onto a fifth ship while the machines shoot at whoever is closer to them.
-    - [ ] Keeping Count and The Ninth Seat, in that order.
+    - [x] Keeping Count: three heats against Tanaka, on the screen beside you, for the beacons along Kane's lane. Javier chose on 2026-12-30 that
+      she flies against you there, and not only as a number.
+    - [ ] The Ninth Seat.
   - [ ] Four missions of new kinds: Bring It Back (Tow), Name in Lights (Crack), Sunday Lunch (Escort)
     and Hale's Hour (Quiet).
   - [x] The story missions of a region open in order (PR 26), and its boss after all five and any three

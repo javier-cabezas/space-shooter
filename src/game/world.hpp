@@ -572,9 +572,10 @@ private:
     void update_lane(MissionState& m, float dt);
     /// Keeps the ship out of the doors at the end. Returns whether it is through them.
     bool update_doors(MissionState& m);
-    void win_time(Vec2 at, float seconds);
+    /// Puts time on the clock, or takes it off, and shows that it did.
+    void win_time(Vec2 at, float seconds, bool hers = false);
     void break_lane_thing(LaneThing& t);
-    void damage_lane_thing(LaneThing& t, float damage);
+    void damage_lane_thing(LaneThing& t, float damage, bool hers = false);
     /// Whether something in the lane stops this shot, which is used up if so.
     bool lane_stops(Bullet& b);
     // The squadron, Wren's targets and Kane's lights (world_squad.cpp).
@@ -585,6 +586,7 @@ private:
     void update_squad(MissionState& m, float dt);
     void steer_wingman(const MissionState& m, Wingman& w, float dt);
     void wingman_fires(Wingman& w, float dt);
+    void squad_shot(const Wingman& w, Vec2 aim, float speed, float damage);
     /// Bear in his act: what his shield stops, before it can hit the ship, and what gets through to him.
     void shelter_with_bear(MissionState& m, float dt);
     void guard_with_shield(MissionState& m, Wingman& bear, float dt);
@@ -640,6 +642,18 @@ private:
     void cut_line(Enemy& e, float dt);
     void update_yard(MissionState& m, float dt);
     void drift_yard(MissionState& m, float dt);
+    // The race against Tanaka in Keeping Count (world_beacons.cpp).
+    void open_heat(MissionState& m);
+    void settle_heat(MissionState& m);
+    void count_beacon(const LaneThing& t, bool hers);
+    void steer_rival(MissionState& m, Wingman& w, float dt);
+    void rival_fires(MissionState& m, Wingman& w, float dt);
+    /// How much of her wake the ship is in.
+    [[nodiscard]] float in_wake(const MissionState& m) const;
+    void fly_runner(MissionState& m, LaneThing& t, float dt);
+    void update_race(MissionState& m, bool announced, float dt);
+    /// Whether every lamp of the mast at the end has been shot out.
+    [[nodiscard]] static bool mast_dark(const MissionState& m);
     void win_mission();
     /// The ship on its own once a mission is won: it waggles its wings and flies off.
     void fly_home(const MissionState& m, float dt);

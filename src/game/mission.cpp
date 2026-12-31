@@ -689,6 +689,153 @@ constexpr std::array kWingsWelds{
     WeldPlan{.first = 10, .seams = 5, .seconds = 18.0f},
 };
 
+// ---------------------------------------------------------------- Keeping Count
+
+// Beacons to put out, among wrecks at first.
+constexpr std::array kLitStretch{
+    LaneRow{0.0f, "..B....B.."},  LaneRow{3.0f, "o....B...s"},  LaneRow{5.5f, ".B..o....O"},
+    LaneRow{8.0f, "....B..B.."},  LaneRow{10.2f, "o..s....o."},
+};
+constexpr std::array kLitPairs{
+    LaneRow{0.0f, "B........B"},  LaneRow{2.6f, "...O..o..."},  LaneRow{4.6f, "..B...B..."},
+    LaneRow{7.0f, "o.......O."},  LaneRow{9.0f, "....B....."},  LaneRow{10.8f, "s..o...s.."},
+};
+constexpr std::array kLitCover{  // behind something that stops a shot from straight below
+    LaneRow{0.0f, "..O....O.."},  LaneRow{0.9f, "..B....B.."},  LaneRow{4.0f, ".....O...."},
+    LaneRow{4.9f, ".....B...."},  LaneRow{8.0f, "o..B..B..o"},
+};
+constexpr std::array kLitSingles{
+    LaneRow{0.0f, "......B..."},  LaneRow{2.0f, "..B......."},  LaneRow{4.0f, ".......B.."},
+    LaneRow{6.0f, ".B...o...."},  LaneRow{8.0f, "....B....."},  LaneRow{10.0f, "o......B.."},
+};
+constexpr std::array kLitNeedle{  // tight, with one at the end of each way in
+    LaneRow{0.0f, "OO......OO"},  LaneRow{1.6f, "...B......"},  LaneRow{3.4f, "O...oo...O"},
+    LaneRow{5.0f, ".B......B."},  LaneRow{7.0f, "..O....O.."},  LaneRow{8.6f, "....B....."},
+};
+constexpr std::array kLitWall{
+    LaneRow{0.0f, "####...###"},  LaneRow{1.4f, "..B....B.."},  LaneRow{4.2f, "##....####"},
+    LaneRow{5.6f, "......B..."},  LaneRow{8.0f, "#####...##"},  LaneRow{9.4f, ".B......B."},
+};
+constexpr std::array kLitCloth{
+    LaneRow{0.0f, "###====###"},  LaneRow{1.4f, "....B....."},  LaneRow{4.4f, "==#####==="},
+    LaneRow{5.8f, ".B......B."},  LaneRow{8.6f, "#===##===#"},  LaneRow{10.0f, "..B....B.."},
+};
+constexpr std::array kLitShelf{
+    LaneRow{0.0f, "...##===##"},  LaneRow{1.4f, "......B..."},  LaneRow{4.6f, "##===##..."},
+    LaneRow{6.0f, "...B....B."},  LaneRow{9.2f, "..##===###"},  LaneRow{10.6f, ".....B...."},
+};
+constexpr std::array kLitRun{  // room to go after a messenger
+    LaneRow{0.0f, "o........o"},  LaneRow{2.5f, "..B......."},  LaneRow{5.0f, ".......B.."},
+    LaneRow{7.5f, "s...o....s"},  LaneRow{9.5f, "....B....."},
+};
+constexpr std::array kLitSwing{
+    LaneRow{0.0f, "###....###", 70.0f},  LaneRow{1.6f, "....B.....", 80.0f}, LaneRow{5.0f, "##....####", -70.0f},
+    LaneRow{6.6f, ".B.....B.."},         LaneRow{9.8f, "###....###", 90.0f},
+};
+constexpr std::array kLitTurnstile{
+    LaneRow{0.0f, "#===#===##", 60.0f},  LaneRow{1.6f, "...B..B..."},         LaneRow{4.6f, "##===#...#", -60.0f},
+    LaneRow{6.2f, ".B......B."},         LaneRow{8.4f, "s..o...s.."},         LaneRow{10.2f, "....B.....", 90.0f},
+};
+constexpr std::array kLitMast{  // the lane ends with these lamps at the top of the screen
+    LaneRow{0.0f, "..B....B.."},  LaneRow{2.5f, "s....s...."},  LaneRow{4.5f, "....B....."},
+    LaneRow{7.0f, "o........o"},  LaneRow{10.308f, ".L..LL..L."}, LaneRow{10.608f, "...L..L..."},
+};
+constexpr LaneSection kStretchLit{12.0f, kLitStretch};
+constexpr LaneSection kPairsLit{12.5f, kLitPairs};
+constexpr LaneSection kCoverLit{11.0f, kLitCover};
+constexpr LaneSection kSinglesLit{12.0f, kLitSingles};
+constexpr LaneSection kNeedleLit{10.8f, kLitNeedle};
+constexpr LaneSection kWallLit{12.0f, kLitWall};
+constexpr LaneSection kClothLit{12.5f, kLitCloth};
+constexpr LaneSection kShelfLit{12.5f, kLitShelf};
+constexpr LaneSection kRunLit{11.5f, kLitRun};
+constexpr LaneSection kSwingLit{12.5f, kLitSwing};
+constexpr LaneSection kTurnstileLit{12.5f, kLitTurnstile};
+constexpr LaneSection kMastLit{12.0f, kLitMast};
+
+constexpr std::array kCountFirst{
+    LaneLeg{&kStretchLit},    LaneLeg{&kSinglesLit},     LaneLeg{&kCoverLit},      LaneLeg{&kPairsLit},
+    LaneLeg{&kStretchLit, true}, LaneLeg{&kCoverLit, true}, LaneLeg{&kSinglesLit, true}, LaneLeg{&kNeedleLit},
+    LaneLeg{&kPairsLit, true}, LaneLeg{&kStretchLit},    LaneLeg{&kCoverLit},      LaneLeg{&kSinglesLit},
+};
+constexpr std::array kCountSecond{
+    LaneLeg{&kWallLit},       LaneLeg{&kRunLit},         LaneLeg{&kRunLit, true},  LaneLeg{&kClothLit},
+    LaneLeg{&kShelfLit},      LaneLeg{&kRunLit, true},   LaneLeg{&kSinglesLit},    LaneLeg{&kWallLit, true},
+    LaneLeg{&kClothLit, true}, LaneLeg{&kRunLit},        LaneLeg{&kStretchLit},    LaneLeg{&kShelfLit, true},
+};
+constexpr std::array kCountThird{
+    LaneLeg{&kSwingLit},      LaneLeg{&kCoverLit, true}, LaneLeg{&kTurnstileLit},  LaneLeg{&kRunLit},
+    LaneLeg{&kPairsLit},      LaneLeg{&kSwingLit, true}, LaneLeg{&kTurnstileLit, true}, LaneLeg{&kRunLit, true},
+    LaneLeg{&kWallLit},       LaneLeg{&kSwingLit},       LaneLeg{&kStretchLit, true}, LaneLeg{&kMastLit},
+};
+constexpr std::array kCountLane{LanePlan{kCountFirst}, LanePlan{kCountSecond}, LanePlan{kCountThird}};
+constexpr std::array kCountHeats{
+    HeatPlan{.pace = 1.10f},
+    HeatPlan{.runners = 3, .first_runner = 13.0f, .gap = 42.0f, .pace = 1.14f},
+    HeatPlan{.runners = 2, .first_runner = 37.0f, .gap = 49.0f, .pace = 1.18f},
+};
+
+// All of it is after the ship, and none of it after Tanaka: the beacons have only reported one of the two.
+constexpr std::array kCount1{
+    after(2.0f, DroneVee, 300.0f),     after(5.0f, DartPair, 180.0f),    after(5.0f, DroneColumn, 420.0f),
+    after(5.0f, FighterPair, 300.0f),  after(5.0f, DroneCross, 300.0f),
+};
+constexpr std::array kCount2{
+    after(0.5f, DartSweep, 300.0f),    after(5.0f, DroneSwarm, 300.0f),  after(5.0f, FighterPair, 420.0f),
+    after(5.0f, DroneColumn, 180.0f),
+};
+constexpr std::array kCount3{
+    after(0.5f, FighterTrio, 300.0f),  after(6.0f, DartPair, 420.0f),    after(4.0f, SplitterDrop, 300.0f),
+    after(5.0f, DroneVee, 300.0f),
+};
+constexpr std::array kCount4{
+    after(0.5f, DroneCross, 300.0f),   after(5.0f, FighterFlank, 300.0f), after(5.0f, DartPair, 300.0f),
+    after(5.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kCount5{
+    after(1.0f, DartAmbush, 300.0f),   after(5.0f, DroneVee, 300.0f),    after(5.0f, FighterPair, 180.0f),
+    after(5.0f, DartSweep, 300.0f),
+};
+constexpr std::array kCount6{
+    after(0.5f, SplitterDrop, 420.0f), after(5.0f, DroneColumn, 180.0f), after(5.0f, FighterTrio, 300.0f),
+    after(6.0f, DartAmbush, 300.0f),
+};
+constexpr std::array kCount7{
+    after(0.5f, DroneSwarm, 300.0f),   after(5.0f, FighterFlank, 300.0f), after(5.0f, DartPair, 180.0f),
+    after(5.0f, DroneCross, 300.0f),
+};
+constexpr std::array kCount8{
+    after(0.5f, TankEscort, 300.0f),   after(6.0f, DartSweep, 300.0f),   after(5.0f, FighterPair, 420.0f),
+    after(5.0f, DroneVee, 300.0f),
+};
+constexpr std::array kCount9{
+    after(1.0f, FighterPair, 300.0f),  after(5.0f, DartAmbush, 300.0f),  after(4.0f, DroneCross, 300.0f),
+    after(5.0f, SplitterDrop, 300.0f),
+};
+constexpr std::array kCount10{
+    after(0.5f, DartPair, 180.0f),     with(DartPair, 420.0f),           after(4.0f, FighterTrio, 300.0f),
+    after(6.0f, DroneSwarm, 300.0f),   after(5.0f, DartAmbush, 300.0f),
+};
+constexpr std::array kCount11{
+    after(0.5f, FighterFlank, 300.0f), after(5.0f, DroneColumn, 300.0f), after(4.0f, DartSweep, 300.0f),
+    after(5.0f, SplitterDrop, 180.0f), with(SplitterDrop, 420.0f),
+};
+constexpr std::array kCount12{
+    after(0.5f, DroneCross, 300.0f),   after(4.0f, FighterPair, 300.0f), after(5.0f, DartSweep, 300.0f),
+    after(5.0f, DroneSwarm, 300.0f),
+};
+constexpr std::array kCount{
+    MissionWave{3, kCount1}, MissionWave{3, kCount2},  MissionWave{4, kCount3},  MissionWave{4, kCount4},
+    MissionWave{4, kCount5}, MissionWave{5, kCount6},  MissionWave{5, kCount7},  MissionWave{6, kCount8},
+    MissionWave{5, kCount9}, MissionWave{6, kCount10}, MissionWave{6, kCount11}, MissionWave{6, kCount12},
+};
+constexpr std::array kCountActs{
+    MissionAct{1, "THE FIRST HEAT", "SHOOT OUT THE BEACONS BEFORE TANAKA DOES"},
+    MissionAct{5, "THE SECOND HEAT", "CATCH KANE'S MESSENGERS. THEY COUNT THREE"},
+    MissionAct{9, "THE LAST HEAT", "PUT OUT THE MAST AT THE END OF THE LANE"},
+};
+constexpr std::array kCountSquad{WingPlan{Wing::Tanaka, 1, 12}};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLap1{
@@ -868,6 +1015,23 @@ constexpr std::array kMissions{
                 .xp = 350,
                 .salvage = 60,
                 .welds = kWingsWelds},
+    MissionSpec{.id = "keeping_count",
+                .name = "KEEPING COUNT",
+                .kind = MissionKind::Race,
+                .role = MissionRole::Character,
+                .briefing = "PUT OUT KANE'S BEACONS BEFORE THEY WARN HIM. TANAKA MEANS TO PUT OUT MORE.",
+                .chart = {322.0f, 288.0f},
+                .after = kAfterDinner,
+                .waves = kCount,
+                .acts = kCountActs,
+                .squad = kCountSquad,
+                .bonus = {"WIN TWO HEATS OF THE THREE", 30},
+                .place = {0, 1.9f, {90.0f, 260.0f}, {0.74f, 0.8f, 1.2f}},
+                .xp = 350,
+                .salvage = 60,
+                .clock = 60.0f,
+                .lane = kCountLane,
+                .heats = kCountHeats},
     MissionSpec{.id = "victory_lap",
                 .name = "VICTORY LAP",
                 .kind = MissionKind::Boss,
@@ -931,7 +1095,11 @@ std::string mission_objective(const MissionSpec& spec) {
             }
             return std::format("CATCH {} PARCELS AND SAVE THE BIG ORDER", spec.parcels_needed);
         case MissionKind::Hold: return "STAY INSIDE EACH RING UNTIL IT FILLS";
-        case MissionKind::Race: return "GATES ADD TIME. FLY HIGH TO GO FASTER";
+        case MissionKind::Race:
+            if (!spec.heats.empty()) {
+                return "SHOOT OUT THE BEACONS BEFORE TANAKA DOES";
+            }
+            return "GATES ADD TIME. FLY HIGH TO GO FASTER";
         case MissionKind::Boss: return std::format("BEAT {}", boss_spec(spec.boss).name);
     }
     return {};
@@ -957,6 +1125,7 @@ std::string_view mission_loss_text(MissionState::Loss loss) {
         case MissionState::Loss::OrderLost: return "THE BIG ORDER IS LOST";
         case MissionState::Loss::BearDown: return "BEAR WAS SHOT DOWN";
         case MissionState::Loss::WrenIn: return "WREN HAD TO COME IN";
+        case MissionState::Loss::AlarmRaised: return "THE ALARM GOT THROUGH TO KANE";
         case MissionState::Loss::RecordersLost: return "TOO MANY RECORDERS LOST";
     }
     return "";
