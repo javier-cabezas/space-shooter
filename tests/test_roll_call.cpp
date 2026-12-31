@@ -252,6 +252,9 @@ TEST_CASE("nothing is shaken out while an act is announced, nor right after a mi
     const RollPlan& plan = roll_call().rolls[2];
     REQUIRE(Scow::kLeastGap * plan.gap < World::kMissionIntroSeconds);
     run(w, Scow::kLeastGap * plan.gap);
+    shoot(w, roll(w).scow->pos, 1.0f);
+    run(w, 0.05f);
+    CHECK(thrown() == 0);  // nor saved up for later
     shoot(w, roll(w).scow->pos, 1000.0f);
     run(w, 0.05f);
     CHECK(thrown() == 1);
@@ -585,7 +588,7 @@ TEST_CASE("a bundle that is shot as its strap gives comes apart only once") {
     World end = flying(2);
     end.mission()->bonus_missed = false;
     roll(end).recorders.push_back(casing(kEighth, {60.0f, World::kHeight + 24.0f}));
-    enemy_shot(end, {60.0f, World::kHeight + 24.0f});
+    enemy_shot(end, {60.0f, World::kHeight + 19.0f});  // any lower and the shot is gone first
     const auto before = end.explosions().size();
     tick(end);
     CHECK(end.explosions().size() == before + 1);

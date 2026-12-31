@@ -69,8 +69,8 @@ void World::restock_scow(MissionState& m) {
 void World::shake_scow(float damage) {
     Scow& scow = *mission_->roll.scow;
     scow.flash = Scow::kFlashSeconds;
-    if (scow.age < Scow::kFirstThrow) {
-        return;  // on its way in it holds together
+    if (scow.age < Scow::kFirstThrow || scow.since < 0.0f) {
+        return;  // on its way in, and while an act is announced, it holds together
     }
     scow.shaken += damage;
     if (scow.shaken < Scow::kShake * wave_.difficulty.enemy_hp || scow.since < Scow::kLeastGap * mission_->roll_plan()->gap) {

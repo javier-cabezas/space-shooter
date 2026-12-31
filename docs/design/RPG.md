@@ -448,7 +448,7 @@ that one is beaten too.
   the top shows all nine and how many can still be lost. The scow holds only so many, and the mission is lost once too few are left.
   A recorder that is caught pays 50 points, and a whole squadron 500.
   - The scow can't be shot down, but 34 damage times the wave's scale shakes the next throw loose, no sooner than 55% of the usual time after
-    the last. It stops the ship's shots.
+    the last. It stops the ship's shots. Hits while an act is announced don't count.
   - A machine's shot breaks a recorder that it hits near the middle. The ship's own go by.
   - One throw in every 4 to 6 is a **mine**: caught, it blows up two recorders of the squadron that has the most without being complete. Shot, it blows up what is close to it, machines and other mines, and no recorder. Left to fall, it does nothing.
   - *Act 1:* three squadrons from 46 recorders, one every 4 seconds.
