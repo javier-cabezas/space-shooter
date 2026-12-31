@@ -289,6 +289,7 @@ TEST_CASE("the Board has a notice for every way a mission can end") {
     expect({.hull_hits = 1, .loss = Loss::OutOfTime}, "SIGHTSEEING DURING A DOGFIGHT.", 45);
     expect({.hull_hits = 1, .loss = Loss::OrderLost}, "SPILLING A LORRY.", 130);
     expect({.hull_hits = 1, .loss = Loss::BearDown}, "RETURNING A BEAR IN PIECES.", 170);
+    expect({.hull_hits = 1, .loss = Loss::RecordersLost}, "LITTERING WITH MILITARY RECORDS.", 70);
     CHECK(mission_charge(m, {}).text.empty());  // left early
     CHECK(mission_charge(m, {}).amount == 0);
 }

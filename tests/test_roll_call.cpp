@@ -2,6 +2,7 @@
 // the squadrons that they are found for.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numeric>
 #include <utility>
@@ -132,6 +133,11 @@ TEST_CASE("the acts bring back all nine squadrons, one after another, with recor
     }
     CHECK(next == RollCall::kSquadrons);
     CHECK(plans[1].bundle > 1);
+    for (const RollPlan& plan : plans) {
+        CHECK(plan.mines >= 4);
+        CHECK(plan.mines <= 6);
+    }
+    CHECK(Recorder::kNinthFall > Recorder::kFall * 1.25f);
     CHECK(plans.back().shot_at);
     CHECK(plans.back().last);
 }
@@ -143,6 +149,7 @@ TEST_CASE("Kane's scow flies in and throws the recorders of the act's squadrons"
     CHECK_FALSE(roll(w).scow->there());
     CHECK(roll(w).scow->load == roll_call().rolls[0].load);
     std::vector<int> seen(RollCall::kSquadrons);
+    std::array<int, 3> kinds{};
     std::size_t before = 0;
     for (int i = 0; i < 120 * 60 && w.mission()->outcome == Outcome::Flying; ++i) {
         w.player().make_invulnerable(0.05f);
@@ -152,6 +159,7 @@ TEST_CASE("Kane's scow flies in and throws the recorders of the act's squadrons"
         if (roll(w).recorders.size() > before) {
             const Recorder& d = roll(w).recorders.back();
             ++seen[static_cast<std::size_t>(d.squadron)];
+            ++kinds[static_cast<std::size_t>(d.kind)];
             CHECK(d.pieces == 1);
             CHECK(roll(w).scow->touches(d.pos, 12.0f));
         }
@@ -160,6 +168,7 @@ TEST_CASE("Kane's scow flies in and throws the recorders of the act's squadrons"
         CHECK(roll(w).scow->pos.x <= World::kWidth - Scow::kHalfWidth);
     }
     for (int s = 0; s < RollCall::kSquadrons; ++s) {
+        CHECK(std::ranges::all_of(kinds, [](int n) { return n > 0; }));
         CHECK((seen[static_cast<std::size_t>(s)] > 0) == (s < roll_call().rolls[0].squadrons));
     }
 }
@@ -215,6 +224,7 @@ TEST_CASE("shooting the scow shakes more out of it, but not one after another") 
     hit(Scow::kShake * 50.0f);
     run(w, 0.1f);
     CHECK(roll(w).recorders.size() == 1);
+    CHECK(Scow::kLeastGap * plan.gap > 2.0f);
     scow.since = Scow::kLeastGap * plan.gap;
     hit(1.0f);
     run(w, 0.1f);
@@ -225,6 +235,69 @@ TEST_CASE("shooting the scow shakes more out of it, but not one after another") 
     hit(Scow::kShake * 0.5f);
     run(w, 0.1f);
     CHECK(roll(w).recorders.size() == 2);
+}
+
+TEST_CASE("nothing is shaken out while an act is announced, nor right after a mine") {
+    World w = flying(1);
+    const auto thrown = [&] { return roll(w).recorders.size() + w.mission()->parcels.size(); };
+    std::ranges::fill_n(roll(w).found.begin(), 7, 9);
+    tick(w);
+    REQUIRE(w.mission()->act == 2);
+    roll(w).scow->timer = 1000.0f;
+    for (float t = 0.0f; t < World::kMissionIntroSeconds; t += 0.2f) {
+        shoot(w, roll(w).scow->pos, 1000.0f);
+        run(w, 0.2f);
+        CHECK(thrown() == 0);
+    }
+    const RollPlan& plan = roll_call().rolls[2];
+    REQUIRE(Scow::kLeastGap * plan.gap < World::kMissionIntroSeconds);
+    run(w, Scow::kLeastGap * plan.gap);
+    shoot(w, roll(w).scow->pos, 1000.0f);
+    run(w, 0.05f);
+    CHECK(thrown() == 1);
+
+    roll(w).recorders.clear();
+    roll(w).scow->throws = plan.mines - 1;
+    roll(w).scow->timer = 0.0f;
+    roll(w).scow->since = 100.0f;
+    tick(w);
+    REQUIRE(w.mission()->parcels.size() == 1);
+    shoot(w, roll(w).scow->pos, 1000.0f);
+    run(w, 0.5f);
+    CHECK(roll(w).recorders.empty());
+}
+
+TEST_CASE("the scow is hit all along its length by whatever hits it") {
+    for (const float x : {-50.0f, 0.0f, 50.0f}) {
+        INFO(x);
+        World w = flying();
+        Scow& scow = *roll(w).scow;
+        w.loadout().special_charge = 1.0f;
+        PlayerInput charge;
+        charge.special = true;
+        for (int i = 0; i < 120 * 2; ++i) {
+            w.player().teleport({scow.pos.x + x, 700.0f}, {0.0f, 0.0f, World::kWidth, World::kHeight});
+            scow.flash = 0.0f;
+            tick(w, i < 121 ? charge : PlayerInput{});
+            if (scow.flash > 0.0f) {
+                break;
+            }
+        }
+        CHECK(scow.flash > 0.0f);
+    }
+}
+
+TEST_CASE("the scow goes from side to side") {
+    World w = flying();
+    float left = World::kWidth;
+    float right = 0.0f;
+    for (int i = 0; i < 160; ++i) {
+        run(w, 0.1f);
+        left = std::min(left, roll(w).scow->pos.x);
+        right = std::max(right, roll(w).scow->pos.x);
+    }
+    CHECK(left < 150.0f);
+    CHECK(right > 450.0f);
 }
 
 TEST_CASE("the scow is harder to shake in the later acts") {
@@ -257,7 +330,14 @@ TEST_CASE("a bomb shakes the scow too, and none of it counts before it is in its
     tick(early);
     run(early, 0.2f);
     CHECK(early.mission()->roll.recorders.empty());
-    CHECK(early.mission()->roll.scow->timer > 900.0f);  // nor as soon as it is
+    CHECK(early.mission()->roll.scow->timer > 900.0f);
+    // Nor once it is.
+    run(early, 5.0f);
+    REQUIRE(early.mission()->roll.scow->age > Scow::kFirstThrow);
+    shoot(early, early.mission()->roll.scow->pos, 1.0f);
+    run(early, 0.2f);
+    CHECK(early.mission()->roll.recorders.empty());
+    CHECK(early.mission()->roll.scow->timer > 900.0f);
 }
 
 TEST_CASE("the scow stops the ship's shots, wherever they hit it") {
@@ -372,6 +452,25 @@ TEST_CASE("what goes by is lost, and too many of them lose the mission") {
     CHECK_FALSE(w.explosions().empty());
 }
 
+TEST_CASE("a scow that is empty throws nothing, so a mission that can't be done is lost at once") {
+    for (int act = 0; act < 2; ++act) {
+        World w = flying(act);
+        const RollPlan& plan = roll_call().rolls[static_cast<std::size_t>(act)];
+        for (int s = plan.first; s < plan.first + plan.squadrons; ++s) {
+            roll(w).found[static_cast<std::size_t>(s)] = 9;
+        }
+        roll(w).found[static_cast<std::size_t>(plan.first)] = 8;
+        roll(w).scow->load = 0;
+        roll(w).scow->timer = 0.0f;
+        roll(w).recorders.push_back(casing(plan.first, {60.0f, World::kHeight + 24.0f}));
+        w.player().teleport(roll(w).scow->pos + Vec2{0.0f, 30.0f}, {0.0f, 0.0f, World::kWidth, World::kHeight});
+        tick(w);
+        CHECK(w.mission()->outcome == Outcome::Lost);
+        CHECK(roll(w).scow->load == 0);
+        CHECK(roll(w).recorders.empty());
+    }
+}
+
 TEST_CASE("the last of the recorders are thrown harder, and the air stops them from flying off to the side") {
     World w = scene(2, false);
     for (int i = 0; roll(w).falling(kEighth) == 0 || roll(w).falling(kNinth) == 0; ++i) {
@@ -472,6 +571,47 @@ TEST_CASE("a shot into a bundle breaks one of it and frees the rest") {
     CHECK(roll(w).falling(5) == 4);
 }
 
+TEST_CASE("a bundle that is shot as its strap gives comes apart only once") {
+    World w = flying(1);
+    roll(w).found[3] = 4;
+    roll(w).recorders.push_back(casing(3, {300.0f, 400.0f}, 5));
+    roll(w).recorders.back().age = Recorder::kStrapSeconds - 0.001f;
+    enemy_shot(w, {300.0f, 400.0f});
+    tick(w);
+    CHECK(roll(w).falling(3) == 4);
+    CHECK(roll(w).wanted(3) == 1);
+
+    // And one that is shot as it leaves is lost once.
+    World end = flying(2);
+    end.mission()->bonus_missed = false;
+    roll(end).recorders.push_back(casing(kEighth, {60.0f, World::kHeight + 24.0f}));
+    enemy_shot(end, {60.0f, World::kHeight + 24.0f});
+    const auto before = end.explosions().size();
+    tick(end);
+    CHECK(end.explosions().size() == before + 1);
+}
+
+TEST_CASE("a bundle that is twisted to one side spills most of it there") {
+    for (const float way : {-1.0f, 1.0f}) {
+        World w = flying(1);
+        Recorder d = casing(4, {300.0f, 300.0f}, 5);
+        d.age = 0.6f * Recorder::kStrapSeconds;
+        while (d.strain() * way < 4.0f) {
+            d.age += 0.01f;
+            REQUIRE(d.age < Recorder::kStrapSeconds);
+        }
+        roll(w).recorders.push_back(d);
+        enemy_shot(w, d.pos);
+        run(w, 1.5f);
+        REQUIRE(roll(w).recorders.size() == 4);
+        float middle = 0.0f;
+        for (const Recorder& r : roll(w).recorders) {
+            middle += r.pos.x / 4.0f;
+        }
+        CHECK((middle - 300.0f) * way > 10.0f);
+    }
+}
+
 TEST_CASE("what is the Ninth's has been hit before, and holds out one more") {
     World w = scene(2, false);
     while (roll(w).falling(kEighth) == 0 || roll(w).falling(kNinth) == 0) {
@@ -512,7 +652,11 @@ TEST_CASE("in the last act the machines aim at what falls, if it is closer than 
         }
         CHECK(at->x == Approx(150.0f));
         CHECK(at->y > 400.0f);  // where it will be
-        CHECK_FALSE(w.recorder_target({560.0f, 300.0f}).has_value());  // too far off
+        CHECK_FALSE(w.recorder_target({150.0f, 150.0f}).has_value());  // too far off
+        CHECK(w.recorder_target({150.0f, 170.0f}).has_value());
+        roll(w).recorders.push_back(casing(kNinth, {500.0f, -10.0f}));
+        CHECK_FALSE(w.recorder_target({500.0f, 20.0f}).has_value());  // nor one that isn't on the screen yet
+        roll(w).recorders.pop_back();
         CHECK_FALSE(w.recorder_target(w.player().position() + Vec2{0.0f, -60.0f}).has_value());
         roll(w).recorders.push_back(casing(kNinth, {100.0f, 340.0f}));
         roll(w).recorders.push_back(casing(kNinth, {100.0f, 440.0f}));
@@ -565,6 +709,12 @@ TEST_CASE("one throw in so many is one of Kane's mines") {
 
 TEST_CASE("a mine that is caught costs the fullest open squadron two recorders") {
     World w = flying();
+    roll(w).found = {5, 7, 6};
+    mine_at(w, w.player().position());
+    tick(w);
+    CHECK(roll(w).found[0] == 5);
+    CHECK(roll(w).found[1] == 5);
+    CHECK(roll(w).found[2] == 6);
     roll(w).found = {9, 3, 5};
     mine_at(w, w.player().position());
     tick(w);
@@ -680,6 +830,44 @@ TEST_CASE("Kane's own recorder comes last, again if it is broken, and ends the m
 }
 
 // ---------------------------------------------------------------- the bonus
+
+TEST_CASE("the bonus is paid for a flight from the start, and not for one from a later act") {
+    for (const int from : {0, 2}) {
+        World w = flying(from);
+        CHECK(w.mission()->retried == (from > 0));
+        w.mission()->act = 2;
+        w.mission()->bonus_missed = false;
+        roll(w).recorders.clear();
+        roll(w).found.fill(9);
+        Recorder his = casing(kNinth, w.player().position());
+        his.kind = RecorderKind::Kane;
+        const auto score = w.score();
+        roll(w).recorders.push_back(his);
+        tick(w);
+        REQUIRE(w.mission()->outcome == Outcome::Won);
+        CHECK(w.score() == score + 50);
+        CHECK(w.mission()->bonus_won == (from == 0));
+    }
+}
+
+TEST_CASE("a mine can cost the mission") {
+    World w = flying();
+    roll(w).found = {9, 9, 8};
+    roll(w).scow->load = 2;
+    mine_at(w, w.player().position());
+    tick(w);
+    run(w, 0.02f);
+    CHECK(w.mission()->outcome == Outcome::Lost);
+    CHECK(w.mission()->loss == Loss::RecordersLost);
+}
+
+TEST_CASE("a recorder that is caught is heard") {
+    World w = flying();
+    (void)w.take_sounds();
+    hand_over(w, 0);
+    const std::vector<SoundCue> heard = w.take_sounds();
+    CHECK(std::ranges::any_of(heard, [](const SoundCue& c) { return c.sound == Sound::Catch; }));
+}
 
 TEST_CASE("only what belongs to the Ninth costs the bonus") {
     for (const int squadron : {kEighth, kNinth}) {

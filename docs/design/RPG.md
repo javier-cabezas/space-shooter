@@ -362,13 +362,13 @@ that one is beaten too.
   too once it is beaten.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
-  and never over a boss. Home Field also has one for each gun, and Special Delivery and Fill Her Up one for the
+  and never over a boss. Home Field also has one for each gun, and Special Delivery, Fill Her Up and Roll Call one for the
   first time the bonus slips away. In Tryouts, Crossfire, Roll Call and Victory Lap some lines (`Cue`) answer what happens instead, each once
   a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
   next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
-  running out of parcels, 130 for losing the big order, 170 for losing Bear and 45 for running out of time. A win after the first is judged by how it was
+  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders and 45 for running out of time. A win after the first is judged by how it was
   flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
   one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
@@ -450,7 +450,7 @@ that one is beaten too.
   - The scow can't be shot down, but 34 damage times the wave's scale shakes the next throw loose, no sooner than 55% of the usual time after
     the last. It stops the ship's shots.
   - A machine's shot breaks a recorder that it hits near the middle. The ship's own go by.
-  - One throw in every 4 to 6 is a **mine**: caught, it blows up two recorders of the squadron that has the most without being complete. Shot, or left to fall, it does no harm.
+  - One throw in every 4 to 6 is a **mine**: caught, it blows up two recorders of the squadron that has the most without being complete. Shot, it blows up what is close to it, machines and other mines, and no recorder. Left to fall, it does nothing.
   - *Act 1:* three squadrons from 46 recorders, one every 4 seconds.
   - *Act 2:* four squadrons from 62 recorders, in bundles of five every 11 seconds. The strap holds for 3.2 seconds, shaking harder and harder.
     Caught before that, all five count; later they fly apart into a fan, and a shot breaks one and frees the rest.
@@ -552,7 +552,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and between 6 and 9 after the seven there are, by class. Each
+  all). The demo pilot is level 3 after the first mission and between 6 and 9 after the first seven, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

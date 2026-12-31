@@ -141,7 +141,7 @@ believe Hale ran.
 | 1 | Finch: `I AM TO SAY THAT KANE IS WINNING. THERE. I HAVE SAID IT.` | He is bored with his job. In fact he cannot say that Kane is winning |
 | 1 | The two sentries of Crossfire shoot at each other. The socket for their signal is empty, and Hale ends the talk about it | Old machines, badly kept |
 | 1 | Every crate in Kane's depot is stamped First Squadron | Somebody forgot it after the war |
-| 1 | The recorders of eight squadrons all stop within four minutes. Hale asks for the names without the times | He doesn't want to hear about the dead |
+| 1 | The recorders of eight squadrons all stop within four minutes. They are the ones from the tail, with a name and a time on them. The ones with the voices were never found, and are still at Lantern. Hale asks for the names without the times | He doesn't want to hear about the dead |
 | 1 | Kane throws the recorders out, and the tape of his own is missing | He is vain, and careless with scrap |
 | 1 | One of the Fifth's recorders has Tanaka's name on it | A joke about the Board's list, until it isn't |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
@@ -361,7 +361,7 @@ whose it all was.
 | **Story:** Finders | Quiet | Photograph three wrecks without waking what sleeps in them. On the way home you ask Hale. `YES. I TURNED BACK.` He does not say why, and you can hear that he is not saying it |
 | **Story:** Stripped | Bare | Thorne promotes you to a desk. The transfer ship takes your parts with it. Win them back in flight |
 | **Story:** Bigger Numbers | Tow | Bring home the bridge of a dead battleship, because its dials are huge. Then Wren tells you who they are for, and makes you promise |
-| **Story:** Fair Swap | Catch | Kane stalls Grice with charm while you shoot open her scrap chute. Catch his tail fin and the Ninth's old recorder. Leave the mines |
+| **Story:** Fair Swap | Catch | Kane stalls Grice with charm while you shoot open her scrap chute. Catch his tail fin and the Ninth's old cockpit recorder. Leave the mines |
 | **Story:** Read the Wall | Hold | Copy the names on Grice's wall. She gives you her side of it, and she is not lying |
 | **Boss:** The Broker | Boss | Her crane takes a part off your ship and she writes the label. Hit the arm to get it back |
 | **Character:** House Guest | Defend | Kane has moved into the spare room. So have his enemies |
@@ -390,7 +390,7 @@ has the only complete record of that night.
 | **Story:** Rush Hour | Escort | Get a town's convoy through at once. Someone on the gate waves you past and says well flown |
 | **Boss:** The Gate | Boss | Pym's fortress: two halves that open on ten |
 | **Character:** Kane Is Early | Chase | He steals your ship to beat Pym's clock, arrives four minutes early and blames the seat |
-| **Character:** Roll Call | Hold | **Wing.** *After.* Pym counts his squadron in, out loud, and the machines will not let him finish. Hold the ring until he does |
+| **Character:** All Present | Hold | **Wing.** *After.* Pym counts his squadron in, out loud, and the machines will not let him finish. Hold the ring until he does |
 | **Character:** Half a Point | Decoy | Tanaka's thrusters jam. Draw the fire while she shoots. She leaves you the last one, and will not discuss it |
 | **Character:** Both Sides | Decoy | Keep Pym's customs drones off Dov's barge, until you see whose frigate it is meeting |
 | **Character:** Class | Class | The second job with your companion |
@@ -444,8 +444,8 @@ opens.
 | **Story:** No Entry | Dark | Cross an unlit field past sleeping machines while Finch reads you the regulations. They turn out to be directions |
 | **Story:** Seven of You | Decoy | Everyone who can fly pretends to be you, Dov included, at his usual rate. Kovar logs all seven, with remarks |
 | **Story:** Day 4,340 | Crack | Get into Lantern station. The light is wound by hand, and Kovar has never been let inside |
-| **Story:** Friendly Lights | Quiet | Fly the night again, from the flight recorders. Every hole is from behind. The only mission in the region without a shot |
-| **Story:** The Log | Tow | Tow the recorders out through the ice. Drop the line to dodge, then hook it again |
+| **Story:** Friendly Lights | Quiet | Fly the night again, from the cockpit recorders, the ones with the voices. Every hole is from behind. The only mission in the region without a shot |
+| **Story:** The Log | Tow | Tow the cockpit recorders out through the ice. Drop the line to dodge, then hook it again |
 | **Boss:** The Dredge | Boss | Kovar's ice cutter, digging after you. She thinks you have robbed the graves, until she plays one |
 | **Character:** Wrong Order | Escort | *After.* Fly Hale home. He tells you what he saw, and who he warned first |
 | **Character:** The Right Size | Defend | *After.* Guard Bear's tug while he pulls the last plates from the ice. He tells you who he reported them to, and that he liked the answer |

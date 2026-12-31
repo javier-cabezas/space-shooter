@@ -101,8 +101,8 @@ void Renderer::draw_recorders(const MissionState& m, float time_seconds) {
             const float out = 15.0f + 2.5f * d.age / Recorder::kStrapSeconds;
             const float turn = d.age * 22.0f + strain * 1.6f;
             for (int i = 1; i <= d.pieces; ++i) {
-                const bool middle = i == d.pieces;
-                const float at = (turn + 360.0f * static_cast<float>(i) / static_cast<float>(d.pieces - 1)) * kDegToRad;
+                const bool middle = i == d.pieces && d.pieces > 2;  // two of them hang side by side
+                const float at = (turn + 360.0f * static_cast<float>(i) / static_cast<float>(d.pieces > 2 ? d.pieces - 1 : 2)) * kDegToRad;
                 draw_recorder(static_cast<RecorderKind>(i % 3), d.squadron, middle ? d.pos : d.pos + rotated({0.0f, -out}, at), at / kDegToRad,
                               0.12f * static_cast<float>(i), 1.05f, i % 2 == 1 ? 0.35f : 0.0f);
             }

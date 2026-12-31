@@ -485,8 +485,13 @@ void World::strike_props(const std::function<bool(Vec2, float)>& struck, float d
             hurt_patch(p, damage);
         }
     }
-    if (mission_->roll.scow && mission_->outcome == MissionState::Outcome::Flying && struck(mission_->roll.scow->pos, Scow::kHalfHeight)) {
-        shake_scow(damage);
+    if (mission_->roll.scow && mission_->outcome == MissionState::Outcome::Flying) {
+        // It is much wider than it is tall.
+        const Vec2 at = mission_->roll.scow->pos;
+        constexpr float kOut = Scow::kHalfWidth - Scow::kHalfHeight;
+        if (struck(at, Scow::kHalfHeight) || struck(at - Vec2{kOut, 0.0f}, Scow::kHalfHeight) || struck(at + Vec2{kOut, 0.0f}, Scow::kHalfHeight)) {
+            shake_scow(damage);
+        }
     }
 }
 

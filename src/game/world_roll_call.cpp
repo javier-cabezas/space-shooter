@@ -63,13 +63,17 @@ void World::restock_scow(MissionState& m) {
     t.scow->throws = 0;
     t.scow->timer = Scow::kFirstThrow + (t.scow->there() ? kMissionIntroSeconds - 1.0f : 0.0f);
     t.scow->shaken = 0.0f;
+    t.scow->since = t.scow->there() ? -kMissionIntroSeconds : 0.0f;  // nothing is shaken out while the act is announced
 }
 
 void World::shake_scow(float damage) {
     Scow& scow = *mission_->roll.scow;
     scow.flash = Scow::kFlashSeconds;
+    if (scow.age < Scow::kFirstThrow) {
+        return;  // on its way in it holds together
+    }
     scow.shaken += damage;
-    if (scow.shaken < Scow::kShake * wave_.difficulty.enemy_hp || scow.since < Scow::kLeastGap * mission_->roll_plan()->gap || scow.age < Scow::kFirstThrow) {
+    if (scow.shaken < Scow::kShake * wave_.difficulty.enemy_hp || scow.since < Scow::kLeastGap * mission_->roll_plan()->gap) {
         return;
     }
     scow.shaken = 0.0f;
@@ -85,6 +89,7 @@ void World::throw_recorder(MissionState& m, const RollPlan& plan) {
     if (plan.mines > 0 && scow.throws % plan.mines == plan.mines - 1) {
         ++scow.throws;
         scow.timer = plan.gap * 0.6f;
+        scow.since = 0.0f;
         Parcel mine;
         mine.gift = true;
         mine.pos = from;
@@ -101,7 +106,8 @@ void World::throw_recorder(MissionState& m, const RollPlan& plan) {
     Recorder d;
     d.pos = from;
     d.anchor_x = from.x;
-    d.spin = rng_.range(70.0f, 150.0f) * (rng_.unit() < 0.5f ? -1.0f : 1.0f);
+    d.spin = rng_.range(70.0f, 150.0f);
+    d.spin = rng_.unit() < 0.5f ? -d.spin : d.spin;  // a line of its own: the order of the draws has to be the same everywhere
     if (all > 0) {  // there is that much aboard, or the mission is lost
         int pick = std::min(static_cast<int>(rng_.unit() * static_cast<float>(all)), all - 1);
         d.squadron = plan.first;
@@ -242,6 +248,9 @@ void World::drift_recorders(MissionState& m, float dt) {
     const std::size_t falling = t.recorders.size();
     for (std::size_t i = 0; i < falling; ++i) {
         Recorder& d = t.recorders[i];
+        if (d.gone) {
+            continue;  // a shot has broken it this tick
+        }
         d.age += dt;
         d.pos.y += d.fall * dt;
         d.anchor_x = std::clamp(d.anchor_x + d.drift * dt, 34.0f, kWidth - 34.0f);
@@ -260,6 +269,10 @@ void World::drift_recorders(MissionState& m, float dt) {
 void World::update_roll_call(MissionState& m, float dt) {
     RollCall& t = m.roll;
     const RollPlan& plan = *m.roll_plan();
+    if (t.spare(plan) < 0) {  // before anything else is thrown: there isn't that much aboard
+        lose_mission(MissionState::Loss::RecordersLost);
+        return;
+    }
     if (t.scow && t.scow->there() && (t.scow->timer -= dt) <= 0.0f) {
         throw_recorder(m, plan);
     }
@@ -274,6 +287,7 @@ void World::update_roll_call(MissionState& m, float dt) {
         }
         d.gone = true;
         const auto s = static_cast<std::size_t>(d.squadron);
+        effects_.sound(Sound::Catch, d.pos.x);
         if (d.kind == RecorderKind::Kane) {
             t.last = true;
             t.lit[s] = RollCall::kLitSeconds;
