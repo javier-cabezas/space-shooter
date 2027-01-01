@@ -21,6 +21,7 @@ constexpr std::array kMissionWonMenu{OpenMissions, FlyAgain, OpenHangar, QuitToT
 constexpr std::array kMissionLostMenu{Retry, OpenMissions, OpenHangar, QuitToTitle};
 constexpr std::array kActLostMenu{RetryAct, Restart, OpenMissions, OpenHangar, QuitToTitle};
 constexpr std::array kOptionsMenu{Fullscreen, Rumble, SoundVolume, MusicVolume, Back};
+constexpr std::array kOptionsMenu3d{Fullscreen, Graphics, Rumble, SoundVolume, MusicVolume, Back};
 constexpr std::array kControlsMenu{Back};
 
 std::string volume_label(std::string_view what, int percent) {
@@ -77,6 +78,13 @@ std::string action_label(Game::Action action, const Settings& settings) {
         case Rumble: return settings.rumble ? "RUMBLE: ON" : "RUMBLE: OFF";
         case SoundVolume: return volume_label("EFFECTS", settings.sound);
         case MusicVolume: return volume_label("MUSIC", settings.music);
+        case Graphics:
+            switch (settings.graphics) {
+                case Settings::Graphics::Low: return "GRAPHICS: LOW";
+                case Settings::Graphics::Medium: return "GRAPHICS: MEDIUM";
+                case Settings::Graphics::High: return "GRAPHICS: HIGH";
+            }
+            return "";
         case Back: return "BACK";
     }
     return "";
@@ -115,7 +123,7 @@ std::span<const Game::Action> Game::menu() const {
                                                       : std::span<const Action>(kMissionLostMenu);
             }
             return kGameOverMenu;
-        case Screen::Options: return kOptionsMenu;
+        case Screen::Options: return options_.graphics ? std::span<const Action>(kOptionsMenu3d) : std::span<const Action>(kOptionsMenu);
         case Screen::Controls: return kControlsMenu;
         case Screen::Pilots:
         case Screen::Create:
@@ -404,6 +412,13 @@ void Game::set_fullscreen(bool on) {
     }
 }
 
+void Game::set_graphics(Settings::Graphics graphics) {
+    if (settings_.graphics != graphics) {
+        settings_.graphics = graphics;
+        ++settings_version_;
+    }
+}
+
 void Game::set_volume(int Settings::* volume, int percent) {
     percent = std::clamp(percent, 0, 100);
     if (settings_.*volume != percent) {
@@ -485,6 +500,7 @@ void Game::confirm(Action action, const PlayerInput& input) {
             set_volume(volume, settings_.*volume < 100 ? settings_.*volume + kSoundStep : 0);
             break;
         }
+        case Graphics: set_graphics(static_cast<Settings::Graphics>((static_cast<int>(settings_.graphics) + 1) % 3)); break;
         case Back: back(input); break;
     }
 }
@@ -1319,6 +1335,11 @@ void Game::tick_menu(const PlayerInput& input, float dt) {
             const auto volume = volume_of(action);
             set_volume(volume, settings_.*volume + by * kSoundStep);
         }
+        return;
+    }
+    if (dir == 0 && action == Graphics) {
+        const int by = nav_step(input.right_pressed ? 1 : (input.left_pressed ? -1 : 0), sideways ? input.move.x : 0.0f, prev_.move.x, repeat_x_, dt);
+        set_graphics(static_cast<Settings::Graphics>(std::clamp(static_cast<int>(settings_.graphics) + by, 0, 2)));
         return;
     }
     // Left and right flip a toggle too: once per push (no repeat), and never in the tick a

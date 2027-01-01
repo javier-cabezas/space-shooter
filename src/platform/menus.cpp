@@ -643,7 +643,7 @@ void Renderer::draw_options(const Game& game, const Prompts& prompts) {
     }
     draw_panel({kUiLeft + 60.0f, 176.0f, 360.0f, 404.0f});
     draw_text_centered("OPTIONS", 208.0f, 6.0f, kTitle);
-    draw_menu_list(game, 294.0f, 46.0f);
+    draw_menu_list(game, 294.0f, game.menu().size() > 5 ? 41.0f : 46.0f);
     draw_prompt_row({{PB::Confirm, "CHANGE"}, {PB::Back, "BACK"}}, 548.0f, prompts);
 }
 

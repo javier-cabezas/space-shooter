@@ -826,10 +826,26 @@ TEST_CASE("the strongest rumble of a tick wins, and bombs rumble too") {
     CHECK(r->low > 0.5f);
 }
 
+TEST_CASE("the options have a line for the graphics only where it is asked for") {
+    for (const bool graphics : {false, true}) {
+        Game game({.seed = 1, .graphics = graphics});
+        choose(game, Action::OpenOptions);
+        REQUIRE(game.screen() == Screen::Options);
+        CHECK((std::ranges::find(game.menu(), Action::Graphics) != game.menu().end()) == graphics);
+        if (graphics) {
+            CHECK(game.settings().graphics == Settings::Graphics::High);
+            choose(game, Action::Graphics);
+            CHECK(game.settings().graphics == Settings::Graphics::Low);  // round again from the top
+            choose(game, Action::Graphics);
+            CHECK(game.settings().graphics == Settings::Graphics::Medium);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- settings file
 
 TEST_CASE("settings round-trip and survive junk") {
-    const Settings s{.fullscreen = true, .rumble = false, .sound = 30, .music = 60};
+    const Settings s{.fullscreen = true, .rumble = false, .sound = 30, .music = 60, .graphics = Settings::Graphics::Medium};
     CHECK(parse_settings(format_settings(s)) == s);
     CHECK(parse_settings("") == Settings{});
     const Settings odd = parse_settings("# comment\nnonsense\nvolume=7\n fullscreen = on \r\nrumble=maybe\n");

@@ -28,6 +28,7 @@ const SKY := Vector3(0.72, 0.88, 1.2)
 var flight: ShooterFlight
 var at_once := false  # models are read on the spot, for pictures and recordings
 var flame: Mesh
+var key: DirectionalLight3D
 var _like := {}
 var _meshes := {}
 var _loading := {}
@@ -45,7 +46,7 @@ func _init(of: ShooterFlight) -> void:
 
 
 func _ready() -> void:
-	add_light(self)
+	key = add_light(self)
 	_space()
 	_pictures()
 	_like = JSON.parse_string(FileAccess.get_file_as_string("res://models/models.json"))
@@ -71,19 +72,19 @@ static func material(shader: Shader, priority: int, values := {}) -> ShaderMater
 
 
 ## The sun, the two lights that help it and what the hulls mirror. The hangar has the same in a world of its own.
-static func add_light(to: Node, clear := false) -> void:
-	var key := DirectionalLight3D.new()
-	key.light_color = Color(1.0, 0.94, 0.86)
-	key.light_energy = 2.0
-	key.light_angular_distance = 1.0
-	key.light_specular = 0.5
-	key.shadow_enabled = true
-	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	key.directional_shadow_max_distance = 320.0
-	key.shadow_bias = 0.04
-	key.shadow_normal_bias = 1.2
-	key.look_at_from_position(SUN, Vector3.ZERO)
-	to.add_child(key)
+static func add_light(to: Node, clear := false) -> DirectionalLight3D:
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color(1.0, 0.94, 0.86)
+	sun.light_energy = 2.0
+	sun.light_angular_distance = 1.0
+	sun.light_specular = 0.5
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 320.0
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
+	sun.look_at_from_position(SUN, Vector3.ZERO)
+	to.add_child(sun)
 	for l: Array in [[Vector3(0.95, 0.18, 0.35), Color(0.42, 0.62, 1.0), 0.9], [Vector3(0.2, 0.7, 0.8), Color(0.8, 0.75, 1.0), 0.12]]:
 		var light := DirectionalLight3D.new()
 		light.light_color = l[1]
@@ -113,6 +114,7 @@ static func add_light(to: Node, clear := false) -> void:
 	var world := WorldEnvironment.new()
 	world.environment = env
 	to.add_child(world)
+	return sun
 
 
 # ---------------------------------------------------------------- far space

@@ -226,7 +226,11 @@ void ShooterFlight::open(const Dictionary& options) {
     o.start_wave = static_cast<int>(number("wave", 1));
     o.settings = keeper_.settings();
     o.settings.fullscreen = o.settings.fullscreen || static_cast<bool>(options.get("full", false));
+    if (const auto graphics = number("graphics", -1); graphics >= 0) {
+        o.settings.graphics = static_cast<Settings::Graphics>(graphics);
+    }
     o.roster = keeper_.roster();
+    o.graphics = true;
     game_.emplace(o);
     keeper_.follow(*game_);
     steps_ = FixedStep(World::kTickSeconds);
@@ -382,6 +386,7 @@ Dictionary ShooterFlight::state() const {
     static constexpr std::array<const char*, 15> kScreens{"title", "pilots", "create", "hangar", "loadout", "cargo", "skills", "missions", "scene",
                                                           "playing", "trader", "paused", "over", "options", "controls"};
     Dictionary d;
+    d["graphics"] = static_cast<int>(game_->settings().graphics);
     d["flying"] = false;
     d["screen"] = "";
     if (!game_) {

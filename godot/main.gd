@@ -26,6 +26,7 @@ var leaving := 0.0
 var time := 0.0
 var playing := false
 var full := false
+var graphics := 2  # as in the options: 0 low, 1 medium, 2 high
 var keeps := false  # it is being played, and not looked at by a script
 var shots: Array[float] = []
 var taking := false
@@ -68,7 +69,7 @@ func _ready() -> void:
 			view.behind = file.get_value("camera", "behind", false)
 	flight.open({
 		"seed": int(args["seed"]) if args.has("seed") else int(Time.get_unix_time_from_system()),
-		"demo": args.has("demo"), "full": args.has("full"), "dives": args.has("dives"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
+		"demo": args.has("demo"), "full": args.has("full"), "graphics": ["low", "medium", "high"].find(args.get("graphics", "")), "dives": args.has("dives"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
 		"mission": args.get("mission", "tryouts" if args.has("act") else ""),
 	})
 	state = flight.state()
@@ -130,13 +131,22 @@ func _lay_out() -> void:
 	if size.x < 1.0 or size.y < 1.0:
 		return  # minimized
 	# Above this many pixels the scene is drawn smaller and sharpened up to the window. The HUD never is.
-	var scale_ := clampf(sqrt(float(args.get("pixels", "2400000")) / (size.x * size.y)), 0.5, 1.0)
+	var most: float = float(args["pixels"]) if args.has("pixels") else [1000000.0, 1600000.0, 2400000.0][graphics]
+	var scale_ := clampf(sqrt(most / (size.x * size.y)), 0.5, 1.0)
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale_ < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	get_viewport().scaling_3d_scale = scale_
 	var tall := minf(size.y, size.x / FIELD_ASPECT)
 	field.size = Vector2(tall * FIELD_ASPECT, tall)
 	field.position = (size - field.size) * 0.5
 	stage.lay_out(view.resting().origin)
+
+
+func _set_graphics(to: int) -> void:
+	graphics = to
+	get_viewport().msaa_3d = Viewport.MSAA_4X if to == 2 else Viewport.MSAA_2X
+	stage.key.shadow_enabled = to > 0
+	RenderingServer.directional_shadow_atlas_set_size(4096 if to == 2 else 2048, true)
+	_lay_out()
 
 
 # ---------------------------------------------------------------- what comes in
@@ -248,6 +258,8 @@ func _advance(delta: float) -> void:
 			view.close_from = Vector3(5, 16, 17)
 		view.close = maxf(swoop, leaving)
 		view.duel = state.duel
+	if state.graphics != graphics:
+		_set_graphics(state.graphics)
 	if state.fullscreen != full:
 		full = state.fullscreen
 		if DisplayServer.get_name() != "headless":

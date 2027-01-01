@@ -108,6 +108,7 @@ public:
         Rumble,       // options: toggle
         SoundVolume,  // options: the effects, louder or quieter
         MusicVolume,  // options: the same for the music
+        Graphics,     // options: how much is drawn, where Options::graphics asks for the line
         Back,         // options, controls
     };
 
@@ -120,6 +121,7 @@ public:
         int start_wave = 1;              // first wave of each run (for trying out later waves and bosses)
         Settings settings{};
         Roster roster{};  // the pilots as saved
+        bool graphics = false;  // whether the options have a line for Settings::graphics
     };
 
     explicit Game(const Options& options);
@@ -312,6 +314,7 @@ private:
     [[nodiscard]] std::pair<int, int> nav(const PlayerInput& input, float dt);
     void tick_menu(const PlayerInput& input, float dt);
     /// `volume` is one of the settings.
+    void set_graphics(Settings::Graphics graphics);
     void set_volume(int Settings::* volume, int percent);
     /// Does what the input asks for on the current screen.
     void step(const PlayerInput& input);
