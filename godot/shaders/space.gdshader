@@ -19,7 +19,7 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = at / size + 0.5 - vec2(0.0, scroll);
-	vec2 at_ = mirrored ? 1.0 - abs(mod(uv, 2.0) - 1.0) : uv + vec2(0.0, floor(uv.x) * 0.37);
+	vec2 at_ = mirrored ? clamp(1.0 - abs(mod(uv, 2.0) - 1.0), 0.002, 0.998) : uv + vec2(0.0, floor(uv.x) * 0.37);
 	vec4 c = textureGrad(picture, at_, dFdx(uv), dFdy(uv));
 	ALBEDO = c.rgb * c.a * tint * (1.0 - smoothstep(reach * 0.45, reach, length(at)));
 }

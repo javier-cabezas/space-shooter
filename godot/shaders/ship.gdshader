@@ -22,5 +22,5 @@ void fragment() {
 	ROUGHNESS = orm.g;
 	METALLIC = orm.b;
 	NORMAL_MAP = texture(bumps, UV).rgb;
-	EMISSION = texture(lamps, UV).rgb * lamp_light * own.y + vec3(1.0, 0.95, 0.9) * own.x * 2.2;
+	EMISSION = texture(lamps, UV).rgb * lamp_light * own.y + vec3(1.0, 0.95, 0.9) * own.x * 0.8;
 }
