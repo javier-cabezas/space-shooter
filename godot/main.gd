@@ -68,7 +68,7 @@ func _ready() -> void:
 			view.behind = file.get_value("camera", "behind", false)
 	flight.open({
 		"seed": int(args["seed"]) if args.has("seed") else int(Time.get_unix_time_from_system()),
-		"demo": args.has("demo"), "full": args.has("full"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
+		"demo": args.has("demo"), "full": args.has("full"), "dives": args.has("dives"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
 		"mission": args.get("mission", "tryouts" if args.has("act") else ""),
 	})
 	state = flight.state()
@@ -247,6 +247,7 @@ func _advance(delta: float) -> void:
 			leaving = minf(leaving + delta / 1.4, 0.8)
 			view.close_from = Vector3(5, 16, 17)
 		view.close = maxf(swoop, leaving)
+		view.duel = state.duel
 	if state.fullscreen != full:
 		full = state.fullscreen
 		if DisplayServer.get_name() != "headless":

@@ -19,6 +19,9 @@ using namespace shooter;
 
 namespace {
 
+constexpr Tint kDeep{0.62f, 0.8f, 1.2f};  // how the cold down there colours what is under the field
+constexpr Tint kCold{0.45f, 0.75f, 1.0f};
+
 constexpr Tint kHot{1.0f, 0.92f, 0.75f};
 constexpr Tint kGold{1.0f, 0.78f, 0.25f};
 constexpr Tint kTeal{0.35f, 0.95f, 0.95f};
@@ -205,6 +208,7 @@ void ShooterFlight::open(const Dictionary& options) {
     const auto text = [&](const char* key) { return std::string(String(options.get(key, "")).utf8().get_data()); };
     const auto number = [&](const char* key, int64_t other) { return static_cast<int64_t>(options.get(key, other)); };
     demo_ = options.get("demo", false);
+    dives_ = options.get("dives", false);
     keeper_.open(options.get("keep", false));
     Game::Options o;
     o.seed = static_cast<std::uint64_t>(number("seed", 1));
@@ -239,6 +243,7 @@ void ShooterFlight::close() {
 }
 
 void ShooterFlight::new_flight() {
+    game_->world().set_dives(dives_);
     flights_ = game_->flights();
     seen_.clear();
     roll_ = pitch_ = jolt_ = 0.0f;
@@ -296,6 +301,7 @@ void ShooterFlight::advance(double delta, const PackedFloat32Array& axes, int he
         now.fire = has(held, Fire);
         now.special = has(held, Special);
         now.bomb = has(held, Bomb);
+        now.dive = has(held, Dive);
         step(now);
     });
     const World* w = world();
@@ -327,6 +333,16 @@ void ShooterFlight::step(const PlayerInput& input) {
             in.bomb_pressed = in.bomb;
         }
         in.pause_pressed = input.pause_pressed;
+        if (dives_) {
+            // Under a shot that is about to hit it, and down to whatever passes below in front of it.
+            const World& w = game_->world();
+            const Vec2 at = p.position();
+            const auto close = [&](const Bullet& b) { return !b.from_player() && (b.pos + b.vel * 0.15f - at).length() < 42.0f; };
+            const auto ahead = [&](Vec2 pos) { return std::abs(pos.x - at.x) < 40.0f && pos.y < at.y && at.y - pos.y < 420.0f; };
+            in.dive = std::ranges::any_of(w.bullets(), close) ||
+                      std::ranges::any_of(w.enemies(), [&](const Enemy& e) { return e.deep() && ahead(e.pos); }) ||
+                      (w.mission() && std::ranges::any_of(w.mission()->targets, [&](const Target& t) { return t.low && t.on_screen() && ahead(t.pos); }));
+        }
         game_->tick(in);
     } else {
         game_->tick(input);
@@ -397,6 +413,7 @@ Dictionary ShooterFlight::state() const {
     d["ending"] = w.ending();
     d["time"] = w.run_time();
     d["score"] = static_cast<int64_t>(w.score());
+    d["duel"] = dives_ && std::ranges::any_of(w.enemies(), [](const Enemy& e) { return e.kind == EnemyKind::Captain && !e.dead && e.pos.y > 0.0f; });
     d["flash"] = std::clamp(w.bomb_flash() / World::kBombFlashSeconds, 0.0f, 1.0f);
     d["wave"] = w.wave().number;
     d["boss"] = w.boss().has_value();
@@ -421,6 +438,14 @@ Transform3D ShooterFlight::pose(Vec2 p, float heading, float bank, float pitch, 
     // The models have their nose along -z. A bank to the right puts the right wing down.
     const Basis turned = Basis(Vector3(0, 1, 0), -heading) * Basis(Vector3(1, 0, 0), pitch) * Basis(Vector3(0, 0, 1), -bank);
     return {turned.scaled_local(Vector3(scale, scale, scale)), place(p, height)};
+}
+
+Vector3 ShooterFlight::sunk(Vector3 at, float depth) const {
+    if (depth <= 0.0f) {
+        return at;
+    }
+    const Vector3 away = (at - eye_) / std::max(eye_.y - at.y, 1.0f);
+    return at + Vector3(0, -1, 0).lerp(away, from_above_) * (depth * (14.0f + 31.0f * from_above_));
 }
 
 void ShooterFlight::push(Batch& b, const Transform3D& at, const std::array<float, 4>& colour, const std::array<float, 4>& custom) {
@@ -473,7 +498,7 @@ void ShooterFlight::draw(int layer, std::string_view name, Vec2 at, const Look& 
     const Vector3 x = (right * c + down * s) * w;
     const Vector3 z = (down * c - right * s) * h;
     push(layers_[static_cast<std::size_t>(layer)][static_cast<std::size_t>(p->texture)],
-         {Basis(x, right.cross(down) * -1.0f, z), place(at, look.height)},
+         {Basis(x, right.cross(down) * -1.0f, z), sunk(place(at, look.height), look.depth)},
          {look.tint.r, look.tint.g, look.tint.b, std::min(look.alpha, 1.0f) + (look.light ? 2.0f : 0.0f)}, {p->u, p->v, p->du, p->dv});
 }
 
@@ -527,6 +552,8 @@ void ShooterFlight::beam(Vec2 from, float heading, float length, Tint tint, floa
 void ShooterFlight::paint() {
     if (camera_ != nullptr) {
         const Basis b = camera_->get_global_transform().basis;
+        eye_ = camera_->get_global_transform().origin;
+        from_above_ = std::clamp((b.get_column(2).y - 0.69f) / 0.27f, 0.0f, 1.0f);
         right_ = b.get_column(0);
         down_ = -b.get_column(1);
     }
@@ -818,7 +845,13 @@ void ShooterFlight::paint_enemies() {
         if (e.kind == EnemyKind::Mine) {
             at.basis = at.basis * Basis(Vector3(0.3f, 1.0f, 0.1f).normalized(), e.age * 1.3f);
         }
-        model(machine, at, e.hit_flash > 0.0f ? 0.6f : 0.0f);
+        at.origin = sunk(at.origin, e.depth);
+        model(machine, at, e.hit_flash > 0.0f ? 0.6f : 0.0f, mix(Tint{}, kDeep, e.depth));
+        if (e.depth > 0.0f) {
+            // Cold blue while it is under the field, and a warning where it comes up.
+            const bool rising = e.pos.y > kSurfaceY;
+            circle(1, e.pos, e.radius() + (rising ? 4.0f + 26.0f * e.depth : 5.0f), 1.8f, rising ? kBad : kCold, rising ? 0.9f : 0.55f);
+        }
         if (e.kind == EnemyKind::Mine) {
             if (e.variant == EnemyVariant::Seeker) {
                 glow(1, e.pos, 31.0f, {1.0f, 0.86f, 0.4f}, 0.55f);
@@ -963,7 +996,11 @@ void ShooterFlight::paint_squad() {
         const Basis wobble = Basis(Vector3(1, 0, 0), 0.45f * std::sin(time * 2.1f + t.spin)) * Basis(Vector3(0, 0, 1), 0.45f * std::cos(time * 1.7f + t.spin));
         Transform3D at = pose(t.pos, t.turn * kDegToRad, 0.0f, 0.0f, 1.0f, 0.0f);
         at.basis = wobble * at.basis;
-        model(t.face ? "target_face" : "target", at);
+        if (t.low) {
+            at.origin = sunk(at.origin, 1.0f);
+            circle(1, t.pos, Target::kRadius + 6.0f, 1.8f, kCold, 0.55f);
+        }
+        model(t.face ? "target_face" : "target", at, 0.0f, t.low ? kDeep : Tint{});
     }
     for (const Wingman& w : m.squad) {
         static constexpr std::array kTanaka{Vec2{0.0f, 24.0f}};
@@ -1016,7 +1053,9 @@ void ShooterFlight::paint_ship() {
     // Won, it waggles its wings by more than it can in the game.
     roll_ += (p.bank() * 0.85f - roll_) * ease;
     pitch_ += (std::clamp(own.y, -1.0f, 1.0f) * 0.22f - pitch_) * ease;
+    const float depth = w.dive().depth;
     ship_ = pose(p.position(), p.facing(), roll_, pitch_, 1.0f, 0.0f);
+    ship_.origin = sunk(ship_.origin, depth);
     // Blinks while nothing can hit it, but not while a run is ending. A mission can also be lost with the ship still flying.
     const bool visible = p.alive() && (!w.game_over() || w.mission()) &&
                          (!p.invulnerable() || w.ending() || std::fmod(p.invulnerable_time() * 8.0f, 1.0f) < 0.6f);
@@ -1026,7 +1065,7 @@ void ShooterFlight::paint_ship() {
         paint_star_rush(burn);
     }
     if (visible) {
-        model(paint_sprite(p.hull(), w.outfit().paint), ship_);
+        model(paint_sprite(p.hull(), w.outfit().paint), ship_, 0.0f, mix(Tint{}, kDeep, 0.6f * depth));
         const Tint trail = kTrailTints[trail_index(w.outfit().trail)];
         const float thrust = std::clamp(-own.y, 0.0f, 1.0f);
         const float flicker = 0.9f + 0.1f * std::sin(time * 40.0f) + 0.06f * std::sin(time * 97.0f);
@@ -1034,14 +1073,36 @@ void ShooterFlight::paint_ship() {
         for (const Engine& engine : engines(p.hull())) {
             const float size = engine.wide / 0.27f;
             jet(ship_, engine.at, engine.wide + 0.2f * after, ((1.7f + 1.8f * thrust) * size + 11.0f * after) * flicker, mix(trail, accent, after), 1.0f + 0.5f * thrust + after);
-            glow(0, p.mount(engine.at + Vec2{0.0f, 4.0f}), (18.0f + 10.0f * thrust) * size + 50.0f * after, trail, 0.45f);
+            glow(0, p.mount(engine.at + Vec2{0.0f, 4.0f}), (18.0f + 10.0f * thrust) * size + 50.0f * after, trail, 0.45f * (1.0f - depth));
         }
         shine(p.mount({0.0f, 40.0f}), 3.0f, trail, (1.6f + 1.8f * thrust + 6.0f * after) * flicker, 75.0f + 90.0f * after);
     }
     if (w.mission()) {
         paint_patches(*w.mission(), true);
     }
+    if (w.dives()) {
+        paint_dive();
+    }
     paint_specials();
+}
+
+/// Where the ship comes up again, and its air, while it is down or catching its breath.
+void ShooterFlight::paint_dive() {
+    const World& w = *world();
+    const ShipDive& d = w.dive();
+    const Vec2 at = w.player().position();
+    if (!w.player().alive() || (d.air >= 1.0f && d.depth <= 0.0f)) {
+        return;
+    }
+    if (d.depth > 0.0f) {
+        circle(1, at, 34.0f, 1.5f, kCold, 0.5f * d.depth);
+    }
+    const Tint c = d.spent || d.air < ShipDive::kAirToDive ? kBad : kCold;
+    const int parts = static_cast<int>(std::ceil(d.air * 20.0f));
+    for (int i = 0; i < parts; ++i) {  // all of it is half a circle behind the ship
+        const float a = kPi * (0.5f + static_cast<float>(i) / 20.0f);
+        line(1, at + from_angle(a, 41.0f), at + from_angle(a + kPi / 26.0f, 41.0f), 3.5f, c, 0.9f);
+    }
 }
 
 void ShooterFlight::paint_specials() {
@@ -1156,10 +1217,11 @@ void ShooterFlight::paint_shots() {
         const bool ours = b.wing < 0;
         const Tint tint = ours ? Tint{} : Tint{0.3f, 1.0f, 0.85f};
         const float alpha = ours ? 1.0f : 0.75f;
+        const float low = b.low ? 1.0f : 0.0f;
         switch (b.kind) {
-            case BulletKind::Laser: draw(1, "laser", b.pos, {.scale = {0.8f * size, 0.72f * size}, .angle = heading, .tint = tint, .alpha = alpha}); break;
-            case BulletKind::Flak: draw(1, "flak", b.pos, {.scale = both(0.85f * size), .angle = heading, .tint = tint, .alpha = alpha}); break;
-            case BulletKind::Bolt: draw(1, "bolt", b.pos, {.scale = both(0.85f * size), .angle = heading}); break;
+            case BulletKind::Laser: draw(1, "laser", b.pos, {.scale = {0.8f * size, 0.72f * size}, .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;
+            case BulletKind::Flak: draw(1, "flak", b.pos, {.scale = both(0.85f * size), .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;
+            case BulletKind::Bolt: draw(1, "bolt", b.pos, {.scale = both(0.85f * size), .angle = heading, .depth = low}); break;
             case BulletKind::Missile: {
                 const Vec2 ahead = b.vel.normalized();
                 const float flicker = 0.85f + 0.15f * std::sin(b.age * 90.0f);

@@ -115,6 +115,9 @@ jobs:
           "$godot" --headless --path godot --import
           "$godot" --headless --path godot --export-release Windows
           "$godot" --headless --path godot --export-release Linux
+          # Two ways to start it with what is being tried out: see docs/design/DEPTH.md.
+          printf '@start "" "%%~dp0space-shooter-godot.exe" -- --dives\r\n' > build/godot-windows/try-the-dive.bat
+          printf '#!/bin/sh\nexec "$(dirname "$0")/space-shooter-godot" -- --dives\n' > build/godot-linux/try-the-dive.sh
       - name: Play what was packaged
         run: |
           chmod +x build/godot-linux/space-shooter-godot

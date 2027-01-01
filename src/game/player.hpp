@@ -61,6 +61,7 @@ struct PlayerInput {
     bool fire = false;
     bool special = false;
     bool bomb = false;
+    bool dive = false;  // only used where World::set_dives is on
 
     // Edges latched from input events since the last simulation tick, so a tap shorter
     // than a frame (or on a frame that runs no tick) is never lost. Held state above is

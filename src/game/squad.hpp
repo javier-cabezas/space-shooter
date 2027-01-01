@@ -89,6 +89,7 @@ struct Target {
     float wait = 0.0f;    // until it sets off
     bool rising = false;  // from below, behind the ship
     bool face = false;    // Wren got carried away
+    bool low = false;     // under the field (see dive.hpp)
     bool hit = false;
 
     /// Where it can be shot at.

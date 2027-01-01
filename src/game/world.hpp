@@ -10,6 +10,7 @@
 #include "game/background.hpp"
 #include "game/boss.hpp"
 #include "game/combat.hpp"
+#include "game/dive.hpp"
 #include "game/effects.hpp"
 #include "game/hangar.hpp"
 #include "game/mission.hpp"
@@ -372,6 +373,10 @@ public:
     /// How many parts this run may keep (the pilot's free spare places); 0 for no pilot.
     void set_cargo_room(int room) { cargo_room_ = room; }
     [[nodiscard]] bool cargo_full() const { return static_cast<int>(found_.size()) >= cargo_room_; }
+    /// Gives the ship its dive, and the field something under it (see dive.hpp). Off unless asked for.
+    void set_dives(bool on) { dives_ = on; }
+    [[nodiscard]] bool dives() const { return dives_; }
+    [[nodiscard]] const ShipDive& dive() const { return dive_; }
     /// Whether this run finds parts: kills and bosses drop crates and trader beacons appear between
     /// waves. Only a pilot's runs do; a run with no pilot has nowhere to keep them.
     void set_loot(bool on) { loot_ = on; }
@@ -540,6 +545,9 @@ private:
     /// Whether an enemy shot (or beam) can hurt the ship this tick.
     [[nodiscard]] bool player_hittable() const;
     void resolve_collisions();
+    // Under the field (world_dive.cpp).
+    void steer_dive(const PlayerInput& input, float dt);
+    void strike_below(Bullet& b);
     void update_effects(float dt);
     void update_waves(float dt);
     /// After a wave: the next one, or the end of a mission's script.
@@ -734,6 +742,9 @@ private:
     Rng loot_rng_;  // its own stream, so parts never change what else a seed plays out
     int cargo_room_ = 0;
     bool loot_ = false;
+    bool dives_ = false;
+    ShipDive dive_;
+    int low_groups_ = 0;  // formations so far that could have come in under the field
     bool trader_pending_ = false;
     bool trader_after_boss_ = false;
     int last_trader_wave_ = -10;

@@ -184,6 +184,8 @@ void World::start_run() {
     parts_left_behind_ = 0;
     fit_out();
     specials_ = {};
+    dive_ = {};
+    low_groups_ = 0;
     prev_input_ = {};
     aim_mark_.reset();
     bomb_flash_ = 0.0f;
@@ -469,6 +471,9 @@ void World::tick(const PlayerInput& raw_input) {
                 speed_scale *= Yard::kLoaded;
             }
             player_.update(input, dt, play_bounds(), speed_scale);
+            if (dives_) {
+                steer_dive(input, dt);
+            }
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);
             float fire_rate_scale = stats_.scale(PartStat::FireRate);
             if (hull_ == Hull::Wisp && specials_.graze_buff_timer > 0.0f) {
@@ -637,6 +642,7 @@ void World::fire_primary() {
         if (homing) {
             make_homing(b);
         }
+        b.low = dive_.below();
         bullets_.push_back(b);
         effects_.player_fires(kind, offset, angle_deg * kDegToRad);
     };
@@ -696,7 +702,7 @@ std::optional<Vec2> World::nearest_target(const Bullet& shot) const {
     }
     if (mission_) {
         for (const Target& t : mission_->targets) {
-            if (t.on_screen()) {
+            if (t.on_screen() && !t.low) {
                 consider(t.pos);
             }
         }
@@ -908,7 +914,7 @@ bool World::shield_covers(const Enemy& warden, Vec2 pos) {
 }
 
 bool World::player_hittable() const {
-    return player_.alive() && !player_.invulnerable() && game_over_timer_ <= 0.0f;
+    return player_.alive() && !player_.invulnerable() && !dive_.below() && game_over_timer_ <= 0.0f;
 }
 
 float World::random_weave_phase() {
@@ -975,7 +981,7 @@ void World::enemy_fire(Enemy& e) {
 }
 
 void World::update_guns(Enemy& e, float dt) {
-    if (e.pos.y <= 0.0f || e.pos.y >= kHeight || e.pos.x <= 0.0f || e.pos.x >= kWidth ||
+    if (e.deep() || e.pos.y <= 0.0f || e.pos.y >= kHeight || e.pos.x <= 0.0f || e.pos.x >= kWidth ||
         (e.age >= kClearTimeout && !e.stays())) {
         return;
     }
@@ -1420,6 +1426,9 @@ void World::update_enemies(float dt) {
         }
         e.age += dt;
         e.hit_flash = std::max(e.hit_flash - dt, 0.0f);
+        if (e.depth > 0.0f && e.pos.y > kSurfaceY) {
+            e.depth = std::max(e.depth - dt / kSurfaceSeconds, 0.0f);
+        }
         switch (e.kind) {
             case EnemyKind::Drone: {
                 // Offset by sin(phase) so the weave starts exactly at the spawn point.
@@ -1681,7 +1690,7 @@ std::optional<World::Rumble> World::take_rumble() {
 }
 
 bool World::damage_player(int damage) {
-    if (!player_.alive() || player_.invulnerable()) {
+    if (!player_.alive() || player_.invulnerable() || dive_.below()) {
         return false;
     }
     const int dodge = stats_.get(PartStat::Dodge);
@@ -1769,6 +1778,10 @@ void World::resolve_collisions() {
     // invulnerable (or dead), and later shots must then pass through rather than be consumed.
 
     for (auto& b : bullets_) {
+        if (b.low && !b.dead) {
+            strike_below(b);
+            continue;
+        }
         if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b) || welder_stops(b)) {
             continue;
         }
@@ -1952,7 +1965,7 @@ void World::resolve_collisions() {
     }
     // Ramming: the enemy takes heavy damage, the player two hull points (reduced by Ramming Prow).
     for (auto& e : enemies_) {
-        if (!e.dead && circles_overlap(e.pos, e.radius(), player_.position(), player_r)) {
+        if (!e.dead && !e.deep() && circles_overlap(e.pos, e.radius(), player_.position(), player_r)) {
             const int prow = hull_ == Hull::Aegis ? skill(VanguardSkill::RammingProw) : 0;
             damage_enemy(e, 10.0f + 6.0f * static_cast<float>(prow));
             if (damage_player(prow >= 3 ? 1 : 2)) {
@@ -2660,6 +2673,12 @@ void World::spawn_formation(Formation formation, float x, EnemyVariant variant, 
     if (formation == Formation::LancerPair) {
         // Now that it is known how long their beams burn: they take turns at every difficulty.
         group.back().fire_timer += 0.5f * lancer_cycle(group.back());
+    }
+    const bool can_be_low = formation == Formation::DroneColumn || formation == Formation::DroneVee || formation == Formation::DroneSwarm;
+    if (dives_ && can_be_low && low_groups_++ % 3 == 1) {
+        for (Enemy& e : group) {
+            e.depth = 1.0f;
+        }
     }
     if (elite && !group.empty()) {
         // The toughest of them leads, and of equals the one nearest the middle.

@@ -284,6 +284,11 @@ up. Until the last step the SDL game stays the one that is released, and both ru
 
   Each has to be readable from the usual camera, work with a mouse and a gamepad, and run in the same rules that both
   versions share for as long as there are two.
+
+  The study is [`docs/design/DEPTH.md`](design/DEPTH.md). It proposes a dive under the field with enemies that come from
+  there, a camera that goes behind the ship by itself, bosses with an underside, and lanes that go inside things. It leaves free
+  height, rolls and loops, and puts turning the whole flight off. The first two can be played in Tryouts with `--dives`.
+  Left: Javier flies them and says which stay.
 - [x] **3. Every flight** (#54). The three ships with their specials and paints, and every enemy, boss, station and effect, in the
   endless run and the ten missions of region 1 that are in `main`. With the same seed the autopilot flies the same flight in
   both versions, shot for shot. Still open: Javier chooses which camera is the usual one, and where the camera moves by itself.

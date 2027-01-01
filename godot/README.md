@@ -65,4 +65,5 @@ After `--` on the command line:
 | `--seconds=N`, `--bench`, `--report=FILE` | quits after that long; measures the speed with vsync off; adds the result to a file |
 | `--shots=6,16 --out=FOLDER --name=NAME` | saves pictures at those seconds (with `--won`, counted from the win) |
 | `--press=1:Enter,2.5:Down` | presses keys at those seconds |
+| `--dives` | with the dive and what is under the field, which are being tried out: see [`DEPTH.md`](../docs/design/DEPTH.md) |
 | `--fresh`, `--keep` | never, or always, reads and saves pilots and settings. Without them it does unless it runs without a window or with `--demo`, `--shots`, `--press` or `--bench`, or skips the menus |

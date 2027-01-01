@@ -55,6 +55,7 @@ struct Bullet {
     static constexpr float kWakeSeconds = 1.0f / 60.0f;  // from one point to the next
     std::array<Vec2, 6> wake{};
     int wake_points = 0;
+    bool low = false;  // fired from under the field (see dive.hpp), where it stays
     bool dead = false;
 
     static constexpr float kMaxLifetime = 8.0f;  // seconds; nothing should outlive this on screen
@@ -280,6 +281,7 @@ struct Enemy {
     Quarrel quarrel = Quarrel::None;  // sentry: turning on the other one, or shooting at them
     int bursts = 0;           // sentry: shots left of that
     bool settled = false;     // sentry: in its place
+    float depth = 0.0f;       // how far under the field it is, from 0 to 1 (see dive.hpp)
     bool minion = false;      // launched by the boss: no score, no drops, destroyed with it
     bool dead = false;
 
@@ -295,10 +297,12 @@ struct Enemy {
     [[nodiscard]] float hp_fraction() const { return max_hp > 0.0f ? std::clamp(hp / max_hp, 0.0f, 1.0f) : 0.0f; }
     /// The unit vector its nose points along.
     [[nodiscard]] Vec2 forward() const { return {std::sin(facing), -std::cos(facing)}; }
+    /// Under the field: it can only be hit from there, and neither shoots nor rams.
+    [[nodiscard]] bool deep() const { return depth > 0.5f; }
     /// On screen enough to be shot at or targeted.
     [[nodiscard]] bool targetable() const {
         const float r = radius();
-        return pos.y > 0.0f && pos.y < kFieldHeight + r && pos.x > -r && pos.x < kFieldWidth + r;
+        return !deep() && pos.y > 0.0f && pos.y < kFieldHeight + r && pos.x > -r && pos.x < kFieldWidth + r;
     }
 };
 
