@@ -102,6 +102,13 @@ void World::update_squad(MissionState& m, float dt) {
             w.pos += w.vel * dt;
             continue;
         }
+        if (m.heat() != nullptr && w.who == Wing::Tanaka) {
+            steer_rival(m, w, dt);
+            if (flying && !ending()) {
+                rival_fires(m, w, dt);
+            }
+            continue;
+        }
         steer_wingman(m, w, dt);
         if (flying && !ending()) {
             wingman_fires(w, dt);
@@ -204,12 +211,17 @@ void World::wingman_fires(Wingman& w, float dt) {
         return;
     }
     w.cooldown = counted ? kCountCooldown : spec.cooldown;
+    squad_shot(w, aim, speed, counted ? kCountDamage : spec.damage);
+}
+
+void World::squad_shot(const Wingman& w, Vec2 aim, float speed, float damage) {
+    const WingSpec& spec = w.spec();
     Bullet b;
     b.kind = spec.shot;
     b.pos = w.pos + aim * 26.0f;
     b.vel = aim * speed;
     b.radius = spec.shot == BulletKind::Flak ? 5.0f : 3.0f;
-    b.damage = (counted ? kCountDamage : spec.damage) * wave_.difficulty.enemy_hp;
+    b.damage = damage * wave_.difficulty.enemy_hp;
     b.wing = static_cast<int>(w.who);
     effects_.sound(gun_sound(b.kind), w.pos.x, 0.4f);
     b.charges_special = false;

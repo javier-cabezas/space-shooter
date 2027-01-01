@@ -20,6 +20,9 @@ struct LaneThing {
         Barrier,  // a length of one of Kane's walls: nothing the ship has breaks it, but flying into it does
         Poster,   // a length that is only cloth on a frame, and can be shot away
         Wreck,    // a piece of a lost ship, of one of three sizes: the smallest can be shot
+        Beacon,   // one of Kane's: it raises the alarm unless it is shot out before it has gone by
+        Lamp,     // one of those on the mast at the end, behind shutters that open and close
+        Runner,   // a messenger with the alarm, who flies up the lane (see BeaconRace)
     };
     static constexpr float kCell = 60.0f;       // how wide a length of wall is
     static constexpr float kGateHalf = 72.0f;   // from the middle of a gate to its posts
@@ -27,6 +30,13 @@ struct LaneThing {
     static constexpr float kPosterHp = 9.0f;    // times the wave's enemy hit point scale
     static constexpr float kScrapHp = 7.0f;     // likewise, of the smallest wreck
     static constexpr float kFlashSeconds = 0.1f;
+    static constexpr float kBeaconHp = 9.0f;
+    static constexpr float kLampHp = 46.0f;
+    static constexpr float kRunnerHp = 50.0f;
+    static constexpr float kBeaconRadius = 24.0f;
+    static constexpr float kLampRadius = 25.0f;
+    static constexpr float kRunnerRadius = 19.0f;
+    static constexpr float kOpen = 3.9f;  // of the 2 pi that a lamp's shutters go round in, how much they are open for
 
     Kind kind = Kind::Gate;
     Vec2 pos;
@@ -41,13 +51,23 @@ struct LaneThing {
     bool passed = false;  // a gate: flown through,
     bool missed = false;  // or past
     bool gone = false;
+    float age = 0.0f;     // of a messenger
 
     /// Whether it is in the way of something this big.
     [[nodiscard]] bool touches(Vec2 at, float r) const;
+    /// How far from its middle a beam or a blast still gets it.
+    [[nodiscard]] float reach() const { return round() ? radius : kCell * 0.5f; }
+    [[nodiscard]] bool round() const { return kind != Kind::Gate && kind != Kind::Barrier && kind != Kind::Poster; }
+    /// Whether it counts for whoever shoots it, and whether it can be hurt just now.
+    [[nodiscard]] bool counts() const { return kind == Kind::Beacon || kind == Kind::Lamp || kind == Kind::Runner; }
+    [[nodiscard]] bool open() const;
+    /// Whether a ship runs into it. The lamps are up on the mast, and a messenger gets out of the way.
+    [[nodiscard]] bool solid() const { return kind != Kind::Gate && kind != Kind::Lamp && kind != Kind::Runner; }
 };
 
 /// A row of the lane as it is written down: ten cells across the field. '.' is free, '#' a barrier, '=' a
-/// poster, 'O', 'o' and 's' a wreck from large to small, and 'G' the middle of a gate.
+/// poster, 'O', 'o' and 's' a wreck from large to small, 'G' the middle of a gate, 'B' a beacon and 'L' a lamp
+/// of the mast.
 struct LaneRow {
     float at = 0.0f;  // lane seconds into its section
     std::string_view cells;
@@ -95,17 +115,21 @@ struct Lane {
     static constexpr float kDoorClock = 75.0f;    // or sooner, with less than this much time left
     static constexpr float kStickSeconds = 5.0f;  // and stick for this long
     static constexpr float kSwingRate = 0.9f;     // radians a second of a row that slides
+    static constexpr float kWake = 0.3f;          // how much faster it is right behind another ship
+    static constexpr float kMastY = 300.0f;       // where the mast at the end comes to rest, if there is one
 
     /// Seconds won, shown where that happened.
     struct Note {
         static constexpr float kSeconds = 1.1f;
         Vec2 pos;
-        int seconds = 0;
+        int seconds = 0;  // lost, if it is less than nothing
         float age = 0.0f;
+        bool hers = false;  // Tanaka's doing
     };
 
     float speed = kSlowest;
     float drag = 0.0f;       // seconds until a crash is made up for
+    float wake = 0.0f;       // how much of another ship's wake it is in, from 0 to 1
     float travelled = 0.0f;  // units, for what is drawn going by
     float run = 0.0f;        // lane seconds into this act,
     float behind = 0.0f;     // and in the acts before it
@@ -132,8 +156,15 @@ struct Lane {
     [[nodiscard]] float door_y(LanePlan plan) const { return kDoorY - (lane_seconds(plan) - run) * kFlow; }
     /// How wide the gap between them is with this much time left.
     [[nodiscard]] float door_gap(float clock) const;
-    /// What a ship or a shot of this size runs into, or nullptr. Never a gate.
+    /// The height the mast is at.
+    [[nodiscard]] float mast_y(LanePlan plan) const { return kMastY - (lane_seconds(plan) - run) * kFlow; }
+    /// What a shot of this size runs into, or nullptr. Never a gate.
     [[nodiscard]] LaneThing* hit(Vec2 at, float r);
+    /// The same for a ship, which some things don't stop.
+    [[nodiscard]] LaneThing* crash(Vec2 at, float r);
+    /// Where something at `at`, which gets `across` this fast, had better be to miss what is coming and still be as
+    /// close to `want` as it can. It has to stay `room` away from the middle of a wreck's edge or a wall's.
+    [[nodiscard]] float way_through(Vec2 at, float want, float across, float room) const;
 };
 
 }  // namespace shooter

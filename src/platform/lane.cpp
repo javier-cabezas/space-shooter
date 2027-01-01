@@ -56,10 +56,17 @@ void Renderer::draw_gate(const LaneThing& t, float time_seconds) {
 void Renderer::draw_lane(const MissionState& m, float time_seconds) {
     const Lane& lane = m.lane;
     draw_lane_streaks(lane);
+    draw_mast(m);
     for (const LaneThing& t : lane.things) {
+        if (t.gone) {
+            continue;  // it breaks up as this is drawn
+        }
         std::string_view name;
         switch (t.kind) {
             case LaneThing::Kind::Gate: draw_gate(t, time_seconds); continue;
+            case LaneThing::Kind::Beacon: draw_beacon(t, time_seconds); continue;
+            case LaneThing::Kind::Lamp: draw_mast_lamp(t, time_seconds); continue;
+            case LaneThing::Kind::Runner: continue;  // over all the rest of it
             case LaneThing::Kind::Barrier: name = "lane_barrier"; break;
             case LaneThing::Kind::Poster: name = "lane_poster"; break;
             case LaneThing::Kind::Wreck: name = t.radius > 40.0f ? "lane_wreck_a" : (t.radius > 25.0f ? "lane_wreck_b" : "lane_wreck_c"); break;
@@ -69,7 +76,15 @@ void Renderer::draw_lane(const MissionState& m, float time_seconds) {
             draw_model(name, t.pos, t.angle, {.alpha = 0.6f * t.flash / LaneThing::kFlashSeconds, .blend = SDL_BLENDMODE_ADD});
         }
     }
-    if (m.last_leg()) {
+    for (const LaneThing& t : lane.things) {
+        if (t.kind == LaneThing::Kind::Runner && !t.gone) {
+            draw_runner(t, time_seconds);
+        }
+    }
+    if (m.heat() != nullptr) {
+        draw_race(m, time_seconds);
+    }
+    if (m.doors()) {
         const float y = lane.door_y(m.spec->lane.back());
         if (y > -60.0f) {
             // Shut behind the ship once it is through.
@@ -91,10 +106,11 @@ void Renderer::draw_lane_notes(const Lane& lane) {
     const UiScale scale(sdl_);
     for (const Lane::Note& n : lane.notes) {
         const float a = std::clamp((Lane::Note::kSeconds - n.age) / 0.4f, 0.0f, 1.0f);
-        const std::string text = std::format("+{}", n.seconds);
-        constexpr float kPixel = 2.6f;
+        const std::string text = std::format("{:+}", n.seconds);
+        const float kPixel = n.hers ? 1.7f : 2.6f;
         const float w = (static_cast<float>(text.size()) * 6.0f - 1.0f) * kPixel;
-        draw_text(text, {n.pos.x / kUiScale - w * 0.5f, n.pos.y / kUiScale - 10.0f}, kPixel, {150, 255, 180, to_byte(a)});
+        draw_text(text, {n.pos.x / kUiScale - w * 0.5f, n.pos.y / kUiScale - 10.0f}, kPixel,
+                  n.seconds < 0 ? SDL_Color{255, 110, 90, to_byte(a)} : n.hers ? SDL_Color{255, 214, 100, to_byte(a)} : SDL_Color{150, 255, 180, to_byte(a)});
     }
 }
 

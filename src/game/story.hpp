@@ -69,6 +69,12 @@ enum class Cue {
     PartGiven,       // and Wren has it
     PartStolen,      // or a thief has
     WingOn,          // the first wing is on, and its gun works
+    LeftLit,         // a beacon has gone by with its light still on
+    RunnerHere,      // the first messenger has overtaken you
+    RunnerAway,      // one has got away
+    HeatWon,         // you put out more of them than Tanaka in a heat
+    HeatLost,        // or she did
+    MastInSight,     // the mast at the end of the lane is coming up
 };
 struct CueLine {
     Cue cue;

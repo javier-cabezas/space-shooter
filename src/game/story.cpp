@@ -281,6 +281,42 @@ constexpr std::array kWingsCues{
     CueLine{Cue::PartStolen, {Wren, "THAT THING'S GOT A PIECE OF MY WING! DON'T LET IT GO UP WITH IT!"}},
 };
 
+// ---------------------------------------------------------------- Keeping Count
+
+constexpr std::array kCountBrief{
+    Speech{Hale, "KANE HAS BEACONS ALL ALONG THIS LANE. THE DAY WE GO FOR HIM, THEY'LL TELL HIM. SO TONIGHT WE PUT THEM OUT."},
+    Speech{Wren, "THEY READ EVERY SHIP THAT GOES BY, LOOK IT UP AND CALL IT IN. HE GETS THE CALL IN A MINUTE, UNLESS YOU KEEP CUTTING IT OFF."},
+    Speech{Tanaka, "TWO SHIPS, ONE LANE, THREE HEATS. A BEACON COUNTS FOR WHOEVER PUTS IT OUT. I WANT TO KNOW EXACTLY HOW MUCH BETTER I AM."},
+    Speech{Hale, "KEEP YOUR SCORE. I'M ONLY COUNTING SHIPS."},
+};
+constexpr std::array kCountReplies{
+    Reply{"WHAT DO I GET IF I WIN?", {Tanaka, "A SMALLER CATEGORY. I'LL THINK OF ONE ON THE WAY."}},
+    Reply{"WHY DO YOU ALWAYS KEEP SCORE?", {Tanaka, "THE LAST PEOPLE WHO COUNTED ME GOT IT WRONG."}},
+};
+constexpr std::array kCountDebrief{
+    Speech{Wren, "I'VE GOT THE LOG OUT OF THE MAST. IT READ EVERY SHIP IN THE LANE TONIGHT. IT SAYS THERE WAS ONE."},
+    Speech{Tanaka, "THEN IT CAN'T COUNT. I WAS THERE. I WAS IN FRONT."},
+    Speech{Wren, "IT LOOKS THEM UP IN A LIST FROM THE END OF THE WAR. YOU ARE IN IT. SOMEBODY HAS CROSSED YOU OUT."},
+    Speech{Hale, "TWO WENT OUT AND TWO CAME BACK. I STOOD AT THE WINDOW. SIT DOWN, KIRA. YOUR SOUP'S GETTING COLD."},
+};
+constexpr std::array kCountRadio{
+    RadioCall{1, {Kane, "THERE'S A SHIP IN MY LANE! ONE SHIP? MARCUS, YOU'RE NOT EVEN TRYING!"}},
+    RadioCall{2, {Tanaka, "RIGHT BEHIND ME YOU'LL GO FASTER. I'M ONLY SAYING SO IT'S A FAIR RACE."}},
+    RadioCall{4, {Wren, "THEY'RE ALL AFTER YOU. NOTHING'S SO MUCH AS LOOKED AT TANAKA. IS THAT NORMAL?"}},
+    RadioCall{5, {Kane, "MY BEACONS HAVE STOPPED TALKING! SEND MESSENGERS! TELL THEM TO TELL ME!"}},
+    RadioCall{7, {Tanaka, "THEY DON'T SHOOT AT ME BECAUSE THEY KNOW BETTER. WRITE THAT DOWN, WREN."}},
+    RadioCall{9, {Hale, "WALLS, AND THESE ONES MOVE. THE MAST'S AT THE END. IT SHOUTS LOUDEST OF ALL."}},
+    RadioCall{11, {Finch, "THE BEACONS REPORT ONE SHIP. I CAN SEE TWO. I HAVE ASKED THEM TO LOOK AGAIN."}},
+};
+constexpr std::array kCountCues{
+    CueLine{Cue::LeftLit, {Wren, "THAT ONE'S STILL LIT! IT'S CALLING HIM! EVERY ONE YOU LEAVE SAVES HIM THREE SECONDS!"}},
+    CueLine{Cue::RunnerHere, {Hale, "BEHIND YOU. A MESSENGER. STAY UP HIGH WITH IT OR IT'LL OUTRUN YOUR GUNS."}},
+    CueLine{Cue::RunnerAway, {Hale, "IT'S AWAY. THAT COSTS US EIGHT SECONDS. GET THEM BACK."}},
+    CueLine{Cue::HeatWon, {Tanaka, "THAT HEAT'S YOURS. MOST BEACONS, UNDER THIRTY, IN SOMEBODY ELSE'S LANE. WELL DONE."}},
+    CueLine{Cue::HeatLost, {Tanaka, "MINE. I'D TELL YOU BY HOW MANY, BUT YOU LOOK BUSY."}},
+    CueLine{Cue::MastInSight, {Wren, "THE MAST! ITS LAMPS HAVE SHUTTERS! ONLY SHOOT THEM WHILE THEY'RE OPEN!"}},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLapBrief{
@@ -336,6 +372,8 @@ constexpr std::array kStories{
                  "REMOVING RUBBISH WITH NAMES ON IT.", 440, {}, {}, kRollMishap, kRollCues},
     MissionStory{"both_wings", {kWingsBrief, kWingsReplies}, {kWingsDebrief}, kWingsRadio,
                  "OWNING ONE SHIP TOO MANY.", 460, {}, {}, kWingsMishap, kWingsCues},
+    MissionStory{"keeping_count", {kCountBrief, kCountReplies}, {kCountDebrief}, kCountRadio,
+                 "TURNING OFF SOMEBODY ELSE'S LIGHTS.", 470, {}, {}, {}, kCountCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
                  "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };
@@ -442,6 +480,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::ShipLost: return {"LITTERING. ONE WHOLE SHIP.", 240};
         case MissionState::Loss::StationLost: return {"MISPLACING A STATION.", 180};
         case MissionState::Loss::OutOfParcels: return {"REFUSING DELIVERY. REPEATEDLY.", 60};
+        case MissionState::Loss::AlarmRaised: return {"SETTING OFF AN ALARM. SLOWLY.", 55};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
         case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
         case MissionState::Loss::WrenIn: return {"KEEPING AN ENGINEER OUT TOO LONG.", 75};

@@ -2,8 +2,8 @@
 
 This file is the story of record. It replaces *Collateral* (PRs 20 to 23), which Javier dropped
 after playing it on 2026-12-22 for a squadron of pilots and the rival aces who hold the lanes.
-**Built so far:** nine missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
-Dinner, Crossfire, Roll Call, Both Wings and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
+**Built so far:** ten missions of region 1 (Tryouts, Home Field, Special Delivery, Fill Her Up, Late for
+Dinner, Crossfire, Roll Call, Both Wings, Keeping Count and Victory Lap) with their briefings, debriefs and radio, the pilot's rank, the notices, and
 the portraits of Hale, Tanaka, Bear, Wren, Dov, Finch and Kane. The dialogue is in `src/game/story.cpp`. The order
 things are built in is under "Campaign" in [`docs/PLAN.md`](../PLAN.md). Rules for pilots, parts and
 loot stay in [`RPG.md`](RPG.md); when a story step changes them, that file changes in the same PR.
@@ -144,6 +144,7 @@ believe Hale ran.
 | 1 | Every crate in Kane's depot is stamped First Squadron | Somebody forgot it after the war |
 | 1 | The recorders of eight squadrons all stop within four minutes. They are the ones from the tail, with a name and a time on them. The ones with the voices were never found, and those of the eight are still at Lantern. Hale asks for the names without the times | He doesn't want to hear about the dead |
 | 1 | Kane throws the recorders out, and the time is cut out of his own | He is vain, and careless with scrap |
+| 1 | Kane's beacons look every ship up in a list from the end of the war, and only ever report one. Tanaka is crossed out in it | She says it can't count, and Hale that he did |
 | 1 | One of the Fifth's recorders has Tanaka's name on it | A joke about the Board's list, until it isn't |
 | 1 | Hale lets Tanaka read the instruments out loud | Old man, old ship |
 | 2 | Bear says the holes in a wreck are the wrong size, and changes the subject | Bear is hungry |
@@ -340,7 +341,7 @@ first lane.
 | **Story:** Name in Lights | Crack | Take down the forty-metre sign that powers Kane's defences, letter by letter |
 | **Boss:** Victory Lap | Boss | Kane in the Victory. He has invited people, with grandstands, fireworks and show lights. Shoot the lights out, or he fights you with them |
 | **Character:** Roll Call | Catch | Kane has bought a scow of scrap from the war and throws out the flight recorders of nine squadrons. Catch them, bundles before the strap gives, and shoot the mines he has hidden among them. The Ninth's own come last, with machines shooting at them, and then Kane's, with the time cut out of it. Bear puts them on the empty tables of the mess |
-| **Character:** Keeping Count | Race | Tanaka wants to know exactly how much better she is |
+| **Character:** Keeping Count | Race | Kane's beacons read every ship in his lane and call it in. You put them out in three heats against Tanaka, who wants to know exactly how much better she is, and chase the messenger drones that carry the news themselves. Nothing shoots at her. The mast's log has only one ship in it all night |
 | **Character:** Sunday Lunch | Escort | Get Bear's shopping home. He is flying it himself and will not go round |
 | **Character:** Both Wings | Defend | Wren is outside on a line, welding the wings onto a fifth ship, and will not come in for a raid. The machines shoot at whoever is closer, so it had better be you. Then her parts rack is hit, and you fetch the right wing in pieces from under the noses of thieves. Then raiders go for her line. The ship flies for eleven seconds |
 | **Character:** Hale's Hour | Quiet | He flies out alone each week and switches off the radio. Follow him |

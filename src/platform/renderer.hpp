@@ -145,6 +145,16 @@ private:
     void draw_lane_streaks(const Lane& lane);
     void draw_gate(const LaneThing& gate, float time_seconds);
     void draw_lane_notes(const Lane& lane);
+    // Keeping Count (beacons.cpp).
+    void draw_beacon(const LaneThing& t, float time_seconds);
+    void draw_mast_lamp(const LaneThing& t, float time_seconds);
+    void draw_runner(const LaneThing& t, float time_seconds);
+    /// The boom that the lamps are on, under them.
+    void draw_mast(const MissionState& m);
+    /// Tanaka's wake, and where a messenger is about to come from.
+    void draw_race(const MissionState& m, float time_seconds);
+    /// The count, between these two edges, in UI units.
+    void draw_race_score(const MissionState& m, float left, float right);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
     // Who flies beside the ship, Wren's targets and Kane's show (squad.cpp).
     void draw_squad(const MissionState& m, float time_seconds);

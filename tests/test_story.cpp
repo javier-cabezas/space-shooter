@@ -292,6 +292,7 @@ TEST_CASE("the Board has a notice for every way a mission can end") {
     expect({.hull_hits = 1, .loss = Loss::StationLost}, "MISPLACING A STATION.", 180);
     expect({.hull_hits = 1, .loss = Loss::OutOfParcels}, "REFUSING DELIVERY. REPEATEDLY.", 60);
     expect({.hull_hits = 1, .loss = Loss::OutOfTime}, "SIGHTSEEING DURING A DOGFIGHT.", 45);
+    expect({.hull_hits = 1, .loss = Loss::AlarmRaised}, "SETTING OFF AN ALARM. SLOWLY.", 55);
     expect({.hull_hits = 1, .loss = Loss::OrderLost}, "SPILLING A LORRY.", 130);
     expect({.hull_hits = 1, .loss = Loss::BearDown}, "RETURNING A BEAR IN PIECES.", 170);
     expect({.hull_hits = 1, .loss = Loss::RecordersLost}, "LITTERING WITH MILITARY RECORDS.", 70);

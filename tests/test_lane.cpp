@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 #include <vector>
 
 #include <catch2/catch_approx.hpp>
@@ -77,6 +78,22 @@ World at_the_doors(float clock) {
     return w;
 }
 
+/// Every act of every mission with a lane.
+struct LaneOf {
+    std::string_view mission;
+    int act = 0;
+    LanePlan plan;
+};
+std::vector<LaneOf> lanes() {
+    std::vector<LaneOf> all;
+    for (const MissionSpec& m : missions()) {
+        for (const LanePlan& plan : m.lane) {
+            all.push_back({m.id, static_cast<int>(&plan - m.lane.data()) + 1, plan});
+        }
+    }
+    return all;
+}
+
 void shoot(World& w, Vec2 pos, BulletKind kind, float damage = 1.0f) {
     Bullet b;
     b.kind = kind;
@@ -116,8 +133,8 @@ TEST_CASE("there is a way through every lane for every ship, however fast it goe
         const World w(hull.hull, 1);
         const float r = w.player().spec().hitbox_radius;
         for (const float y : {Lane::kFastY, 600.0f, Lane::kSlowY}) {
-            for (const LanePlan& plan : race().lane) {
-                INFO(hull.name << " at " << y << " in act " << &plan - race().lane.data() + 1);
+            for (const auto& [mission, act, plan] : lanes()) {
+                INFO(hull.name << " at " << y << " in act " << act << " of " << mission);
                 Lane lane;
                 lane.speed = Lane::throttle(y);
                 // Everywhere the ship can have got to without flying into anything but cloth.

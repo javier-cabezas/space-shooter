@@ -17,6 +17,7 @@ add_executable(shooter_tests
     test_crossfire.cpp
     test_roll_call.cpp
     test_wings.cpp
+    test_beacons.cpp
     test_squad.cpp
     test_story.cpp
     test_attempts.cpp
