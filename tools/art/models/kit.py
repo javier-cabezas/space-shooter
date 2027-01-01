@@ -411,9 +411,9 @@ class Model:
         bm.transform(Matrix.Translation(at) @ _euler(rot) @ turn)
         return self.add(bm, mat, **kw)
 
-    def ball(self, centre, size, mat, rot=(0, 0, 0), **kw):
+    def ball(self, centre, size, mat, rot=(0, 0, 0), segments=(40, 24), **kw):
         bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=24, radius=1.0)
+        bmesh.ops.create_uvsphere(bm, u_segments=segments[0], v_segments=segments[1], radius=1.0)
         s = size if isinstance(size, (tuple, list)) else (size,) * 3
         bm.transform(Matrix.Translation(centre) @ _euler(rot) @ Matrix.Diagonal((*s, 1.0)))
         return self.add(bm, mat, angle=80, **kw)

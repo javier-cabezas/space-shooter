@@ -10,6 +10,10 @@ const RIGHT := 16
 const UP := 32
 const DOWN := 64
 const SPECIAL_RELEASED := 128
+const PAUSE := 256
+const BACK := 512
+const START := 1024
+const CARGO := 2048
 
 const KEYS := {
 	KEY_SPACE: FIRE, KEY_J: FIRE, KEY_Z: FIRE, KEY_ENTER: FIRE, KEY_KP_ENTER: FIRE,
@@ -17,12 +21,24 @@ const KEYS := {
 	KEY_CTRL: BOMB, KEY_L: BOMB, KEY_C: BOMB,
 	KEY_LEFT: LEFT, KEY_A: LEFT, KEY_RIGHT: RIGHT, KEY_D: RIGHT,
 	KEY_UP: UP, KEY_W: UP, KEY_DOWN: DOWN, KEY_S: DOWN,
+	KEY_ESCAPE: PAUSE | BACK, KEY_P: PAUSE, KEY_BACKSPACE: BACK, KEY_I: CARGO, KEY_TAB: CARGO,
 }
 const PAD := {
-	JOY_BUTTON_A: FIRE, JOY_BUTTON_B: SPECIAL, JOY_BUTTON_Y: BOMB, JOY_BUTTON_RIGHT_SHOULDER: BOMB,
+	JOY_BUTTON_A: FIRE, JOY_BUTTON_B: SPECIAL | BACK, JOY_BUTTON_Y: BOMB, JOY_BUTTON_RIGHT_SHOULDER: BOMB,
 	JOY_BUTTON_DPAD_LEFT: LEFT, JOY_BUTTON_DPAD_RIGHT: RIGHT, JOY_BUTTON_DPAD_UP: UP, JOY_BUTTON_DPAD_DOWN: DOWN,
+	JOY_BUTTON_START: PAUSE | START, JOY_BUTTON_BACK: BACK, JOY_BUTTON_LEFT_SHOULDER: CARGO,
 }
+# The family of a pad, by words in its name, and what its lower, right and upper button are called: see Prompts in
+# src/platform/input.hpp and SDL_GamepadButtonLabel.
+const FAMILIES := [
+	[["xbox", "x-box", "xinput", "microsoft"], [0, 1, 2, 4]],
+	[["playstation", "dualshock", "dualsense", "ps3", "ps4", "ps5", "sony"], [1, 5, 6, 8]],
+	[["nintendo", "switch", "joy-con", "pro controller"], [2, 2, 1, 3]],
+]
+const UNKNOWN := [3, 1, 2, 4]
 
+var flying := false  # the mouse is only used in flight
+var lost := false  # the pad in use was unplugged
 var pad := 0
 var on_pad := false
 var pressed := 0
@@ -45,12 +61,14 @@ func handle(event: InputEvent, view: View) -> void:
 					_let_go_of_mouse()
 			_button("k%d" % key, KEYS[key], event.pressed)
 	elif event is InputEventMouseMotion:
+		_pixel = event.position
+		if not flying:
+			return
 		var at := view.field_at(event.position)
 		if not _seen or _now() - _moved_at > 0.3:
 			# Where it lay until now, as the camera sees that now.
 			_from = view.field_at(_pixel) if _seen else at
 		_seen = true
-		_pixel = event.position
 		_mouse = at
 		_moved_at = _now()
 		if on_pad:
@@ -59,6 +77,8 @@ func handle(event: InputEvent, view: View) -> void:
 			_mouse_aims = true
 	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		if event.pressed:
+			if not flying:
+				return
 			on_pad = false
 			_seen = true
 			_mouse_aims = true
@@ -82,20 +102,55 @@ func handle(event: InputEvent, view: View) -> void:
 				_button(name, FIRE if event.axis == JOY_AXIS_TRIGGER_RIGHT else SPECIAL, down)
 
 
-## Move x and y, aim x and y, the point that is aimed at, and whether there is one.
+## Move x and y, aim x and y, the point that is aimed at, whether there is one, and the left stick as it is.
 func axes(view: View) -> PackedFloat32Array:
 	if _mouse_aims:  # the camera may have moved under it
 		_from += view.field_at(_pixel) - _mouse
 		_mouse = view.field_at(_pixel)
-	var move := Vector2.ZERO
 	var bits := held()
-	move.x = float(bits & RIGHT != 0) - float(bits & LEFT != 0)
-	move.y = float(bits & DOWN != 0) - float(bits & UP != 0)
+	var move := Vector2(float(bits & RIGHT != 0) - float(bits & LEFT != 0), float(bits & DOWN != 0) - float(bits & UP != 0))
 	var aim := Vector2.ZERO
+	var stick := Vector2.ZERO
 	if on_pad:
-		move += _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, 0.2)
+		stick = _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, 0.2)
+		if move == Vector2.ZERO:
+			move = stick
 		aim = _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, 0.35)
-	return PackedFloat32Array([move.x, move.y, aim.x, aim.y, _mouse.x, _mouse.y, 1.0 if _mouse_aims else 0.0])
+	return PackedFloat32Array([move.x, move.y, aim.x, aim.y, _mouse.x, _mouse.y, 1.0 if aims() else 0.0, stick.x, stick.y])
+
+
+## Whether the mouse is what aims.
+func aims() -> bool:
+	return flying and _mouse_aims
+
+
+func fly(on: bool) -> void:
+	if flying and not on:
+		for button in ["m1", "m2"]:
+			_down.erase(button)  # held into a menu, it is no press there
+	flying = on
+
+
+## A new flight starts pointing up the screen, until the mouse is moved or clicked again.
+func new_flight() -> void:
+	_let_go_of_mouse()
+
+
+## The family of the pad and the labels of three of its buttons.
+func labels() -> Array:
+	var name := Input.get_joy_name(pad).to_lower()
+	for family: Array in FAMILIES:
+		for word: String in family[0]:
+			if name.contains(word):
+				return family[1]
+	return UNKNOWN
+
+
+func unplugged(device: int) -> void:
+	if device == pad and on_pad:
+		lost = true
+		on_pad = false
+		forget()
 
 
 func held() -> int:
@@ -121,9 +176,13 @@ func forget() -> void:
 	pressed = 0
 
 
-func rumble(strength: float) -> void:
-	if on_pad and strength > 0.0:
-		Input.start_joy_vibration(pad, strength * 0.5, strength * 0.7, 0.12 + 0.2 * strength)
+func rumble(r: Vector3) -> void:
+	if on_pad and r.z > 0.0:
+		Input.start_joy_vibration(pad, r.y, r.x, r.z)
+
+
+func still() -> void:
+	Input.stop_joy_vibration(pad)
 
 
 func _button(name: String, bit: int, down: bool) -> void:
@@ -132,7 +191,7 @@ func _button(name: String, bit: int, down: bool) -> void:
 		pressed |= bit
 	elif _down.has(name):
 		_down.erase(name)
-		if bit == SPECIAL:
+		if bit & SPECIAL:
 			pressed |= SPECIAL_RELEASED
 
 

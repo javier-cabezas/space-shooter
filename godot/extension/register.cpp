@@ -4,7 +4,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include "flight.hpp"
-#include "hud.hpp"
+#include "screens.hpp"
 #include "sound.hpp"
 
 namespace {
@@ -14,7 +14,7 @@ void start(godot::ModuleInitializationLevel level) {
         GDREGISTER_CLASS(ShooterSound);
         GDREGISTER_CLASS(ShooterSoundPlayback);
         GDREGISTER_CLASS(ShooterFlight);
-        GDREGISTER_CLASS(ShooterHud);
+        GDREGISTER_CLASS(ShooterScreens);
     }
 }
 

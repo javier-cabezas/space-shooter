@@ -420,6 +420,9 @@ void Renderer::draw_title(const Game& game, float time_seconds, const Prompts& p
         {Hull::Wisp, {kUiWidth * 0.5f + 90.0f, 352.0f}},
     }};
     for (const auto& [hull, base] : formation) {
+        if (turntable_) {
+            break;  // whoever draws that ship has these three too
+        }
         const float bob = std::sin(time_seconds * 1.6f + base.x * 0.05f) * 3.0f;
         const Vec2 at = base + Vec2{0.0f, bob};
         const float flicker = 0.85f + 0.15f * std::sin(time_seconds * 37.0f + base.x);
@@ -677,8 +680,9 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
         {"CARGO", PB::Cargo, false},
         {"PAUSE", PB::Pause, false},
     }};
+    const float apart = turntable_ ? 27.0f : 31.0f;  // in 3D there is a camera to move, too
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        const float y = 248.0f + static_cast<float>(i) * 31.0f;
+        const float y = 248.0f + static_cast<float>(i) * apart;
         draw_text(rows[i].action, {kActionX, y - 7.0f}, 2.0f, kText);
         draw_button(rows[i].button, kKeyX, y, keys);
         float x = kPadX + draw_button(rows[i].button, kPadX, y, pads) + 6.0f;
@@ -687,6 +691,12 @@ void Renderer::draw_controls(const Game& game, const Prompts& prompts) {
             x += 16.0f;
             draw_button(rows[i].button, x, y, pads, true);
         }
+    }
+    if (turntable_) {
+        const float y = 248.0f + static_cast<float>(rows.size()) * apart;
+        draw_text("CAMERA", {kActionX, y - 7.0f}, 2.0f, kText);
+        draw_keycap("V", kKeyX, y);
+        draw_pill("L PRESS", kPadX, y);
     }
     draw_text_centered("LEFT CLICK FIRES - RIGHT CLICK SPECIAL", 458.0f, 1.5f, kDimText);
     draw_text_centered("ALSO TAB CARGO - J K L - ARROWS - F11", 476.0f, 1.5f, kDimText);
@@ -753,6 +763,10 @@ void Renderer::draw_showcase(Hull hull, const Outfit& outfit, Vec2 at, float sca
     }
     const Vec2 ship = at + Vec2{0.0f, std::sin(time_seconds * 1.6f) * 3.0f};
     draw_tinted("fx_glow", ship + Vec2{0.0f, 6.0f}, 7.0f * scale / 1.9f, hull_accent(hull), 0.28f);
+    if (turntable_) {
+        turntable_(hull, outfit, ship, scale);
+        return;
+    }
     const Model* model = find_model(std::format("show_{}", look));
     const Model* relief = find_relief(std::format("relief_{}", std::string_view(hull_spec(hull).sprite).substr(std::string_view("player_").size())));
     if (model == nullptr || relief == nullptr || relief->sheet.headings != model->sheet.headings) {
@@ -2142,8 +2156,22 @@ void Renderer::draw(const Game& game, float time_seconds, const Prompts& prompts
                                   game.screen() == S::Missions || game.screen() == S::Scene;
         draw_menu_backdrop(game, time_seconds, !pilot_screen);
     }
+    draw_screen(game, time_seconds, prompts);
+}
+
+void Renderer::draw_over(const Game& game, float time_seconds, const Prompts& prompts) {
+    manage_ships(game);
+    if (game.over_run()) {
+        const UiScale ui(sdl_);
+        draw_hud(game.world());
+    }
+    draw_screen(game, time_seconds, prompts);
+}
+
+void Renderer::draw_screen(const Game& game, float time_seconds, const Prompts& prompts) {
+    using S = Game::Screen;
     if (game.screen() == S::Playing) {
-        return;  // the world already drew its HUD
+        return;  // there is only its HUD
     }
     const UiScale ui(sdl_);
     switch (game.screen()) {

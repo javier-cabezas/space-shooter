@@ -8,6 +8,7 @@
 #include <godot_cpp/classes/omni_light3d.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 
 #include <array>
 #include <map>
@@ -17,7 +18,9 @@
 #include <vector>
 
 #include "core/fixed_step.hpp"
-#include "game/world.hpp"
+#include "core/math.hpp"
+#include "game/game.hpp"
+#include "keeper.hpp"
 #include "sound.hpp"
 
 struct Tint {
@@ -31,8 +34,8 @@ struct Picture {
     float w = 1.0f, h = 1.0f;
 };
 
-/// One flight of the game: it runs the same World as the SDL version at the same 120 steps a second, and turns what is
-/// in it into instances of 3D models, flat pictures and lights. Ten game units are one of Godot's: x goes to the right,
+/// The game: it runs the same Game as the SDL version, menus and all, at the same 120 steps a second. What flies is
+/// turned into instances of 3D models, flat pictures and lights here; the screens are drawn by ShooterScreens. Ten game units are one of Godot's: x goes to the right,
 /// down the field is +z, and y is up towards the camera.
 class ShooterFlight : public godot::Node3D {
     GDCLASS(ShooterFlight, godot::Node3D)
@@ -47,31 +50,43 @@ public:
     void add_layer(int layer, int texture, const godot::Ref<godot::Material>& material);
     /// The mesh that is drawn for a model of the game. It brings its material.
     void add_model(const godot::String& name, const godot::Ref<godot::Mesh>& mesh, int most, bool shadows);
+    /// Names of models that were to be drawn, and for which there is no mesh yet. Each is named once.
+    godot::PackedStringArray take_wanted();
     void add_lights(int count);
     void set_sound(const godot::Ref<ShooterSound>& sound) { sound_ = sound; }
     void set_camera(godot::Camera3D* camera) { camera_ = camera; }
 
-    // ---- flying
-    void start(int64_t seed, int act);
-    /// Again from the act that the last flight reached.
-    void retry_act(int64_t seed);
-    void stop();
-    void set_demo(bool on) { demo_ = on; }
-    void set_waiting(bool on);
-    /// Moves on by `delta` seconds. `axes` is where the sticks are (move x and y, aim x and y), and the point that the mouse
-    /// aims at with whether it does. `held` and `pressed` have a bit for each button (see Button).
+    // ---- playing
+    /// Starts the game. `options` may have: seed; demo (it flies itself); keep (reads and writes the player's pilots and
+    /// settings); hull and mission (fly that straight away), act and wave (from there).
+    void open(const godot::Dictionary& options);
+    /// The salvage of a run that is left goes to its pilot, and all that isn't saved yet is.
+    void close();
+    /// Moves on by `delta` seconds. `axes`: move x and y and aim x and y of keys and sticks, the point that the mouse aims
+    /// at, whether it does, and the left stick as it is. `held` and `pressed` have a bit for each button (see Button).
     void advance(double delta, const godot::PackedFloat32Array& axes, int held, int pressed);
+    /// A run in progress pauses. Does nothing anywhere else.
+    void pause();
+    void set_fullscreen(bool on);
     /// What the scenes want to know of it.
     [[nodiscard]] godot::Dictionary state() const;
     [[nodiscard]] godot::Transform3D ship_transform() const { return ship_; }
     /// How hard things have just been shaken, and forgets it.
     [[nodiscard]] float take_jolt();
+    /// The rumble that is asked for: the heavy motor, the light one and for how long. All 0 if there is none.
+    [[nodiscard]] godot::Vector3 take_rumble();
 
-    enum Button { Fire = 1, Special = 2, Bomb = 4, Left = 8, Right = 16, Up = 32, Down = 64, SpecialReleased = 128 };
+    enum Button {
+        Fire = 1, Special = 2, Bomb = 4, Left = 8, Right = 16, Up = 32, Down = 64, SpecialReleased = 128,
+        Pause = 256, Back = 512, Start = 1024, Cargo = 2048
+    };
 
-    [[nodiscard]] const shooter::World* world() const { return world_ ? &*world_ : nullptr; }
+    [[nodiscard]] const shooter::Game* game() const { return game_ ? &*game_ : nullptr; }
+    /// The run that is seen, flying or frozen behind a menu.
+    [[nodiscard]] const shooter::World* world() const { return game_ && game_->has_world() && game_->over_run() ? &game_->world() : nullptr; }
     [[nodiscard]] const Picture* picture(std::string_view name) const;
-    [[nodiscard]] double clock() const { return clock_; }
+    /// Seconds for what moves in the menus. It never stands still.
+    [[nodiscard]] double elapsed() const { return elapsed_; }
 
 protected:
     static void _bind_methods();
@@ -116,39 +131,77 @@ private:
     void push(Batch& b, const godot::Transform3D& at, const std::array<float, 4>& colour, const std::array<float, 4>& custom);
     [[nodiscard]] static godot::Vector3 place(Vec2 p, float height = 0.0f);
     [[nodiscard]] godot::Transform3D pose(Vec2 p, float heading, float bank, float pitch, float scale, float height) const;
-    void model(std::string_view name, const godot::Transform3D& at, float flash = 0.0f, Tint tint = {}, float lamps = 1.0f);
+    void model(std::string_view name, const godot::Transform3D& at, float flash = 0.0f, Tint tint = {}, float lamps = 1.0f, float share = 0.0f, float gone = 0.0f);
     void draw(int layer, std::string_view name, Vec2 at, const Look& look);
     void glow(int layer, Vec2 at, float size, Tint tint, float alpha);
     void box(int layer, Vec2 centre, Vec2 size, float angle, Tint tint, float alpha, bool light = false);
     void line(int layer, Vec2 a, Vec2 b, float width, Tint tint, float alpha);
-    void circle(int layer, Vec2 centre, float r, float width, Tint tint, float alpha, int steps = 48);
+    void circle(int layer, Vec2 centre, float r, float width, Tint tint, float alpha, int steps = 48, float turn = 0.0f);
     void beam(Vec2 from, float heading, float length, Tint tint, float width, float alpha, float flow);
     void shine(Vec2 at, float height, Tint tint, float energy, float range) { glows_.push_back({at, height, tint, energy, range}); }
 
     void step(const shooter::PlayerInput& input);
-    void begin(int64_t seed);
-    void hold_fire();
+    void new_flight();
     void paint();
-    void paint_sky();
+    void paint_sky(const shooter::BackgroundSim& bg);
     void paint_blasts();
     void paint_blast_light();
     void paint_enemies();
+    void paint_trade(const shooter::Enemy& e);
     void paint_squad();
     void paint_ship();
+    void paint_specials();
+    void paint_rail_lance(const shooter::World::Specials& sp, float side, float wide, float strength);
     void paint_pickups();
     void paint_shots();
     void paint_marks();
     void place_lights();
 
-    std::optional<shooter::World> world_;
-    std::optional<shooter::World::Checkpoint> reached_;
+    // ---- missions.cpp
+    void ship_bar(Vec2 at, float width, float left);
+    void gauge(Vec2 centre, Vec2 size, float left, Tint tint);
+    void streak(int layer, Vec2 centre, Vec2 size, Tint tint, float alpha, float height);
+    void disc(int layer, Vec2 at, float r, Tint tint, float alpha);
+    void cone(int layer, Vec2 from, Vec2 to, float half, Tint tint, float alpha);
+    void chevron(int layer, Vec2 tip, Vec2 way, float half, float deep, float width, Tint tint, float alpha);
+    /// Words on the field, with their middle at `centre`, in letters of 5 x 7 dots of `pixel` units.
+    void write(int layer, std::string_view words, Vec2 centre, float pixel, Tint tint, float alpha);
+    /// The flame of an engine at `at` of the ship that is posed like `ship`.
+    void jet(const godot::Transform3D& ship, Vec2 at, float wide, float length, Tint tint, float strength = 1.0f);
+    [[nodiscard]] godot::Transform3D tumbling(Vec2 at, float turns, float scale, float height, std::uint32_t own) const;
+    void weld(Vec2 at, float size);
+    void paint_star_rush(float burn);
+    void paint_crates();
+    void paint_dock();
+    void paint_mission_ground();
+    void paint_station_guns(const shooter::MissionState& m);
+    void paint_show(const shooter::MissionState& m);
+    void paint_show_lights(const shooter::MissionState& m);
+    void paint_lane(const shooter::MissionState& m);
+    void paint_lane_thing(const shooter::LaneThing& t);
+    void paint_wrecks(const shooter::MissionState& m);
+    void recorder(shooter::RecorderKind kind, int squadron, Vec2 at, float turns, float scale, float pale, std::uint32_t own);
+    void paint_recorders(const shooter::MissionState& m);
+    void paint_traffic();
+    void paint_patches(const shooter::MissionState& m, bool stuck);
+    void paint_sentries();
+    void paint_yard(const shooter::MissionState& m);
+    void paint_welder(const shooter::MissionState& m);
+    void paint_loose_parts(const shooter::MissionState& m);
+    void paint_boss_marks(const shooter::Boss& boss);
+    void paint_boss(const shooter::Boss& b);
+
+    std::optional<shooter::Game> game_;
+    Keeper keeper_;
     shooter::FixedStep steps_{shooter::World::kTickSeconds};
     shooter::PlayerInput edges_;
+    shooter::StickFlick flick_;
     godot::Ref<ShooterSound> sound_;
     godot::Camera3D* camera_ = nullptr;
     godot::Ref<godot::ArrayMesh> quad_;
     std::map<std::string, Picture, std::less<>> pictures_;
     std::map<std::string, Batch, std::less<>> models_;
+    std::vector<std::string> wanted_;
     std::array<std::array<Batch, 4>, 3> layers_;
     std::vector<godot::OmniLight3D*> lights_;
     std::vector<Glow> glows_;
@@ -158,9 +211,10 @@ private:
     float frame_ = 0.0f;   // how long it has been since the last
     float roll_ = 0.0f, pitch_ = 0.0f;
     float jolt_ = 0.0f;
-    double clock_ = 0.0;
+    double clock_ = 0.0;    // stands still while the run waits
+    double elapsed_ = 0.0;
     std::uint64_t flights_ = 0;
     int last_hp_ = 0;
     bool demo_ = false;
-    bool waiting_ = false;
+    bool autopilot_ = false;  // it flew the last step
 };

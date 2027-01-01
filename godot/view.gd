@@ -62,6 +62,15 @@ func follow(delta: float, ship: Transform3D) -> void:
 	fov = angle
 
 
+## Straight from above, for the menus.
+func follow_none() -> void:
+	transform = resting()
+	fov = 28.0
+	lean = 1.0 if behind else 0.0
+	_follow = Vector2.ZERO
+	shake = 0.0
+
+
 ## The point of the field under a point of the window, in the game's units.
 func field_at(pixel: Vector2) -> Vector2:
 	var from := project_ray_origin(pixel)

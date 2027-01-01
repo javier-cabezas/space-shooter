@@ -1,14 +1,19 @@
 extends SceneTree
 ## Plays it through its own input events, without a window:
 ##   godot --headless --path godot --fixed-fps 60 --script tests/play.gd
-## It flies, pauses, aims, loses the mission, tries the act again, and leaves.
+## It makes a pilot, goes round the hangar, flies, pauses, aims, loses Tryouts, and leaves. Nothing is saved.
 
 var failed := 0
+var main: Node
 
 
 func check(ok: bool, what: String) -> void:
-	print("ok    " if ok else "FAIL  ", what)
+	print("ok    " if ok else "FAIL  ", what, "" if ok else "  (%s)" % main.state.screen)
 	failed += int(not ok)
+
+
+func on(screen: String, what: String) -> void:
+	check(main.state.screen == screen, what)
 
 
 func key(code: Key, down: bool) -> void:
@@ -21,9 +26,9 @@ func key(code: Key, down: bool) -> void:
 
 func tap(code: Key) -> void:
 	key(code, true)
-	await frames(2)
+	await frames(3)
 	key(code, false)
-	await frames(2)
+	await frames(3)
 
 
 func frames(n: int) -> void:
@@ -31,24 +36,74 @@ func frames(n: int) -> void:
 		await process_frame
 
 
+## Goes up or down through the hangar's lines until one opens that screen.
+func open(screen: String, way: Key) -> void:
+	for i in 7:
+		await tap(way)
+		await tap(KEY_ENTER)
+		if main.state.screen == screen:
+			break
+		if main.state.screen != "hangar":
+			await tap(KEY_ESCAPE)
+	on(screen, "the hangar opens: " + screen)
+
+
 func _initialize() -> void:
-	var main: Node = load("res://main.tscn").instantiate()
+	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
-	main.seed_ = 1  # the same flights every time
-	await frames(3)
-	check(main.screen == main.Screen.TITLE, "it starts at the title")
-	await tap(KEY_P)
-	check(main.screen == main.Screen.TITLE, "P is no way out of it")
+	await frames(30)
+	on("title", "it starts at the title")
+	await menus()
+	await flight()
+	await lose()
+	print("%d failed" % failed)
+	quit(mini(failed, 1))
+
+
+func menus() -> void:
+	await tap(KEY_DOWN)
 	await tap(KEY_ENTER)
-	check(main.screen == main.Screen.FLYING, "enter flies")
-	check(main.flight.state().act == 0, "from the first act")
+	on("options", "the title has options")
+	await tap(KEY_ESCAPE)
+	await tap(KEY_DOWN)
+	await tap(KEY_ENTER)
+	on("controls", "and controls")
+	await tap(KEY_ESCAPE)
+	on("title", "escape leaves them")
+	await tap(KEY_UP)
+	await tap(KEY_UP)
+	await tap(KEY_ENTER)
+	on("pilots", "start goes to the pilots")
+	await tap(KEY_ENTER)
+	on("create", "an empty slot makes one")
+	await tap(KEY_UP)
+	await tap(KEY_ENTER)
+	on("hangar", "and the new pilot is in the hangar")
+	check(not main.screens.turntable().is_empty(), "with the ship on the turntable")
+	await open("loadout", KEY_UP)
+	await tap(KEY_ESCAPE)
+	on("hangar", "escape goes back")
+	await tap(KEY_I)
+	on("cargo", "I opens the cargo")
+	await tap(KEY_ESCAPE)
+
+
+func flight() -> void:
+	await open("missions", KEY_DOWN)
+	await tap(KEY_ENTER)
+	for i in 40:  # what is said before it
+		if main.state.screen != "scene":
+			break
+		await tap(KEY_ENTER)
+	on("playing", "the map flies Tryouts")
+	check(main.state.act == 0, "from the first act")
 	await frames(200)
 
-	var from: Vector2 = main.flight.state().at
+	var from: Vector2 = main.state.at
 	key(KEY_A, true)
 	await frames(30)
 	key(KEY_A, false)
-	check(main.flight.state().at.x < from.x - 30.0, "A moves to the left")
+	check(main.state.at.x < from.x - 30.0, "A moves to the left")
 
 	# The point under the mouse is the point that is aimed at.
 	var goal := Vector2(450, 300)
@@ -60,46 +115,36 @@ func _initialize() -> void:
 	click.pressed = true
 	main.controls.handle(click, main.view)
 	await frames(60)
-	var s: Dictionary = main.flight.state()
-	var way: float = (goal - s.at).angle() + PI / 2
-	check(absf(angle_difference(s.facing, way)) < 0.12, "the Lance turns to the mouse")
+	var way: float = (goal - main.state.at).angle() + PI / 2
+	check(absf(angle_difference(main.state.facing, way)) < 0.12, "the Lance turns to the mouse")
 	click.pressed = false
 	main.controls.handle(click, main.view)
 
 	await tap(KEY_ESCAPE)
-	check(main.screen == main.Screen.PAUSED, "escape pauses")
-	var then: float = main.flight.state().time
+	on("paused", "escape pauses")
+	var then: float = main.state.time
 	await frames(30)
-	check(main.flight.state().time == then, "and time stands still")
+	check(main.state.time == then, "and time stands still")
 	await tap(KEY_ENTER)
-	check(main.screen == main.Screen.FLYING, "enter goes on")
-	await tap(KEY_ESCAPE)
-	var b := InputEventJoypadButton.new()
-	b.button_index = JOY_BUTTON_B
-	b.pressed = true
-	Input.parse_input_event(b)
-	await frames(2)
-	check(main.screen == main.Screen.FLYING and main.controls.held() == 0, "B goes on, and charges nothing")
-	b = b.duplicate()
-	b.pressed = false
-	Input.parse_input_event(b)
+	on("playing", "enter goes on")
 	await tap(KEY_V)
 	await frames(60)
 	check(main.view.lean > 0.9, "V takes the camera behind the ship")
 
-	# Left alone, it is shot down in the end.
-	main._fly(3)
-	for i in 60 * 240:
+
+## Left alone, it is shot down in the end.
+func lose() -> void:
+	for i in 60 * 400:
 		await process_frame
-		if main.screen == main.Screen.RESULT:
+		if main.state.screen == "over":
 			break
-	s = main.flight.state()
-	check(main.screen == main.Screen.RESULT and s.lost and not s.won, "left alone, the mission is lost: %s" % s.loss)
-	var act: int = s.act
+	on("over", "left alone, the mission is lost")
+	check(main.state.lost and not main.state.won, "and says so")
+	await frames(120)
+	var flights: int = main.state.flights
 	await tap(KEY_ENTER)
-	check(main.screen == main.Screen.FLYING and main.flight.state().act == act, "enter tries that act again")
+	check(main.state.screen == "playing" and main.state.flights == flights + 1, "enter tries it again")
 	await tap(KEY_ESCAPE)
-	await tap(KEY_Q)
-	check(main.screen == main.Screen.TITLE, "Q leaves to the title")
-	print("%d failed" % failed)
-	quit(mini(failed, 1))
+	await tap(KEY_UP)
+	await tap(KEY_ENTER)
+	check(main.state.screen in ["title", "hangar", "missions"] and not main.state.flying, "and the last line of the pause leaves")

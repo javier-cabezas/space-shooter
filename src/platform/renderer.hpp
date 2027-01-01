@@ -6,6 +6,7 @@
 #include <array>
 #include <expected>
 #include <filesystem>
+#include <functional>
 #include <initializer_list>
 #include <span>
 #include <string>
@@ -37,9 +38,18 @@ public:
     // Left edge of the 480-wide design area (rounding can leave the card a hair under 480).
     static constexpr float kUiLeft = std::max((kUiWidth - 480.0f) * 0.5f, 0.0f);
 
-    static std::expected<Renderer, std::string> create(SDL_Renderer* sdl, const std::filesystem::path& asset_dir);
+    /// What to load: all of it, or only what the screens and the HUD need, where something else draws the flights
+    /// (the Godot version, see godot/README.md).
+    enum class Art { All, Screens };
+    static std::expected<Renderer, std::string> create(SDL_Renderer* sdl, const std::filesystem::path& asset_dir, Art art = Art::All);
 
     void draw(const Game& game, float time_seconds, const Prompts& prompts);
+    /// Only what lies over the flight or the sky: the HUD and the current screen.
+    void draw_over(const Game& game, float time_seconds, const Prompts& prompts);
+    /// Draws a ship on the hangar's turntable instead of the pictures of it. Whoever sets one also draws the ships
+    /// on the title, which are left out then.
+    using Turntable = std::function<void(Hull hull, const Outfit& outfit, Vec2 at, float scale)>;
+    void set_turntable(Turntable turntable) { turntable_ = std::move(turntable); }
 
     struct Tint3 {
         float r, g, b;
@@ -112,7 +122,7 @@ private:
     /// the screen each corner of them goes, from the pixel of the frame it is at and its number.
     template <typename Place>
     void draw_warped(const Model& model, int frame, int across, int down, float alpha, Place place);
-    std::expected<void, std::string> load_models(const std::filesystem::path& dir);
+    std::expected<void, std::string> load_models(const std::filesystem::path& dir, Art art);
     /// Fill Her Up's fuel ring: `filled` of its gauge from 0 to 1.
     void draw_fuel_ring(const HoldRing& ring, float filled, float time_seconds);
     /// The first `share` of a one-frame model, as a wedge that opens clockwise from the top.
@@ -298,6 +308,7 @@ private:
     void draw_name_keyboard(const Game& game, const Prompts& prompts);
     void draw_pause(const Game& game, const Prompts& prompts);
     void draw_game_over(const Game& game, const Prompts& prompts);
+    void draw_screen(const Game& game, float time_seconds, const Prompts& prompts);
     void draw_options(const Game& game, const Prompts& prompts);
     void draw_controls(const Game& game, const Prompts& prompts);
     void draw_menu_list(const Game& game, float top, float spacing);
@@ -319,6 +330,7 @@ private:
     void build_font();
 
     SDL_Renderer* sdl_ = nullptr;
+    Turntable turntable_;
     AtlasManifest manifest_;
     /// Index into manifest_.regions of each power-up animation frame, or -1 if the atlas lacks it.
     std::array<std::array<int, kPowerUpFrames>, kPowerUps.size()> pu_frames_ = [] {
