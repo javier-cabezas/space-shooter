@@ -36,6 +36,16 @@ func frames(n: int) -> void:
 		await process_frame
 
 
+func press(button: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		e.pressure = 1.0 if down else 0.0
+		Input.parse_input_event(e)
+		await frames(3)
+
+
 ## Goes up or down through the hangar's lines until one opens that screen.
 func open(screen: String, way: Key) -> void:
 	for i in 7:
@@ -70,10 +80,16 @@ func menus() -> void:
 	on("controls", "and controls")
 	await tap(KEY_ESCAPE)
 	on("title", "escape leaves them")
-	await tap(KEY_UP)
-	await tap(KEY_UP)
+	await press(JOY_BUTTON_DPAD_UP)
+	await press(JOY_BUTTON_DPAD_UP)
+	await press(JOY_BUTTON_A)
+	on("pilots", "a gamepad starts the game")
+	check(main.controls.on_pad, "and the screens name its buttons")
+	await press(JOY_BUTTON_B)
+	on("title", "and goes back")
 	await tap(KEY_ENTER)
 	on("pilots", "start goes to the pilots")
+	check(not main.controls.on_pad, "with the keys named again")
 	await tap(KEY_ENTER)
 	on("create", "an empty slot makes one")
 	await tap(KEY_UP)

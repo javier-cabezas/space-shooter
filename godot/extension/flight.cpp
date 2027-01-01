@@ -210,10 +210,12 @@ void ShooterFlight::open(const Dictionary& options) {
     o.seed = static_cast<std::uint64_t>(number("seed", 1));
     o.start_mission = find_mission(text("mission"));
     o.start_hull = parse_hull(text("hull"));
-    if (!o.start_hull && (demo_ || o.start_mission != nullptr || number("wave", 1) > 1)) {
+    // With both --demo and --keep the autopilot flies for a pilot, who goes through the menus first.
+    const bool pilots = options.get("keep", false);
+    if (!o.start_hull && !pilots && (demo_ || o.start_mission != nullptr || number("wave", 1) > 1)) {
         o.start_hull = Hull::Lance;
     }
-    o.auto_restart = demo_;
+    o.auto_restart = demo_ && !pilots;
     o.start_act = static_cast<int>(number("act", 0));
     o.start_wave = static_cast<int>(number("wave", 1));
     o.settings = keeper_.settings();

@@ -59,7 +59,7 @@ After `--` on the command line:
 | `--hull=NAME` | skips the menus and flies `lance`, `aegis` or `wisp`, with no pilot |
 | `--mission=ID`, `--act=N` | the same, in that mission, from act N (from 0) |
 | `--wave=N` | the same, in the endless run from wave N |
-| `--demo` | the autopilot flies |
+| `--demo` | the autopilot flies, and with `--keep` only once the menus have been gone through |
 | `--seed=N`, `--behind`, `--full`, `--size=WxH` | the seed, the camera behind the ship, full screen, and the size of the window |
 | `--pixels=N` | how many pixels the 3D scene may have before it is drawn smaller and sharpened up to the window (2400000) |
 | `--seconds=N`, `--bench`, `--report=FILE` | quits after that long; measures the speed with vsync off; adds the result to a file |

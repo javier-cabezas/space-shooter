@@ -284,10 +284,12 @@ up. Until the last step the SDL game stays the one that is released, and both ru
 
   Each has to be readable from the usual camera, work with a mouse and a gamepad, and run in the same rules that both
   versions share for as long as there are two.
-- [ ] **3. Every flight.** The other two ships, the paints, and every enemy, boss, station and effect, in the endless run and
-  all of region 1. Javier chooses which camera is the usual one, and where the camera moves by itself.
-- [ ] **4. Everything around the flights.** The hangar, loadout, cargo, traders, skills, map, briefings, results and options,
-  with the same pilots and saves, and what the gamepads can do today.
+- [x] **3. Every flight.** The three ships with their specials and paints, and every enemy, boss, station and effect, in the
+  endless run and the ten missions of region 1 that are in `main`. With the same seed the autopilot flies the same flight in
+  both versions, shot for shot. Still open: Javier chooses which camera is the usual one, and where the camera moves by itself.
+- [x] **4. Everything around the flights.** The hangar, loadout, cargo, traders, skills, map, briefings, results and options are
+  drawn by the SDL version's own code on Godot's canvas, so they are the same in both, with the ship on the turntable in 3D.
+  Pilots, settings and the log of attempts are the same files, and the gamepads work as they do today.
 - [ ] **5. Speed.** 120 frames a second in full screen on Javier's PC from both cameras, with a setting for weaker ones.
 - [ ] **6. The switch.** Once every mission has been flown in both, the Godot build is the one that is released. `src/platform`,
   SDL and the pictures that only they use go.
