@@ -16,6 +16,7 @@ goes in the SDL version. What Godot does is draw it, play the mixer's sound, and
 | `view.gd`, `controls.gd` | the camera, and keys, mouse and gamepad |
 | `shaders/` | hulls, flames, shields, pictures of effects, and far space |
 | `tools/export_models.py` | bakes the materials of the models in `tools/art/models/` into textures, and writes each as a `.glb` |
+| `tools/compress_textures.py` | has Godot keep the models' textures compressed on the graphics card |
 | `tools/sync_assets.py` | copies the pictures, sounds and music that it shares with the game into `baked/` |
 
 ## Building it
@@ -28,6 +29,8 @@ python godot/tools/sync_assets.py
 python godot/tools/export_models.py            # all of them: about 20 minutes. Or name some.
 cmake -S godot/extension -B build/godot -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
 cmake --build build/godot --target shooter
+godot --headless --path godot --import
+python godot/tools/compress_textures.py        # once, and then import again
 godot --headless --path godot --import
 godot --path godot
 ```
@@ -50,3 +53,4 @@ As in the game, and `V` (or a press of the left stick) moves the camera behind t
 After `--` on the command line: `--demo` lets the autopilot fly, `--act=N` starts at act N (from 0), `--seed=N`, `--behind`,
 `--full`, `--seconds=N` quits after that long, `--bench` measures the speed with vsync off, `--report=FILE` adds the result
 to a file, and `--shots=6,16 --out=FOLDER --name=NAME` saves pictures at those seconds (`--won` counts them from the win).
+`--pixels=N` is how many pixels the 3D scene may have before it is drawn smaller and sharpened up to the window (2400000).

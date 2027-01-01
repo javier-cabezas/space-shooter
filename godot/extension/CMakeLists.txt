@@ -37,6 +37,9 @@ if(NOT MSVC)
 endif()
 if(MINGW)
     target_link_options(shooter PRIVATE -static)  # nothing to install beside the game
+    # godot-cpp has the linker drop what nothing refers to. That would drop what registers its classes too, which then are
+    # not found when the game runs. As a library, this comes after that option and wins.
+    target_link_libraries(shooter PRIVATE -Wl,--no-gc-sections)
 endif()
 set_target_properties(shooter PROPERTIES PREFIX "" OUTPUT_NAME "shooter"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bin"

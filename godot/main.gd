@@ -108,9 +108,6 @@ func _light() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
-	env.ssao_enabled = true
-	env.ssao_radius = 0.8
-	env.ssao_intensity = 1.5
 	env.glow_enabled = true
 	env.glow_normalized = false
 	env.glow_intensity = 0.55
@@ -283,6 +280,10 @@ func _overlay() -> void:
 
 func _lay_out() -> void:
 	var size := get_viewport().get_visible_rect().size
+	# Above this many pixels the scene is drawn smaller and sharpened up to the window. The HUD never is.
+	var scale_ := clampf(sqrt(float(args.get("pixels", "2400000")) / (size.x * size.y)), 0.5, 1.0)
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale_ < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	get_viewport().scaling_3d_scale = scale_
 	var tall := minf(size.y, size.x / FIELD_ASPECT)
 	var part := Vector2(tall * FIELD_ASPECT, tall)
 	flash.size = size
@@ -512,6 +513,7 @@ func _report(delta: float) -> void:
 		await RenderingServer.frame_post_draw
 		var path := "%s/%s.png" % [args.get("out", "."), "%s_%05.1f" % [args.get("name", "shot"), t]]
 		get_viewport().get_texture().get_image().save_png(path)
+		print("textures %d MB, all %d MB" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576])
 		print("saved ", path, "  screen ", Screen.keys()[screen], "  act ", flight.state().get("act", -1))
 		if shots.is_empty():
 			get_tree().quit()
@@ -536,9 +538,9 @@ func _print_bench() -> void:
 	var slowest := 0.0
 	for i in range(n - maxi(n / 100, 1), n):
 		slowest += bench[i]
-	var out := "%s, %s\n%d x %d, %s: %d frames in %.1f s, %.0f a second; the slowest hundredth %.0f a second; median %.2f ms, worst %.1f ms; on the graphics card %.2f ms a frame\n" % [
+	var out := "%s, %s\n%d x %d at %d%%, %s: %d frames in %.1f s, %.0f a second; the slowest hundredth %.0f a second; median %.2f ms, worst %.1f ms; on the graphics card %.2f ms a frame\n" % [
 		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(),
-		get_window().size.x, get_window().size.y, "behind" if view.behind else "above", n, total, n / total,
+		get_window().size.x, get_window().size.y, roundi(get_viewport().scaling_3d_scale * 100.0), "behind" if view.behind else "above", n, total, n / total,
 		maxi(n / 100, 1) / slowest, bench[n / 2] * 1000.0, bench[n - 1] * 1000.0, bench_gpu / n]
 	print(out)
 	if args.has("report"):
