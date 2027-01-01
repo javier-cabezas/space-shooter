@@ -273,7 +273,7 @@ five of region 1 whose rules are finished but not in `main` (The Ninth Seat, Bri
 and Hale's Hour) get their Godot side after it. The study in step 2 goes on beside the other steps and holds none of them
 up. Until the last step the SDL game stays the one that is released, and both run the same rules.
 
-- [ ] **1. Groundwork.** The trial's `godot/` in `main`, with the Windows and Linux builds and its tests in CI.
+- [x] **1. Groundwork** (#53). The trial's `godot/` in `main`, with the Windows and Linux builds and its tests in CI.
 - [ ] **2. What 3D makes possible.** Asked for by Javier on 2027-01-01: investigate new game dynamics that the 3D can carry,
   before the missions of the later regions are settled. It ends in a short design pass with what to build,
   what to leave, and which missions each would suit. The best two or three are tried in Tryouts first, for Javier to play. Places to start:
