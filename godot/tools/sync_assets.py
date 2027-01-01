@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copies what the Godot trial shares with the game into godot/baked/: pictures of the effects, the HUD's sprites and
+"""Copies what the Godot version shares with the game into godot/baked/: pictures of the effects, the HUD's sprites and
 font, the sky, sounds and music. Nothing there is committed. Needs pillow."""
 
 import os
@@ -119,6 +119,11 @@ def main():
     shutil.copy(os.path.join(models, "planet_ice.png"), OUT)
     for name in ("backdrop", "stars_far", "stars_near", "icon"):
         shutil.copy(os.path.join(BAKED, name + ".png"), OUT)
+    # These are looked at from far off and at a slant, which needs smaller copies of them. Godot fills in the rest.
+    for name in ("backdrop", "stars_far", "stars_near", "planet_ice"):
+        with open(os.path.join(OUT, name + ".png.import"), "w", encoding="ascii") as f:
+            f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n'
+                    "[params]\n\nmipmaps/generate=true\ndetect_3d/compress_to=0\n")
     # The mixer reads these itself, so Godot must leave them as they are: hence the extra ending.
     for folder in ("sounds", "music"):
         os.makedirs(os.path.join(OUT, folder))

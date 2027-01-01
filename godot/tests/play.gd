@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays the trial through its own input events, without a window:
+## Plays it through its own input events, without a window:
 ##   godot --headless --path godot --fixed-fps 60 --script tests/play.gd
 ## It flies, pauses, aims, loses the mission, tries the act again, and leaves.
 

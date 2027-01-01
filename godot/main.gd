@@ -206,9 +206,9 @@ func _models() -> void:
 		var scene: Node = (load("res://models/" + file) as PackedScene).instantiate()
 		var found := scene.find_children("*", "MeshInstance3D", true, false)
 		var mesh: ArrayMesh = (found[0] as MeshInstance3D).mesh.duplicate()
-		var from: BaseMaterial3D = mesh.surface_get_material(0)
+		var of := "res://models/%s_%%s.webp" % name
 		var m := _material(ship, 0, {
-			"paint": from.albedo_texture, "surface": from.roughness_texture, "bumps": from.normal_texture, "lamps": from.emission_texture,
+			"paint": load(of % "colour"), "surface": load(of % "orm"), "bumps": load(of % "normal"), "lamps": load(of % "lamps"),
 		})
 		mesh.surface_set_material(0, m)
 		flight.add_model(name, mesh, MODELS.get(name, 24), not name.begins_with("debris"))

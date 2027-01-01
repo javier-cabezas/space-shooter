@@ -5,19 +5,25 @@
 #   cmake --build build/godot
 cmake_minimum_required(VERSION 3.30)
 project(shooter_godot LANGUAGES C CXX)
-set(CMAKE_CXX_STANDARD 26)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+option(SPACE_SHOOTER_WERROR "Treat warnings as errors" OFF)
+if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/std:c++latest>)  # as in the game's own CMakeLists.txt
+else()
+    set(CMAKE_CXX_STANDARD 26)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+endif()
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 include(FetchContent)
+set(GODOTCPP_DISABLE_EXCEPTIONS OFF CACHE BOOL "" FORCE)  # the game's sources expect them
 set(GODOTCPP_TARGET template_release CACHE STRING "" FORCE)
 set(GODOTCPP_API_VERSION "4.8" CACHE STRING "" FORCE)
 set(GODOTCPP_BUILD_PROFILE "${CMAKE_CURRENT_SOURCE_DIR}/profile.json" CACHE PATH "" FORCE)  # only the classes used here
 FetchContent_Declare(godot_cpp
     GIT_REPOSITORY https://github.com/godotengine/godot-cpp.git
-    GIT_TAG        7d69bf2
+    GIT_TAG        7d69bf214ce5f4bd2a75ce9047f606bdd536e679
     SYSTEM
     EXCLUDE_FROM_ALL)
 FetchContent_Declare(stb
@@ -28,19 +34,14 @@ FetchContent_MakeAvailable(godot_cpp stb)
 
 set(GAME "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 file(GLOB CORE CONFIGURE_DEPENDS "${GAME}/src/game/*.cpp" "${GAME}/src/audio/*.cpp" "${GAME}/src/assets/*.cpp")
-add_library(shooter SHARED ${CORE} "${GAME}/cmake/stb_impl.c" flight.cpp hud.cpp sound.cpp register.cpp)
+add_library(stb_impl OBJECT "${GAME}/cmake/stb_impl.c")  # not ours, so not with our warnings
+target_include_directories(stb_impl SYSTEM PRIVATE "${stb_SOURCE_DIR}")
+add_library(shooter SHARED ${CORE} flight.cpp hud.cpp sound.cpp register.cpp)
 target_include_directories(shooter PRIVATE "${GAME}/src")
 target_include_directories(shooter SYSTEM PRIVATE "${stb_SOURCE_DIR}")
-target_link_libraries(shooter PRIVATE godot::cpp)
-if(NOT MSVC)
-    target_compile_options(shooter PRIVATE -Wall -Wextra)
-endif()
-if(MINGW)
-    target_link_options(shooter PRIVATE -static)  # nothing to install beside the game
-    # godot-cpp has the linker drop what nothing refers to. That would drop what registers its classes too, which then are
-    # not found when the game runs. As a library, this comes after that option and wins.
-    target_link_libraries(shooter PRIVATE -Wl,--no-gc-sections)
-endif()
+target_link_libraries(shooter PRIVATE godot::cpp stb_impl)
+include("${GAME}/cmake/Warnings.cmake")
+shooter_set_warnings(shooter)
 set_target_properties(shooter PROPERTIES PREFIX "" OUTPUT_NAME "shooter"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bin"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bin")

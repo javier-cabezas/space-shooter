@@ -87,3 +87,7 @@ jobs:
         with:
           name: space-shooter-${{ matrix.preset }}
           path: build/${{ matrix.preset }}/package/*.zip
+
+  godot:
+    name: Godot
+    uses: ./.github/workflows/godot.yml

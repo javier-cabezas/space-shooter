@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Turns the game's Blender models (tools/art/models) into real-time ones for the Godot trial.
+"""Turns the game's Blender models (tools/art/models) into real-time ones for the Godot version.
 
     python godot/tools/export_models.py [name ...]      (needs bpy, as tools/art/models/render.py does)
 
 The models are painted by Cycles' procedural materials, which a game engine can't run. So each one is joined
 into a single mesh, unwrapped, and its paint, roughness, metal, bumps, hollows and lamps are baked into four
-textures. The result is godot/models/<name>.glb, nose along -Z and top along +Y, a unit being ten game units.
+textures. The result is godot/models/<name>.glb and four pictures, nose along -Z and top along +Y, a unit being ten game units.
 """
 
 import importlib
@@ -248,6 +248,65 @@ def export(name):
         name, sum(len(p.vertices) - 2 for p in ob.data.polygons), unwrapped - started, time.time() - started), flush=True)
 
 
+# How Godot keeps a texture on the graphics card: compressed, and the Lance, which is seen from close by, with the better
+# kind, which takes longer to make. Godot fills in the rest of the file when it imports.
+IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+compress/mode=2
+compress/high_quality=%s
+compress/normal_map=%d
+mipmaps/generate=true
+detect_3d/compress_to=0
+"""
+
+
+def split(name):
+    """Takes the textures out of the .glb and keeps them beside it as WebP: a tenth of the size, for the repository."""
+    import io
+    import json
+    import struct
+    from PIL import Image
+    path = os.path.join(OUT, name + ".glb")
+    with open(path, "rb") as f:
+        data = f.read()
+    length = struct.unpack("<I", data[12:16])[0]
+    scene = json.loads(data[20:20 + length])
+    binary = data[20 + length + 8:]
+    views = scene["bufferViews"]
+    for image in scene.pop("images", []):
+        view = views[image["bufferView"]]
+        at = view.get("byteOffset", 0)
+        picture = Image.open(io.BytesIO(binary[at:at + view["byteLength"]])).convert("RGB")
+        out = os.path.join(OUT, image["name"] + ".webp")
+        picture.save(out, quality=95 if name == "player_lance" else 90, method=6)
+        with open(out + ".import", "w", encoding="ascii") as f:
+            f.write(IMPORT % ("true" if name == "player_lance" else "false", 1 if out.endswith("_normal.webp") else 2))
+    # The pictures come after the mesh, so what is left is the front of the file.
+    used = sorted({a["bufferView"] for a in scene["accessors"]})
+    assert used == list(range(len(used)))
+    scene["bufferViews"] = views[:len(used)]
+    end = max(v.get("byteOffset", 0) + v["byteLength"] for v in scene["bufferViews"])
+    binary = binary[:end] + b"\0" * (-end % 4)
+    scene["buffers"] = [{"byteLength": len(binary)}]
+    for key in ("textures", "samplers", "materials"):
+        scene.pop(key, None)
+    for mesh in scene["meshes"]:
+        for part in mesh["primitives"]:
+            part.pop("material", None)
+    text = json.dumps(scene, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(text) + 8 + len(binary)))
+        f.write(struct.pack("<I4s", len(text), b"JSON") + text)
+        f.write(struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+
+
 if __name__ == "__main__":
     for model in sys.argv[1:] or list(MODELS):
         export(model)
+        split(model)

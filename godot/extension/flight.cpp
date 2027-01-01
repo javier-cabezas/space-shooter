@@ -130,7 +130,7 @@ void ShooterFlight::load_pictures(const String& manifest, const Array& sizes) {
         if (part.size() != 7) {
             continue;
         }
-        const int texture = part[0].to_int();
+        const int texture = static_cast<int>(part[0].to_int());
         const Vector2 size = sizes[texture];
         const auto n = [&](int i) { return static_cast<float>(part[i].to_float()); };
         const auto sx = static_cast<float>(size.x);
