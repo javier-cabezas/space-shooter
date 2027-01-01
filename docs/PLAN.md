@@ -15,7 +15,7 @@ sprite, background, effect and sound is made for this project.
 | --- | --- |
 | Language | C++26 (`-std=c++2c`, `/std:c++latest`), features gated by what GCC, Clang and MSVC all accept in CI |
 | Compilers | GCC 15+, Clang 20+ (Linux); MSVC from Visual Studio 2026 and clang-cl (Windows) |
-| Platform layer | SDL3, pinned 3.4.x release via CMake FetchContent |
+| Platform layer | SDL3, pinned 3.4.x release via CMake FetchContent, until the game has [moved to Godot](#moving-to-godot) |
 | Rendering | SDL_Renderer, until the game has [moved to Godot](#moving-to-godot) |
 | Build | CMake presets + Ninja (`cmake --preset linux-release` / `windows-release`) |
 | Quality | clang-format, clang-tidy, sanitizers on Linux, Catch2 tests for gameplay logic |
@@ -131,7 +131,7 @@ each of the six missions, per class. The old ones are from the build of PR 23.
     off. They are loaded at start-up, about 77 MB of texture together (PR 31).
   - [ ] Decide how the planned visual tiers for parts can work: six slots with three looks each are too
     many to render in every combination.
-  - The Smuggler is made this way from the start.
+  - The Smuggler comes after the [move to Godot](#moving-to-godot), which draws its model in real time.
 
 - [x] **5. Tougher and more varied enemies** (PR 29). Asked for later the same day. Javier found the game
   easy, the waves monotone and small, and the ships repetitive.
@@ -263,10 +263,10 @@ What it showed:
   `src/platform`, about 7,500 lines of drawing, menus and input.
 - The Blender models can be used as they are, with their materials baked into textures.
 - From above it looks much like today's game. The gain is in the camera: behind the ship, close up, and in wide windows.
-- It costs more. On Javier's PC (built-in graphics, 2880 x 1800 at 120 Hz) it used 79% of the graphics chip, against 14%,
-  and 1.5 GB of memory, against 445 MB, though not in the same scene. In full screen it ran at 97 frames a second from
-  above and 82 from behind, and at 136 and 120 with the 3D drawn at 68% of the size. The trial has been made lighter
-  since, which is still to be measured.
+- It costs more. On Javier's PC (built-in graphics), in a 979 x 1469 window with vsync on, it used 80% of the graphics
+  chip, against 14%, and 1.5 GB of memory, against 445 MB, though not in the same scene. In full screen (2880 x 1800 at
+  120 Hz) it ran at 97 frames a second from above and 82 from behind, and at 136 and 120 with the 3D drawn at 68% of the
+  size. The trial has been made lighter since, which is still to be measured.
 
 The order below is a proposal. It starts once region 1 is complete (campaign step 5), because its last missions are already
 under way, and before region 2, so that no later mission is drawn twice. Until the last step the SDL game stays the one
@@ -278,8 +278,8 @@ that is released, and both run the same rules.
 - [ ] **3. Everything around the flights.** The hangar, loadout, cargo, traders, skills, map, briefings, results and options,
   with the same pilots and saves, and what the gamepads can do today.
 - [ ] **4. Speed.** 120 frames a second in full screen on Javier's PC from both cameras, with a setting for weaker ones.
-- [ ] **5. The switch.** Once every mission has been flown in both, the Godot build is the one that is released, and the SDL
-  renderer and the pictures that only it uses go.
+- [ ] **5. The switch.** Once every mission has been flown in both, the Godot build is the one that is released. `src/platform`,
+  SDL and the pictures that only they use go.
 
 Real-time 3D also changes two open items on this page: parts can be fitted to a ship's model, so their looks don't have
 to be rendered in every combination ([urgent item 4](#urgent)), and turning the whole flight needs no new pictures.
