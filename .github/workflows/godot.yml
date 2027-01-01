@@ -47,7 +47,7 @@ jobs:
           mkdir "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
           curl -fsSL --retry 3 -o godot.zip "$GODOT/${{ matrix.zip }}"
           echo "${{ matrix.sha256 }} *godot.zip" | sha256sum -c
-          unzip -q godot.zip
+          7z x -y godot.zip > 7z.log  # Windows has no unzip
 
       - name: Build the extension
         run: |
