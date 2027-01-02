@@ -227,7 +227,7 @@ void ShooterFlight::open(const Dictionary& options) {
     if (o.start_mission != nullptr) {
         o.start_act = std::clamp(static_cast<int>(number("act", 0)), 0, static_cast<int>(o.start_mission->acts.size()) - 1);
     }
-    o.start_wave = static_cast<int>(number("wave", 1));
+    o.start_wave = pilots ? 1 : static_cast<int>(number("wave", 1));  // a pilot's own runs start at the first
     o.settings = keeper_.settings();
     o.settings.fullscreen = o.settings.fullscreen || static_cast<bool>(options.get("full", false));
     if (const auto graphics = number("graphics", -1); graphics >= 0 && graphics <= static_cast<int64_t>(Settings::Graphics::High)) {
@@ -1259,7 +1259,7 @@ void ShooterFlight::paint_shots() {
         const Tint tint = ours ? Tint{} : Tint{0.3f, 1.0f, 0.85f};
         const float alpha = ours ? 1.0f : 0.75f;
         // Fired on the way down, a shot leaves from where the ship is and is at the bottom a little ahead of it. There it stays.
-        const float low = !b.low ? 0.0f : std::lerp(world()->dive().depth, 1.0f, std::clamp(b.age * b.vel.length() / 160.0f, 0.0f, 1.0f));
+        const float low = !b.low ? 0.0f : std::lerp(b.from_depth, 1.0f, std::clamp(b.age * b.vel.length() / 160.0f, 0.0f, 1.0f));
         switch (b.kind) {
             case BulletKind::Laser: draw(1, "laser", b.pos, {.scale = {0.8f * size, 0.72f * size}, .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;
             case BulletKind::Flak: draw(1, "flak", b.pos, {.scale = both(0.85f * size), .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;

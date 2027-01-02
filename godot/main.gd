@@ -211,8 +211,8 @@ func _process(delta: float) -> void:
 	if not shots.is_empty():
 		delta = 1.0 / 60.0
 		while _until_shot() > delta * 3.0 and not state.quit:  # nothing between the pictures is looked at
-			if args.has("won") and state.flying and state.lost:
-				push_error("it was lost, so there is nothing to take a picture of")
+			if args.has("won") and (state.flying and state.lost or time > 1800.0):
+				push_error("it was not won, so there is nothing to take a picture of")
 				get_tree().quit(1)
 				return
 			_advance(delta)
@@ -357,7 +357,7 @@ func _report(delta: float) -> void:
 			bench_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 		if time >= float(args.get("seconds", "60")) + 3.0:
 			_print_bench()
-			get_tree().quit()
+			get_tree().quit(1 if bench.is_empty() else 0)
 	elif args.has("seconds") and time >= float(args["seconds"]):
 		get_tree().quit()
 

@@ -229,3 +229,17 @@ TEST_CASE("A new ship starts on the field with all of its air", "[dive]") {
     CHECK(w.dive().depth == 0.0f);
     CHECK(w.dive().air == 1.0f);
 }
+
+TEST_CASE("A low shot keeps the depth it was fired from", "[dive]") {
+    World w = field(true);
+    run(w, 0.15f, diving());
+    REQUIRE(w.dive().below());
+    run(w, 0.05f, diving(true));
+    const auto low = std::ranges::find_if(w.bullets(), &Bullet::low);
+    REQUIRE(low != w.bullets().end());
+    const float from = low->from_depth;
+    CHECK(from > 0.0f);
+    CHECK(from < 1.0f);
+    run(w, 0.2f);  // the ship comes up
+    CHECK(std::ranges::find_if(w.bullets(), &Bullet::low)->from_depth == from);
+}
