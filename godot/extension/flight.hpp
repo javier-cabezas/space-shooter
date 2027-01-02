@@ -57,7 +57,7 @@ public:
     void retry_act(int64_t seed);
     void stop();
     void set_demo(bool on) { demo_ = on; }
-    void set_waiting(bool on) { waiting_ = on; }
+    void set_waiting(bool on);
     /// Moves on by `delta` seconds. `axes` is where the sticks are (move x and y, aim x and y), and the point that the mouse
     /// aims at with whether it does. `held` and `pressed` have a bit for each button (see Button).
     void advance(double delta, const godot::PackedFloat32Array& axes, int held, int pressed);

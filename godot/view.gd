@@ -23,7 +23,7 @@ func resting() -> Transform3D:
 
 
 func _pose(k: float, ship: Vector2) -> Array:
-	var size := Vector2(get_viewport().get_visible_rect().size)
+	var size := Vector2(get_viewport().get_visible_rect().size).max(Vector2.ONE)  # Windows makes it 0 x 0 when it is minimized
 	var wide := size.x / size.y
 	var tilt := deg_to_rad(lerpf(15.0, 46.0, k))
 	var angle := lerpf(28.0, 46.0, k)

@@ -24,7 +24,7 @@ Needs Godot 4.8, CMake 3.30, Ninja, a compiler that builds the game (GCC 14, or 
 the root of the repository:
 
 ```sh
-python godot/tools/sync_assets.py              # again when assets/baked changes
+python godot/tools/sync_assets.py              # again when assets/baked changes, and then the import too
 cmake -S godot/extension -B build/godot -G Ninja -DCMAKE_BUILD_TYPE=Release    # with the compiler of your choice
 cmake --build build/godot --target shooter
 godot --headless --path godot --import

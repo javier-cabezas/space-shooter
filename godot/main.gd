@@ -9,7 +9,7 @@ const SUN := Vector3(-0.75, 0.95, -0.55)
 # How many of each may be seen at once.
 const MODELS := {
 	"player_lance": 1, "wing_tanaka": 2, "wing_bear": 2, "wing_hale": 2, "captain": 2, "missile": 64, "mine": 24,
-	"target": 32, "target_face": 32, "asteroid_a": 24, "asteroid_b": 24,
+	"drone": 64, "drone_gunner": 64, "drone_weaver": 64, "dart": 48, "target": 32, "target_face": 32, "asteroid_a": 24, "asteroid_b": 24,
 	"debris_plate": 160, "debris_wing": 160, "debris_strut": 160, "debris_rock": 160, "debris_shard": 160,
 }
 
@@ -280,6 +280,8 @@ func _overlay() -> void:
 
 func _lay_out() -> void:
 	var size := get_viewport().get_visible_rect().size
+	if size.x < 1.0 or size.y < 1.0:
+		return  # minimized
 	# Above this many pixels the scene is drawn smaller and sharpened up to the window. The HUD never is.
 	var scale_ := clampf(sqrt(float(args.get("pixels", "2400000")) / (size.x * size.y)), 0.5, 1.0)
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale_ < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
@@ -328,6 +330,7 @@ func _fly(act: int, again := false) -> void:
 	view.close = swoop
 	view.close_from = Vector3(-6, 13, 13)
 	controls.forget()
+	controls.new_flight()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 
@@ -339,7 +342,7 @@ func _pause(on: bool) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and screen == Screen.FLYING and args.is_empty():
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and screen == Screen.FLYING and not (args.has("demo") or args.has("bench") or args.has("shots")):
 		_pause(true)
 
 
@@ -351,15 +354,23 @@ func _input(event: InputEvent) -> void:
 			KEY_F11:
 				var full := get_window().mode != Window.MODE_WINDOWED
 				get_window().mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
-			KEY_ESCAPE, KEY_P:
+			KEY_ESCAPE:
+				_back()
+			KEY_P when screen in [Screen.FLYING, Screen.PAUSED]:
 				_back()
 			KEY_R when screen == Screen.PAUSED:
 				_fly(0)
 			KEY_Q when screen == Screen.PAUSED:
 				_title()
 	if event is InputEventJoypadButton and event.pressed:
-		if event.button_index == JOY_BUTTON_START or (event.button_index == JOY_BUTTON_B and screen != Screen.FLYING):
+		if event.button_index == JOY_BUTTON_START:
+			if screen in [Screen.FLYING, Screen.PAUSED]:
+				_back()
+			else:
+				controls.pressed |= Controls.FIRE  # it starts as well
+		elif event.button_index == JOY_BUTTON_B and screen != Screen.FLYING:
 			_back()
+			return  # in the flight it goes back to, it is the Rail Lance
 		elif event.button_index == JOY_BUTTON_LEFT_STICK:
 			view.behind = not view.behind
 	controls.handle(event, view)
@@ -368,7 +379,7 @@ func _input(event: InputEvent) -> void:
 func _back() -> void:
 	match screen:
 		Screen.TITLE: get_tree().quit()
-		Screen.FLYING: _pause(true)
+		Screen.FLYING when not flight.state().ending: _pause(true)
 		Screen.PAUSED: _pause(false)
 		Screen.RESULT: _title()
 
@@ -391,8 +402,8 @@ func _process(delta: float) -> void:
 	if args.has("from") and flown == 0.0:  # a recording that starts later
 		flight.set_sound(null)
 		while flown < float(args["from"]) and screen == Screen.FLYING:
-			_advance(delta)
-			view.follow(delta, flight.ship_transform())
+			_advance(1.0 / 60.0)
+			view.follow(1.0 / 60.0, flight.ship_transform())
 		flight.set_sound(sound)
 	if args.has("turn") and flown >= float(args["turn"]):
 		view.behind = not view.behind
@@ -432,7 +443,7 @@ func _see(delta: float) -> void:
 	if screen == Screen.TITLE:
 		# The Lance, right up close, turning.
 		show.transform = Transform3D(Basis(Vector3.UP, title_time * 0.5) * Basis(Vector3.BACK, 0.35 * sin(title_time * 0.7)), Vector3.ZERO)
-		var tall := get_viewport().get_visible_rect().size
+		var tall := get_viewport().get_visible_rect().size.max(Vector2.ONE)
 		view.look_at_from_position(Vector3(0, 7.5, 9.5) * maxf(1.0, 0.72 * tall.y / tall.x), Vector3(0, 0.0, 0.6))
 		view.fov = 40.0
 	elif screen != Screen.PAUSED:
@@ -519,7 +530,7 @@ func _report(delta: float) -> void:
 			get_tree().quit()
 		return
 	if args.has("bench"):
-		if flown > 3.0 and not get_tree().paused:
+		if flown > 3.0 and screen == Screen.FLYING:
 			bench.append(delta)
 			bench_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 		if flown >= float(args.get("seconds", "60")) + 3.0 or screen == Screen.RESULT:

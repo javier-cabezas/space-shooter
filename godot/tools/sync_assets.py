@@ -50,7 +50,8 @@ def pack(pictures, width):
 
 
 def main():
-    shutil.rmtree(OUT, ignore_errors=True)
+    if os.path.isdir(OUT):
+        shutil.rmtree(OUT)
     os.makedirs(OUT)
     lines = []  # texture, name, x, y, w, h, pixels a unit
 
@@ -124,6 +125,10 @@ def main():
         with open(os.path.join(OUT, name + ".png.import"), "w", encoding="ascii") as f:
             f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n'
                     "[params]\n\nmipmaps/generate=true\ndetect_3d/compress_to=0\n")
+    # Godot would compress these once it sees them in 3D, and the HUD draws from them too.
+    for name in ("shots", "sprites", "blasts", "sky"):
+        with open(os.path.join(OUT, name + ".png.import"), "w", encoding="ascii") as f:
+            f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ndetect_3d/compress_to=0\n')
     # The mixer reads these itself, so Godot must leave them as they are: hence the extra ending.
     for folder in ("sounds", "music"):
         os.makedirs(os.path.join(OUT, folder))

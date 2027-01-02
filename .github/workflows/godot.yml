@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash  # named, so that a pipe fails with any part of it
+
 env:
   GODOT: https://github.com/godotengine/godot/releases/download/4.8-stable
 
@@ -33,9 +37,6 @@ jobs:
             run: Godot_v4.8-stable_win64_console.exe
             library: shooter.dll
             compiler: -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v7
       - if: matrix.system == 'linux'

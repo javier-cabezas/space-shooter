@@ -12,7 +12,7 @@ const DOWN := 64
 const SPECIAL_RELEASED := 128
 
 const KEYS := {
-	KEY_SPACE: FIRE, KEY_J: FIRE, KEY_Z: FIRE, KEY_ENTER: FIRE,
+	KEY_SPACE: FIRE, KEY_J: FIRE, KEY_Z: FIRE, KEY_ENTER: FIRE, KEY_KP_ENTER: FIRE,
 	KEY_SHIFT: SPECIAL, KEY_K: SPECIAL, KEY_X: SPECIAL,
 	KEY_CTRL: BOMB, KEY_L: BOMB, KEY_C: BOMB,
 	KEY_LEFT: LEFT, KEY_A: LEFT, KEY_RIGHT: RIGHT, KEY_D: RIGHT,
@@ -47,7 +47,8 @@ func handle(event: InputEvent, view: View) -> void:
 	elif event is InputEventMouseMotion:
 		var at := view.field_at(event.position)
 		if not _seen or _now() - _moved_at > 0.3:
-			_from = _mouse if _seen else at
+			# Where it lay until now, as the camera sees that now.
+			_from = view.field_at(_pixel) if _seen else at
 		_seen = true
 		_pixel = event.position
 		_mouse = at
@@ -72,7 +73,7 @@ func handle(event: InputEvent, view: View) -> void:
 		if event.device == pad and PAD.has(event.button_index):
 			_button("j%d" % event.button_index, PAD[event.button_index], event.pressed)
 	elif event is InputEventJoypadMotion:
-		if absf(event.axis_value) > 0.5:
+		if absf(event.axis_value) > (0.35 if event.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y] else 0.5):
 			_use_pad(event.device)
 		if event.device == pad and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
 			var name := "t%d" % event.axis
@@ -110,6 +111,11 @@ func take_pressed() -> int:
 	return bits
 
 
+## A new flight starts pointing up the screen, until the mouse is moved or clicked again.
+func new_flight() -> void:
+	_let_go_of_mouse()
+
+
 func forget() -> void:
 	_down.clear()
 	pressed = 0
@@ -131,6 +137,10 @@ func _button(name: String, bit: int, down: bool) -> void:
 
 
 func _use_pad(device: int) -> void:
+	if device != pad:  # nobody will say that what the other one held was let go
+		for name: String in _down.keys():
+			if name[0] in ["j", "t"]:
+				_down.erase(name)
 	pad = device
 	on_pad = true
 	_let_go_of_mouse()

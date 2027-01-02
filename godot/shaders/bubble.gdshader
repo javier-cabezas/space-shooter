@@ -21,7 +21,7 @@ float cells(vec2 p) {
 }
 
 void fragment() {
-	float rim = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 3.6);
+	float rim = pow(1.0 - min(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.0), 3.6);
 	float web = smoothstep(0.43, 0.5, cells(on.xz * 5.0 + vec2(0.0, TIME * 0.12)));
 	float sweep = smoothstep(0.9, 1.0, sin(on.z * 3.0 - TIME * 2.2));
 	float k = rim * 0.8 + web * (0.03 + 0.16 * rim + 0.5 * own.x) + 0.008 + sweep * 0.03;

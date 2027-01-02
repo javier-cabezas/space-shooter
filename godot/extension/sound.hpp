@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/audio_stream_playback_resampled.hpp>
 #include <godot_cpp/variant/string.hpp>
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 
@@ -53,5 +54,5 @@ protected:
     static void _bind_methods() {}
 
 private:
-    bool playing_ = false;
+    std::atomic<bool> playing_ = false;  // the sound's own thread asks for it
 };

@@ -252,9 +252,8 @@ design pass" doc.
 ## Moving to Godot
 
 Javier liked the trial of 2027-01-01, so the game moves from SDL to Godot for its 3D. The trial is one mission,
-Tryouts, in Godot 4.8, with its ships in real-time 3D and a camera that can go behind the ship. It is on the branch
-[`claude/project-thread-tt90q3`](https://github.com/javier-cabezas/space-shooter/tree/claude/project-thread-tt90q3/godot),
-in `godot/`, whose README says how it is built and run.
+Tryouts, in Godot 4.8, with its ships in real-time 3D and a camera that can go behind the ship. It is in
+[`godot/`](../godot/README.md), whose README says how it is built and run.
 
 What it showed:
 

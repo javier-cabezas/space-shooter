@@ -34,8 +34,11 @@ func frames(n: int) -> void:
 func _initialize() -> void:
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	main.seed_ = 1  # the same flights every time
 	await frames(3)
 	check(main.screen == main.Screen.TITLE, "it starts at the title")
+	await tap(KEY_P)
+	check(main.screen == main.Screen.TITLE, "P is no way out of it")
 	await tap(KEY_ENTER)
 	check(main.screen == main.Screen.FLYING, "enter flies")
 	check(main.flight.state().act == 0, "from the first act")
@@ -70,6 +73,16 @@ func _initialize() -> void:
 	check(main.flight.state().time == then, "and time stands still")
 	await tap(KEY_ENTER)
 	check(main.screen == main.Screen.FLYING, "enter goes on")
+	await tap(KEY_ESCAPE)
+	var b := InputEventJoypadButton.new()
+	b.button_index = JOY_BUTTON_B
+	b.pressed = true
+	Input.parse_input_event(b)
+	await frames(2)
+	check(main.screen == main.Screen.FLYING and main.controls.held() == 0, "B goes on, and charges nothing")
+	b = b.duplicate()
+	b.pressed = false
+	Input.parse_input_event(b)
 	await tap(KEY_V)
 	await frames(60)
 	check(main.view.lean > 0.9, "V takes the camera behind the ship")

@@ -14,6 +14,7 @@ else()
     set(CMAKE_CXX_EXTENSIONS OFF)
 endif()
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_C_VISIBILITY_PRESET hidden)  # stb is in Godot too
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 include(FetchContent)
@@ -43,5 +44,5 @@ target_link_libraries(shooter PRIVATE godot::cpp stb_impl)
 include("${GAME}/cmake/Warnings.cmake")
 shooter_set_warnings(shooter)
 set_target_properties(shooter PROPERTIES PREFIX "" OUTPUT_NAME "shooter"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bin"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bin")
+    LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_SOURCE_DIR}/../bin>"  # $<1:> so that Visual Studio adds no folder of its own
+    RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_SOURCE_DIR}/../bin>")

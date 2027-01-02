@@ -36,7 +36,7 @@ std::vector<float> samples(const std::vector<std::uint8_t>& wav) {
             }
             break;
         }
-        at += 8 + size + (size & 1U);
+        at += std::size_t{8} + size + (size & 1U);
     }
     return out;
 }
@@ -94,6 +94,9 @@ void ShooterSoundPlayback::_start(double) {
 
 int32_t ShooterSoundPlayback::_mix_resampled(AudioFrame* out, int32_t frames) {
     static_assert(sizeof(AudioFrame) == 2 * sizeof(float));
+    if (!shared || frames <= 0) {
+        return 0;
+    }
     const std::scoped_lock hold(shared->lock);
     shared->mixer.render({reinterpret_cast<float*>(out), static_cast<std::size_t>(frames) * 2});
     return frames;

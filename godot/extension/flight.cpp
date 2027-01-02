@@ -107,6 +107,8 @@ void ShooterFlight::clear_batches() {
 }
 
 void ShooterFlight::make_batch(Batch& b, const Ref<Mesh>& mesh, int most, bool shadows) {
+    ERR_FAIL_COND_MSG(mesh.is_null() || !is_inside_tree(), "A batch needs a mesh, and a flight that is in the scene.");
+    ERR_FAIL_COND_MSG(b.multimesh.is_valid(), "This batch has been made before.");
     RenderingServer* server = RenderingServer::get_singleton();
     b.mesh = mesh;
     b.most = most;
@@ -116,7 +118,7 @@ void ShooterFlight::make_batch(Batch& b, const Ref<Mesh>& mesh, int most, bool s
     server->multimesh_set_visible_instances(b.multimesh, 0);
     b.instance = server->instance_create2(b.multimesh, get_world_3d()->get_scenario());
     // What is in it changes each frame, so its bounds would have to as well: it is always looked at instead.
-    server->instance_set_custom_aabb(b.instance, AABB(Vector3(-200, -60, -200), Vector3(400, 120, 400)));
+    server->instance_set_custom_aabb(b.instance, AABB(Vector3(-200, -160, -200), Vector3(400, 220, 400)));
     server->instance_geometry_set_cast_shadows_setting(
         b.instance, shadows ? RenderingServer::SHADOW_CASTING_SETTING_ON : RenderingServer::SHADOW_CASTING_SETTING_OFF);
     b.data.resize(most * 20);
@@ -131,6 +133,7 @@ void ShooterFlight::load_pictures(const String& manifest, const Array& sizes) {
             continue;
         }
         const int texture = static_cast<int>(part[0].to_int());
+        ERR_CONTINUE_MSG(texture < 0 || texture >= std::min<int>(static_cast<int>(sizes.size()), 4), "There is no such sheet of pictures.");
         const Vector2 size = sizes[texture];
         const auto n = [&](int i) { return static_cast<float>(part[i].to_float()); };
         const auto sx = static_cast<float>(size.x);
@@ -140,7 +143,9 @@ void ShooterFlight::load_pictures(const String& manifest, const Array& sizes) {
 }
 
 void ShooterFlight::add_layer(int layer, int texture, const Ref<Material>& material) {
-    Batch& b = layers_.at(static_cast<std::size_t>(layer)).at(static_cast<std::size_t>(texture));
+    ERR_FAIL_INDEX(layer, static_cast<int>(layers_.size()));
+    ERR_FAIL_INDEX(texture, static_cast<int>(layers_[0].size()));
+    Batch& b = layers_[static_cast<std::size_t>(layer)][static_cast<std::size_t>(texture)];
     Ref<ArrayMesh> mesh = quad_->duplicate();
     mesh->surface_set_material(0, material);
     make_batch(b, mesh, texture == 0 ? 2048 : 256, false);
@@ -189,12 +194,21 @@ void ShooterFlight::hold_fire() {
     }
 }
 
+/// Nothing that was held or pressed before a pause is fired after it.
+void ShooterFlight::set_waiting(bool on) {
+    waiting_ = on;
+    edges_ = {};
+    if (on && world_) {
+        world_->hold_buttons({});
+    }
+}
+
 void ShooterFlight::start(int64_t seed, int act) {
     begin(seed);
     reached_.reset();
     const MissionSpec& spec = *find_mission("tryouts");
     if (act > 0) {
-        world_->resume_mission(spec, {.act = act});
+        world_->resume_mission(spec, {.act = std::min(act, static_cast<int>(spec.acts.size()) - 1)});
     } else {
         world_->begin_mission(spec);
     }
@@ -240,7 +254,9 @@ void ShooterFlight::advance(double delta, const PackedFloat32Array& axes, int he
         }
         return;
     }
-    if (!waiting_) {
+    if (waiting_) {
+        frame_ = 0.0f;  // nothing leans or turns meanwhile
+    } else {
         clock_ += delta;
         PlayerInput input;
         if (axes.size() >= 7) {
@@ -288,7 +304,7 @@ void ShooterFlight::step(const PlayerInput& input) {
     w.tick(input);
     // What shakes the camera: what blows up, by its size, and every hit on the hull.
     for (const Explosion& x : w.explosions()) {
-        if (x.age <= 0.0f || x.age < static_cast<float>(World::kTickSeconds) * 0.5f) {
+        if (x.age < static_cast<float>(World::kTickSeconds) * 1.5f) {  // most are a tick old by now
             jolt_ = std::max(jolt_, x.kind == Blast::Bomb ? 1.0f : std::clamp((x.size - 50.0f) / 160.0f, 0.0f, 0.8f));
         }
     }
@@ -856,32 +872,29 @@ void ShooterFlight::paint_ship() {
     pitch_ += (std::clamp(own.y, -1.0f, 1.0f) * 0.22f - pitch_) * ease;
     ship_ = pose(p.position(), p.facing(), roll_, pitch_, 1.0f, 0.0f);
     const bool visible = p.alive() && (!p.invulnerable() || w.ending() || std::fmod(p.invulnerable_time() * 8.0f, 1.0f) < 0.6f);
-    if (!visible) {
-        return;
-    }
     const float burn = w.mission_won() && !w.run_finished() ? w.mission()->won_age() - MissionState::kBurnAt : -1.0f;
-    model("player_lance", ship_);
-    const float thrust = std::clamp(-own.y, 0.0f, 1.0f);
-    const float flicker = 0.9f + 0.1f * std::sin(time * 40.0f) + 0.06f * std::sin(time * 97.0f);
-    const float after = std::clamp(burn / 0.25f, 0.0f, 1.0f);
-    for (const float side : {-1.0f, 1.0f}) {
-        const float length = ((1.7f + 1.8f * thrust) + 11.0f * after) * flicker;
-        const Transform3D at = ship_ * Transform3D(Basis().scaled(Vector3(0.27f + 0.2f * after, 0.27f + 0.2f * after, length)),
-                                                   Vector3(side * kLanceEngine.x * kUnit, 0.06f, kLanceEngine.y * kUnit));
-        model("flame", at, 0.0f, {0.38f, 0.66f, 1.0f}, 1.0f + 0.5f * thrust + after);
-        glow(0, p.mount({side * kLanceEngine.x, kLanceEngine.y + 4.0f}), 18.0f + 10.0f * thrust + 50.0f * after, kCobalt, 0.45f);
+    if (visible) {
+        model("player_lance", ship_);
+        const float thrust = std::clamp(-own.y, 0.0f, 1.0f);
+        const float flicker = 0.9f + 0.1f * std::sin(time * 40.0f) + 0.06f * std::sin(time * 97.0f);
+        const float after = std::clamp(burn / 0.25f, 0.0f, 1.0f);
+        for (const float side : {-1.0f, 1.0f}) {
+            const float length = ((1.7f + 1.8f * thrust) + 11.0f * after) * flicker;
+            const Transform3D at = ship_ * Transform3D(Basis().scaled(Vector3(0.27f + 0.2f * after, 0.27f + 0.2f * after, length)),
+                                                       Vector3(side * kLanceEngine.x * kUnit, 0.06f, kLanceEngine.y * kUnit));
+            model("flame", at, 0.0f, {0.38f, 0.66f, 1.0f}, 1.0f + 0.5f * thrust + after);
+            glow(0, p.mount({side * kLanceEngine.x, kLanceEngine.y + 4.0f}), 18.0f + 10.0f * thrust + 50.0f * after, kCobalt, 0.45f);
+        }
+        shine(p.mount({0.0f, 40.0f}), 3.0f, kCobalt, (1.6f + 1.8f * thrust + 6.0f * after) * flicker, 75.0f + 90.0f * after);
     }
-    shine(p.mount({0.0f, 40.0f}), 3.0f, kCobalt, (1.6f + 1.8f * thrust + 6.0f * after) * flicker, 75.0f + 90.0f * after);
 
-    if (w.game_over()) {
-        return;
-    }
-    if (w.loadout().shield_hits > 0) {
+    const bool flies = p.alive() && !w.game_over();
+    if (flies && w.loadout().shield_hits > 0) {
         model("bubble", {Basis().scaled(Vector3(4.1f, 3.0f, 4.1f)), place(p.position())}, 0.0f, {0.45f, 0.85f, 1.0f},
               0.35f + 0.2f * static_cast<float>(w.loadout().shield_hits));
     }
     const World::Specials& sp = w.specials();
-    if (sp.lance_hold > 0.0f) {
+    if (flies && sp.lance_hold > 0.0f) {
         const float k = std::min(sp.lance_hold / std::max(w.lance_charge_seconds(), 0.1f), 1.0f);
         const float now = w.run_time();
         const float pulse = k >= 1.0f ? 0.8f + 0.2f * std::sin(now * 30.0f) : 1.0f;
