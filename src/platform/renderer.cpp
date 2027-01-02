@@ -54,7 +54,7 @@ bool has_objective_bar(const World& world) {
 
 }  // namespace
 
-std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const std::filesystem::path& asset_dir) {
+std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const std::filesystem::path& asset_dir, Art art) {
     Renderer r;
     r.sdl_ = sdl;
     auto text = read_text(asset_dir / "atlas.txt");
@@ -81,6 +81,9 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
              {"stars_far", &r.stars_far_},
              {"stars_near", &r.stars_near_},
          }}) {
+        if (art == Art::Screens && name != "atlas") {
+            continue;
+        }
         if (auto ok = load(name, *slot); !ok) {
             return std::unexpected(ok.error());
         }
@@ -93,11 +96,13 @@ std::expected<Renderer, std::string> Renderer::create(SDL_Renderer* sdl, const s
                 region == nullptr ? -1 : static_cast<int>(region - r.manifest_.regions.data());
         }
     }
-    if (auto ok = r.load_models(asset_dir / "models"); !ok) {
+    if (auto ok = r.load_models(asset_dir / "models", art); !ok) {
         return std::unexpected(ok.error());
     }
-    if (auto ok = r.load_effects(asset_dir / "effects"); !ok) {
-        return std::unexpected(ok.error());
+    if (art == Art::All) {
+        if (auto ok = r.load_effects(asset_dir / "effects"); !ok) {
+            return std::unexpected(ok.error());
+        }
     }
     r.build_font();
     return r;
@@ -132,7 +137,7 @@ bool is_ship(std::string_view model) {
 
 }  // namespace
 
-std::expected<void, std::string> Renderer::load_models(const std::filesystem::path& dir) {
+std::expected<void, std::string> Renderer::load_models(const std::filesystem::path& dir, Art art) {
     auto text = read_text(dir / "models.txt");
     if (!text) {
         return std::unexpected(text.error());
@@ -157,6 +162,9 @@ std::expected<void, std::string> Renderer::load_models(const std::filesystem::pa
             model.texture = std::move(*texture);
         }
         models_.push_back(std::move(model));
+    }
+    if (art == Art::Screens) {
+        return {};
     }
     std::vector<std::string> needed{"ring", "ring_amber", "ring_green", "ring_collar", "station_perch", "perch_gun", "perch_gun_wreck", "van", "hauler", "target", "target_face", "lap_light", "lap_stand_left", "lap_stand_right", "lane_post", "lane_barrier", "lane_poster",
                                     "lane_door_left", "lane_door_right", "lane_wreck_a", "lane_wreck_b", "lane_wreck_c", "asteroid_a", "asteroid_b", "comet",

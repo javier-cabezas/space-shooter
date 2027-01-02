@@ -47,7 +47,45 @@ MODELS = {
     "debris_strut": ("debris", dict(piece="strut"), 256), "debris_rock": ("debris", dict(piece="rock"), 256),
     "debris_shard": ("debris", dict(piece="shard"), 256),
     "asteroid_a": ("space", dict(make="asteroid", kind="a"), 1024), "asteroid_b": ("space", dict(make="asteroid", kind="b"), 1024),
+    "raider": enemy("raider"), "breaker": enemy("breaker"), "thief": enemy("thief"),
+    "lancer": enemy("lancer"), "lancer_sweeper": enemy("lancer", "sweeper"),
+    "riveter": ("depot", dict(kind="riveter"), 1024), "armour_patch": ("depot", dict(kind="patch"), 512),
+    "sentry_red": ("depot", dict(kind="sentry", colour="red"), 1024), "sentry_blue": ("depot", dict(kind="sentry", colour="blue"), 1024),
+    "depot_rack": ("depot", dict(kind="rack"), 1024),
+    "station_perch": ("perch", {}, 2048), "perch_gun": ("perch_gun", {}, 512), "perch_gun_wreck": ("perch_gun", dict(wrecked=True), 512),
+    "ring": ("fuel_ring", {}, 1024), "ring_amber": ("fuel_ring", dict(lamps="amber"), 1024),
+    "ring_green": ("fuel_ring", dict(lamps="green"), 1024), "ring_collar": ("fuel_ring", dict(part="collar", lamps="amber"), 512),
+    "van": ("dov", dict(kind="van"), 1024), "hauler": ("dov", dict(kind="hauler"), 1024),
+    "lane_post": ("lane", dict(kind="post"), 512), "lane_barrier": ("lane", dict(kind="barrier"), 512),
+    "lane_poster": ("lane", dict(kind="poster"), 512),
+    "lane_door_left": ("lane", dict(kind="door", side=-1), 1024), "lane_door_right": ("lane", dict(kind="door", side=1), 1024),
+    "lane_wreck_a": ("lane", dict(kind="wreck", seed=3, size=(9.6, 6.6, 3.6)), 1024),
+    "lane_wreck_b": ("lane", dict(kind="wreck", seed=8, size=(6.6, 4.8, 2.8)), 1024),
+    "lane_wreck_c": ("lane", dict(kind="wreck", seed=21, size=(3.8, 2.9, 1.9)), 512),
+    "recorder_box": ("recorders", dict(kind="recorder", what="box"), 512), "recorder_drum": ("recorders", dict(kind="recorder", what="drum"), 512),
+    "recorder_ball": ("recorders", dict(kind="recorder", what="ball"), 512), "recorder_kane": ("recorders", dict(kind="recorder", what="kane"), 512),
+    "scrap_mine": ("recorders", dict(kind="mine"), 512), "scow": ("recorders", dict(kind="scow"), 1024),
+    "yard_hull": ("yard", dict(kind="hull"), 1024), "yard_stand": ("yard", dict(kind="stand"), 1024),
+    "yard_ribs_left": ("yard", dict(kind="wing", side=-1), 1024), "yard_ribs_right": ("yard", dict(kind="wing", side=1), 1024),
+    "yard_wing_left": ("yard", dict(kind="wing", side=-1, skin=True), 1024), "yard_wing_right": ("yard", dict(kind="wing", side=1, skin=True), 1024),
+    "yard_wren": ("yard", dict(kind="wren"), 512),
+    **{"yard_part_" + what: ("yard", dict(kind="part", what=what), 512) for what in ("spar", "rib", "tank", "flap", "gun")},
+    "beacon": ("beacons", dict(kind="beacon"), 512), "runner": ("beacons", dict(kind="runner"), 1024),
+    "mast_lamp_open": ("beacons", dict(kind="lamp"), 512), "mast_lamp_shut": ("beacons", dict(kind="lamp", lit=False), 512),
+    "mast": ("beacons", dict(kind="mast"), 1024),
+    "crate": ("cargo", dict(kind="crate"), 512), "parcel": ("cargo", dict(kind="parcel"), 512), "gift": ("cargo", dict(kind="gift"), 512),
+    "dock": ("cargo", dict(kind="dock"), 1024),
+    "lap_light": ("show", dict(kind="light"), 512),
+    "lap_stand_left": ("show", dict(kind="stand", side=-1, people=(12, 8)), 1024), "lap_stand_right": ("show", dict(kind="stand", side=1, people=(12, 8)), 1024),
+    # With both guns whole, and with both shot off: the flight shows one half of each when only one is gone.
+    "boss_dreadnought": ("dreadnought", {}, 2048), "boss_dreadnought_01": ("dreadnought", dict(port="wrecked", starboard="wrecked"), 2048),
+    "boss_victory": ("victory", {}, 2048), "boss_victory_01": ("victory", dict(port="wrecked", starboard="wrecked"), 2048),
+    "player_aegis": ("aegis", {}, 2048), "player_wisp": ("wisp", {}, 2048),
+    **{"player_%s_%s" % (ship, paint): (ship, dict(paint=paint), 2048) for ship in ("lance", "aegis", "wisp") for paint in ("p1", "p2", "p3")},
 }
+# These differ from another only in some of their textures. What is the same isn't kept twice: see models.json.
+LIKE = {"ring_amber": "ring", "ring_green": "ring", "sentry_blue": "sentry_red", "mast_lamp_shut": "mast_lamp_open", "target_face": "target",
+        **{"player_%s_%s" % (ship, paint): "player_" + ship for ship in ("lance", "aegis", "wisp") for paint in ("p1", "p2", "p3")}}
 
 
 def join_all(model):
@@ -88,6 +126,59 @@ def unwrap(ob, size):
     bpy.ops.uv.average_islands_scale()
     bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=2.0 / size)
     bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def read_glb(name):
+    """The corners of every triangle of a model that was exported: where they are, and where in its textures."""
+    import json
+    import struct
+    import numpy as np
+    with open(os.path.join(OUT, name + ".glb"), "rb") as f:
+        data = f.read()
+    length = struct.unpack("<I", data[12:16])[0]
+    about, binary = json.loads(data[20:20 + length]), data[28 + length:]
+    part = about["meshes"][0]["primitives"][0]
+
+    def numbers(index, kind, across):
+        a = about["accessors"][index]
+        at = about["bufferViews"][a["bufferView"]].get("byteOffset", 0) + a.get("byteOffset", 0)
+        return np.frombuffer(binary, kind, a["count"] * across, at).reshape(-1, across)
+
+    index = numbers(part["indices"], {5123: np.uint16, 5125: np.uint32}[about["accessors"][part["indices"]]["componentType"]], 1)[:, 0]
+    return numbers(part["attributes"]["POSITION"], np.float32, 3)[index], numbers(part["attributes"]["TEXCOORD_0"], np.float32, 2)[index]
+
+
+def unwrap_like(ob, name):
+    """Lays `ob` out in its textures as the model it is like, which Blender by itself does a little differently each time,
+    so that they can share them. False if their shapes aren't the same."""
+    import numpy as np
+    if not os.path.exists(os.path.join(OUT, name + ".glb")):
+        return False
+    at, uv = read_glb(name)
+    mesh = ob.data
+    loops = np.array([t.loops[:] for t in mesh.loop_triangles]).ravel()
+    places = np.array([v.co[:] for v in mesh.vertices])[np.array([l.vertex_index for l in mesh.loops])[loops]][:, [0, 2, 1]] * (1, 1, -1)
+    if len(places) != len(at):
+        return False
+
+    def ordered(corners):
+        """The triangles in an order that only depends on where they are, each from its first corner on."""
+        r = (corners.astype(np.float32) + 0.0).view(np.int32).astype(np.int64).reshape(-1, 3, 3)  # the same to the last bit
+        key = (r[:, :, 0] * 73856093) ^ (r[:, :, 1] * 19349663) ^ (r[:, :, 2] * 83492791)
+        first = np.argsort(key, axis=1, kind="stable")
+        key = np.take_along_axis(key, first, axis=1)
+        rows = np.lexsort(key.T)
+        return (rows[:, None] * 3 + first[rows]).ravel()
+
+    mine, its = ordered(places), ordered(at)
+    if np.abs(places[mine] - at[its]).max() > 2e-3:
+        return False
+    flat = np.empty((len(mesh.loops), 2), np.float32)
+    flat[loops[mine]] = uv[its] * (1, -1) + (0, 1)
+    while mesh.uv_layers:
+        mesh.uv_layers.remove(mesh.uv_layers[0])
+    mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", flat.ravel())
+    return True
 
 
 def shader_of(mat):
@@ -236,7 +327,8 @@ def export(name):
     bpy.data.worlds.new("dark")
     ob = join_all(made)
     ob.name = ob.data.name = name
-    unwrap(ob, size)
+    if not (name in LIKE and unwrap_like(ob, LIKE[name])):
+        unwrap(ob, size)
     unwrapped = time.time()
     finish(ob, name, size)
     os.makedirs(OUT, exist_ok=True)
@@ -306,7 +398,46 @@ def split(name):
         f.write(struct.pack("<I4s", len(binary), b"BIN\0") + binary)
 
 
+def share():
+    """Drops what a model has in common with the one it is like, and notes in models.json where to find it."""
+    import json
+    import numpy as np
+    from PIL import Image, ImageChops
+    shared = {}
+    for name, base in LIKE.items():
+        def both(ending):
+            return [os.path.join(OUT, n + ending) for n in (name, base)]
+
+        for part in (".glb", "_colour", "_orm", "_normal", "_lamps"):
+            mine, its = both(part if part == ".glb" else part + ".webp")
+            if os.path.exists(mine) and os.path.exists(its):
+                if part == ".glb":
+                    (at, uv), (its_at, its_uv) = read_glb(name), read_glb(base)
+                    a, b = (np.unique(np.round(np.hstack(x), 3), axis=0) for x in ((at, uv), (its_at, its_uv)))
+                    same = a.shape == b.shape and np.abs(a - b).max() < 3e-3
+                else:
+                    # In any spot of 8 x 8, because a few small lamps are all that some differ in. WebP alone changes less.
+                    with Image.open(mine) as a, Image.open(its) as b:
+                        same = a.size == b.size and max(most for _, most in ImageChops.difference(a, b).reduce(8).getextrema()) < 25
+                if not same:
+                    if part == ".glb":
+                        break  # its textures lie in another way
+                    continue
+                for path in (mine, mine + ".import"):
+                    if os.path.exists(path):
+                        os.remove(path)
+            if not os.path.exists(mine):
+                shared.setdefault(name, {})[part.strip("._")] = base
+    with open(os.path.join(OUT, "models.json"), "w", encoding="ascii", newline="\n") as f:
+        json.dump(shared, f, indent=1, sort_keys=True)
+        f.write("\n")
+
+
 if __name__ == "__main__":
-    for model in sys.argv[1:] or list(MODELS):
+    wanted = [n for n in sys.argv[1:] if n != "share"] or ([] if "share" in sys.argv else list(MODELS))
+    # What is like one of them has its textures laid out as that one has, so it is made again too.
+    for model in dict.fromkeys(wanted + [n for n, base in LIKE.items() if base in wanted]):
         export(model)
         split(model)
+    if "share" in sys.argv or len(sys.argv) == 1:
+        share()

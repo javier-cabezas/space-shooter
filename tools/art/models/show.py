@@ -55,9 +55,9 @@ def light():
     return m
 
 
-def stand(side=1):
+def stand(side=1, people=(40, 24)):
     """A length of grandstand down one side of the lane: rows of seats that rise away from it, full. It ends
-    flush at both ends, so that lengths follow each other."""
+    flush at both ends, so that lengths follow each other. `people` is how finely those in the seats are made."""
     m = Model("stand")
     r = random.Random(7)
     crimson = plating("crimson", (92, 18, 30), panel=0.8, metallic=0.3, grime=1.2)
@@ -75,8 +75,8 @@ def stand(side=1):
             if r.random() < 0.86 and abs(y) > 0.55:
                 body = r.choice(crowd)
                 dx = r.uniform(-0.12, 0.12)
-                m.ball((x + dx, y, -0.28 + 0.45 * k), (0.23, 0.21, 0.24), body)
-                m.ball((x + dx - side * 0.05, y, 0.0 + 0.45 * k), (0.14, 0.14, 0.14), crowd[0])
+                m.ball((x + dx, y, -0.28 + 0.45 * k), (0.23, 0.21, 0.24), body, segments=people)
+                m.ball((x + dx - side * 0.05, y, 0.0 + 0.45 * k), (0.14, 0.14, 0.14), crowd[0], segments=people)
             y += 0.56
     m.box((-side * 3.78, 0, -0.1), (0.30, long, 0.55), gold, bevel=0.0)  # the rail along the lane
     for k in range(6):

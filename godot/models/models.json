@@ -1,0 +1,63 @@
+{
+ "player_aegis_p1": {
+  "glb": "player_aegis",
+  "lamps": "player_aegis",
+  "normal": "player_aegis",
+  "orm": "player_aegis"
+ },
+ "player_aegis_p2": {
+  "glb": "player_aegis",
+  "lamps": "player_aegis",
+  "normal": "player_aegis",
+  "orm": "player_aegis"
+ },
+ "player_aegis_p3": {
+  "glb": "player_aegis",
+  "lamps": "player_aegis",
+  "normal": "player_aegis",
+  "orm": "player_aegis"
+ },
+ "player_lance_p1": {
+  "glb": "player_lance",
+  "lamps": "player_lance",
+  "normal": "player_lance"
+ },
+ "player_lance_p2": {
+  "glb": "player_lance",
+  "lamps": "player_lance",
+  "normal": "player_lance"
+ },
+ "player_lance_p3": {
+  "glb": "player_lance",
+  "lamps": "player_lance",
+  "normal": "player_lance"
+ },
+ "player_wisp_p1": {
+  "glb": "player_wisp",
+  "lamps": "player_wisp",
+  "normal": "player_wisp",
+  "orm": "player_wisp"
+ },
+ "player_wisp_p2": {
+  "glb": "player_wisp",
+  "lamps": "player_wisp",
+  "normal": "player_wisp",
+  "orm": "player_wisp"
+ },
+ "player_wisp_p3": {
+  "glb": "player_wisp",
+  "lamps": "player_wisp",
+  "normal": "player_wisp",
+  "orm": "player_wisp"
+ },
+ "ring_amber": {
+  "colour": "ring",
+  "glb": "ring",
+  "normal": "ring"
+ },
+ "ring_green": {
+  "colour": "ring",
+  "glb": "ring",
+  "normal": "ring"
+ }
+}

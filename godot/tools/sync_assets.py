@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Copies what the Godot version shares with the game into godot/baked/: pictures of the effects, the HUD's sprites and
-font, the sky, sounds and music. Nothing there is committed. Needs pillow."""
+"""Copies what the Godot version shares with the game into godot/baked/: pictures of the effects, the sky, what the HUD
+and the screens draw with, sounds and music. Nothing there is committed. Needs pillow."""
 
 import os
 import re
 import shutil
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 BAKED = os.path.join(ROOT, "assets", "baked")
@@ -49,6 +49,32 @@ def pack(pictures, width):
     return out, places
 
 
+def screens(out):
+    """What the HUD and the screens draw with: the atlas, and the few pictures of models they have. They read these
+    themselves, so Godot must leave them as they are: hence the extra ending."""
+    os.makedirs(os.path.join(out, "models"))
+    for name in ("atlas.png", "atlas.txt"):
+        shutil.copy(os.path.join(BAKED, name), os.path.join(out, name + ".bin"))
+    models, sheets = os.path.join(BAKED, "models"), []
+    with open(os.path.join(models, "models.txt"), encoding="ascii") as f:
+        for line in f:
+            part = line.split()
+            name = part[0] if part else ""
+            to = os.path.join(out, "models", name + ".png.bin")
+            if name.startswith(("top_", "recorder_")) or name == "planet_moon":
+                shutil.copy(os.path.join(models, name + ".png"), to)
+                sheets.append(line)
+            elif name.startswith("player_"):  # level, with its nose up: the middle bank of the first heading
+                w, h, columns, headings, banks = int(part[1]), int(part[2]), int(part[4]), int(part[5]), int(part[7])
+                at = banks // 2 * headings
+                with Image.open(os.path.join(models, name + ".png")) as img:
+                    x, y = at % columns * w, at // columns * h
+                    img.convert("RGBA").crop((x, y, x + w, y + h)).save(to, "PNG")
+                sheets.append("%s %d %d %s 1 1 360 1\n" % (name, w, h, part[3]))
+    with open(os.path.join(out, "models", "models.txt.bin"), "w", encoding="ascii", newline="\n") as f:
+        f.writelines(sheets)
+
+
 def main():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -65,16 +91,35 @@ def main():
 
     atlas = Image.open(os.path.join(BAKED, "atlas.png")).convert("RGBA")
     boxes, scale = regions(os.path.join(BAKED, "atlas.txt"))
-    wanted = {n: b for n, b in boxes.items() if n.startswith(("pu_", "face_")) or n in ("fx_shield", "fx_flame_blue")}
+    wanted = {n: b for n, b in boxes.items() if n.startswith("pu_") or n in ("fx_shield", "fx_laser")}
     wanted = {n: atlas.crop((x, y, x + w, y + h)) for n, (x, y, w, h) in wanted.items()}
-    lance = sheet(os.path.join(BAKED, "models", "models.txt"), "player_lance")
-    with Image.open(os.path.join(BAKED, "models", "player_lance.png")) as img:  # level, nose up: the third bank of five
-        at = 2 * lance["frames"]
-        x, y = at % lance["columns"] * lance["w"], at // lance["columns"] * lance["h"]
-        wanted["life"] = img.convert("RGBA").crop((x, y, x + lance["w"], y + lance["h"]))
-    sprites, places = pack(wanted, 2048)
+    scales = {"disc": 2, "cone": 2}  # pixels a unit, where it isn't the atlas's
+    big = Image.new("RGBA", (512, 512), (255, 255, 255, 0))
+    ImageDraw.Draw(big).ellipse((0, 0, 511, 511), fill=(255, 255, 255, 255))
+    wanted["disc"] = big.resize((128, 128), Image.LANCZOS)
+    cone = Image.new("RGBA", (256, 256), (255, 255, 255, 0))  # light from a point at the top, fainter further away
+    for y in range(256):
+        half = y / 255 * 127
+        for x in range(256):
+            edge = min(max(half - abs(x - 127.5), 0), 1)
+            cone.putpixel((x, y), (255, 255, 255, round(255 * edge * (1 - 0.87 * y / 255))))
+    wanted["cone"] = cone
+    # The game's own font, out of the table in the renderer, for words on the field.
+    with open(os.path.join(ROOT, "src", "platform", "renderer.cpp"), encoding="utf-8") as f:
+        glyphs = re.findall(r"^    \{'(\\?.)', \{((?:0x[0-9A-F]{2}(?:, )?){7})\}\},$", f.read(), re.M)
+    dot = 8
+    for letter, rows in glyphs:
+        img = Image.new("RGBA", (5 * dot, 7 * dot), (255, 255, 255, 0))
+        for y, bits in enumerate(int(r, 16) for r in rows.split(", ")):
+            for x in range(5):
+                if bits >> (4 - x) & 1:
+                    img.paste((255, 255, 255, 255), (x * dot, y * dot, (x + 1) * dot, (y + 1) * dot))
+        name = "letter_%d" % ord(letter[-1])
+        wanted[name] = img
+        scales[name] = dot
+    sprites, places = pack(wanted, 1024)
     sprites.save(os.path.join(OUT, "sprites.png"))
-    note(1, places, scale)
+    note(1, places, lambda name: scales.get(name, scale))
 
     frames = {}
     for name in ("blast_small_0", "blast_small_1", "blast_small_2", "blast_large_0", "blast_large_1"):
@@ -102,26 +147,16 @@ def main():
     packed.save(os.path.join(OUT, "sky.png"))
     note(3, places, lambda name: nova["scale"] if name.startswith("nova") else 2)
 
-    # The game's own font, out of the table in the renderer: cells of 6 x 8, sixteen in a row.
-    with open(os.path.join(ROOT, "src", "platform", "renderer.cpp"), encoding="utf-8") as f:
-        glyphs = re.findall(r"^    \{'(\\?.)', \{((?:0x[0-9A-F]{2}(?:, )?){7})\}\},$", f.read(), re.M)
-    font = Image.new("RGBA", (16 * 6, -(-len(glyphs) // 16) * 8), (255, 255, 255, 0))
-    for i, (_, rows) in enumerate(glyphs):
-        for y, bits in enumerate(int(r, 16) for r in rows.split(", ")):
-            for x in range(5):
-                if bits >> (4 - x) & 1:
-                    font.putpixel((i % 16 * 6 + x, i // 16 * 8 + y), (255, 255, 255, 255))
-    font.save(os.path.join(OUT, "font.png"))
     with open(os.path.join(OUT, "pictures.txt"), "w", encoding="ascii", newline="\n") as f:
         f.write("".join("%s\n" % line for line in lines))
-    with open(os.path.join(OUT, "font.txt"), "w", encoding="ascii", newline="\n") as f:
-        f.write("".join(c[-1] for c, _ in glyphs))
-
-    shutil.copy(os.path.join(models, "planet_ice.png"), OUT)
+    planets = sorted(n[:-4] for n in os.listdir(models) if n.startswith("planet_") and n.endswith(".png") and n != "planet_gas_ring.png")
+    for name in planets:
+        shutil.copy(os.path.join(models, name + ".png"), OUT)
+    screens(os.path.join(OUT, "screens"))
     for name in ("backdrop", "stars_far", "stars_near", "icon"):
         shutil.copy(os.path.join(BAKED, name + ".png"), OUT)
     # These are looked at from far off and at a slant, which needs smaller copies of them. Godot fills in the rest.
-    for name in ("backdrop", "stars_far", "stars_near", "planet_ice"):
+    for name in ["backdrop", "stars_far", "stars_near"] + planets:
         with open(os.path.join(OUT, name + ".png.import"), "w", encoding="ascii") as f:
             f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n'
                     "[params]\n\nmipmaps/generate=true\ndetect_3d/compress_to=0\n")
@@ -134,7 +169,7 @@ def main():
         os.makedirs(os.path.join(OUT, folder))
         for name in sorted(os.listdir(os.path.join(BAKED, folder))):
             shutil.copy(os.path.join(BAKED, folder, name), os.path.join(OUT, folder, name + ".bin"))
-    print("%d pictures, %d letters" % (len(lines), len(glyphs)))
+    print("%d pictures" % len(lines))
 
 
 if __name__ == "__main__":
