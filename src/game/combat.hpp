@@ -56,6 +56,7 @@ struct Bullet {
     std::array<Vec2, 6> wake{};
     int wake_points = 0;
     bool low = false;  // fired from under the field (see dive.hpp), where it stays
+    float from_depth = 1.0f;  // how deep a low one left the ship: only for its picture, which goes to the bottom from there
     bool dead = false;
 
     static constexpr float kMaxLifetime = 8.0f;  // seconds; nothing should outlive this on screen

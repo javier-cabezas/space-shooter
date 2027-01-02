@@ -245,6 +245,25 @@ design pass" doc.
     endless run's Dreadnought on it: guns to shoot off, spotlight volleys, a lap, a dive and armour.
     The rules are in [`docs/design/RPG.md`](design/RPG.md#bosses).
   - [ ] Javier plays it and says whether it is hard enough.
+- [ ] **Missions on planets.** Asked for by Javier on 2027-01-02. A flight low over the ground of a planet, where all flights so
+  far are in space. Built in Godot, after [the switch](#moving-to-godot). To settle in its design pass:
+  - What the ground does in a fight, and not only how it looks: guns, hangars and convoys down there to shoot at, and hills,
+    canyons or storms to get round.
+  - How a target on the ground is told from a ship on the field from above. The two levels of the
+    [dive](design/DEPTH.md#the-dive) are the place to start.
+  - What changes with air around the ship: smoke and fire that rise, clouds, weather, sound, and daylight or night.
+  - What each of the five planets is like from close up, and which missions of regions 2 to 8 go down to one.
+  - What the ground costs to draw, as the 120 frames a second still hold.
+- [ ] **Missions against very large ships.** Asked for by Javier on 2027-01-02. A ship so large that it is the background: its hull
+  passes below for the whole mission, and its guns, turrets and other parts are shot off one by one, while the smaller
+  ships attack as usual. Built in Godot, after [the switch](#moving-to-godot). To settle in its design pass:
+  - The way along it: from the engines to the bridge, with the kinds of parts that change on the way, such as
+    turrets, missile racks, shield generators and hangars that send out fighters until they are shot.
+  - What each loss changes, so that the order matters: a generator opens the turrets around it, a hangar ends its fighters.
+  - How its parts stand out from the hull, and the hull from the shots. The bosses' marks for guns are the place to start.
+  - How it ends: it breaks up under the player, or the last stretch goes [inside it](design/DEPTH.md#the-ideas).
+  - Which missions and whose ship it is. Each ace of regions 2 to 8 has a [flagship](design/STORY.md), which is the first
+    place to look.
 - **Turning, not only scrolling up.** Let the ship turn left and right so the flight is no
   longer only vertical, with a map of the area. Aiming and moving separately comes first, as an
   [urgent item](#urgent).
@@ -298,15 +317,18 @@ up. Until the last step the SDL game stays the one that is released, and both ru
 - [ ] **5. Speed.** 120 frames a second in full screen on Javier's PC from both cameras, with a setting for weaker ones.
   The setting is in the options (#55): it draws the picture smaller, and with less smoothing. Left: measuring and tuning it on
   that PC.
-- [ ] **6. A better sky and better explosions.** Asked for by Javier on 2027-01-01. They are made
+- [x] **6. A better sky and better explosions** (#56). Asked for by Javier on 2027-01-01. They are made
   for the Godot version only, and have to keep to the speed of step 5.
-  - [ ] **Stars.** They look poor now: two flat pictures of stars that slide past below the field, with the same few stars over
+  - [x] **Stars.** They look poor now: two flat pictures of stars that slide past below the field, with the same few stars over
     and over. Make them look better, and put them where they belong in 3D: at many distances, so that the near ones move past
     the far ones, and right from both cameras, also when the view tilts, turns or swoops.
-  - [ ] **Comets.** Better ones in the background. Now each is one flat picture. They need a nucleus, a coma and tails with depth
+  - [x] **Comets.** Better ones in the background. Now each is one flat picture. They need a nucleus, a coma and tails with depth
     that hold up from behind the ship as well.
-  - [ ] **Explosions.** No smoke, which looks out of place in space. Instead a flash, hot gas that spreads and thins out evenly,
+  - [x] **Explosions.** No smoke, which looks out of place in space. Instead a flash, hot gas that spreads and thins out evenly,
     sparks and glowing debris that fly on without slowing down. The smoke of damaged ships, lost guns and missiles is looked at in the same go.
+  - [x] **After Javier played it** (2027-01-02). The planets hardly move when the ship flies from side to side. Comets leave a
+    long trail that spreads behind them. Explosions are fireballs, where they looked like fireworks. Explosions, shots and a star
+    in the sky light the hulls. Shots are bolts, as from a blaster, where they looked like balls.
 - [ ] **7. The switch.** Once every mission has been flown in both, the Godot build is the one that is released. `src/platform`,
   SDL and the pictures that only they use go.
 
@@ -358,6 +380,7 @@ its own, and the next starts only after Javier has played it.
   - [x] The story missions of a region open in order (PR 26), and its boss after all five and any three
     others, in place of 10 in 14. Until the region is complete, the same share of what there is.
 - [ ] **6. Regions 2 and 3.** New bosses, the scavenger, the jammer and the first tunings, with relics and fleet sets.
+  The first mission on a planet and the first against a very large ship come here (see [Roadmap notes](#roadmap-notes)).
 - [ ] **7. Regions 4 and 5.** The shepherd, the mender and the night at Lantern.
 - [ ] **8. Class missions and the Smuggler.** Five missions per class with its companion.
 - [ ] **9. Regions 6 to 8.** The last act and the endings.

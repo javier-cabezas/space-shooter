@@ -256,3 +256,18 @@ TEST_CASE("the baked effects have every picture the game draws, inside their she
         CHECK(std::ranges::contains(*models, name, &ModelSheet::name));
     }
 }
+
+TEST_CASE("without air nothing slows down what flies off an explosion") {
+    for (const bool vacuum : {false, true}) {
+        Effects fx;
+        fx.set_vacuum(vacuum);
+        fx.explode({300.0f, 400.0f}, 80.0f, Blast::Wreck);
+        fx.spark({{300.0f, 400.0f}, {200.0f, 0.0f}, 0.0f, 0.5f});
+        const float piece = fx.debris().front().vel.length();
+        for (int i = 0; i < 30; ++i) {
+            fx.update(1.0f / 120.0f);
+        }
+        CHECK((fx.debris().front().vel.length() == piece) == vacuum);
+        CHECK((fx.sparks().front().vel.length() == 200.0f) == vacuum);
+    }
+}

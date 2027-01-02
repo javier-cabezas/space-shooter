@@ -140,13 +140,14 @@ func _lay_out() -> void:
 	var tall := minf(size.y, size.x / FIELD_ASPECT)
 	field.size = Vector2(tall * FIELD_ASPECT, tall)
 	field.position = (size - field.size) * 0.5
-	stage.lay_out(view.resting().origin)
+	stage.lay_out(view.resting().origin, size.x / size.y)
 
 
 func _set_graphics(to: int) -> void:
 	graphics = to
 	get_viewport().msaa_3d = Viewport.MSAA_4X if to == 2 else Viewport.MSAA_2X
 	stage.key.shadow_enabled = to > 0
+	stage.set_quality(to)
 	RenderingServer.directional_shadow_atlas_set_size(4096 if to == 2 else 2048, true)
 	_lay_out()
 
@@ -211,8 +212,8 @@ func _process(delta: float) -> void:
 	if not shots.is_empty():
 		delta = 1.0 / 60.0
 		while _until_shot() > delta * 3.0 and not state.quit:  # nothing between the pictures is looked at
-			if args.has("won") and state.flying and state.lost:
-				push_error("it was lost, so there is nothing to take a picture of")
+			if args.has("won") and (state.flying and state.lost or time > 1800.0):
+				push_error("it was not won, so there is nothing to take a picture of")
 				get_tree().quit(1)
 				return
 			_advance(delta)
@@ -298,7 +299,7 @@ func _see(delta: float) -> void:
 	else:
 		view.follow_none()
 	var pilots: bool = not state.flying and not title
-	stage.show_space(state, view.resting().origin, not pilots, state.flying and size.x / size.y > FIELD_ASPECT * 1.12)
+	stage.show_space(state, view.resting().origin, view.off if state.flying else Vector3.ZERO, not pilots, state.flying and size.x / size.y > FIELD_ASPECT * 1.12, delta)
 	flash.color.a = 0.55 * state.flash if state.flying else 0.0
 	dim.visible = not state.flying
 	dim.color.a = 0.0 if state.screen == "title" else 0.43
@@ -357,7 +358,7 @@ func _report(delta: float) -> void:
 			bench_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 		if time >= float(args.get("seconds", "60")) + 3.0:
 			_print_bench()
-			get_tree().quit()
+			get_tree().quit(1 if bench.is_empty() else 0)
 	elif args.has("seconds") and time >= float(args["seconds"]):
 		get_tree().quit()
 

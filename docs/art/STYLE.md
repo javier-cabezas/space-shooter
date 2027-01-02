@@ -278,3 +278,33 @@ The baked PNGs and ICO are committed, so a normal build needs neither Python nor
 `cmake --build --preset <preset> --target bake-art` after changing vector art. This target needs
 `resvg` and Python 3 on your PATH. The 3D models and the
 effects have scripts of their own (see 3D models, and Shots and explosions).
+
+## The sky and the explosions in Godot
+
+The Godot version draws these with shaders in `godot/shaders/`, in the depth under the field, and not from the pictures above.
+
+- **Stars** (`stars.gdshader`) are 36,000 points between 260 and 2,600 units of Godot's under the field, each at a place of
+  its own, so the near ones go by faster from any side. Most are as small and faint as a pixel allows. A few are brighter,
+  with a soft glow and never with spikes, which belong to lenses. They don't twinkle, which takes air. Their colours go
+  from orange over white to blue, as their heat does. They stand closer together in some places than in others.
+- The **graphics** option draws 14,000, 24,000 or all of the stars, and the fireballs in 8, 12 or 16 steps.
+- **Dust** (the same shader) goes by between the field and the planet. It is what shows the speed: motes in a mission,
+  streaks in a race. It stays fainter than any shot.
+- **The clouds** lie behind all of it, and only the way one looks counts for them, as they are so far off.
+- **What is far off stays put.** The planet, the star, the comets and the stars go along with the camera for 97% of its way
+  (`STEADY` in `stage.gd`), so they hardly move in the picture when the ship flies from side to side.
+- **The star** (`star.gdshader`) that lights the hulls stands in the sky where their light comes from. Each planet has one of
+  its own colour (`STARS`), and the light on the hulls has that colour too. A supernova throws its light on them as well.
+- **A comet** (`comet.gdshader`) is a small bright nucleus in a greenish coma with a short blue tail of gas. Its dust stays where
+  it let go of it: a trail of 11 seconds that lies along the way it came, spreads, comes apart into puffs and threads and grows
+  faint, with grains that glitter in it. It is still there when the head has left the sky. It passes behind the planet.
+- **Explosions** (`burst.gdshader`, `spray.gdshader`, `shock.gdshader`) are fireballs, as in the films: a white flash, then six
+  balls of fire that go off one after the other, bright in their folds and darker outside, which cool from white over orange
+  to a dark red and tear apart. Embers drift out of them as points, and never as rays from the middle, which look like
+  fireworks. Big ones drive a thin ring ahead, each in a plane of its own, and pieces of the hull burn as they fly off.
+  There is no smoke. What has gone dark is gone. They lie under pickups, shields, shots and the bars of what is hurt. They last a little longer than in the game, where nothing depends on it.
+  Each lights the hulls around it. Stones leave a thin dust in the sunlight.
+- **Shots** (`bolt.gdshader`) are bolts of plasma: a rod, white hot inside, in a sheath of its colour, thick at the front and
+  thinner behind. Ours are blue, amber or violet by the ship, green from the squadron. The enemy's are red, the big ones
+  larger and orange, and shells amber. What hits is at the front of the bolt.
+  A missile leaves a glow that is gone at once.

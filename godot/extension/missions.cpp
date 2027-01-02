@@ -870,13 +870,14 @@ void ShooterFlight::paint_boss(const Boss& b) {
         const auto& box_ = Boss::kGunBoxes[static_cast<std::size_t>(i)];
         const Vec2 gun = pos + box_.offset;
         if (!b.gun_working(i)) {
-            // Shot off: a fire in what is left of it, and smoke trailing up from it.
+            // Shot off: a fire in what is left of it, and burning gas that streams out of it and goes out.
             const Vec2 stump = gun - Vec2{0.0f, 13.0f};
-            for (int puff = 0; puff < 4; ++puff) {
-                const float k = wrap(time * 0.7f + static_cast<float>(puff) * 0.25f + static_cast<float>(i) * 0.4f, 1.0f);
-                const float sway = std::sin(time * 2.0f + static_cast<float>(puff) * 1.7f) * 7.0f * k;
-                draw(1, puff % 2 == 0 ? "puff_0" : "puff_1", stump + Vec2{sway, -58.0f * k},
-                     {.scale = both(0.25f + 0.5f * k), .angle = k * 2.0f, .tint = {0.25f, 0.23f, 0.25f}, .alpha = 0.6f * (1.0f - k) * left, .light = false, .facing = true, .height = 10.0f + 40.0f * k});
+            for (int jet = 0; jet < 6; ++jet) {
+                const float k = wrap(time * 1.7f + static_cast<float>(jet) / 6.0f + static_cast<float>(i) * 0.4f, 1.0f);
+                const float sway = std::sin(time * 3.1f + static_cast<float>(jet) * 1.7f) * 9.0f * k;
+                draw(1, "glow", stump + Vec2{sway, -44.0f * k},
+                     {.scale = both((11.0f + 12.0f * k) / 24.0f), .tint = {1.0f - 0.15f * k, 0.72f - 0.58f * std::min(k * 1.6f, 1.0f), 0.36f * std::max(1.0f - k * 1.6f, 0.08f)},
+                      .alpha = 0.7f * (1.0f - k) * (1.0f - k) * left, .facing = true, .height = 10.0f + 26.0f * k});
             }
             const float flicker = 0.7f + 0.3f * std::sin(time * 23.0f + static_cast<float>(i) * 2.0f);
             glow(1, stump, 31.0f * flicker, {1.0f, 0.42f, 0.12f}, 0.85f * left);

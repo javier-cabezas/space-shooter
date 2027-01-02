@@ -31,8 +31,6 @@ constexpr float smooth(float t) {
 constexpr Tint kHot{1.0f, 0.92f, 0.75f};
 constexpr Tint kGold{1.0f, 0.78f, 0.25f};
 constexpr Tint kTeal{0.35f, 0.95f, 0.95f};
-constexpr float kLargeBlast = 85.0f;
-constexpr std::array<std::string_view, 3> kPuffs{"puff_0", "puff_1", "puff_2"};
 constexpr std::array<std::string_view, 5> kPieces{"debris_plate", "debris_wing", "debris_strut", "debris_rock", "debris_shard"};
 constexpr Tint kHologram{0.75f, 0.55f, 1.0f};  // the Wisp's decoy and afterimages
 
@@ -68,6 +66,12 @@ constexpr std::array<Tint, kTrails.size()> kTrailTints{{{1.0f, 0.60f, 0.24f}, {0
 Tint mix(Tint a, Tint b, float t) { return {lerp(a.r, b.r, t), lerp(a.g, b.g, t), lerp(a.b, b.b, t)}; }
 float fading(float t) { return (1.0f - t) * (1.0f - t); }
 
+// How bright a star that blows up is, from the start to the end of it.
+float nova_light(float p) {
+    const float flash = p < 0.08f ? p / 0.08f : std::exp(-(p - 0.08f) * 2.0f);
+    return flash * std::clamp((1.0f - p) / 0.4f, 0.0f, 1.0f);
+}
+
 Tint tint_of(SparkHue hue) {
     switch (hue) {
         case SparkHue::Fire: return {1.0f, 0.58f, 0.2f};
@@ -76,7 +80,7 @@ Tint tint_of(SparkHue hue) {
         case SparkHue::Violet: return {0.74f, 0.45f, 1.0f};
         case SparkHue::Cyan: return {0.35f, 0.88f, 1.0f};
         case SparkHue::Green: return {0.4f, 1.0f, 0.55f};
-        case SparkHue::Pink: return {1.0f, 0.4f, 0.65f};
+        case SparkHue::Pink: return {1.0f, 0.24f, 0.22f};  // the enemy's bolts
     }
     return {};
 }
@@ -160,7 +164,7 @@ void ShooterFlight::load_pictures(const String& manifest, const Array& sizes) {
             continue;
         }
         const int texture = static_cast<int>(part[0].to_int());
-        ERR_CONTINUE_MSG(texture < 0 || texture >= std::min<int>(static_cast<int>(sizes.size()), 4), "There is no such sheet of pictures.");
+        ERR_CONTINUE_MSG(texture < 0 || texture >= std::min<int>(static_cast<int>(sizes.size()), 3), "There is no such sheet of pictures.");
         const Vector2 size = sizes[texture];
         const auto n = [&](int i) { return static_cast<float>(part[i].to_float()); };
         const auto sx = static_cast<float>(size.x);
@@ -196,8 +200,8 @@ void ShooterFlight::add_lights(int count) {
         OmniLight3D* light = memnew(OmniLight3D);
         light->set_visible(false);
         light->set_shadow(false);
-        light->set_param(Light3D::PARAM_SPECULAR, 0.6f);
-        light->set_param(Light3D::PARAM_ATTENUATION, 1.3f);
+        light->set_param(Light3D::PARAM_SPECULAR, 1.6f);
+        light->set_param(Light3D::PARAM_ATTENUATION, 1.0f);
         add_child(light);
         lights_.push_back(light);
     }
@@ -229,7 +233,7 @@ void ShooterFlight::open(const Dictionary& options) {
     if (o.start_mission != nullptr) {
         o.start_act = std::clamp(static_cast<int>(number("act", 0)), 0, static_cast<int>(o.start_mission->acts.size()) - 1);
     }
-    o.start_wave = static_cast<int>(number("wave", 1));
+    o.start_wave = pilots ? 1 : static_cast<int>(number("wave", 1));  // a pilot's own runs start at the first
     o.settings = keeper_.settings();
     o.settings.fullscreen = o.settings.fullscreen || static_cast<bool>(options.get("full", false));
     if (const auto graphics = number("graphics", -1); graphics >= 0 && graphics <= static_cast<int64_t>(Settings::Graphics::High)) {
@@ -238,6 +242,7 @@ void ShooterFlight::open(const Dictionary& options) {
     o.roster = keeper_.roster();
     o.graphics = true;
     game_.emplace(o);
+    sky_ = nullptr;
     keeper_.follow(*game_);
     steps_ = FixedStep(World::kTickSeconds);
     edges_ = {};
@@ -257,11 +262,14 @@ void ShooterFlight::close() {
 
 void ShooterFlight::new_flight() {
     game_->world().set_dives(dives_);
+    game_->world().set_vacuum(true);
     flights_ = game_->flights();
     seen_.clear();
     roll_ = pitch_ = jolt_ = plunge_ = gauge_ = 0.0f;
     under_ = false;
     ripples_.clear();
+    blazes_.clear();
+    trails_.clear();  // the next flight has its sky at the same place in memory
     last_hp_ = game_->world().player().hp();
 }
 
@@ -369,6 +377,14 @@ void ShooterFlight::step(const PlayerInput& input) {
     if (game_->flights() != flights_) {
         new_flight();
     }
+    if (flew || game_->screen() == Game::Screen::GameOver) {
+        constexpr auto kTick = static_cast<float>(World::kTickSeconds);
+        for (Blaze& b : blazes_) {
+            b.age += kTick;
+            b.pos.y += flew ? 14.0f * kTick : 0.0f;  // the ship flies on
+        }
+        std::erase_if(blazes_, [](const Blaze& b) { return b.age >= b.life; });
+    }
     if (!flew) {
         last_hp_ = game_->world().player().hp();  // new plating is no hit
         return;
@@ -377,6 +393,11 @@ void ShooterFlight::step(const PlayerInput& input) {
     const World& w = game_->world();
     for (const Explosion& x : w.explosions()) {
         if (x.age < static_cast<float>(World::kTickSeconds) * 1.5f) {  // most are a tick old by now
+            if (std::ranges::none_of(blazes_, [&](const Blaze& b) { return b.look == x.look && b.size == x.size; })) {
+                const bool fire = x.kind == Blast::Wreck || x.kind == Blast::Fire;
+                const bool dust = x.kind == Blast::Rock || x.kind == Blast::Casing;
+                blazes_.push_back({x.pos, x.size, x.kind, x.look, x.age, fire ? std::clamp(0.75f + x.size / 110.0f, 0.95f, 2.4f) : dust ? 1.1f : x.lifetime});
+            }
             jolt_ = std::max(jolt_, x.kind == Blast::Bomb ? 1.0f : std::clamp((x.size - 50.0f) / 160.0f, 0.0f, 0.8f));
         }
     }
@@ -415,6 +436,14 @@ Dictionary ShooterFlight::state() const {
     d["planet_kind"] = bg.planet();
     d["sky"] = Vector3(bg.sky()[0], bg.sky()[1], bg.sky()[2]);
     d["clock"] = clock_;
+    // The light of the brightest star that is blowing up: which side of the field it comes from, and how strong it is.
+    Vector3 nova;
+    for (const auto& n : bg.supernovae()) {
+        if (const float flash = nova_light(n.progress()); flash > nova.z) {
+            nova = Vector3(n.pos.x / World::kWidth - 0.5f, n.pos.y / World::kHeight - 0.5f, flash);
+        }
+    }
+    d["nova"] = nova;
     if (seen == nullptr) {
         return d;
     }
@@ -649,21 +678,65 @@ void ShooterFlight::place_lights() {
     }
 }
 
+void ShooterFlight::paint_comets(const BackgroundSim& bg) {
+    if (sky_ != &bg) {
+        sky_ = &bg;
+        trails_.clear();
+    }
+    for (Trail& t : trails_) {
+        t.gone += frame_;
+    }
+    for (const auto& c : bg.comets()) {
+        // They have no number, but no two of them fly alike.
+        auto it = std::ranges::find_if(trails_, [&](const Trail& t) { return t.comet.vel == c.vel && t.comet.scale == c.scale; });
+        if (it == trails_.end()) {
+            trails_.push_back({});
+            it = trails_.end() - 1;
+        }
+        it->come += (c.pos - it->comet.pos).length();
+        if (it->comet.vel != c.vel) {
+            it->come = 5000.0f;  // it has been on its way for long
+        }
+        it->comet = c;
+        it->gone = 0.0f;
+    }
+    std::erase_if(trails_, [](const Trail& t) { return t.gone > 11.0f; });
+    for (Trail& t : trails_) {
+        if (t.gone > 0.0f) {
+            t.comet.pos += t.comet.vel * frame_;
+            t.come += t.comet.vel.length() * frame_;
+        }
+        // Behind the planet, where the resting camera sees it at its place on the field. Its trail is what it let go of in
+        // the last seconds, and lies along the way it came.
+        constexpr float kDepth = 150.0f;
+        constexpr float kSeconds = 11.0f;
+        const float zoom = 1.0f + kDepth / rest_.y;
+        const float length = t.comet.vel.length() * kSeconds;
+        const Vector3 at = place(t.comet.pos);
+        const Vector3 behind = at + (at - rest_) * (kDepth / rest_.y) + far_shift_;
+        const Vector3 back = Vector3(-t.comet.vel.x, 0.0f, -t.comet.vel.y).normalized();
+        const Vector3 side = Vector3(0, 1, 0).cross(back);
+        const float coma = 52.0f * t.comet.scale / length;
+        const float left = std::clamp(1.0f - t.gone / kSeconds, 0.0f, 1.0f);
+        model("comet", {Basis(side, back.cross(side), back).scaled_local(Vector3(1, 1, 1) * (length * kUnit * zoom)), behind}, t.comet.scale * 40.0f,
+              {coma, 1.0f, 1.0f}, t.come / length, 1.0f, left);
+    }
+}
+
 void ShooterFlight::paint_sky(const BackgroundSim& bg) {
     for (const auto& n : bg.supernovae()) {
         const float p = n.progress();
-        const float flash = p < 0.08f ? p / 0.08f : std::exp(-(p - 0.08f) * 2.0f);
-        const float gone = std::clamp((1.0f - p) / 0.4f, 0.0f, 1.0f);
+        const float light = nova_light(p);
         const float size = (60.0f + 240.0f * std::sqrt(p)) / 240.0f * 1.7f;  // it is behind the planet, so it looks smaller
         const float at = p * 9.0f;
+        const Vec2 there = n.pos + Vec2{static_cast<float>(far_shift_.x), static_cast<float>(far_shift_.z)} * (1.0f / kUnit);
+        const float low = -1350.0f + static_cast<float>(far_shift_.y) / kUnit;
         const int frame = std::clamp(static_cast<int>(at), 0, 9);
         const float t = at - static_cast<float>(frame);
-        draw(0, std::format("nova_{}", frame), n.pos, {.scale = both(size), .alpha = flash * gone * (1.0f - t), .height = -1350.0f});
-        draw(0, std::format("nova_{}", std::min(frame + 1, 9)), n.pos, {.scale = both(size), .alpha = flash * gone * t, .height = -1350.0f});
+        draw(0, std::format("nova_{}", frame), there, {.scale = both(size), .alpha = light * (1.0f - t), .height = low});
+        draw(0, std::format("nova_{}", std::min(frame + 1, 9)), there, {.scale = both(size), .alpha = light * t, .height = low});
     }
-    for (const auto& c : bg.comets()) {
-        draw(0, "comet", c.pos, {.scale = both(c.scale), .angle = std::atan2(c.vel.y, c.vel.x), .alpha = 0.85f, .height = -100.0f});
-    }
+    paint_comets(bg);
     for (const auto& a : bg.asteroids()) {
         if (a.hp > 0.0f) {
             const float roll = 0.6f * std::sin(a.scale * 90.0f);
@@ -676,46 +749,41 @@ void ShooterFlight::paint_sky(const BackgroundSim& bg) {
 void ShooterFlight::paint_blasts() {
     const Effects& fx = world()->effects();
     for (const Smoke& s : fx.smoke()) {
-        const float t = s.age / s.lifetime;
-        const float shade = lerp(0.72f, 0.42f, t);
-        draw(0, kPuffs[s.look % 3U], s.pos,
-             {.scale = both(0.16f + 0.34f * std::sqrt(t)), .angle = static_cast<float>(s.look % 628U) * 0.01f,
-              .tint = {shade, shade * 0.97f, shade}, .alpha = 0.55f * (1.0f - t), .light = false, .facing = true, .height = -2.0f});
+        // There is no smoke without air: what a missile leaves behind glows for a moment and is gone.
+        const float t = std::min(s.age / 0.28f, 1.0f);
+        glow(0, s.pos, 11.0f + 9.0f * t, mix({1.0f, 0.62f, 0.28f}, {0.75f, 0.14f, 0.03f}, t), 0.42f * fading(t));
     }
-    for (const Explosion& x : world()->explosions()) {
-        const float t = std::clamp(x.progress(), 0.0f, 1.0f);
+    for (const Blaze& x : blazes_) {
+        const float t = std::clamp(x.age / x.life, 0.0f, 1.0f);
+        const auto own = static_cast<float>(x.look % 997U);
+        const auto burst = [&](std::string_view part, const Basis& turned, float across, Tint tint, float age, float dust, float bright) {
+            model(part, {turned.scaled_local(Vector3(1, 1, 1) * (across * 0.5f * kUnit)), place(x.pos, 3.0f)}, age, tint, own, dust, bright);
+        };
         if (x.kind == Blast::Wreck || x.kind == Blast::Fire || x.kind == Blast::Shell) {
-            glow(0, x.pos, x.size * 2.6f, {1.0f, 0.42f, 0.12f}, 0.55f * fading(std::min(t * 1.7f, 1.0f)));
-            const bool large = x.size >= kLargeBlast;
-            const int last = large ? 29 : 19;
-            const float at = t * static_cast<float>(last);
-            const int frame = std::min(static_cast<int>(at), last);
-            const float part = at - static_cast<float>(frame);
-            const float scale = x.size * (large ? 1.15f : 1.35f) / 0.70f / (large ? 144.0f : 96.0f);
-            const float turn = (static_cast<float>(x.look / 7U % 61U) - 30.0f) * kDegToRad;
-            const std::string sheet = std::format("blast_{}_{}", large ? "large" : "small", x.look % (large ? 2U : 3U));
-            Look look{.scale = both(scale), .angle = turn, .light = false, .facing = true, .height = 3.0f};
-            look.alpha = std::min(2.0f * (1.0f - part), 1.0f);
-            draw(0, std::format("{}_{}", sheet, frame), x.pos, look);
-            if (frame < last) {
-                look.alpha = std::min(2.0f * part, 1.0f);
-                draw(0, std::format("{}_{}", sheet, frame + 1), x.pos, look);
+            const bool big = x.size >= 60.0f;
+            const float hot = fading(std::min(t * 1.5f, 1.0f));
+            glow(0, x.pos, x.size * 3.4f, {1.0f, 0.40f, 0.11f}, 0.36f * hot);
+            burst("burst", {}, x.size * (big ? 3.0f : 2.6f), {}, t, 0.0f, 1.0f);
+            burst("spray", {}, x.size * 2.9f, {}, t, 0.0f, 1.0f);
+            if (big) {
+                const Vector3 lean(scatter(x.look) - 0.5f, 0.0f, scatter(x.look + 1) - 0.5f);
+                const float past = std::min(x.age / (0.55f + x.size * 0.0022f), 1.0f);
+                if (past < 1.0f && lean.length() > 0.01f) {
+                    burst("shock", Basis(lean.normalized(), 0.45f), x.size * 5.2f, {}, past, 0.0f, 1.0f);
+                }
             }
-            // The fire lights what flies past it.
-            shine(x.pos, 14.0f, {1.0f, 0.56f, 0.24f}, std::clamp(x.size / 22.0f, 1.5f, 9.0f) * fading(t), x.size * 2.6f + 40.0f);
+            // It lights the hulls around it: white at first, and then as the fire does. It flickers as the charges go off.
+            // The light is above them, for it to fall on their decks and not only on their edges.
+            const float flash = std::clamp(1.0f - x.age / 0.16f, 0.0f, 1.0f);
+            const float flicker = 0.85f + 0.15f * std::sin(x.age * 70.0f + own);
+            shine(x.pos, 45.0f + x.size * 0.35f, mix({1.0f, 0.50f, 0.18f}, {1.0f, 0.90f, 0.76f}, flash),
+                  std::clamp(x.size * 1.1f, 40.0f, 110.0f) * (std::sqrt(hot) * flicker * 0.8f + flash), x.size * 3.2f + 190.0f);
         } else if (x.kind == Blast::Rock || x.kind == Blast::Casing) {
-            const Tint dust{0.68f, 0.58f, 0.50f};
-            for (std::uint32_t i = 0; i < 5; ++i) {
-                const float angle = static_cast<float>(x.look % 628U) * 0.01f + static_cast<float>(i) * 1.2566f;
-                const float shade = 0.75f + 0.08f * static_cast<float>(i % 3U);
-                draw(0, kPuffs[(x.look + i) % 3U], x.pos + from_angle(angle, x.size * (0.08f + 0.26f * std::sqrt(t))),
-                     {.scale = both(x.size / 32.0f * (0.45f + 0.5f * std::sqrt(t))), .angle = angle * 2.0f,
-                      .tint = {dust.r * shade, dust.g * shade, dust.b * shade}, .alpha = 0.75f * (1.0f - t), .light = false, .facing = true});
-            }
+            burst("burst", {}, x.size * 2.2f, {0.60f, 0.46f, 0.34f}, t, 1.0f, 0.5f);
         } else if (x.kind != Blast::Bomb) {
-            shine(x.pos, 16.0f, tint_of(spark_hue(x.kind)), 5.0f * fading(t), x.size * 2.0f + 40.0f);
+            shine(x.pos, 16.0f, tint_of(spark_hue(x.kind)), 16.0f * fading(t), x.size * 2.6f + 140.0f);
         } else {
-            shine(x.pos, 60.0f, kHot, 12.0f * fading(t), 700.0f);
+            shine(x.pos, 60.0f, kHot, 20.0f * fading(t), 900.0f);
         }
     }
     for (const Debris& d : fx.debris()) {
@@ -727,6 +795,16 @@ void ShooterFlight::paint_blasts() {
         const float left = std::clamp((1.0f - d.age / d.lifetime) * 3.0f, 0.0f, 1.0f);  // they can't fade, so they shrink
         if (d.piece != Debris::Piece::Rock && d.piece != Debris::Piece::Shard) {
             draw(1, "glow", d.pos, {.scale = both(15.0f * d.size / 24.0f), .tint = {1.0f, 0.45f, 0.14f}, .alpha = 0.7f * burning, .facing = true, .height = climb});
+            // It burns as it goes, and its fire stays behind it.
+            const float hot = std::clamp(1.0f - d.age / (0.75f * d.lifetime), 0.0f, 1.0f);
+            for (int i = 1; i <= 5; ++i) {
+                const float ago = static_cast<float>(i) * 0.035f;
+                if (ago < d.age) {
+                    const float cooled = static_cast<float>(i) / 6.0f;
+                    draw(1, "glow", d.pos - d.vel * ago, {.scale = both((11.0f - 6.0f * cooled) * d.size / 24.0f), .tint = mix({1.0f, 0.62f, 0.22f}, {0.8f, 0.13f, 0.03f}, cooled),
+                                                          .alpha = 0.65f * hot * (1.0f - cooled), .facing = true, .height = climb * (1.0f - ago / d.age)});
+                }
+            }
         }
         model(kPieces[static_cast<std::size_t>(d.piece)],
               {Basis(axis, d.turns * 2.0f * kPi).scaled_local(Vector3(1, 1, 1) * d.size * left), place(d.pos, climb)});
@@ -739,7 +817,7 @@ void ShooterFlight::paint_blast_light() {
         const Tint tint = tint_of(spark_hue(x.kind));
         const float turn = static_cast<float>(x.look % 628U) * 0.01f;
         const auto ring = [&](float across, float alpha) { draw(1, "ring", x.pos, {.scale = both(across / 64.0f), .angle = turn, .tint = tint, .alpha = alpha}); };
-        const float flash = std::clamp(1.0f - x.age / 0.11f, 0.0f, 1.0f);
+        const float flash = std::clamp(1.0f - x.age / (0.09f + x.size * 0.0009f), 0.0f, 1.0f);
         const auto star = [&](float across) {
             glow(1, x.pos, across * 1.5f, mix(tint, kHot, 0.5f), 0.9f * flash);
             draw(1, x.look % 2U == 0U ? "star_0" : "star_1", x.pos,
@@ -748,10 +826,11 @@ void ShooterFlight::paint_blast_light() {
         switch (x.kind) {
             case Blast::Wreck:
             case Blast::Fire:
-                star(x.size * 1.7f);
-                if (x.size >= 70.0f) {
-                    const float r = std::min(t * 2.2f, 1.0f);
-                    ring(x.size * (0.5f + 1.9f * std::sqrt(r)), 0.55f * fading(r));
+                // A flash that fills the eye, and the bar of light a lens makes of it.
+                glow(1, x.pos, x.size * 3.6f, {1.0f, 0.74f, 0.44f}, 0.55f * flash);
+                glow(1, x.pos, x.size * 1.7f, {1.0f, 0.95f, 0.88f}, flash);
+                if (x.size >= 60.0f) {
+                    draw(1, "streak", x.pos, {.scale = {x.size / 34.0f, x.size / 9.0f}, .angle = kPi * 0.5f, .tint = {0.72f, 0.86f, 1.0f}, .alpha = 0.8f * flash, .facing = true});
                 }
                 break;
             case Blast::Shell:
@@ -778,8 +857,9 @@ void ShooterFlight::paint_blast_light() {
     }
     for (const Spark& s : world()->sparks()) {
         const float t = s.age / s.lifetime;
-        const float length = std::clamp(s.vel.length() / 260.0f, 0.12f, 1.0f);
-        draw(1, "streak", s.pos, {.scale = {0.55f - 0.2f * t, 0.65f * length}, .angle = heading_of(s.vel),
+        const bool ember = s.hue == SparkHue::Fire;  // of an explosion: a bit that glows, and no ray
+        const float length = ember ? 0.16f : std::clamp(s.vel.length() / 260.0f, 0.12f, 1.0f);
+        draw(1, "streak", s.pos, {.scale = {(ember ? 0.7f : 0.55f) - 0.2f * t, 0.65f * length}, .angle = heading_of(s.vel),
                                   .tint = mix(kHot, tint_of(s.hue), std::min(t * 2.5f, 1.0f)), .alpha = 1.0f - t * t});
     }
     for (const ShotHit& h : world()->effects().hits()) {
@@ -792,7 +872,7 @@ void ShooterFlight::paint_blast_light() {
         if (h.kind == BulletKind::Flak || h.kind == BulletKind::Missile) {
             draw(1, "ring", h.pos, {.scale = both(size * (0.12f + 0.32f * t)), .tint = tint, .alpha = 0.8f * (1.0f - t)});
         }
-        shine(h.pos, 14.0f, tint, 2.2f * (1.0f - t), 60.0f);
+        shine(h.pos, 18.0f, tint, 6.0f * (1.0f - t), 90.0f);
     }
     const Player& p = world()->player();
     for (const MuzzleFlash& f : world()->effects().flashes()) {
@@ -1260,19 +1340,28 @@ void ShooterFlight::paint_pickups() {
     }
 }
 
+void ShooterFlight::bolt(const Bullet& b, float length, float width, Tint tint, float bright, float white, float boil, float depth) {
+    // The shot is at its front: what strikes is there, and the rest only follows.
+    const Vec2 ahead = b.vel.normalized();
+    const float grown = std::min(length, b.age * b.vel.length() + 2.0f * width);  // it comes out of the muzzle
+    const Vec2 middle = b.pos - ahead * (grown * 0.5f - width);
+    const Basis turned = Basis(Vector3(0, 1, 0), -heading_of(b.vel)).scaled_local(Vector3(width, width, grown * 0.5f) * kUnit);
+    model(b.from_player() ? "bolt" : "enemy_bolt", {turned, sunk(place(middle), depth)}, bright, tint, b.pos.x * 0.01f, white, boil);
+}
+
 void ShooterFlight::paint_shots() {
     for (const Bullet& b : world()->bullets()) {
         const float heading = heading_of(b.vel);
         const float size = b.crit ? 1.25f : 1.0f;
         const bool ours = b.wing < 0;
-        const Tint tint = ours ? Tint{} : Tint{0.3f, 1.0f, 0.85f};
+        const Tint mate{0.10f, 1.0f, 0.66f};
         const float alpha = ours ? 1.0f : 0.75f;
         // Fired on the way down, a shot leaves from where the ship is and is at the bottom a little ahead of it. There it stays.
-        const float low = !b.low ? 0.0f : std::lerp(world()->dive().depth, 1.0f, std::clamp(b.age * b.vel.length() / 160.0f, 0.0f, 1.0f));
+        const float low = !b.low ? 0.0f : std::lerp(b.from_depth, 1.0f, std::clamp(b.age * b.vel.length() / 160.0f, 0.0f, 1.0f));
         switch (b.kind) {
-            case BulletKind::Laser: draw(1, "laser", b.pos, {.scale = {0.8f * size, 0.72f * size}, .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;
-            case BulletKind::Flak: draw(1, "flak", b.pos, {.scale = both(0.85f * size), .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;
-            case BulletKind::Bolt: draw(1, "bolt", b.pos, {.scale = both(0.85f * size), .angle = heading, .depth = low}); break;
+            case BulletKind::Laser: bolt(b, 34.0f * size, 2.5f * size, ours ? Tint{0.16f, 0.50f, 1.0f} : mate, alpha, 0.9f, 0.0f, low); break;
+            case BulletKind::Flak: bolt(b, 17.0f * size, 3.2f * size, ours ? Tint{1.0f, 0.58f, 0.10f} : mate, alpha, 0.85f, 0.6f, low); break;
+            case BulletKind::Bolt: bolt(b, 26.0f * size, 3.0f * size, {0.62f, 0.24f, 1.0f}, 1.0f, 0.85f, 0.4f, low); break;
             case BulletKind::Missile: {
                 const Vec2 ahead = b.vel.normalized();
                 const float flicker = 0.85f + 0.15f * std::sin(b.age * 90.0f);
@@ -1283,23 +1372,15 @@ void ShooterFlight::paint_shots() {
                 break;
             }
             case BulletKind::EnemyOrb:
-                glow(2, b.pos, 26.0f, {1.0f, 0.15f, 0.5f}, 0.5f);
-                shine(b.pos, 8.0f, {1.0f, 0.2f, 0.55f}, 0.8f, 42.0f);
+                bolt(b, 30.0f, 4.2f, {1.0f, 0.07f, 0.12f}, 1.0f, 0.95f, 0.25f, 0.0f);
+                shine(b.pos, 14.0f, {1.0f, 0.16f, 0.18f}, 3.2f, 70.0f);
                 break;
             case BulletKind::EnemyOrbBig: {
-                const Tint c = b.fuse > 0.0f ? Tint{1.0f, 0.68f, 0.2f} : Tint{1.0f, 0.25f, 0.08f};
-                glow(2, b.pos, 40.0f, c, 0.5f);
-                draw(2, "streak", b.pos - b.vel.normalized() * 13.0f, {.scale = {2.4f, 0.9f}, .angle = heading, .tint = c, .alpha = 0.5f});
-                shine(b.pos, 10.0f, c, 1.3f, 60.0f);
+                const Tint c = b.fuse > 0.0f ? Tint{1.0f, 0.58f, 0.08f} : Tint{1.0f, 0.24f, 0.03f};
+                bolt(b, b.fuse > 0.0f ? 30.0f : 46.0f, 7.0f, c, 1.0f, 0.95f, 0.4f, 0.0f);
+                shine(b.pos, 12.0f, c, 3.4f, 90.0f);
                 break;
             }
-        }
-    }
-    for (const Bullet& b : world()->bullets()) {
-        if (b.kind == BulletKind::EnemyOrb) {
-            draw(2, "orb", b.pos, {.scale = both(0.95f + 0.07f * std::sin(b.age * 16.0f)), .light = false, .facing = true});
-        } else if (b.kind == BulletKind::EnemyOrbBig) {
-            draw(2, b.fuse > 0.0f ? "shell" : "orb_big", b.pos, {.scale = both(0.95f), .angle = b.age * 6.0f, .light = false, .facing = true});
         }
     }
 }
@@ -1344,6 +1425,8 @@ void ShooterFlight::_bind_methods() {
     ClassDB::bind_method(D_METHOD("add_lights", "count"), &ShooterFlight::add_lights);
     ClassDB::bind_method(D_METHOD("set_sound", "sound"), &ShooterFlight::set_sound);
     ClassDB::bind_method(D_METHOD("set_camera", "camera"), &ShooterFlight::set_camera);
+    ClassDB::bind_method(D_METHOD("set_resting_eye", "eye"), &ShooterFlight::set_resting_eye);
+    ClassDB::bind_method(D_METHOD("set_far_shift", "by"), &ShooterFlight::set_far_shift);
     ClassDB::bind_method(D_METHOD("advance", "delta", "axes", "held", "pressed"), &ShooterFlight::advance);
     ClassDB::bind_method(D_METHOD("open", "options"), &ShooterFlight::open);
     ClassDB::bind_method(D_METHOD("close"), &ShooterFlight::close);

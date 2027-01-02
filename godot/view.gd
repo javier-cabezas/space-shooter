@@ -11,12 +11,13 @@ var close := 0.0  # 1 when it is right at the ship, for the start and the end
 var close_from := Vector3(-6, 13, 13)
 var depth := 0.0  # how deep the ship is under the field: from behind, the camera sinks a little with it
 var shake := 0.0
+var off := Vector3.ZERO  # how far it is from where it would be with the ship in the middle
 var _follow := Vector2.ZERO
 
 
 func _init() -> void:
 	near = 1.0
-	far = 1400.0
+	far = 12000.0  # the last of the stars
 
 
 ## Where it looks from above, without any shake, for what has to fit that view.
@@ -47,6 +48,7 @@ func follow(delta: float, ship: Transform3D) -> void:
 	lean = move_toward(lean, 1.0 if behind or duel else 0.0, delta * (0.8 if duel else 1.6))
 	var pose := _pose(smoothstep(0.0, 1.0, lean), _follow)
 	var at: Transform3D = pose[0]
+	var usual: Vector3 = _pose(smoothstep(0.0, 1.0, lean), Vector2.ZERO)[0].origin
 	var angle: float = pose[1]
 	at.origin.y -= 2.5 * depth * smoothstep(0.0, 1.0, lean)
 	if close > 0.0:
@@ -62,6 +64,7 @@ func follow(delta: float, ship: Transform3D) -> void:
 	var much := shake * shake * 0.010
 	var turn := Basis.from_euler(Vector3(sin(time * 61.0), sin(time * 53.0 + 1.0), sin(time * 47.0 + 2.0) * 1.5) * much)
 	transform = Transform3D(at.basis * turn, at.origin)
+	off = at.origin - usual
 	fov = angle
 
 
@@ -71,6 +74,7 @@ func follow_none() -> void:
 	fov = 28.0
 	lean = 1.0 if behind else 0.0
 	_follow = Vector2.ZERO
+	off = Vector3.ZERO
 	shake = 0.0
 
 

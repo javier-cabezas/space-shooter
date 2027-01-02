@@ -95,6 +95,8 @@ public:
 
     void clear();
     void update(float dt);
+    /// Without air nothing slows down what flies off an explosion. The Godot version shows it so.
+    void set_vacuum(bool on) { vacuum_ = on; }
 
     /// Something blows up, `size` units across. The caller adds the sparks.
     void explode(Vec2 pos, float size, Blast kind);
@@ -132,6 +134,7 @@ private:
     std::vector<Debris> debris_;
     SoundQueue sounds_;
     Rng rng_{0x5fa7c0de};
+    bool vacuum_ = false;
 };
 
 /// The colour of the sparks an explosion or a shot throws.

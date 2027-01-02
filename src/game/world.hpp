@@ -338,6 +338,8 @@ public:
     [[nodiscard]] std::vector<Enemy>& enemies() { return enemies_; }
     /// What only shows what happened: explosions, sparks, flashes, smoke and debris.
     [[nodiscard]] const Effects& effects() const { return effects_; }
+    /// See Effects::set_vacuum. It only changes what is seen.
+    void set_vacuum(bool on) { effects_.set_vacuum(on); }
     [[nodiscard]] const std::vector<Explosion>& explosions() const { return effects_.explosions(); }
     [[nodiscard]] const std::vector<Spark>& sparks() const { return effects_.sparks(); }
     [[nodiscard]] const std::vector<PickupFlash>& pickup_flashes() const { return pickup_flashes_; }

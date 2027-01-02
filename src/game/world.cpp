@@ -643,6 +643,7 @@ void World::fire_primary() {
             make_homing(b);
         }
         b.low = dive_.below();
+        b.from_depth = b.low ? dive_.depth : 1.0f;
         bullets_.push_back(b);
         effects_.player_fires(kind, offset, angle_deg * kDegToRad);
     };
