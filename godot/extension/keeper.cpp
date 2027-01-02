@@ -62,7 +62,7 @@ void Keeper::follow(const Game& game) {
     dirty_ = {};
     settings_seen_ = game.settings_version();
     settings_dirty_ = false;
-    full_ = game.settings().fullscreen;
+    last_ = game.settings();
 }
 
 void Keeper::keep(Game& game, bool last) {
@@ -76,10 +76,13 @@ void Keeper::keep_settings(const Game& game, bool last) {
     if (game.settings_version() != settings_seen_) {
         settings_seen_ = game.settings_version();
         Settings wanted = game.settings();
-        if (wanted.fullscreen == full_) {
+        if (wanted.fullscreen == last_.fullscreen) {
             wanted.fullscreen = saved_.fullscreen;
         }
-        full_ = game.settings().fullscreen;
+        if (wanted.graphics == last_.graphics) {
+            wanted.graphics = saved_.graphics;
+        }
+        last_ = game.settings();
         now = settings_dirty_ = wanted != saved_ || settings_dirty_;
         saved_ = wanted;
     }

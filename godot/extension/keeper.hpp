@@ -34,6 +34,6 @@ private:
     std::uint32_t settings_seen_ = 0;
     bool settings_dirty_ = false;
     bool can_save_settings_ = false;
-    bool full_ = false;  // full screen as it was last, which --full may have asked for. Only a change of it is kept
+    shooter::Settings last_;  // as they were last, with what --full and --graphics asked for. Of those two only a change is kept
     std::string attempts_;  // lines that aren't in the file yet
 };
