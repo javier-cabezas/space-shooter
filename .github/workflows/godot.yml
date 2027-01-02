@@ -1,0 +1,131 @@
+# The Godot version: builds its extension on both systems, plays it there without a window, and packages it for both.
+name: Godot
+
+on:
+  workflow_call:  # by ci.yml
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash  # named, so that a pipe fails with any part of it
+
+env:
+  GODOT: https://github.com/godotengine/godot/releases/download/4.8-stable
+
+jobs:
+  extension:
+    name: Build and play (${{ matrix.system }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: linux
+            runner: ubuntu-24.04
+            zip: Godot_v4.8-stable_linux.x86_64.zip
+            sha256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+            run: Godot_v4.8-stable_linux.x86_64
+            library: shooter.so
+            compiler: -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
+          - system: windows
+            runner: windows-2025
+            zip: Godot_v4.8-stable_win64.exe.zip
+            sha256: a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001
+            run: Godot_v4.8-stable_win64_console.exe
+            library: shooter.dll
+            compiler: -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+    steps:
+      - uses: actions/checkout@v7
+      - if: matrix.system == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build g++-14
+      - if: matrix.system == 'windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Get Godot
+        run: |
+          mkdir "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          curl -fsSL --retry 3 -o godot.zip "$GODOT/${{ matrix.zip }}"
+          echo "${{ matrix.sha256 }} *godot.zip" | sha256sum -c
+          7z x -y godot.zip > 7z.log  # Windows has no unzip
+
+      - name: Build the extension
+        run: |
+          cmake -S godot/extension -B build/godot -G Ninja -DCMAKE_BUILD_TYPE=Release -DSPACE_SHOOTER_WERROR=ON ${{ matrix.compiler }}
+          cmake --build build/godot --target shooter
+      - name: Import
+        run: |
+          python3 -m pip install --break-system-packages pillow==12.3.0
+          python3 godot/tools/sync_assets.py
+          "$RUNNER_TEMP/godot/${{ matrix.run }}" --headless --path godot --import
+      - name: Play
+        run: |
+          "$RUNNER_TEMP/godot/${{ matrix.run }}" --headless --path godot --fixed-fps 60 --audio-driver Dummy \
+            --script tests/play.gd 2>&1 | tee play.log
+          grep -q '^0 failed' play.log
+          ! grep -E '(^|SCRIPT )ERROR:' play.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension-${{ matrix.system }}
+          path: godot/bin/${{ matrix.library }}
+          retention-days: 3
+
+  package:
+    name: Package
+    needs: extension
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: extension-*
+          merge-multiple: true
+          path: godot/bin
+      - name: Get Godot
+        run: |
+          mkdir "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          curl -fsSL --retry 3 -o godot.zip "$GODOT/Godot_v4.8-stable_linux.x86_64.zip"
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893 *godot.zip" | sha256sum -c
+          unzip -q godot.zip
+      - name: Keep the export templates
+        id: templates
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-templates-4.8-stable
+      - name: Get the export templates
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.tpz" "$GODOT/Godot_v4.8-stable_export_templates.tpz"
+          echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78 *$RUNNER_TEMP/templates.tpz" | sha256sum -c
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -qj "$RUNNER_TEMP/templates.tpz" templates/version.txt templates/linux_release.x86_64 \
+            templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe \
+            -d ~/.local/share/godot/export_templates/4.8.stable
+          rm "$RUNNER_TEMP/templates.tpz"
+
+      - name: Export
+        run: |
+          python3 -m pip install --break-system-packages pillow==12.3.0
+          python3 godot/tools/sync_assets.py
+          mkdir -p build/godot-windows build/godot-linux
+          godot="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
+          "$godot" --headless --path godot --import
+          "$godot" --headless --path godot --export-release Windows
+          "$godot" --headless --path godot --export-release Linux
+      - name: Play what was packaged
+        run: |
+          chmod +x build/godot-linux/space-shooter-godot
+          timeout 120 build/godot-linux/space-shooter-godot --headless --fixed-fps 60 --audio-driver Dummy \
+            -- --demo --act=3 --seed=7 --seconds=30 2>&1 | tee flown.log
+          ! grep 'ERROR:' flown.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: space-shooter-godot-windows
+          path: build/godot-windows
+      - uses: actions/upload-artifact@v7
+        with:
+          name: space-shooter-godot-linux
+          path: build/godot-linux

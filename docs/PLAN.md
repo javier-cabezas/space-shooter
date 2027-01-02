@@ -252,9 +252,8 @@ design pass" doc.
 ## Moving to Godot
 
 Javier liked the trial of 2027-01-01, so the game moves from SDL to Godot for its 3D. The trial is one mission,
-Tryouts, in Godot 4.8, with its ships in real-time 3D and a camera that can go behind the ship. It is on the branch
-[`claude/project-thread-tt90q3`](https://github.com/javier-cabezas/space-shooter/tree/claude/project-thread-tt90q3/godot),
-in `godot/`, whose README says how it is built and run. It isn't merged, so keep the branch until step 1 is done.
+Tryouts, in Godot 4.8, with its ships in real-time 3D and a camera that can go behind the ship. It is in
+[`godot/`](../godot/README.md), whose README says how it is built and run.
 
 What it showed:
 
@@ -268,17 +267,29 @@ What it showed:
   120 Hz) it ran at 97 frames a second from above and 82 from behind, and at 136 and 120 with the 3D drawn at 68% of the
   size. The trial has been made lighter since, which is still to be measured.
 
-The order below is a proposal. It starts once region 1 is complete (campaign step 5), because its last missions are already
-under way, and before region 2, so that no later mission is drawn twice. Until the last step the SDL game stays the one
-that is released, and both run the same rules.
+Javier chose on 2027-01-01 to do this now and to pause the missions until it is completed, so that none is drawn twice. The
+five of region 1 whose rules are finished but not in `main` (The Ninth Seat, Bring It Back, Blackout, Straight Through
+and Hale's Hour) get their Godot side after it. The study in step 2 goes on beside the other steps and holds none of them
+up. Until the last step the SDL game stays the one that is released, and both run the same rules.
 
-- [ ] **1. Groundwork.** The trial's `godot/` in `main`, with the Windows and Linux builds and its tests in CI.
-- [ ] **2. Every flight.** The other two ships, the paints, and every enemy, boss, station and effect, in the endless run and
+- [x] **1. Groundwork** (#53). The trial's `godot/` in `main`, with the Windows and Linux builds and its tests in CI.
+- [ ] **2. What 3D makes possible.** Asked for by Javier on 2027-01-01: investigate new game dynamics that the 3D can carry,
+  before the missions of the later regions are settled. It ends in a short design pass with what to build,
+  what to leave, and which missions each would suit. The best two or three are tried in Tryouts first, for Javier to play. Places to start:
+  - Height: flying over and under things, enemies and shots on more than one level, and dives.
+  - The camera as part of a fight: behind the ship for a chase, a trench or a tunnel, from above for a crowd.
+  - Turning the whole flight, with a map of the area (see [Roadmap notes](#roadmap-notes)).
+  - Large things to fly around and through: a boss with sides and an underside, a station's inside, a wreck that breaks up.
+  - Moves that need depth: a roll that dodges, a loop onto the tail of whoever is behind.
+
+  Each has to be readable from the usual camera, work with a mouse and a gamepad, and run in the same rules that both
+  versions share for as long as there are two.
+- [ ] **3. Every flight.** The other two ships, the paints, and every enemy, boss, station and effect, in the endless run and
   all of region 1. Javier chooses which camera is the usual one, and where the camera moves by itself.
-- [ ] **3. Everything around the flights.** The hangar, loadout, cargo, traders, skills, map, briefings, results and options,
+- [ ] **4. Everything around the flights.** The hangar, loadout, cargo, traders, skills, map, briefings, results and options,
   with the same pilots and saves, and what the gamepads can do today.
-- [ ] **4. Speed.** 120 frames a second in full screen on Javier's PC from both cameras, with a setting for weaker ones.
-- [ ] **5. The switch.** Once every mission has been flown in both, the Godot build is the one that is released. `src/platform`,
+- [ ] **5. Speed.** 120 frames a second in full screen on Javier's PC from both cameras, with a setting for weaker ones.
+- [ ] **6. The switch.** Once every mission has been flown in both, the Godot build is the one that is released. `src/platform`,
   SDL and the pictures that only they use go.
 
 Real-time 3D also changes two open items on this page: parts can be fitted to a ship's model, so their looks don't have
@@ -301,8 +312,8 @@ its own, and the next starts only after Javier has played it.
 - [x] **4. Telling the story** (PR 23). Briefings and debriefs with painted portraits, reply choices, radio
   lines in flight and the Statement, for the six missions so far. The font gains a comma and an
   apostrophe.
-- [ ] **5. Region 1, complete.** All 15 missions, the boss's among them. How long each attempt takes, lost ones
-  included, is recorded on the player's own PC only, to check the length. **Checkpoint:** is it fun, and is 60 hours realistic?
+- [ ] **5. Region 1, complete.** Paused until the [move to Godot](#moving-to-godot) is completed. All 15 missions, the
+  boss's among them. How long each attempt takes, lost ones included, is recorded on the player's own PC only, to check the length. **Checkpoint:** is it fun, and is 60 hours realistic?
   - [x] Attempt times (PR 26), kept in `attempts.csv` next to the settings.
   - [x] The new story (PR 26), *The Ninth*, in the six missions so far: Tryouts, Home Field, Special
     Delivery, Fill Her Up, Late for Dinner and Victory Lap, with the pilot's rank on the Board,
@@ -328,8 +339,7 @@ its own, and the next starts only after Javier has played it.
     and Hale's Hour (Quiet).
   - [x] The story missions of a region open in order (PR 26), and its boss after all five and any three
     others, in place of 10 in 14. Until the region is complete, the same share of what there is.
-- [ ] **6. Regions 2 and 3.** After the [move to Godot](#moving-to-godot). New bosses, the scavenger,
-  the jammer and the first tunings, with relics and fleet sets.
+- [ ] **6. Regions 2 and 3.** New bosses, the scavenger, the jammer and the first tunings, with relics and fleet sets.
 - [ ] **7. Regions 4 and 5.** The shepherd, the mender and the night at Lantern.
 - [ ] **8. Class missions and the Smuggler.** Five missions per class with its companion.
 - [ ] **9. Regions 6 to 8.** The last act and the endings.

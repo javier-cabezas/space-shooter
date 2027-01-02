@@ -1,0 +1,5 @@
+# Made by the tools here and by Godot: see README.md.
+/.godot/
+/baked/
+/bin/
+*.obj

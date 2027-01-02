@@ -1,0 +1,6 @@
+{
+  "enabled_classes": [
+    "ArrayMesh", "AudioFrame", "AudioStream", "AudioStreamPlaybackResampled", "AudioServer", "Camera3D", "Control", "FileAccess", "Material", "Mesh",
+    "Node3D", "OmniLight3D", "OS", "RenderingServer", "Texture2D", "World3D", "WorkerThreadPool"
+  ]
+}
