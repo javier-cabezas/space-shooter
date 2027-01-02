@@ -21,6 +21,12 @@ namespace {
 
 constexpr Tint kDeep{0.62f, 0.8f, 1.2f};  // how the cold down there colours what is under the field
 constexpr Tint kCold{0.45f, 0.75f, 1.0f};
+constexpr float kRippleSeconds = 0.8f;    // that the field shows where the ship went through it
+
+/// From 0 to 1, slow at both ends.
+constexpr float smooth(float t) {
+    return t * t * (3.0f - 2.0f * t);
+}
 
 constexpr Tint kHot{1.0f, 0.92f, 0.75f};
 constexpr Tint kGold{1.0f, 0.78f, 0.25f};
@@ -250,7 +256,9 @@ void ShooterFlight::new_flight() {
     game_->world().set_dives(dives_);
     flights_ = game_->flights();
     seen_.clear();
-    roll_ = pitch_ = jolt_ = 0.0f;
+    roll_ = pitch_ = jolt_ = plunge_ = gauge_ = 0.0f;
+    under_ = false;
+    ripples_.clear();
     last_hp_ = game_->world().player().hp();
 }
 
@@ -418,6 +426,7 @@ Dictionary ShooterFlight::state() const {
     d["ending"] = w.ending();
     d["time"] = w.run_time();
     d["score"] = static_cast<int64_t>(w.score());
+    d["depth"] = w.dive().depth;
     d["duel"] = dives_ && std::ranges::any_of(w.enemies(), [](const Enemy& e) { return e.kind == EnemyKind::Captain && !e.dead && e.pos.y > 0.0f; });
     d["flash"] = std::clamp(w.bomb_flash() / World::kBombFlashSeconds, 0.0f, 1.0f);
     d["wave"] = w.wave().number;
@@ -517,7 +526,7 @@ void ShooterFlight::box(int layer, Vec2 centre, Vec2 size, float angle, Tint tin
     const Vector3 x = Vector3(c, 0, s) * size.x * kUnit;
     const Vector3 z = Vector3(-s, 0, c) * size.y * kUnit;
     // No picture: a plain colour.
-    push(layers_[static_cast<std::size_t>(layer)][0], {Basis(x, Vector3(0, 1, 0), z), place(centre)},
+    push(layers_[static_cast<std::size_t>(layer)][0], {Basis(x, Vector3(0, 1, 0), z), sunk(place(centre), level_)},
          {tint.r, tint.g, tint.b, alpha + (light ? 2.0f : 0.0f)}, {0.0f, 0.0f, 0.0f, 0.0f});
 }
 
@@ -846,12 +855,15 @@ void ShooterFlight::paint_enemies() {
                 }
             }
         }
-        Transform3D at = pose(e.pos, e.facing, bank, 0.0f, scale, height);
+        // What comes up from below gathers way, lifts its nose and levels out on the field.
+        const float deep = smooth(e.depth);
+        const float climb = e.depth < 1.0f ? std::sin(kPi * e.depth) * 0.5f : 0.0f;
+        Transform3D at = pose(e.pos, e.facing, bank, climb, scale, height);
         if (e.kind == EnemyKind::Mine) {
             at.basis = at.basis * Basis(Vector3(0.3f, 1.0f, 0.1f).normalized(), e.age * 1.3f);
         }
-        at.origin = sunk(at.origin, e.depth);
-        model(machine, at, e.hit_flash > 0.0f ? 0.6f : 0.0f, mix(Tint{}, kDeep, e.depth));
+        at.origin = sunk(at.origin, deep);
+        model(machine, at, e.hit_flash > 0.0f ? 0.6f : 0.0f, mix(Tint{}, kDeep, deep));
         if (e.depth > 0.0f) {
             // Cold blue while it is under the field, and a warning where it comes up.
             const bool rising = e.pos.y > kSurfaceY;
@@ -1059,7 +1071,8 @@ void ShooterFlight::paint_ship() {
     roll_ += (p.bank() * 0.85f - roll_) * ease;
     pitch_ += (std::clamp(own.y, -1.0f, 1.0f) * 0.22f - pitch_) * ease;
     const float depth = w.dive().depth;
-    ship_ = pose(p.position(), p.facing(), roll_, pitch_, 1.0f, 0.0f);
+    plunge_ += (-0.17f * w.dive().speed - plunge_) * std::min(frame_ * 14.0f, 1.0f);
+    ship_ = pose(p.position(), p.facing(), roll_, pitch_ + plunge_, 1.0f, 0.0f);
     ship_.origin = sunk(ship_.origin, depth);
     // Blinks while nothing can hit it, but not while a run is ending. A mission can also be lost with the ship still flying.
     const bool visible = p.alive() && (!w.game_over() || w.mission()) &&
@@ -1078,7 +1091,8 @@ void ShooterFlight::paint_ship() {
         for (const Engine& engine : engines(p.hull())) {
             const float size = engine.wide / 0.27f;
             jet(ship_, engine.at, engine.wide + 0.2f * after, ((1.7f + 1.8f * thrust) * size + 11.0f * after) * flicker, mix(trail, accent, after), 1.0f + 0.5f * thrust + after);
-            glow(0, p.mount(engine.at + Vec2{0.0f, 4.0f}), (18.0f + 10.0f * thrust) * size + 50.0f * after, trail, 0.45f * (1.0f - depth));
+            draw(0, "glow", p.mount(engine.at + Vec2{0.0f, 4.0f}),
+                 {.scale = both(((18.0f + 10.0f * thrust) * size + 50.0f * after) / 24.0f), .tint = trail, .alpha = 0.45f * (1.0f - 0.5f * depth), .facing = true, .depth = depth});
         }
         shine(p.mount({0.0f, 40.0f}), 3.0f, trail, (1.6f + 1.8f * thrust + 6.0f * after) * flicker, 75.0f + 90.0f * after);
     }
@@ -1091,23 +1105,44 @@ void ShooterFlight::paint_ship() {
     paint_specials();
 }
 
-/// Where the ship comes up again, and its air, while it is down or catching its breath.
+/// Where the ship went through the field and where it comes up again, and its air while it is down or catching its breath.
 void ShooterFlight::paint_dive() {
     const World& w = *world();
     const ShipDive& d = w.dive();
     const Vec2 at = w.player().position();
-    if (!w.player().alive() || (d.air >= 1.0f && d.depth <= 0.0f)) {
+    if (d.below() != under_) {
+        under_ = d.below();
+        ripples_.push_back({at});
+    }
+    for (Ripple& r : ripples_) {
+        r.age += frame_;
+        r.at.y += 50.0f * frame_;  // the ship flies on, and the field stays behind
+    }
+    std::erase_if(ripples_, [](const Ripple& r) { return r.age >= kRippleSeconds; });
+    for (const Ripple& r : ripples_) {
+        // A ring that runs out, and a faint light: both come as softly as they go.
+        const float u = r.age / kRippleSeconds;
+        const float seen = std::min(u / 0.2f, 1.0f) * (1.0f - u) * (1.0f - u);
+        circle(0, r.at, 30.0f + 56.0f * (1.0f - (1.0f - u) * (1.0f - u)), 2.6f - 1.4f * u, kCold, 0.42f * seen);
+        glow(0, r.at, 78.0f + 40.0f * u, kCold, 0.13f * seen);
+    }
+
+    const bool alive = w.player().alive();
+    gauge_ += ((alive && (d.air < 1.0f || d.depth > 0.0f) ? 1.0f : 0.0f) - gauge_) * std::min(frame_ * 9.0f, 1.0f);
+    if (!alive || gauge_ < 0.02f) {
         return;
     }
-    if (d.depth > 0.0f) {
-        circle(1, at, 34.0f, 1.5f, kCold, 0.5f * d.depth);
+    if (d.depth > 0.0f) {  // closes in around the ship as it goes down, and opens as it comes up. From behind it would hang in the way
+        circle(1, at, 34.0f + 24.0f * (1.0f - d.depth), 1.5f, kCold, 0.5f * d.depth * from_above_);
     }
-    const Tint c = d.spent || d.air < ShipDive::kAirToDive ? kBad : kCold;
-    const int parts = static_cast<int>(std::ceil(d.air * 20.0f));
-    for (int i = 0; i < parts; ++i) {  // all of it is half a circle behind the ship
+    const Tint c = d.spent || (!d.down && d.air < ShipDive::kAirToDive) ? kBad : kCold;
+    const float parts = d.air * 20.0f;
+    level_ = d.depth;  // it goes along with the ship
+    for (int i = 0; static_cast<float>(i) < parts; ++i) {  // all of it is half a circle behind the ship
         const float a = kPi * (0.5f + static_cast<float>(i) / 20.0f);
-        line(1, at + from_angle(a, 41.0f), at + from_angle(a + kPi / 26.0f, 41.0f), 3.5f, c, 0.9f);
+        line(1, at + from_angle(a, 41.0f), at + from_angle(a + kPi / 26.0f, 41.0f), 3.5f, c, 0.9f * gauge_ * std::min(parts - static_cast<float>(i), 1.0f));
     }
+    level_ = 0.0f;
 }
 
 void ShooterFlight::paint_specials() {
@@ -1118,7 +1153,7 @@ void ShooterFlight::paint_specials() {
     const Tint accent = accent_of(p.hull());
     if (p.alive() && !w.game_over()) {
         if (w.loadout().shield_hits > 0) {
-            model("bubble", {Basis().scaled(Vector3(4.1f, 3.0f, 4.1f)), place(p.position())}, 0.0f, {0.45f, 0.85f, 1.0f},
+            model("bubble", {Basis().scaled(Vector3(4.1f, 3.0f, 4.1f)), sunk(place(p.position()), w.dive().depth)}, 0.0f, {0.45f, 0.85f, 1.0f},
                   0.35f + 0.2f * static_cast<float>(w.loadout().shield_hits));
         }
         if (sp.dome_timer > 0.0f) {
@@ -1222,7 +1257,8 @@ void ShooterFlight::paint_shots() {
         const bool ours = b.wing < 0;
         const Tint tint = ours ? Tint{} : Tint{0.3f, 1.0f, 0.85f};
         const float alpha = ours ? 1.0f : 0.75f;
-        const float low = b.low ? 1.0f : 0.0f;
+        // Fired on the way down, a shot leaves from where the ship is and is at the bottom a little ahead of it.
+        const float low = !b.low ? 0.0f : std::lerp(world()->dive().depth, 1.0f, std::clamp((b.pos - world()->player().position()).length() / 160.0f, 0.0f, 1.0f));
         switch (b.kind) {
             case BulletKind::Laser: draw(1, "laser", b.pos, {.scale = {0.8f * size, 0.72f * size}, .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;
             case BulletKind::Flak: draw(1, "flak", b.pos, {.scale = both(0.85f * size), .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;

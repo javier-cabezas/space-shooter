@@ -75,6 +75,41 @@ TEST_CASE("A dive goes under what is shot at the ship", "[dive]") {
     CHECK(w.player().hp() < hp);
 }
 
+TEST_CASE("The ship gathers way into a dive and out of it, and is safe early", "[dive]") {
+    World w = field(true);
+    float fastest = 0.0f;
+    float was_speed = 0.0f;
+    for (int i = 0; i < 120; ++i) {
+        const float was = w.dive().depth;
+        run(w, 1.0f / 120.0f, i < 60 ? diving() : PlayerInput{});
+        const float speed = (w.dive().depth - was) * 120.0f;
+        CHECK(std::abs(speed - was_speed) < 1.0f);  // no start or stop from one tick to the next
+        fastest = std::max(fastest, std::abs(speed));
+        was_speed = speed;
+        CHECK((w.dive().depth >= 0.0f && w.dive().depth <= 1.0f));
+        if (i == 13) {
+            CHECK(w.dive().below());
+        }
+        if (i == 59) {
+            CHECK(w.dive().depth > 0.9f);
+        }
+    }
+    CHECK(fastest < 4.0f);
+    run(w, 0.5f);
+    CHECK(w.dive().depth == 0.0f);
+}
+
+TEST_CASE("A tap of the button is a short dive", "[dive]") {
+    World w = field(true);
+    run(w, 1.0f / 120.0f, diving());
+    run(w, 0.3f);
+    CHECK(w.dive().below());
+    CHECK(w.dive().depth > 0.7f);
+    run(w, 0.5f);
+    CHECK_FALSE(w.dive().below());
+    CHECK(w.dive().air > 0.7f);
+}
+
 TEST_CASE("Its air runs out, and the button has to be let go before the next dive", "[dive]") {
     World w = field(true);
     run(w, ShipDive::kAirSeconds + 0.3f, diving());

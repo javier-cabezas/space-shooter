@@ -218,6 +218,15 @@ private:
     godot::Vector3 right_{1, 0, 0}, down_{0, 0, 1};  // of the camera, for what faces it
     float frame_ = 0.0f;   // how long it has been since the last
     float roll_ = 0.0f, pitch_ = 0.0f;
+    float plunge_ = 0.0f;  // how far a dive tips the ship: its nose down on the way down, up on the way up
+    float gauge_ = 0.0f;   // how much of the air's arc shows, from 0 to 1
+    bool under_ = false;
+    float level_ = 0.0f;  // how deep under the field plain marks are drawn just now
+    struct Ripple {
+        Vec2 at;
+        float age = 0.0f;
+    };
+    std::vector<Ripple> ripples_;  // where the ship went through the field
     float jolt_ = 0.0f;
     double clock_ = 0.0;    // stands still while the run waits
     double elapsed_ = 0.0;

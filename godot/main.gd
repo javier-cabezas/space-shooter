@@ -258,6 +258,7 @@ func _advance(delta: float) -> void:
 			view.close_from = Vector3(5, 16, 17)
 		view.close = maxf(swoop, leaving)
 		view.duel = state.duel
+		view.depth = state.depth
 	if state.graphics != graphics:
 		_set_graphics(state.graphics)
 	if state.fullscreen != full:

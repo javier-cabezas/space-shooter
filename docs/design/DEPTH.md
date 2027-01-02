@@ -32,7 +32,10 @@ Tryouts today. This is a proposal: nothing here is decided before Javier has flo
 ## The dive
 
 - `E`, or `X` on a gamepad (the left one of the four). It lasts for as long as the button is held, up to 1.3 seconds of air. All of it is back 2.6
-  seconds later. Run dry, the button has to be let go first. The arc beside the ship is the air that is left.
+  seconds later. Run dry, the button has to be let go first. A tap is a short dive of a third of a second. The arc beside the ship is the air that is left.
+- The ship gathers way, puts its nose down and levels out at the bottom, half a second later, and the same way up with its nose
+  up. It is safe from a quarter of the way down, a tenth of a second after the button, until it is back at that height. A
+  ring runs out over the field where it goes through.
 - Down there nothing of the field hits the ship, and the ship hits nothing of the field. Its shots stay below. Bombs, missiles
   and the special stay on the field.
 - What is below is blue and has a thin blue ring around it. Seen from above it stays at the spot of the screen that it is aimed
