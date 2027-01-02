@@ -33,7 +33,7 @@ float noise(vec2 p) {
 
 // How far the trail has spread, this far behind the head.
 float wide_at(float t, float coma) {
-	return coma * 0.16 + 0.105 * pow(t, 0.8);
+	return coma * 0.16 + 0.105 * pow(max(t, 0.0), 0.8);
 }
 
 // Where it has drifted to by then. It is tied to the place, so the trail doesn't wag.
