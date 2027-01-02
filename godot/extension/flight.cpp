@@ -216,9 +216,12 @@ void ShooterFlight::open(const Dictionary& options) {
         o.start_hull = Hull::Lance;
     }
     o.auto_restart = demo_ && !pilots;
-    o.start_act = static_cast<int>(number("act", 0));
+    if (o.start_mission != nullptr) {
+        o.start_act = std::clamp(static_cast<int>(number("act", 0)), 0, static_cast<int>(o.start_mission->acts.size()) - 1);
+    }
     o.start_wave = static_cast<int>(number("wave", 1));
     o.settings = keeper_.settings();
+    o.settings.fullscreen = o.settings.fullscreen || static_cast<bool>(options.get("full", false));
     o.roster = keeper_.roster();
     game_.emplace(o);
     keeper_.follow(*game_);
@@ -336,6 +339,7 @@ void ShooterFlight::step(const PlayerInput& input) {
         new_flight();
     }
     if (!flew) {
+        last_hp_ = game_->world().player().hp();  // new plating is no hit
         return;
     }
     // What shakes the camera: what blows up, by its size, and every hit on the hull.

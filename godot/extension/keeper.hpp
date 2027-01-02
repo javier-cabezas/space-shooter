@@ -22,6 +22,7 @@ public:
     void keep(shooter::Game& game, bool last);
 
 private:
+    void keep_settings(const shooter::Game& game, bool last);
     void keep_pilots(const shooter::Game& game, bool last);
     void keep_attempts(shooter::Game& game, bool last);
 
@@ -31,6 +32,8 @@ private:
     std::array<bool, shooter::kPilotSlots> dirty_{};
     shooter::Settings saved_;
     std::uint32_t settings_seen_ = 0;
+    bool settings_dirty_ = false;
     bool can_save_settings_ = false;
+    bool full_ = false;  // full screen as it was last, which --full may have asked for. Only a change of it is kept
     std::string attempts_;  // lines that aren't in the file yet
 };

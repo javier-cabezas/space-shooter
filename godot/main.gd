@@ -28,6 +28,7 @@ var playing := false
 var full := false
 var keeps := false  # it is being played, and not looked at by a script
 var shots: Array[float] = []
+var taking := false
 var presses: Array = []
 var bench: Array[float] = []
 var bench_gpu := 0.0
@@ -41,7 +42,8 @@ func _ready() -> void:
 		shots.append(float(t))
 	for p in args.get("press", "").split(",", false):
 		presses.append(p.split(":"))
-	keeps = args.has("keep") or not (args.has("demo") or args.has("shots") or args.has("press") or args.has("bench") or args.has("fresh") or DisplayServer.get_name() == "headless")
+	keeps = args.has("keep") or not (args.has("demo") or args.has("shots") or args.has("press") or args.has("bench") or args.has("fresh")
+		or args.has("hull") or args.has("mission") or args.has("act") or args.has("wave") or DisplayServer.get_name() == "headless")
 	stage.at_once = not shots.is_empty() or args.has("record")
 	add_child(view)
 	add_child(flight)
@@ -66,12 +68,10 @@ func _ready() -> void:
 			view.behind = file.get_value("camera", "behind", false)
 	flight.open({
 		"seed": int(args["seed"]) if args.has("seed") else int(Time.get_unix_time_from_system()),
-		"demo": args.has("demo"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
+		"demo": args.has("demo"), "full": args.has("full"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
 		"mission": args.get("mission", "tryouts" if args.has("act") else ""),
 	})
 	state = flight.state()
-	if args.has("full"):
-		flight.set_fullscreen(true)
 
 
 func _exit_tree() -> void:
@@ -188,9 +188,15 @@ func _press_keys() -> void:
 # ---------------------------------------------------------------- a frame
 
 func _process(delta: float) -> void:
+	if taking:  # a picture: it all stands still for it
+		return
 	if not shots.is_empty():
 		delta = 1.0 / 60.0
-		while _until_shot() > delta * 3.0:  # nothing between the pictures is looked at
+		while _until_shot() > delta * 3.0 and not state.quit:  # nothing between the pictures is looked at
+			if args.has("won") and state.flying and state.lost:
+				push_error("it was lost, so there is nothing to take a picture of")
+				get_tree().quit(1)
+				return
 			_advance(delta)
 			view.follow(delta, flight.ship_transform())
 	if args.has("from") and time == 0.0:  # a recording that starts later
@@ -227,17 +233,20 @@ func _advance(delta: float) -> void:
 		leaving = 0.0
 		view.close_from = Vector3(-6, 13, 13)
 		controls.new_flight()
-	if was and not playing:
+	var rumble: Vector3 = flight.take_rumble()
+	var jolt: float = flight.take_jolt()
+	if playing:
+		view.shake = maxf(view.shake, jolt)
+		controls.rumble(rumble)
+	elif was:
 		controls.still()
 	if state.flying:
-		if swoop > 0.0 and state.time > 0.9:
+		if playing and swoop > 0.0 and state.time > 0.9:
 			swoop = maxf(swoop - delta / 2.2, 0.0)
-		if state.won and state.won_age > 1.0:
+		if state.won and state.won_age > 1.0 and state.screen in ["playing", "over"]:
 			leaving = minf(leaving + delta / 1.4, 0.8)
 			view.close_from = Vector3(5, 16, 17)
 		view.close = maxf(swoop, leaving)
-		view.shake = maxf(view.shake, flight.take_jolt())
-		controls.rumble(flight.take_rumble())
 	if state.fullscreen != full:
 		full = state.fullscreen
 		if DisplayServer.get_name() != "headless":
@@ -245,7 +254,7 @@ func _advance(delta: float) -> void:
 
 
 func _see(delta: float) -> void:
-	var size := get_viewport().get_visible_rect().size
+	var size := get_viewport().get_visible_rect().size.max(Vector2.ONE)
 	var title: bool = state.screen in ["title", "options", "controls"] and not state.flying
 	for i in 3:
 		var ship := squadron[i]
@@ -308,11 +317,13 @@ func _until_shot() -> float:
 func _report(delta: float) -> void:
 	if not shots.is_empty() and _until_shot() <= delta * 0.5:
 		var t: float = shots.pop_front()
+		taking = true
 		await RenderingServer.frame_post_draw
 		if state.screen in ["hangar", "create"]:  # the picture of the turntable is a frame behind
 			await RenderingServer.frame_post_draw
 		var path := "%s/%s.png" % [args.get("out", "."), "%s_%05.1f" % [args.get("name", "shot"), t]]
 		get_viewport().get_texture().get_image().save_png(path)
+		taking = false
 		print("saved ", path, "  ", state.screen, "  act ", state.get("act", -1), "  textures %d MB" % (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576))
 		if shots.is_empty():
 			get_tree().quit()

@@ -41,7 +41,7 @@ godot --path godot
 
 `baked/` and `bin/` are made by this and not committed. `models/` is, like the rest of the game's baked art. A model that
 changes in `tools/art/models/` is exported again with `python godot/tools/export_models.py <name>`, which needs Python 3.13 with
-`bpy` 5.3, `numpy` and `pillow`, and takes a minute or two. `export_models.py share` then leaves out the files that are the same as another model's and lists in
+`bpy` 5.3, `numpy` and `pillow`, and takes a minute or two. The painted and lit variants of a model are made again with it. `export_models.py share` then leaves out the files that are the same as another model's and lists in
 `models/models.json` which one has them. Import once after that, and commit what changed in `models/`.
 
 CI builds the extension on Windows and Linux, plays it there, and keeps a packaged game for each as an artifact of the run.
@@ -65,4 +65,4 @@ After `--` on the command line:
 | `--seconds=N`, `--bench`, `--report=FILE` | quits after that long; measures the speed with vsync off; adds the result to a file |
 | `--shots=6,16 --out=FOLDER --name=NAME` | saves pictures at those seconds (with `--won`, counted from the win) |
 | `--press=1:Enter,2.5:Down` | presses keys at those seconds |
-| `--fresh`, `--keep` | never, or always, reads and saves pilots and settings. Without them it does unless it runs without a window or with `--demo`, `--shots`, `--press` or `--bench` |
+| `--fresh`, `--keep` | never, or always, reads and saves pilots and settings. Without them it does unless it runs without a window or with `--demo`, `--shots`, `--press` or `--bench`, or skips the menus |

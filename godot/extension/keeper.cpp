@@ -19,7 +19,12 @@ void warn(const std::string& text) { UtilityFunctions::push_warning(String::utf8
 
 /// Where SDL_GetPrefPath("SpaceShooter", "space-shooter") is.
 std::filesystem::path folder() {
-    const std::filesystem::path dir = path_from_utf8(OS::get_singleton()->get_data_dir().utf8().get_data()) / "SpaceShooter" / "space-shooter";
+    const std::filesystem::path base = path_from_utf8(OS::get_singleton()->get_data_dir().utf8().get_data());
+    if (!base.is_absolute()) {  // Godot found none
+        warn("no settings folder, settings and pilots won't be kept");
+        return {};
+    }
+    const std::filesystem::path dir = base / "SpaceShooter" / "space-shooter";
     std::error_code error;
     std::filesystem::create_directories(dir, error);
     if (error) {
@@ -56,19 +61,36 @@ void Keeper::follow(const Game& game) {
     }
     dirty_ = {};
     settings_seen_ = game.settings_version();
+    settings_dirty_ = false;
+    full_ = game.settings().fullscreen;
 }
 
 void Keeper::keep(Game& game, bool last) {
-    if (game.settings_version() != settings_seen_) {
-        settings_seen_ = game.settings_version();
-        std::string error;
-        if (can_save_settings_ && game.settings() != saved_ && !write_text_file(dir_ / "settings.cfg", format_settings(game.settings()), error)) {
-            warn("cannot save " + error);
-        }
-        saved_ = game.settings();
-    }
+    keep_settings(game, last);
     keep_pilots(game, last);
     keep_attempts(game, last);
+}
+
+void Keeper::keep_settings(const Game& game, bool last) {
+    bool now = last && settings_dirty_;
+    if (game.settings_version() != settings_seen_) {
+        settings_seen_ = game.settings_version();
+        Settings wanted = game.settings();
+        if (wanted.fullscreen == full_) {
+            wanted.fullscreen = saved_.fullscreen;
+        }
+        full_ = game.settings().fullscreen;
+        now = settings_dirty_ = wanted != saved_ || settings_dirty_;
+        saved_ = wanted;
+    }
+    if (!now || !can_save_settings_) {
+        return;
+    }
+    std::string error;
+    settings_dirty_ = !write_text_file(dir_ / "settings.cfg", format_settings(saved_), error);
+    if (settings_dirty_) {
+        warn("cannot save " + error);
+    }
 }
 
 void Keeper::keep_pilots(const Game& game, bool last) {

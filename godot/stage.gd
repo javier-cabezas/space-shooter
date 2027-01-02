@@ -211,7 +211,7 @@ func show_space(s: Dictionary, eye: Vector3, with_planet: bool, with_edges: bool
 	_air.set_shader_parameter("light", light * 0.8)
 	(_rings.mesh as PlaneMesh).material.set_shader_parameter("light", light)
 	var turned := fposmod(s.clock / look[3], 1.0)
-	_ball.set_shader_parameter("drift", -0.35 * turned)
+	_ball.set_shader_parameter("drift", -fposmod(0.35 * s.clock / look[3], 1.0))
 	var depth := 90.0
 	var at := Vector3(s.planet.x - 300.0, 0, s.planet.y - 450.0) * 0.1
 	_planet.position = at + (at - eye) * (depth / eye.y)
@@ -264,11 +264,15 @@ func _take(name: String) -> void:
 
 ## The file of each part of a model. What it has in common with the one it is like is there.
 func _files(name: String) -> Dictionary:
+	var ghost := name.begins_with("ghost_")
 	name = name.trim_prefix("ghost_")
 	var parts := {}
-	for part in ["glb", "colour", "orm", "normal", "lamps"]:
+	for part: String in ["glb", "colour", "lamps"] if ghost else ["glb", "colour", "orm", "normal", "lamps"]:
 		var of: String = _like.get(name, {}).get(part, name)
 		parts[part] = "res://models/%s.glb" % of if part == "glb" else "res://models/%s_%s.webp" % [of, part]
+	if name == "ring":  # its lamps when a part of it is full, and when all of it is
+		parts["lamps_part"] = _files("ring_amber").lamps
+		parts["lamps_full"] = _files("ring_green").lamps
 	return parts
 
 
@@ -295,8 +299,8 @@ func mesh(name: String, alone := false) -> ArrayMesh:
 			shader = preload("res://shaders/ring.gdshader")
 		m = material(shader, 0, {"paint": load(file.colour), "surface": load(file.orm), "bumps": load(file.normal), "lamps": load(file.lamps), "alone": alone})
 		if name == "ring":
-			m.set_shader_parameter("lamps_part", load(_files("ring_amber").lamps))
-			m.set_shader_parameter("lamps_full", load(_files("ring_green").lamps))
+			m.set_shader_parameter("lamps_part", load(file.lamps_part))
+			m.set_shader_parameter("lamps_full", load(file.lamps_full))
 		elif name in ["crate", "dock"]:
 			m.set_shader_parameter("coloured_lamps", true)
 	made.surface_set_material(0, m)

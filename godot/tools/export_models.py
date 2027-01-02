@@ -402,7 +402,7 @@ def share():
     """Drops what a model has in common with the one it is like, and notes in models.json where to find it."""
     import json
     import numpy as np
-    from PIL import Image, ImageChops, ImageStat
+    from PIL import Image, ImageChops
     shared = {}
     for name, base in LIKE.items():
         def both(ending):
@@ -416,9 +416,12 @@ def share():
                     a, b = (np.unique(np.round(np.hstack(x), 3), axis=0) for x in ((at, uv), (its_at, its_uv)))
                     same = a.shape == b.shape and np.abs(a - b).max() < 3e-3
                 else:
-                    a, b = Image.open(mine), Image.open(its)
-                    same = a.size == b.size and max(ImageStat.Stat(ImageChops.difference(a, b)).mean) < 1.5
+                    # In any spot of 8 x 8, because a few small lamps are all that some differ in. WebP alone changes less.
+                    with Image.open(mine) as a, Image.open(its) as b:
+                        same = a.size == b.size and max(most for _, most in ImageChops.difference(a, b).reduce(8).getextrema()) < 25
                 if not same:
+                    if part == ".glb":
+                        break  # its textures lie in another way
                     continue
                 for path in (mine, mine + ".import"):
                     if os.path.exists(path):
@@ -431,9 +434,10 @@ def share():
 
 
 if __name__ == "__main__":
-    for model in sys.argv[1:] or list(MODELS):
-        if model != "share":
-            export(model)
-            split(model)
+    wanted = [n for n in sys.argv[1:] if n != "share"] or ([] if "share" in sys.argv else list(MODELS))
+    # What is like one of them has its textures laid out as that one has, so it is made again too.
+    for model in dict.fromkeys(wanted + [n for n, base in LIKE.items() if base in wanted]):
+        export(model)
+        split(model)
     if "share" in sys.argv or len(sys.argv) == 1:
         share()
