@@ -120,7 +120,7 @@ jobs:
           printf '#!/bin/sh\nexec "$(dirname "$0")/space-shooter-godot" -- --dives\n' > build/godot-linux/try-the-dive.sh
       - name: Play what was packaged
         run: |
-          chmod +x build/godot-linux/space-shooter-godot
+          chmod +x build/godot-linux/space-shooter-godot build/godot-linux/try-the-dive.sh
           timeout 120 build/godot-linux/space-shooter-godot --headless --fixed-fps 60 --audio-driver Dummy \
             -- --demo --act=3 --seed=7 --seconds=30 2>&1 | tee flown.log
           ! grep 'ERROR:' flown.log

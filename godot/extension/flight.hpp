@@ -70,7 +70,7 @@ public:
     void set_fullscreen(bool on);
     /// What the scenes want to know of it.
     [[nodiscard]] godot::Dictionary state() const;
-    [[nodiscard]] godot::Transform3D ship_transform() const { return ship_; }
+    [[nodiscard]] godot::Transform3D ship_transform() const { return seat_; }
     /// How hard things have just been shaken, and forgets it.
     [[nodiscard]] float take_jolt();
     /// The rumble that is asked for: the heavy motor, the light one and for how long. All 0 if there is none.
@@ -215,6 +215,7 @@ private:
     std::vector<Glow> glows_;
     std::vector<Seen> seen_;
     godot::Transform3D ship_;
+    godot::Transform3D seat_;  // where it would be on the field, which is what the camera follows
     godot::Vector3 right_{1, 0, 0}, down_{0, 0, 1};  // of the camera, for what faces it
     float frame_ = 0.0f;   // how long it has been since the last
     float roll_ = 0.0f, pitch_ = 0.0f;

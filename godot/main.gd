@@ -30,6 +30,7 @@ var graphics := 2  # as in the options: 0 low, 1 medium, 2 high
 var keeps := false  # it is being played, and not looked at by a script
 var shots: Array[float] = []
 var taking := false
+var stay_up := false  # the player wants no camera that goes behind the ship by itself in this duel
 var presses: Array = []
 var bench: Array[float] = []
 var bench_gpu := 0.0
@@ -177,6 +178,10 @@ func _input(event: InputEvent) -> void:
 func _turn_camera() -> void:
 	if not playing:
 		return
+	if view.duel:  # up again, for the rest of it
+		stay_up = true
+		if not view.behind:
+			return
 	view.behind = not view.behind
 	if keeps:
 		var file := ConfigFile.new()
@@ -257,7 +262,8 @@ func _advance(delta: float) -> void:
 			leaving = minf(leaving + delta / 1.4, 0.8)
 			view.close_from = Vector3(5, 16, 17)
 		view.close = maxf(swoop, leaving)
-		view.duel = state.duel
+		stay_up = stay_up and state.duel
+		view.duel = state.duel and not stay_up
 		view.depth = state.depth
 	if state.graphics != graphics:
 		_set_graphics(state.graphics)

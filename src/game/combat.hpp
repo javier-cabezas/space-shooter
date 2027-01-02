@@ -299,11 +299,13 @@ struct Enemy {
     [[nodiscard]] Vec2 forward() const { return {std::sin(facing), -std::cos(facing)}; }
     /// Under the field: it can only be hit from there, and neither shoots nor rams.
     [[nodiscard]] bool deep() const { return depth > 0.5f; }
-    /// On screen enough to be shot at or targeted.
-    [[nodiscard]] bool targetable() const {
+    /// On screen enough to be shot at or targeted, from its own level.
+    [[nodiscard]] bool on_screen() const {
         const float r = radius();
-        return !deep() && pos.y > 0.0f && pos.y < kFieldHeight + r && pos.x > -r && pos.x < kFieldWidth + r;
+        return pos.y > 0.0f && pos.y < kFieldHeight + r && pos.x > -r && pos.x < kFieldWidth + r;
     }
+    /// The same, from the field.
+    [[nodiscard]] bool targetable() const { return !deep() && on_screen(); }
 };
 
 // ---------------------------------------------------------------- power-ups

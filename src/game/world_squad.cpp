@@ -233,7 +233,7 @@ void World::guard_with_shield(MissionState& m, Wingman& bear, float dt) {
         return;
     }
     // It runs on company: with the ship inside it charges, and without it only wears down.
-    const bool company = player_.alive() && (player_.position() - bear.pos).length() < Wingman::kShieldRadius;
+    const bool company = player_on_field() && (player_.position() - bear.pos).length() < Wingman::kShieldRadius;
     if (company) {
         bear.shield = std::min(bear.shield + Wingman::kShieldCharge * dt, Wingman::kShield);
         if (bear.shield_down && bear.shield >= Wingman::kShield * Wingman::kShieldBack) {

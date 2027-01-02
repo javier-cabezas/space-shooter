@@ -163,7 +163,7 @@ void World::rival_fires(MissionState& m, Wingman& w, float dt) {
 }
 
 float World::in_wake(const MissionState& m) const {
-    const Wingman* tanaka = m.heat() != nullptr && player_.alive() ? m.wingman(Wing::Tanaka) : nullptr;
+    const Wingman* tanaka = m.heat() != nullptr && player_on_field() ? m.wingman(Wing::Tanaka) : nullptr;
     if (tanaka == nullptr) {
         return 0.0f;
     }

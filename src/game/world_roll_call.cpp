@@ -278,7 +278,7 @@ void World::update_roll_call(MissionState& m, float dt) {
     }
     const float reach = player_.spec().hitbox_radius + 8.0f;
     for (Recorder& d : t.recorders) {
-        if (!player_.alive()) {
+        if (!player_on_field()) {
             break;
         }
         tractor(d.pos, d.anchor_x, d.radius(), dt);
@@ -311,7 +311,7 @@ void World::update_roll_call(MissionState& m, float dt) {
     }
     std::erase_if(t.recorders, [](const Recorder& d) { return d.gone; });
     for (Parcel& p : m.parcels) {
-        if (p.taken || !player_.alive() || !circles_overlap(p.pos, Parcel::kRadius, player_.position(), reach)) {
+        if (p.taken || !player_on_field() || !circles_overlap(p.pos, Parcel::kRadius, player_.position(), reach)) {
             continue;
         }
         p.taken = true;

@@ -544,9 +544,12 @@ private:
     void burst_mine(Enemy& e);
     /// Whether an enemy shot (or beam) can hurt the ship this tick.
     [[nodiscard]] bool player_hittable() const;
+    /// There, and not under the field: what lies on it can be run into and picked up.
+    [[nodiscard]] bool player_on_field() const { return player_.alive() && !dive_.below(); }
     void resolve_collisions();
     // Under the field (world_dive.cpp).
     void steer_dive(const PlayerInput& input, float dt);
+    void strike(Bullet& b, Enemy& e);
     void strike_below(Bullet& b);
     void update_effects(float dt);
     void update_waves(float dt);

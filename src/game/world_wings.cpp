@@ -262,7 +262,7 @@ void World::update_yard(MissionState& m, float dt) {
     if (plan.parts) {
         set_adrift(m, dt);
     }
-    if (player_.alive()) {
+    if (player_on_field()) {
         const float reach = player_.spec().hitbox_radius + 10.0f;
         for (LoosePart& p : y.loose) {
             if (y.carried || p.gone || p.free > 0.0f || !circles_overlap(p.pos, LoosePart::kRadius, player_.position(), reach)) {

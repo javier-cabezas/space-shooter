@@ -46,7 +46,8 @@ Settings parse_settings(std::string_view text) {
             read_percent(value, s.music);
         } else if (key == "graphics") {
             using enum Settings::Graphics;
-            s.graphics = value == "low" ? Low : value == "medium" ? Medium : High;
+            const std::string name = lower_ascii(value);
+            s.graphics = name == "low" ? Low : name == "medium" ? Medium : name == "high" ? High : s.graphics;
         }
     });
     return s;

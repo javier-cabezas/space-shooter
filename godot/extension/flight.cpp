@@ -232,7 +232,7 @@ void ShooterFlight::open(const Dictionary& options) {
     o.start_wave = static_cast<int>(number("wave", 1));
     o.settings = keeper_.settings();
     o.settings.fullscreen = o.settings.fullscreen || static_cast<bool>(options.get("full", false));
-    if (const auto graphics = number("graphics", -1); graphics >= 0) {
+    if (const auto graphics = number("graphics", -1); graphics >= 0 && graphics <= static_cast<int64_t>(Settings::Graphics::High)) {
         o.settings.graphics = static_cast<Settings::Graphics>(graphics);
     }
     o.roster = keeper_.roster();
@@ -243,6 +243,9 @@ void ShooterFlight::open(const Dictionary& options) {
     edges_ = {};
     autopilot_ = false;
     flights_ = 0;
+    if (game_->has_world()) {
+        new_flight();
+    }
 }
 
 void ShooterFlight::close() {
@@ -352,7 +355,7 @@ void ShooterFlight::step(const PlayerInput& input) {
             const auto close = [&](const Bullet& b) { return !b.from_player() && (b.pos + b.vel * 0.15f - at).length() < 42.0f; };
             const auto ahead = [&](Vec2 pos) { return std::abs(pos.x - at.x) < 40.0f && pos.y < at.y && at.y - pos.y < 420.0f; };
             in.dive = std::ranges::any_of(w.bullets(), close) ||
-                      std::ranges::any_of(w.enemies(), [&](const Enemy& e) { return e.deep() && ahead(e.pos); }) ||
+                      std::ranges::any_of(w.enemies(), [&](const Enemy& e) { return e.deep() && e.on_screen() && ahead(e.pos); }) ||
                       (w.mission() && std::ranges::any_of(w.mission()->targets, [&](const Target& t) { return t.low && t.on_screen() && ahead(t.pos); }));
         }
         game_->tick(in);
@@ -394,7 +397,7 @@ Dictionary ShooterFlight::state() const {
     static constexpr std::array<const char*, 15> kScreens{"title", "pilots", "create", "hangar", "loadout", "cargo", "skills", "missions", "scene",
                                                           "playing", "trader", "paused", "over", "options", "controls"};
     Dictionary d;
-    d["graphics"] = static_cast<int>(game_->settings().graphics);
+    d["graphics"] = static_cast<int>(Settings{}.graphics);
     d["flying"] = false;
     d["screen"] = "";
     if (!game_) {
@@ -404,6 +407,7 @@ Dictionary ShooterFlight::state() const {
     d["screen"] = kScreens[static_cast<std::size_t>(game_->screen())];
     d["quit"] = game_->quit_requested();
     d["fullscreen"] = game_->settings().fullscreen;
+    d["graphics"] = static_cast<int>(game_->settings().graphics);
     d["flights"] = static_cast<int64_t>(game_->flights());
     const BackgroundSim& bg = seen != nullptr ? seen->background() : game_->menu_background();
     d["scroll"] = Vector3(bg.scroll(0), bg.scroll(1), bg.scroll(2));
@@ -1073,6 +1077,7 @@ void ShooterFlight::paint_ship() {
     const float depth = w.dive().depth;
     plunge_ += (-0.17f * w.dive().speed - plunge_) * std::min(frame_ * 14.0f, 1.0f);
     ship_ = pose(p.position(), p.facing(), roll_, pitch_ + plunge_, 1.0f, 0.0f);
+    seat_ = ship_;
     ship_.origin = sunk(ship_.origin, depth);
     // Blinks while nothing can hit it, but not while a run is ending. A mission can also be lost with the ship still flying.
     const bool visible = p.alive() && (!w.game_over() || w.mission()) &&

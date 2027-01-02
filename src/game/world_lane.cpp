@@ -93,7 +93,7 @@ void World::update_lane(MissionState& m, float dt) {
         if (t.kind != LaneThing::Kind::Gate || t.passed || t.missed || t.pos.y < line) {
             continue;
         }
-        if (player_.alive() && std::abs(before.x - t.pos.x) < LaneThing::kGateHalf - 4.0f) {
+        if (player_on_field() && std::abs(before.x - t.pos.x) < LaneThing::kGateHalf - 4.0f) {
             t.passed = true;
             ++lane.gates;
             win_time(t.pos, Lane::kGateSeconds);
@@ -104,7 +104,7 @@ void World::update_lane(MissionState& m, float dt) {
             ++lane.gates_missed;
         }
     }
-    if (player_.alive()) {
+    if (player_on_field()) {
         while (LaneThing* t = lane.crash(player_.position(), player_.spec().hitbox_radius)) {
             // Whatever it is gives way, but it costs the ship time as well.
             break_lane_thing(*t);

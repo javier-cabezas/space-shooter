@@ -178,3 +178,54 @@ TEST_CASE("Every other lot of Wren's targets hangs low, and a dive hits them", "
         CHECK(w.mission()->targets_hit == hit + (deep ? 1 : 0));
     }
 }
+
+TEST_CASE("What lies on the field is not picked up from under it", "[dive]") {
+    World w = field(true);
+    run(w, 0.4f, diving());
+    REQUIRE(w.dive().below());
+    w.add_power_up(PowerUpKind::Bomb, w.player().position());
+    const int bombs = w.loadout().bombs;
+    run(w, 0.1f, diving());
+    CHECK(w.power_ups().size() == 1);
+    CHECK(w.loadout().bombs == bombs);
+}
+
+TEST_CASE("The Wisp's bolts seek what is on their own level", "[dive]") {
+    for (const bool low : {false, true}) {
+        World w(Hull::Wisp, 11);
+        w.set_auto_restart(false);
+        w.set_spawning(false);
+        w.set_dives(true);
+        w.player().respawn({300.0f, 700.0f});
+        w.spawn_enemy(EnemyKind::Tank, {220.0f, 400.0f});
+        w.spawn_enemy(EnemyKind::Tank, {380.0f, 400.0f});
+        for (Enemy& e : w.enemies()) {
+            e.vel = {};
+        }
+        w.enemies().front().depth = 1.0f;
+        PlayerInput in = diving();
+        in.dive = low;
+        run(w, 0.3f, in);
+        in.fire = true;
+        run(w, 0.9f, in);
+        for (const Enemy& e : w.enemies()) {
+            CHECK((e.hp < e.max_hp) == (e.deep() == low));
+        }
+    }
+}
+
+TEST_CASE("A new ship starts on the field with all of its air", "[dive]") {
+    World w = field(true);
+    run(w, Player::kSpawnInvulnerability + 0.1f);
+    while (w.player().hp() > 1) {
+        w.player().take_hit(1);
+        run(w, Player::kHitInvulnerability + 0.1f);
+    }
+    run(w, 0.05f, diving());  // on its way, but not under it yet
+    REQUIRE(w.dive().depth > 0.0f);
+    shoot_at_ship(w);
+    run(w, 1.0f / 120.0f, diving());
+    REQUIRE_FALSE(w.player().alive());
+    CHECK(w.dive().depth == 0.0f);
+    CHECK(w.dive().air == 1.0f);
+}

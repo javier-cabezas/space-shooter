@@ -127,7 +127,7 @@ void World::update_patches(MissionState& m, float dt) {
         }
         if (p.stuck > 0.0f) {
             p.stuck += dt;
-            if (!player_.alive() || p.stuck > Patch::kStuckSeconds || m.outcome == MissionState::Outcome::Won) {
+            if (!player_on_field() || p.stuck > Patch::kStuckSeconds || m.outcome == MissionState::Outcome::Won) {
                 p.stuck = 0.0f;  // off it comes, and away down the screen
                 p.age = Patch::kBendSeconds;
                 p.vel = {player_.velocity().x * 0.3f, 190.0f};

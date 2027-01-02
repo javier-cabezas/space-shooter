@@ -857,6 +857,8 @@ TEST_CASE("settings round-trip and survive junk") {
     CHECK(parse_settings("sound=loud").sound == Settings{}.sound);
     CHECK(parse_settings("music=101").music == 100);
     CHECK(parse_settings("sound=20").music == Settings{}.music);  // a file from before there was any
+    CHECK(parse_settings("graphics=LOW").graphics == Settings::Graphics::Low);
+    CHECK(parse_settings("graphics=low\ngraphics=best").graphics == Settings::Graphics::Low);
 
     CHECK_FALSE(parse_settings("rumble=false").rumble);
     CHECK_FALSE(parse_settings("rumble=OFF").rumble);

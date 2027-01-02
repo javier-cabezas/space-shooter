@@ -1,7 +1,7 @@
 # What 3D makes possible
 
 Step 2 of [the move to Godot](../PLAN.md#moving-to-godot): which new things to do in a flight the real 3D can carry, which to
-build, which to leave, and where each would fit in the [campaign](STORY.md#the-eight-regions). Two of them can be played in
+build, which to leave, and where each would fit in the [campaign](STORY.md#the-eight-regions). Three of them can be played in
 Tryouts today. This is a proposal: nothing here is decided before Javier has flown them.
 
 ## What a new dynamic has to do
@@ -37,7 +37,8 @@ Tryouts today. This is a proposal: nothing here is decided before Javier has flo
   up. It is safe from a quarter of the way down, a tenth of a second after the button, until it is back at that height. A
   ring runs out over the field where it goes through.
 - Down there nothing of the field hits the ship, and the ship hits nothing of the field. Its shots stay below. Bombs, missiles
-  and the special stay on the field.
+  and the special stay on the field. Nothing can be picked up, filled, guarded or docked at from there, and a gate that is
+  flown under is missed. Only the doors at the end of a race go all the way down.
 - What is below is blue and has a thin blue ring around it. Seen from above it stays at the spot of the screen that it is aimed
   at and only gets smaller. From behind the ship it lies lower.
 - A machine that comes in below neither shoots nor rams, and only drones do it so far. Past two thirds of the field its ring turns red and closes in
