@@ -87,7 +87,8 @@ void vertex() {
 	far_ = min(far_, 90.0 * pixel);
 	length_ = far_ / wide;
 	light /= 1.0 + 0.45 * length_;  // the same light on more of the picture
-	at = VERTEX.xz * 2.0 * vec2(3.0, 3.0 + length_ * 0.5);
+	float room = halo > 0.0 ? 3.0 : 1.7;  // those without a glow need less
+	at = VERTEX.xz * 2.0 * vec2(room, room + length_ * 0.5);
 	vec2 off = (vec2(-way.y, way.x) * at.x + way * (at.y - length_ * 0.5)) * wide;
 	here.xy += off / VIEWPORT_SIZE * 2.0 * here.w;
 	if (here.w <= 0.0 || flux < 0.02) {

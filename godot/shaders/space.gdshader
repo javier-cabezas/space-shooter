@@ -29,7 +29,10 @@ void fragment() {
 	vec2 other = clamp(1.0 - abs(mod(turned, 2.0) - 1.0), 0.002, 0.998);
 	vec2 again = mat2(vec2(0.43, -0.71), vec2(0.71, 0.43)) * uv + vec2(0.11, 0.63);
 	vec2 third = clamp(1.0 - abs(mod(again, 2.0) - 1.0), 0.002, 0.998);
-	vec4 wide = mix(textureGrad(picture, other, dFdx(turned), dFdy(turned)), textureGrad(picture, third, dFdx(again), dFdy(again)), 0.5 + 0.5 * sin(uv.x * 1.9 + uv.y * 1.3));
-	c = mix(c, wide, max(smoothstep(0.35, 0.75, abs(uv.x - 0.5)), smoothstep(0.6, 1.1, abs(uv.y + scroll - 0.5))));
+	float beside = max(smoothstep(0.35, 0.75, abs(uv.x - 0.5)), smoothstep(0.6, 1.1, abs(uv.y + scroll - 0.5)));
+	if (beside > 0.0) {
+		vec4 wide = mix(textureGrad(picture, other, dFdx(turned), dFdy(turned)), textureGrad(picture, third, dFdx(again), dFdy(again)), 0.5 + 0.5 * sin(uv.x * 1.9 + uv.y * 1.3));
+		c = mix(c, wide, beside);
+	}
 	ALBEDO = c.rgb * c.a * tint;
 }

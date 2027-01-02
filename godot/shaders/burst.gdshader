@@ -8,9 +8,13 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shado
 // Instance: how far it is (0 to 1), a number of its own, 0 for fire and 1 for dust in the sun, and how bright.
 uniform sampler3D lumps : repeat_enable, filter_linear;
 
+uniform int steps : hint_range(4, 18) = 16;  // through the ball: the fewer, the cheaper and the grainier
+uniform bool fine = true;
+
 const int BALLS = 6;
 
 varying vec2 at;
+varying flat float reach;  // how far from the middle there can be anything by now
 varying flat vec4 own;
 varying flat vec3 tint;
 varying flat vec3 right;
@@ -52,7 +56,8 @@ void vertex() {
 	own = INSTANCE_CUSTOM;
 	tint = COLOR.rgb;
 	float size = length(MODEL_MATRIX[0].xyz);
-	at = VERTEX.xz * 2.0;
+	reach = min(0.21 + 0.90 * spread(own.x), 1.0);
+	at = VERTEX.xz * 2.0 * reach;
 	right = INV_VIEW_MATRIX[0].xyz;
 	up = INV_VIEW_MATRIX[1].xyz;
 	near_ = INV_VIEW_MATRIX[2].xyz;
@@ -80,32 +85,33 @@ vec3 glow_of(float heat) {
 void fragment() {
 	float t = own.x;
 	float r2 = dot(at, at);
-	if (r2 >= 1.0) {
+	if (r2 >= reach * reach) {
 		discard;
 	}
-	float deep = sqrt(1.0 - r2);
+	float deep = sqrt(reach * reach - r2);
 	float grown = 0.16 + 0.84 * spread(t);
-	deep = min(deep, grown * 1.05);
 	vec3 shift = fract(vec3(own.y * 0.37, own.y * 0.71, own.y * 0.13));
-	const int STEPS = 18;
-	float step_ = 2.0 * deep / float(STEPS);
+	float step_ = 2.0 * deep / float(steps);
 	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	vec3 sum = vec3(0.0);
 	float left = 1.0;
 	float cooled = mix(1.6, 0.10, pow(t, 0.52));
 	float torn = mix(-0.12, 0.95, smoothstep(0.10, 1.0, t));
-	for (int i = 0; i < STEPS && left > 0.03; i++) {
+	for (int i = 0; i < steps && left > 0.03; i++) {
 		vec3 p = right * at.x + up * at.y + near_ * (deep - (float(i) + 0.25 + 0.5 * jitter) * step_);
 		float f = max(max(max(inside(p, ball_0), inside(p, ball_1)), max(inside(p, ball_2), inside(p, ball_3))), max(inside(p, ball_4), inside(p, ball_5)));
-		if (f < -0.35) {
+		if (f < max(-0.35, 0.35 * torn - 0.75)) {
 			continue;
 		}
 		// Its folds spread with it, and roll a little on the way.
 		vec3 q = p / grown;
-		vec3 roll = texture(lumps, q * 0.20 + shift + vec3(0.0, 0.05 * t, 0.0)).rrr - 0.5;
-		float broad = 1.0 - abs(texture(lumps, q * 0.34 + roll * 0.45 + shift.yzx).r * 2.0 - 1.0);
-		float fine = 1.0 - abs(texture(lumps, q * 0.95 + roll * 0.9 - vec3(0.0, 0.10 * t, 0.0) + shift.zxy).r * 2.0 - 1.0);
-		float folds = broad * 0.62 + fine * 0.38;  // near 1 in the creases
+		vec3 roll = textureLod(lumps, q * 0.20 + shift + vec3(0.0, 0.05 * t, 0.0), 0.0).rrr - 0.5;
+		float broad = 1.0 - abs(textureLod(lumps, q * 0.34 + roll * 0.45 + shift.yzx, 0.0).r * 2.0 - 1.0);
+		float small = broad;
+		if (fine) {
+			small = 1.0 - abs(textureLod(lumps, q * 0.95 + roll * 0.9 - vec3(0.0, 0.10 * t, 0.0) + shift.zxy, 0.0).r * 2.0 - 1.0);
+		}
+		float folds = broad * 0.62 + small * 0.38;  // near 1 in the creases
 		float thick = smoothstep(0.0, 0.30, f + 1.25 * (0.60 - folds) - torn * (0.35 + 0.65 * folds));
 		if (thick <= 0.0) {
 			continue;

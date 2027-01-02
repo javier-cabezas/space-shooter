@@ -140,13 +140,14 @@ func _lay_out() -> void:
 	var tall := minf(size.y, size.x / FIELD_ASPECT)
 	field.size = Vector2(tall * FIELD_ASPECT, tall)
 	field.position = (size - field.size) * 0.5
-	stage.lay_out(view.resting().origin)
+	stage.lay_out(view.resting().origin, size.x / size.y)
 
 
 func _set_graphics(to: int) -> void:
 	graphics = to
 	get_viewport().msaa_3d = Viewport.MSAA_4X if to == 2 else Viewport.MSAA_2X
 	stage.key.shadow_enabled = to > 0
+	stage.set_quality(to)
 	RenderingServer.directional_shadow_atlas_set_size(4096 if to == 2 else 2048, true)
 	_lay_out()
 

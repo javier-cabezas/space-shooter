@@ -242,6 +242,7 @@ void ShooterFlight::open(const Dictionary& options) {
     o.roster = keeper_.roster();
     o.graphics = true;
     game_.emplace(o);
+    sky_ = nullptr;
     keeper_.follow(*game_);
     steps_ = FixedStep(World::kTickSeconds);
     edges_ = {};
@@ -268,6 +269,7 @@ void ShooterFlight::new_flight() {
     under_ = false;
     ripples_.clear();
     blazes_.clear();
+    trails_.clear();  // the next flight has its sky at the same place in memory
     last_hp_ = game_->world().player().hp();
 }
 
@@ -331,11 +333,6 @@ void ShooterFlight::advance(double delta, const PackedFloat32Array& axes, int he
     } else {
         frame_ = 0.0f;  // nothing leans or turns meanwhile
     }
-    for (Blaze& b : blazes_) {
-        b.age += frame_;
-        b.pos.y += 14.0f * frame_;  // the ship flies on
-    }
-    std::erase_if(blazes_, [](const Blaze& b) { return b.age >= b.life; });
     keeper_.keep(*game_, false);
     SoundFrame heard = game_->take_sounds();
     if (sound_.is_valid()) {
@@ -379,6 +376,14 @@ void ShooterFlight::step(const PlayerInput& input) {
     }
     if (game_->flights() != flights_) {
         new_flight();
+    }
+    if (flew || game_->screen() == Game::Screen::GameOver) {
+        constexpr auto kTick = static_cast<float>(World::kTickSeconds);
+        for (Blaze& b : blazes_) {
+            b.age += kTick;
+            b.pos.y += 14.0f * kTick;  // the ship flies on
+        }
+        std::erase_if(blazes_, [](const Blaze& b) { return b.age >= b.life; });
     }
     if (!flew) {
         last_hp_ = game_->world().player().hp();  // new plating is no hit
@@ -725,10 +730,11 @@ void ShooterFlight::paint_sky(const BackgroundSim& bg) {
         const float size = (60.0f + 240.0f * std::sqrt(p)) / 240.0f * 1.7f;  // it is behind the planet, so it looks smaller
         const float at = p * 9.0f;
         const Vec2 there = n.pos + Vec2{static_cast<float>(far_shift_.x), static_cast<float>(far_shift_.z)} * (1.0f / kUnit);
+        const float low = -1350.0f + static_cast<float>(far_shift_.y) / kUnit;
         const int frame = std::clamp(static_cast<int>(at), 0, 9);
         const float t = at - static_cast<float>(frame);
-        draw(0, std::format("nova_{}", frame), there, {.scale = both(size), .alpha = light * (1.0f - t), .height = -1350.0f});
-        draw(0, std::format("nova_{}", std::min(frame + 1, 9)), there, {.scale = both(size), .alpha = light * t, .height = -1350.0f});
+        draw(0, std::format("nova_{}", frame), there, {.scale = both(size), .alpha = light * (1.0f - t), .height = low});
+        draw(0, std::format("nova_{}", std::min(frame + 1, 9)), there, {.scale = both(size), .alpha = light * t, .height = low});
     }
     paint_comets(bg);
     for (const auto& a : bg.asteroids()) {

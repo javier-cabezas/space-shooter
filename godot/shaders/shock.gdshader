@@ -28,9 +28,13 @@ void fragment() {
 	vec2 at = UV * 2.0 - 1.0;
 	float r = length(at);
 	float t = own.x;
-	float a = atan(at.y, at.x);
+	float a = r > 1e-5 ? atan(at.y, at.x) : 0.0;
+	float most = 0.08 + 0.90 * (1.0 - pow(1.0 - t, 1.7));
+	if (r > most + 0.09 || r < most * 0.97 - 4.5 * (0.05 + 0.16 * t)) {
+		discard;
+	}
 	float rough = ragged(a, 9.0, own.y) * 0.5 + ragged(a, 31.0, own.y + 4.0) * 0.3 + ragged(a, 83.0, own.y + 9.0) * 0.2;
-	float front = (0.08 + 0.90 * (1.0 - pow(1.0 - t, 1.7))) * (0.97 + 0.03 * ragged(a, 7.0, own.y + 2.0));
+	float front = most * (0.97 + 0.03 * ragged(a, 7.0, own.y + 2.0));
 	float thin = 0.007 + 0.016 * t;
 	float behind = front - r;
 	float edge = exp(-behind * behind / (thin * thin));

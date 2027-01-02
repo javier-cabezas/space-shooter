@@ -11,14 +11,15 @@ varying flat float long_;   // half its length, in widths
 varying flat vec4 own;
 varying flat vec3 tint;
 
-const float HALO = 4.5;  // how far around it the glow goes, in widths
+const float HALO = 3.7;  // how far around it the glow goes, in widths
 
 void vertex() {
 	float half_ = length(MODEL_MATRIX[2].xyz);
 	float wide = length(MODEL_MATRIX[0].xyz);
 	vec3 ahead = -MODEL_MATRIX[2].xyz / half_;
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
-	vec3 over = normalize(cross(ahead, to_eye));
+	vec3 over = cross(ahead, to_eye);
+	over = dot(over, over) > 1e-8 ? normalize(over) : INV_VIEW_MATRIX[0].xyz;  // right at the eye
 	vec3 along = cross(to_eye, over);  // as it is seen: shorter when it flies at the eye or away
 	along *= sign(dot(along, ahead));
 	float seen = max(abs(dot(along, ahead)), 0.25);

@@ -39,11 +39,15 @@ var _like := {}
 var _meshes := {}
 var _loading := {}
 var _edges: Array[MeshInstance3D] = []
+var _far_plane: MeshInstance3D
 var _clouds: ShaderMaterial
 var _stars: ShaderMaterial
 var _dust: ShaderMaterial
 var _scroll := 0.0
+var _whose := Vector2i(-1, 0)
 var _travel := 0.0  # in seconds of the usual speed
+var _fire: ShaderMaterial
+var _sky_points: MultiMesh
 var _haste := 1.0   # and how fast that is now
 var _planet := Node3D.new()
 var _ball: ShaderMaterial
@@ -155,15 +159,15 @@ func _points(many: int, priority: int, values: Dictionary) -> ShaderMaterial:
 
 func _space() -> void:
 	# The clouds are a picture far under the field. The stars are all over the space behind the planet, and dust goes by in front of it.
-	var plane := MeshInstance3D.new()
+	_far_plane = MeshInstance3D.new()
 	var clouds := PlaneMesh.new()
 	clouds.size = Vector2(4000, 4000)
 	_clouds = material(preload("res://shaders/space.gdshader"), -100, {"picture": load("res://baked/backdrop.png")})
 	clouds.material = _clouds
-	plane.mesh = clouds
-	plane.position.y = -CLOUDS
-	add_child(plane)
+	_far_plane.mesh = clouds
+	add_child(_far_plane)
 	_stars = _points(36000, -99, {})
+	_sky_points = (get_child(-1) as MultiMeshInstance3D).multimesh
 	_dust = _points(2600, -25, {"dust": true, "depths": Vector2(9, 110), "reach": Vector4(-1.6, 1.6, -2.6, 0.7), "size": 0.8, "bright": 0.3,
 		"tint": Vector3(0.62, 0.72, 0.95)})
 	var ball := MeshInstance3D.new()
@@ -199,6 +203,7 @@ func _space() -> void:
 	square.size = Vector2.ONE
 	_star_look = material(preload("res://shaders/star.gdshader"), -70)
 	square.material = _star_look
+	square.custom_aabb = AABB(Vector3.ONE * -1.0, Vector3.ONE * 2.0)  # it is drawn twice as large, and faces the eye
 	_star.mesh = square
 	_star.scale = Vector3.ONE * 40.0
 	_star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -225,11 +230,21 @@ func _space() -> void:
 
 
 ## What is far away is as large, and where, as the game has it, when it is looked at from above.
-func lay_out(eye: Vector3) -> void:
+func lay_out(eye: Vector3, wide: float) -> void:
+	var out := maxf(1.0, wide / 1.7)  # a very wide window sees farther to the sides
+	_stars.set_shader_parameter("reach", Vector4(-1.9 * out, 1.9 * out, -2.9, 0.6))
+	_dust.set_shader_parameter("reach", Vector4(-1.6 * out, 1.6 * out, -2.6, 0.7))
 	flight.set_resting_eye(eye)
 	_clouds.set_shader_parameter("eye", eye)
 	for m: ShaderMaterial in [_stars, _dust]:
 		m.set_shader_parameter("eye_height", eye.y)
+
+
+## 0 is for the weakest graphics chips and 2 for the strong ones.
+func set_quality(to: int) -> void:
+	_fire.set_shader_parameter("steps", [8, 12, 16][to])
+	_fire.set_shader_parameter("fine", to > 0)
+	_sky_points.visible_instance_count = [14000, 24000, 36000][to]
 
 
 ## `eye` is where the camera rests, and `off` how far from its usual place it is now.
@@ -237,6 +252,7 @@ func show_space(s: Dictionary, eye: Vector3, off: Vector3, with_planet: bool, wi
 	var along := off * STEADY
 	flight.set_far_shift(along)
 	_stars.set_shader_parameter("along", along)
+	_far_plane.position = along + Vector3(0, -CLOUDS, 0)  # it stays behind the planet
 	for e in _edges:
 		e.visible = with_edges
 	_clouds.set_shader_parameter("scroll", s.scroll[0] / 900.0)
@@ -244,15 +260,21 @@ func show_space(s: Dictionary, eye: Vector3, off: Vector3, with_planet: bool, wi
 	# The game counts how far the sky has gone by, and starts over every two screens. Here it goes on.
 	var gone := fposmod(s.scroll[2] - _scroll, 1800.0)
 	_scroll = s.scroll[2]
-	if gone > 200.0:
-		gone = 0.0  # another flight
+	var sky := Vector2i(s.flights, 1 if s.flying else 0)
+	if sky != _whose:  # the sky of another flight, or of the menus
+		_whose = sky
+		gone = 0.0
+		if _travel > 3600.0:
+			_travel = 0.0  # the numbers would get too large to be exact
 	_travel += gone / 55.0
-	_haste = lerpf(_haste, gone / 55.0 / maxf(delta, 0.001), 1.0 - exp(-delta * 12.0))
+	if not s.flying or s.screen in ["playing", "over"]:  # while it waits, the streaks stay as they are
+		_haste = lerpf(_haste, gone / 55.0 / maxf(delta, 0.001), 1.0 - exp(-delta * 12.0))
 	for l: Array in [[_stars, 1.9], [_dust, 10.0]]:
 		l[0].set_shader_parameter("travel", _travel * l[1])
 		l[0].set_shader_parameter("trail", _haste * l[1] * 0.02)
 	_planet.visible = with_planet
 	_star.visible = with_planet
+	_nova.visible = false
 	if not with_planet:
 		return
 	var look: Array = PLANETS[s.planet_kind]
@@ -278,7 +300,7 @@ func show_space(s: Dictionary, eye: Vector3, off: Vector3, with_planet: bool, wi
 	_nova.visible = burst.z > 0.02
 	if _nova.visible:
 		_nova.light_energy = 2.6 * burst.z
-		_nova.look_at_from_position(Vector3(burst.x, 0.35, burst.y), Vector3.ZERO)
+		_nova.look_at_from_position(Vector3(burst.x, 0.35, burst.y), Vector3.ZERO, Vector3.FORWARD)
 	_ball.set_shader_parameter("light", light)
 	_air.set_shader_parameter("light", light * 0.8)
 	(_rings.mesh as PlaneMesh).material.set_shader_parameter("light", light)
@@ -393,9 +415,11 @@ func _bursts() -> void:
 	var square := PlaneMesh.new()
 	square.size = Vector2.ONE
 	square.custom_aabb = AABB(Vector3.ONE * -1.0, Vector3.ONE * 2.0)
-	square.material = material(preload("res://shaders/burst.gdshader"), 11, {"lumps": cube})
+	# Under the light of the shots, the beams and the bars of what is hurt, which it would cover.
+	_fire = material(preload("res://shaders/burst.gdshader"), 8, {"lumps": cube})
+	square.material = _fire
 	flight.add_model("burst", square, 64, false)
-	flight.add_model("spray", _spray_mesh(), 48, false)
+	flight.add_model("spray", _spray_mesh(), 64, false)
 	var flat := PlaneMesh.new()
 	flat.size = Vector2(2, 2)
 	flat.material = material(preload("res://shaders/shock.gdshader"), 12)

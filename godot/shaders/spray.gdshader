@@ -25,12 +25,13 @@ void vertex() {
 	float n = UV2.x + INSTANCE_CUSTOM.y * 7.31;
 	float size = length(MODEL_MATRIX[0].xyz);
 	vec3 from = any_way(n) * 0.34 * hash(n + 0.11);
-	vec3 way = normalize(from * 2.0 + any_way(n + 5.0) * 0.6);
+	vec3 way = normalize(from * 2.0 + any_way(n + 5.0) * 0.6 + vec3(1e-5));
 	float speed = mix(0.15, 1.25, pow(hash(n + 0.71), 2.2));
 	float life = mix(0.45, 1.0, hash(n + 0.53));
 	float left = clamp(1.0 - t / life, 0.0, 1.0) * smoothstep(0.02, 0.10, t);
 	vec3 head = MODEL_MATRIX[3].xyz + (from + way * speed * spread_(t)) * size;
-	vec3 over = normalize(cross(way, CAMERA_POSITION_WORLD - head));
+	vec3 over = cross(way, CAMERA_POSITION_WORLD - head);
+	over = dot(over, over) > 1e-8 ? normalize(over) : INV_VIEW_MATRIX[0].xyz;
 	float wide = (0.004 + 0.016 * pow(hash(n + 0.19), 3.0)) * size + 0.05;
 	at = UV * 2.0 - 1.0;
 	vec3 p = head + over * at.x * wide - way * at.y * wide * (1.0 + 0.9 * speed);

@@ -287,6 +287,7 @@ The Godot version draws these with shaders in `godot/shaders/`, in the depth und
   its own, so the near ones go by faster from any side. Most are as small and faint as a pixel allows. A few are brighter,
   with a soft glow and never with spikes, which belong to lenses. They don't twinkle, which takes air. Their colours go
   from orange over white to blue, as their heat does. They stand closer together in some places than in others.
+- The **graphics** option draws 14,000, 24,000 or all of the stars, and the fireballs in 8, 12 or 16 steps.
 - **Dust** (the same shader) goes by between the field and the planet. It is what shows the speed: motes in a mission,
   streaks in a race. It stays fainter than any shot.
 - **The clouds** lie behind all of it, and only the way one looks counts for them, as they are so far off.
@@ -301,7 +302,7 @@ The Godot version draws these with shaders in `godot/shaders/`, in the depth und
   balls of fire that go off one after the other, bright in their folds and darker outside, which cool from white over orange
   to a dark red and tear apart. Embers drift out of them as points, and never as rays from the middle, which look like
   fireworks. Big ones drive a thin ring ahead, each in a plane of its own, and pieces of the hull burn as they fly off.
-  There is no smoke. What has gone dark is gone. They last a little longer than in the game, where nothing depends on it.
+  There is no smoke. What has gone dark is gone. They lie under the light of the shots and the bars of what is hurt. They last a little longer than in the game, where nothing depends on it.
   Each lights the hulls around it. Stones leave a thin dust in the sunlight.
 - **Shots** (`bolt.gdshader`) are bolts of plasma: a rod, white hot inside, in a sheath of its colour, thick at the front and
   thinner behind. Ours are blue, amber or violet by the ship, green from the squadron. The enemy's are red, the big ones

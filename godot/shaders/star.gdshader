@@ -15,7 +15,7 @@ void vertex() {
 
 void fragment() {
 	float r = length(at);
-	float a = atan(at.y, at.x);
+	float a = r > 1e-5 ? atan(at.y, at.x) : 0.0;
 	float edge = pow(max(1.0 - r, 0.0), 2.0);
 	float rays = 0.5 + 0.25 * sin(a * 7.0 + 0.6 + TIME * 0.05) + 0.25 * sin(a * 12.0 + 2.1 - TIME * 0.07);
 	float disc = 1.0 - smoothstep(0.020, 0.040, r);
