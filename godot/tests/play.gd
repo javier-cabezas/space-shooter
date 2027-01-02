@@ -60,6 +60,7 @@ func open(screen: String, way: Key) -> void:
 
 func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
+	main.args["seed"] = "1"  # the same flights each time
 	root.add_child(main)
 	await frames(30)
 	on("title", "it starts at the title")

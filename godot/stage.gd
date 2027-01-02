@@ -7,7 +7,7 @@ const SUN := Vector3(-0.75, 0.95, -0.55)
 const SHIPS := ["player_lance", "player_aegis", "player_wisp"]
 # How many of each may be seen at once, where it isn't 24.
 const MOST := {
-	"captain": 2, "missile": 96, "target": 32, "target_face": 32, "drone": 48, "drone_gunner": 48, "drone_weaver": 48,
+	"captain": 2, "missile": 96, "target": 32, "target_face": 32, "drone": 48, "drone_gunner": 48, "drone_weaver": 48, "dart": 48, "dart_returner": 48,
 	"debris_plate": 160, "debris_wing": 160, "debris_strut": 160, "debris_rock": 160, "debris_shard": 160,
 	"station_perch": 1, "hauler": 1, "scow": 1, "mast": 1,
 }

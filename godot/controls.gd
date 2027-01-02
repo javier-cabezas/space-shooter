@@ -62,13 +62,15 @@ func handle(event: InputEvent, view: View) -> void:
 					_let_go_of_mouse()
 			_button("k%d" % key, KEYS[key], event.pressed)
 	elif event is InputEventMouseMotion:
+		var was := view.field_at(_pixel)
 		_pixel = event.position
 		if not flying:
+			_seen = false
 			return
-		var at := view.field_at(event.position)
+		var at := view.field_at(_pixel)
 		if not _seen or _now() - _moved_at > 0.3:
 			# Where it lay until now, as the camera sees that now.
-			_from = view.field_at(_pixel) if _seen else at
+			_from = was if _seen else at
 		_seen = true
 		_mouse = at
 		_moved_at = _now()
@@ -105,7 +107,7 @@ func handle(event: InputEvent, view: View) -> void:
 
 ## Move x and y, aim x and y, the point that is aimed at, whether there is one, and the left stick as it is.
 func axes(view: View) -> PackedFloat32Array:
-	if _mouse_aims:  # the camera may have moved under it
+	if _seen or _mouse_aims:  # the camera may have moved under it
 		_from += view.field_at(_pixel) - _mouse
 		_mouse = view.field_at(_pixel)
 	var bits := held()
@@ -130,6 +132,11 @@ func fly(on: bool) -> void:
 		for button in ["m1", "m2"]:
 			_down.erase(button)  # held into a menu, it is no press there
 	flying = on
+
+
+## The pointer left the window: where it comes back says nothing about how it was moved.
+func mouse_left() -> void:
+	_seen = false
 
 
 ## A new flight starts pointing up the screen, until the mouse is moved or clicked again.

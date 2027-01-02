@@ -28,6 +28,7 @@ var playing := false
 var full := false
 var graphics := 2  # as in the options: 0 low, 1 medium, 2 high
 var keeps := false  # it is being played, and not looked at by a script
+var alone := true  # nobody is at the controls: a demo, a picture, a measurement or a test
 var shots: Array[float] = []
 var taking := false
 var stay_up := false  # the player wants no camera that goes behind the ship by itself in this duel
@@ -44,8 +45,8 @@ func _ready() -> void:
 		shots.append(float(t))
 	for p in args.get("press", "").split(",", false):
 		presses.append(p.split(":"))
-	keeps = args.has("keep") or not (args.has("demo") or args.has("shots") or args.has("press") or args.has("bench") or args.has("fresh")
-		or args.has("hull") or args.has("mission") or args.has("act") or args.has("wave") or DisplayServer.get_name() == "headless")
+	alone = args.has("demo") or args.has("shots") or args.has("press") or args.has("bench") or DisplayServer.get_name() == "headless"
+	keeps = args.has("keep") or not (alone or args.has("fresh") or args.has("hull") or args.has("mission") or args.has("act") or args.has("wave"))
 	stage.at_once = not shots.is_empty() or args.has("record")
 	add_child(view)
 	add_child(flight)
@@ -153,8 +154,10 @@ func _set_graphics(to: int) -> void:
 # ---------------------------------------------------------------- what comes in
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and keeps:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not alone:
 		_hold()
+	elif what == NOTIFICATION_WM_MOUSE_EXIT:
+		controls.mouse_left()
 
 
 ## Alt-Tab or a pad that was unplugged: the run doesn't go on unseen.
@@ -349,7 +352,7 @@ func _report(delta: float) -> void:
 			get_tree().quit()
 		return
 	if args.has("bench"):
-		if time > 3.0:
+		if time > 3.0 and playing:
 			bench.append(delta)
 			bench_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 		if time >= float(args.get("seconds", "60")) + 3.0:
@@ -360,6 +363,9 @@ func _report(delta: float) -> void:
 
 
 func _print_bench() -> void:
+	if bench.is_empty():
+		push_error("nothing was flown, so there is nothing to measure")
+		return
 	var total := 0.0
 	for d in bench:
 		total += d
