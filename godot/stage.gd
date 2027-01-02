@@ -23,6 +23,11 @@ const PLANETS := [
 	["volcanic", 15.0, -0.22, 260.0, Color(0.62, 0.20, 0.08), false],
 	["moon", 15.0, 0.14, 300.0, Color.BLACK, false],
 ]
+const STARS := [  # the star near each of them: the light on the hulls, and its colour in the sky
+	Color(1.0, 0.84, 0.64), Color(1.0, 0.94, 0.84), Color(0.80, 0.90, 1.0), Color(1.0, 0.76, 0.58), Color(0.93, 0.95, 1.0),
+]
+const STAR_AT := Vector2(16, 232)  # on the field as seen from above, where the light comes from
+const STEADY := 0.97  # how much of the way the camera goes what is far off goes along, so that it hardly moves in the picture
 const CLOUDS := 210.0  # how far under the field they are
 const SKY := Vector3(0.72, 0.88, 1.2)
 
@@ -45,6 +50,9 @@ var _ball: ShaderMaterial
 var _air: ShaderMaterial
 var _rings: MeshInstance3D
 var _kind := -1
+var _star: MeshInstance3D
+var _star_look: ShaderMaterial
+var _nova: DirectionalLight3D
 
 
 func _init(of: ShooterFlight) -> void:
@@ -83,9 +91,9 @@ static func material(shader: Shader, priority: int, values := {}) -> ShaderMater
 static func add_light(to: Node, clear := false) -> DirectionalLight3D:
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.94, 0.86)
-	sun.light_energy = 2.0
+	sun.light_energy = 2.9
 	sun.light_angular_distance = 1.0
-	sun.light_specular = 0.5
+	sun.light_specular = 0.8
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 320.0
@@ -107,7 +115,7 @@ static func add_light(to: Node, clear := false) -> DirectionalLight3D:
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.4
+	env.ambient_light_energy = 1.1
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
@@ -182,10 +190,23 @@ func _space() -> void:
 	flat.size = Vector2(4, 4)
 	flat.material = material(preload("res://shaders/rings.gdshader"), -49)
 	_rings.mesh = flat
-	_rings.basis = Basis(Vector3.UP, deg_to_rad(17.0)) * Basis(Vector3.RIGHT, deg_to_rad(-74.0))
+	_rings.basis = Basis(Vector3.UP, deg_to_rad(17.0)) * Basis(Vector3.RIGHT, deg_to_rad(-62.0))
 	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_planet.add_child(_rings)
 	add_child(_planet)
+	_star = MeshInstance3D.new()
+	var square := PlaneMesh.new()
+	square.size = Vector2.ONE
+	_star_look = material(preload("res://shaders/star.gdshader"), -70)
+	square.material = _star_look
+	_star.mesh = square
+	_star.scale = Vector3.ONE * 40.0
+	_star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_star)
+	_nova = DirectionalLight3D.new()
+	_nova.light_color = Color(0.72, 0.84, 1.0)
+	_nova.visible = false
+	add_child(_nova)
 	# Where the field ends, for a window that shows more than it.
 	for side in [-1.0, 1.0]:
 		var edge := MeshInstance3D.new()
@@ -211,7 +232,11 @@ func lay_out(eye: Vector3) -> void:
 		m.set_shader_parameter("eye_height", eye.y)
 
 
-func show_space(s: Dictionary, eye: Vector3, with_planet: bool, with_edges: bool, delta: float) -> void:
+## `eye` is where the camera rests, and `off` how far from its usual place it is now.
+func show_space(s: Dictionary, eye: Vector3, off: Vector3, with_planet: bool, with_edges: bool, delta: float) -> void:
+	var along := off * STEADY
+	flight.set_far_shift(along)
+	_stars.set_shader_parameter("along", along)
 	for e in _edges:
 		e.visible = with_edges
 	_clouds.set_shader_parameter("scroll", s.scroll[0] / 900.0)
@@ -227,6 +252,7 @@ func show_space(s: Dictionary, eye: Vector3, with_planet: bool, with_edges: bool
 		l[0].set_shader_parameter("travel", _travel * l[1])
 		l[0].set_shader_parameter("trail", _haste * l[1] * 0.02)
 	_planet.visible = with_planet
+	_star.visible = with_planet
 	if not with_planet:
 		return
 	var look: Array = PLANETS[s.planet_kind]
@@ -242,6 +268,17 @@ func show_space(s: Dictionary, eye: Vector3, with_planet: bool, with_edges: bool
 			m.set_shader_parameter("air", look[4])
 		_ball.set_shader_parameter("night_glow", look[5])
 		_rings.visible = look[0] == "gas"
+	var star: Color = STARS[s.planet_kind]
+	key.light_color = star
+	_star_look.set_shader_parameter("tint", star)
+	var there := Vector3(STAR_AT.x - 300.0, 0, STAR_AT.y - 450.0) * 0.1
+	_star.position = there + (there - eye) * (170.0 / eye.y) + along
+	# One that blows up in the distance throws its light on the hulls too.
+	var burst: Vector3 = s.nova
+	_nova.visible = burst.z > 0.02
+	if _nova.visible:
+		_nova.light_energy = 2.6 * burst.z
+		_nova.look_at_from_position(Vector3(burst.x, 0.35, burst.y), Vector3.ZERO)
 	_ball.set_shader_parameter("light", light)
 	_air.set_shader_parameter("light", light * 0.8)
 	(_rings.mesh as PlaneMesh).material.set_shader_parameter("light", light)
@@ -249,7 +286,7 @@ func show_space(s: Dictionary, eye: Vector3, with_planet: bool, with_edges: bool
 	_ball.set_shader_parameter("drift", -fposmod(0.35 * s.clock / look[3], 1.0))
 	var depth := 90.0
 	var at := Vector3(s.planet.x - 300.0, 0, s.planet.y - 450.0) * 0.1
-	_planet.position = at + (at - eye) * (depth / eye.y)
+	_planet.position = at + (at - eye) * (depth / eye.y) + along
 	_planet.scale = Vector3.ONE * look[1] * s.planet.z * (1.0 + depth / eye.y)
 	_planet.get_node("ball").basis = Basis(Vector3.UP, -look[2]) * Basis(Vector3.RIGHT, deg_to_rad(-75.0)) * Basis(Vector3.UP, TAU * turned)
 
@@ -343,13 +380,13 @@ func mesh(name: String, alone := false) -> ArrayMesh:
 	return made
 
 
-## What an explosion is made of: a ball of hot gas, and bits that fly out of it.
+## What an explosion is made of: a fireball, embers that fly out of it and the shock that runs ahead. And the shots.
 func _bursts() -> void:
 	var lumps := FastNoiseLite.new()
 	lumps.seed = 5
 	lumps.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	lumps.frequency = 0.07
-	lumps.fractal_octaves = 3
+	lumps.fractal_octaves = 4
 	var cube := ImageTexture3D.new()
 	var slices := lumps.get_seamless_image_3d(48, 48, 48)
 	cube.create(slices[0].get_format(), 48, 48, 48, false, slices)
@@ -359,6 +396,16 @@ func _bursts() -> void:
 	square.material = material(preload("res://shaders/burst.gdshader"), 11, {"lumps": cube})
 	flight.add_model("burst", square, 64, false)
 	flight.add_model("spray", _spray_mesh(), 48, false)
+	var flat := PlaneMesh.new()
+	flat.size = Vector2(2, 2)
+	flat.material = material(preload("res://shaders/shock.gdshader"), 12)
+	flight.add_model("shock", flat, 24, false)
+	for l: Array in [["bolt", 12, 256], ["enemy_bolt", 21, 512]]:
+		var long_ := PlaneMesh.new()
+		long_.size = Vector2(2, 2)
+		long_.custom_aabb = AABB(Vector3.ONE * -6.0, Vector3.ONE * 12.0)
+		long_.material = material(preload("res://shaders/bolt.gdshader"), l[1])
+		flight.add_model(l[0], long_, l[2], false)
 
 
 func _spray_mesh() -> Mesh:
@@ -375,22 +422,26 @@ func _spray_mesh() -> Mesh:
 	return bits
 
 
-## The head of a comet and its two tails, as squares and bands that the shader lays out.
+## The head of a comet, its gas, its trail and the grains in it, as squares and bands that the shader lays out.
 func _comet() -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var first := 0
-	for part: Array in [[2, 24], [1, 16], [0, 1]]:
-		for row: int in part[1] + 1:
+	var parts := [[2, 0, 56], [1, 0, 12]]
+	for i in 150:
+		parts.append([3, i, 1])
+	parts.append([0, 0, 1])
+	for part: Array in parts:
+		for row: int in part[2] + 1:
 			for x in 2:
-				st.set_uv(Vector2(x, float(row) / part[1]))
-				st.set_uv2(Vector2(part[0], 0))
+				st.set_uv(Vector2(x, float(row) / part[2]))
+				st.set_uv2(Vector2(part[0], part[1]))
 				st.add_vertex(Vector3(x, 0, row))
-		for row: int in part[1]:
+		for row: int in part[2]:
 			var a := first + row * 2
 			for i in [a, a + 1, a + 2, a + 1, a + 3, a + 2]:
 				st.add_index(i)
-		first += (part[1] + 1) * 2
+		first += (part[2] + 1) * 2
 	var made := st.commit()
 	made.custom_aabb = AABB(Vector3.ONE * -2.0, Vector3.ONE * 4.0)
 	made.surface_set_material(0, material(preload("res://shaders/comet.gdshader"), -60))

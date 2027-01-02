@@ -290,9 +290,20 @@ The Godot version draws these with shaders in `godot/shaders/`, in the depth und
 - **Dust** (the same shader) goes by between the field and the planet. It is what shows the speed: motes in a mission,
   streaks in a race. It stays fainter than any shot.
 - **The clouds** lie behind all of it, and only the way one looks counts for them, as they are so far off.
-- **A comet** (`comet.gdshader`) is a small bright nucleus in a greenish coma, with a wide, bent tail of pale dust and a straight,
-  thin one of blue gas with threads in it. The tails lie in space, pointing down and back. It passes behind the planet.
-- **Explosions** (`burst.gdshader`, `spray.gdshader`) have no smoke and nothing that billows, as there is no air. Hot gas flies
-  apart evenly to all sides, drawn out along its way, thins out and cools from white over orange to a dark red. Bits of
-  glowing metal shoot out of it, and nothing that flies off slows down. Stones leave a thin dust in the sunlight.
+- **What is far off stays put.** The planet, the star, the comets and the stars go along with the camera for 97% of its way
+  (`STEADY` in `stage.gd`), so they hardly move in the picture when the ship flies from side to side.
+- **The star** (`star.gdshader`) that lights the hulls stands in the sky where their light comes from. Each planet has one of
+  its own colour (`STARS`), and the light on the hulls has that colour too. A supernova throws its light on them as well.
+- **A comet** (`comet.gdshader`) is a small bright nucleus in a greenish coma with a short blue tail of gas. Its dust stays where
+  it let go of it: a trail of 11 seconds that lies along the way it came, spreads, comes apart into puffs and threads and grows
+  faint, with grains that glitter in it. It is still there when the head has left the sky. It passes behind the planet.
+- **Explosions** (`burst.gdshader`, `spray.gdshader`, `shock.gdshader`) are fireballs, as in the films: a white flash, then six
+  balls of fire that go off one after the other, bright in their folds and darker outside, which cool from white over orange
+  to a dark red and tear apart. Embers drift out of them as points, and never as rays from the middle, which look like
+  fireworks. Big ones drive a thin ring ahead, each in a plane of its own, and pieces of the hull burn as they fly off.
+  There is no smoke. What has gone dark is gone. They last a little longer than in the game, where nothing depends on it.
+  Each lights the hulls around it. Stones leave a thin dust in the sunlight.
+- **Shots** (`bolt.gdshader`) are bolts of plasma: a rod, white hot inside, in a sheath of its colour, thick at the front and
+  thinner behind. Ours are blue, amber or violet by the ship, green from the squadron. The enemy's are red, the big ones
+  larger and orange, and shells amber. What hits is at the front of the bolt.
   A missile leaves a glow that is gone at once.

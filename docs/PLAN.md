@@ -307,6 +307,9 @@ up. Until the last step the SDL game stays the one that is released, and both ru
     that hold up from behind the ship as well.
   - [x] **Explosions.** No smoke, which looks out of place in space. Instead a flash, hot gas that spreads and thins out evenly,
     sparks and glowing debris that fly on without slowing down. The smoke of damaged ships, lost guns and missiles is looked at in the same go.
+  - [x] **After Javier played it** (2027-01-02). The planets hardly move when the ship flies from side to side. Comets leave a
+    long trail that spreads behind them. Explosions are fireballs, where they looked like fireworks. Explosions, shots and a star
+    in the sky light the hulls. Shots are bolts, as from a blaster, where they looked like balls.
 - [ ] **7. The switch.** Once every mission has been flown in both, the Godot build is the one that is released. `src/platform`,
   SDL and the pictures that only they use go.
 

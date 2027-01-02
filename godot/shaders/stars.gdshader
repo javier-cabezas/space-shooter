@@ -13,6 +13,7 @@ uniform float bright = 0.25;
 uniform float size = 1.0;
 uniform vec3 tint = vec3(1.0);
 uniform bool dust = false;
+uniform vec3 along = vec3(0.0);  // how far they go with the camera
 
 varying vec2 at;            // from the middle of the point, in its own sizes
 varying flat float length_; // of its streak, in the same
@@ -55,6 +56,7 @@ void vertex() {
 
 	// Few are bright, as in the sky, and what is farther off is fainter.
 	float power = pow(max(b.x, 0.0001), -0.55);
+	p += along;
 	vec3 from = p - CAMERA_POSITION_WORLD;
 	float slant = from.y * from.y / dot(from, from);
 	float flux = power * slant * bright;

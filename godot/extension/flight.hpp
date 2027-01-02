@@ -56,6 +56,8 @@ public:
     void set_sound(const godot::Ref<ShooterSound>& sound) { sound_ = sound; }
     void set_camera(godot::Camera3D* camera) { camera_ = camera; }
     void set_resting_eye(const godot::Vector3& eye) { rest_ = eye; }
+    /// What is far off goes this far along with the camera, so that it stays where it is in the picture.
+    void set_far_shift(const godot::Vector3& by) { far_shift_ = by; }
 
     // ---- playing
     /// Starts the game. `options` may have: seed; demo (it flies itself); keep (reads and writes the player's pilots and
@@ -149,6 +151,8 @@ private:
     void step(const shooter::PlayerInput& input);
     void new_flight();
     void paint();
+    void bolt(const shooter::Bullet& b, float length, float width, Tint tint, float bright, float white, float boil, float depth);
+    void paint_comets(const shooter::BackgroundSim& bg);
     void paint_sky(const shooter::BackgroundSim& bg);
     void paint_blasts();
     void paint_blast_light();
@@ -229,6 +233,25 @@ private:
         Vec2 at;
         float age = 0.0f;
     };
+    /// An explosion as it is shown here: its fire lasts longer than the one of the game, and nothing depends on it.
+    struct Blaze {
+        Vec2 pos;
+        float size = 40.0f;
+        shooter::Blast kind = shooter::Blast::Wreck;
+        std::uint32_t look = 0;
+        float age = 0.0f;
+        float life = 1.0f;
+    };
+    std::vector<Blaze> blazes_;
+    /// A comet with its trail, which is still there when its head has left the sky.
+    struct Trail {
+        shooter::BackgroundSim::Comet comet;
+        float come = 0.0f;  // how far it has flown
+        float gone = 0.0f;  // for how long the game has not had it any more
+    };
+    std::vector<Trail> trails_;
+    const shooter::BackgroundSim* sky_ = nullptr;  // whose comets they are
+    godot::Vector3 far_shift_;
     std::vector<Ripple> ripples_;  // where the ship went through the field
     float jolt_ = 0.0f;
     double clock_ = 0.0;    // stands still while the run waits
