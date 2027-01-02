@@ -121,18 +121,6 @@ def main():
     sprites.save(os.path.join(OUT, "sprites.png"))
     note(1, places, lambda name: scales.get(name, scale))
 
-    frames = {}
-    for name in ("blast_small_0", "blast_small_1", "blast_small_2", "blast_large_0", "blast_large_1"):
-        s = sheet(os.path.join(effects, "blasts.txt"), name)
-        with Image.open(os.path.join(effects, name + ".png")) as img:
-            img = img.convert("RGBA")
-            for i in range(s["frames"]):
-                x, y = i % s["columns"] * s["w"], i // s["columns"] * s["h"]
-                frames["%s_%d" % (name, i)] = img.crop((x, y, x + s["w"], y + s["h"]))
-    blasts, places = pack(frames, 1500)
-    blasts.save(os.path.join(OUT, "blasts.png"))
-    note(2, places, 1)
-
     models = os.path.join(BAKED, "models")
     sky = {}
     nova = sheet(os.path.join(models, "models.txt"), "supernova")
@@ -141,11 +129,9 @@ def main():
         for i in range(nova["frames"]):
             x, y = i % nova["columns"] * nova["w"], i // nova["columns"] * nova["h"]
             sky["nova_%d" % i] = img.crop((x, y, x + nova["w"], y + nova["h"]))
-    with Image.open(os.path.join(models, "comet.png")) as img:
-        sky["comet"] = img.convert("RGBA")
     packed, places = pack(sky, 2048)
     packed.save(os.path.join(OUT, "sky.png"))
-    note(3, places, lambda name: nova["scale"] if name.startswith("nova") else 2)
+    note(2, places, nova["scale"])
 
     with open(os.path.join(OUT, "pictures.txt"), "w", encoding="ascii", newline="\n") as f:
         f.write("".join("%s\n" % line for line in lines))
@@ -153,15 +139,15 @@ def main():
     for name in planets:
         shutil.copy(os.path.join(models, name + ".png"), OUT)
     screens(os.path.join(OUT, "screens"))
-    for name in ("backdrop", "stars_far", "stars_near", "icon"):
+    for name in ("backdrop", "icon"):
         shutil.copy(os.path.join(BAKED, name + ".png"), OUT)
     # These are looked at from far off and at a slant, which needs smaller copies of them. Godot fills in the rest.
-    for name in ["backdrop", "stars_far", "stars_near"] + planets:
+    for name in ["backdrop"] + planets:
         with open(os.path.join(OUT, name + ".png.import"), "w", encoding="ascii") as f:
             f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n'
                     "[params]\n\nmipmaps/generate=true\ndetect_3d/compress_to=0\n")
     # Godot would compress these once it sees them in 3D, and the HUD draws from them too.
-    for name in ("shots", "sprites", "blasts", "sky"):
+    for name in ("shots", "sprites", "sky"):
         with open(os.path.join(OUT, name + ".png.import"), "w", encoding="ascii") as f:
             f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ndetect_3d/compress_to=0\n')
     # The mixer reads these itself, so Godot must leave them as they are: hence the extra ending.

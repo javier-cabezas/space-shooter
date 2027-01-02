@@ -132,9 +132,9 @@ void Effects::update(float dt) {
         x.age += dt;
         x.pos.y += kDrift * dt;
     }
-    const float spark_drag = std::exp(-3.0f * dt);
+    const float spark_drag = vacuum_ ? 1.0f : std::exp(-3.0f * dt);
     const float smoke_drag = std::exp(-4.0f * dt);
-    const float debris_drag = std::exp(-0.8f * dt);
+    const float debris_drag = vacuum_ ? 1.0f : std::exp(-0.8f * dt);
     for (Spark& s : sparks_) {
         s.age += dt;
         s.pos += s.vel * dt;

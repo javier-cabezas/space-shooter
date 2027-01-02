@@ -31,8 +31,6 @@ constexpr float smooth(float t) {
 constexpr Tint kHot{1.0f, 0.92f, 0.75f};
 constexpr Tint kGold{1.0f, 0.78f, 0.25f};
 constexpr Tint kTeal{0.35f, 0.95f, 0.95f};
-constexpr float kLargeBlast = 85.0f;
-constexpr std::array<std::string_view, 3> kPuffs{"puff_0", "puff_1", "puff_2"};
 constexpr std::array<std::string_view, 5> kPieces{"debris_plate", "debris_wing", "debris_strut", "debris_rock", "debris_shard"};
 constexpr Tint kHologram{0.75f, 0.55f, 1.0f};  // the Wisp's decoy and afterimages
 
@@ -160,7 +158,7 @@ void ShooterFlight::load_pictures(const String& manifest, const Array& sizes) {
             continue;
         }
         const int texture = static_cast<int>(part[0].to_int());
-        ERR_CONTINUE_MSG(texture < 0 || texture >= std::min<int>(static_cast<int>(sizes.size()), 4), "There is no such sheet of pictures.");
+        ERR_CONTINUE_MSG(texture < 0 || texture >= std::min<int>(static_cast<int>(sizes.size()), 3), "There is no such sheet of pictures.");
         const Vector2 size = sizes[texture];
         const auto n = [&](int i) { return static_cast<float>(part[i].to_float()); };
         const auto sx = static_cast<float>(size.x);
@@ -257,6 +255,7 @@ void ShooterFlight::close() {
 
 void ShooterFlight::new_flight() {
     game_->world().set_dives(dives_);
+    game_->world().set_vacuum(true);
     flights_ = game_->flights();
     seen_.clear();
     roll_ = pitch_ = jolt_ = plunge_ = gauge_ = 0.0f;
@@ -662,7 +661,15 @@ void ShooterFlight::paint_sky(const BackgroundSim& bg) {
         draw(0, std::format("nova_{}", std::min(frame + 1, 9)), n.pos, {.scale = both(size), .alpha = flash * gone * t, .height = -1350.0f});
     }
     for (const auto& c : bg.comets()) {
-        draw(0, "comet", c.pos, {.scale = both(c.scale), .angle = std::atan2(c.vel.y, c.vel.x), .alpha = 0.85f, .height = -100.0f});
+        // Behind the planet, where the resting camera sees it at its place on the field. It flies a little up towards the
+        // field, so its tails go down into the depth.
+        constexpr float kDepth = 150.0f;
+        const Vector3 at = place(c.pos);
+        const float zoom = 1.0f + kDepth / rest_.y;
+        const Vector3 behind = at + (at - rest_) * (kDepth / rest_.y);
+        const Vector3 back = Vector3(-c.vel.x, -0.45f * c.vel.length(), -c.vel.y).normalized();
+        const Vector3 side = Vector3(0, 1, 0).cross(back).normalized() * (c.vel.x < 0.0f ? -1.0f : 1.0f);
+        model("comet", {Basis(side, back.cross(side), back).scaled_local(Vector3(1, 1, 1) * (28.0f * c.scale * zoom)), behind}, c.scale * 40.0f);
     }
     for (const auto& a : bg.asteroids()) {
         if (a.hp > 0.0f) {
@@ -676,42 +683,26 @@ void ShooterFlight::paint_sky(const BackgroundSim& bg) {
 void ShooterFlight::paint_blasts() {
     const Effects& fx = world()->effects();
     for (const Smoke& s : fx.smoke()) {
-        const float t = s.age / s.lifetime;
-        const float shade = lerp(0.72f, 0.42f, t);
-        draw(0, kPuffs[s.look % 3U], s.pos,
-             {.scale = both(0.16f + 0.34f * std::sqrt(t)), .angle = static_cast<float>(s.look % 628U) * 0.01f,
-              .tint = {shade, shade * 0.97f, shade}, .alpha = 0.55f * (1.0f - t), .light = false, .facing = true, .height = -2.0f});
+        // There is no smoke without air: what a missile leaves behind glows for a moment and is gone.
+        const float t = std::min(s.age / 0.28f, 1.0f);
+        glow(0, s.pos, 11.0f + 9.0f * t, mix({1.0f, 0.62f, 0.28f}, {0.75f, 0.14f, 0.03f}, t), 0.42f * fading(t));
     }
     for (const Explosion& x : world()->explosions()) {
         const float t = std::clamp(x.progress(), 0.0f, 1.0f);
+        const auto own = static_cast<float>(x.look % 997U);
+        // All the gas is within this. The bits that fly out of it get twice as far.
+        const auto burst = [&](std::string_view part, float across, Tint tint, float dust, float bright) {
+            const Vector3 wide = Vector3(1, 1, 1) * (across * 0.5f * kUnit);
+            model(part, {Basis().scaled_local(wide), place(x.pos, 3.0f)}, t, tint, own, dust, bright);
+        };
         if (x.kind == Blast::Wreck || x.kind == Blast::Fire || x.kind == Blast::Shell) {
-            glow(0, x.pos, x.size * 2.6f, {1.0f, 0.42f, 0.12f}, 0.55f * fading(std::min(t * 1.7f, 1.0f)));
-            const bool large = x.size >= kLargeBlast;
-            const int last = large ? 29 : 19;
-            const float at = t * static_cast<float>(last);
-            const int frame = std::min(static_cast<int>(at), last);
-            const float part = at - static_cast<float>(frame);
-            const float scale = x.size * (large ? 1.15f : 1.35f) / 0.70f / (large ? 144.0f : 96.0f);
-            const float turn = (static_cast<float>(x.look / 7U % 61U) - 30.0f) * kDegToRad;
-            const std::string sheet = std::format("blast_{}_{}", large ? "large" : "small", x.look % (large ? 2U : 3U));
-            Look look{.scale = both(scale), .angle = turn, .light = false, .facing = true, .height = 3.0f};
-            look.alpha = std::min(2.0f * (1.0f - part), 1.0f);
-            draw(0, std::format("{}_{}", sheet, frame), x.pos, look);
-            if (frame < last) {
-                look.alpha = std::min(2.0f * part, 1.0f);
-                draw(0, std::format("{}_{}", sheet, frame + 1), x.pos, look);
-            }
+            glow(0, x.pos, x.size * 2.6f, {1.0f, 0.42f, 0.12f}, 0.40f * fading(std::min(t * 2.2f, 1.0f)));
+            burst("burst", x.size * 2.3f, {}, 0.0f, 1.0f);
+            burst("spray", x.size * 2.3f, {}, 0.0f, 1.0f);
             // The fire lights what flies past it.
             shine(x.pos, 14.0f, {1.0f, 0.56f, 0.24f}, std::clamp(x.size / 22.0f, 1.5f, 9.0f) * fading(t), x.size * 2.6f + 40.0f);
         } else if (x.kind == Blast::Rock || x.kind == Blast::Casing) {
-            const Tint dust{0.68f, 0.58f, 0.50f};
-            for (std::uint32_t i = 0; i < 5; ++i) {
-                const float angle = static_cast<float>(x.look % 628U) * 0.01f + static_cast<float>(i) * 1.2566f;
-                const float shade = 0.75f + 0.08f * static_cast<float>(i % 3U);
-                draw(0, kPuffs[(x.look + i) % 3U], x.pos + from_angle(angle, x.size * (0.08f + 0.26f * std::sqrt(t))),
-                     {.scale = both(x.size / 32.0f * (0.45f + 0.5f * std::sqrt(t))), .angle = angle * 2.0f,
-                      .tint = {dust.r * shade, dust.g * shade, dust.b * shade}, .alpha = 0.75f * (1.0f - t), .light = false, .facing = true});
-            }
+            burst("burst", x.size * 2.2f, {0.66f, 0.50f, 0.36f}, 1.0f, 0.30f);
         } else if (x.kind != Blast::Bomb) {
             shine(x.pos, 16.0f, tint_of(spark_hue(x.kind)), 5.0f * fading(t), x.size * 2.0f + 40.0f);
         } else {
@@ -1344,6 +1335,7 @@ void ShooterFlight::_bind_methods() {
     ClassDB::bind_method(D_METHOD("add_lights", "count"), &ShooterFlight::add_lights);
     ClassDB::bind_method(D_METHOD("set_sound", "sound"), &ShooterFlight::set_sound);
     ClassDB::bind_method(D_METHOD("set_camera", "camera"), &ShooterFlight::set_camera);
+    ClassDB::bind_method(D_METHOD("set_resting_eye", "eye"), &ShooterFlight::set_resting_eye);
     ClassDB::bind_method(D_METHOD("advance", "delta", "axes", "held", "pressed"), &ShooterFlight::advance);
     ClassDB::bind_method(D_METHOD("open", "options"), &ShooterFlight::open);
     ClassDB::bind_method(D_METHOD("close"), &ShooterFlight::close);

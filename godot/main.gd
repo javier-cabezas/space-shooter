@@ -298,7 +298,7 @@ func _see(delta: float) -> void:
 	else:
 		view.follow_none()
 	var pilots: bool = not state.flying and not title
-	stage.show_space(state, view.resting().origin, not pilots, state.flying and size.x / size.y > FIELD_ASPECT * 1.12)
+	stage.show_space(state, view.resting().origin, not pilots, state.flying and size.x / size.y > FIELD_ASPECT * 1.12, delta)
 	flash.color.a = 0.55 * state.flash if state.flying else 0.0
 	dim.visible = not state.flying
 	dim.color.a = 0.0 if state.screen == "title" else 0.43

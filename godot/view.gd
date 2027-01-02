@@ -16,7 +16,7 @@ var _follow := Vector2.ZERO
 
 func _init() -> void:
 	near = 1.0
-	far = 1400.0
+	far = 12000.0  # the last of the stars
 
 
 ## Where it looks from above, without any shake, for what has to fit that view.

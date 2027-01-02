@@ -55,6 +55,7 @@ public:
     void add_lights(int count);
     void set_sound(const godot::Ref<ShooterSound>& sound) { sound_ = sound; }
     void set_camera(godot::Camera3D* camera) { camera_ = camera; }
+    void set_resting_eye(const godot::Vector3& eye) { rest_ = eye; }
 
     // ---- playing
     /// Starts the game. `options` may have: seed; demo (it flies itself); keep (reads and writes the player's pilots and
@@ -204,13 +205,14 @@ private:
     godot::Ref<ShooterSound> sound_;
     godot::Camera3D* camera_ = nullptr;
     godot::Vector3 eye_{0.0f, 180.0f, 45.0f};
+    godot::Vector3 rest_{0.0f, 180.0f, 45.0f};  // where it is when it looks down on the field and nothing moves it
     float from_above_ = 1.0f;
     bool dives_ = false;
     godot::Ref<godot::ArrayMesh> quad_;
     std::map<std::string, Picture, std::less<>> pictures_;
     std::map<std::string, Batch, std::less<>> models_;
     std::vector<std::string> wanted_;
-    std::array<std::array<Batch, 4>, 3> layers_;
+    std::array<std::array<Batch, 3>, 3> layers_;
     std::vector<godot::OmniLight3D*> lights_;
     std::vector<Glow> glows_;
     std::vector<Seen> seen_;

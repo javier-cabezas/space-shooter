@@ -278,3 +278,21 @@ The baked PNGs and ICO are committed, so a normal build needs neither Python nor
 `cmake --build --preset <preset> --target bake-art` after changing vector art. This target needs
 `resvg` and Python 3 on your PATH. The 3D models and the
 effects have scripts of their own (see 3D models, and Shots and explosions).
+
+## The sky and the explosions in Godot
+
+The Godot version draws these with shaders in `godot/shaders/`, in the depth under the field, and not from the pictures above.
+
+- **Stars** (`stars.gdshader`) are 36,000 points between 260 and 2,600 units of Godot's under the field, each at a place of
+  its own, so the near ones go by faster from any side. Most are as small and faint as a pixel allows. A few are brighter,
+  with a soft glow and never with spikes, which belong to lenses. They don't twinkle, which takes air. Their colours go
+  from orange over white to blue, as their heat does. They stand closer together in some places than in others.
+- **Dust** (the same shader) goes by between the field and the planet. It is what shows the speed: motes in a mission,
+  streaks in a race. It stays fainter than any shot.
+- **The clouds** lie behind all of it, and only the way one looks counts for them, as they are so far off.
+- **A comet** (`comet.gdshader`) is a small bright nucleus in a greenish coma, with a wide, bent tail of pale dust and a straight,
+  thin one of blue gas with threads in it. The tails lie in space, pointing down and back. It passes behind the planet.
+- **Explosions** (`burst.gdshader`, `spray.gdshader`) have no smoke and nothing that billows, as there is no air. Hot gas flies
+  apart evenly to all sides, drawn out along its way, thins out and cools from white over orange to a dark red. Bits of
+  glowing metal shoot out of it, and nothing that flies off slows down. Stones leave a thin dust in the sunlight.
+  A missile leaves a glow that is gone at once.
