@@ -298,14 +298,14 @@ up. Until the last step the SDL game stays the one that is released, and both ru
 - [ ] **5. Speed.** 120 frames a second in full screen on Javier's PC from both cameras, with a setting for weaker ones.
   The setting is in the options (#55): it draws the picture smaller, and with less smoothing. Left: measuring and tuning it on
   that PC.
-- [ ] **6. A better sky and better explosions.** Asked for by Javier on 2027-01-01. They are made
+- [x] **6. A better sky and better explosions** (#56). Asked for by Javier on 2027-01-01. They are made
   for the Godot version only, and have to keep to the speed of step 5.
-  - [ ] **Stars.** They look poor now: two flat pictures of stars that slide past below the field, with the same few stars over
+  - [x] **Stars.** They look poor now: two flat pictures of stars that slide past below the field, with the same few stars over
     and over. Make them look better, and put them where they belong in 3D: at many distances, so that the near ones move past
     the far ones, and right from both cameras, also when the view tilts, turns or swoops.
-  - [ ] **Comets.** Better ones in the background. Now each is one flat picture. They need a nucleus, a coma and tails with depth
+  - [x] **Comets.** Better ones in the background. Now each is one flat picture. They need a nucleus, a coma and tails with depth
     that hold up from behind the ship as well.
-  - [ ] **Explosions.** No smoke, which looks out of place in space. Instead a flash, hot gas that spreads and thins out evenly,
+  - [x] **Explosions.** No smoke, which looks out of place in space. Instead a flash, hot gas that spreads and thins out evenly,
     sparks and glowing debris that fly on without slowing down. The smoke of damaged ships, lost guns and missiles is looked at in the same go.
 - [ ] **7. The switch.** Once every mission has been flown in both, the Godot build is the one that is released. `src/platform`,
   SDL and the pictures that only they use go.
