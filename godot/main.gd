@@ -26,9 +26,12 @@ var leaving := 0.0
 var time := 0.0
 var playing := false
 var full := false
+var graphics := 2  # as in the options: 0 low, 1 medium, 2 high
 var keeps := false  # it is being played, and not looked at by a script
+var alone := true  # nobody is at the controls: a demo, a picture, a measurement or a test
 var shots: Array[float] = []
 var taking := false
+var stay_up := false  # the player wants no camera that goes behind the ship by itself in this duel
 var presses: Array = []
 var bench: Array[float] = []
 var bench_gpu := 0.0
@@ -42,8 +45,8 @@ func _ready() -> void:
 		shots.append(float(t))
 	for p in args.get("press", "").split(",", false):
 		presses.append(p.split(":"))
-	keeps = args.has("keep") or not (args.has("demo") or args.has("shots") or args.has("press") or args.has("bench") or args.has("fresh")
-		or args.has("hull") or args.has("mission") or args.has("act") or args.has("wave") or DisplayServer.get_name() == "headless")
+	alone = args.has("demo") or args.has("shots") or args.has("press") or args.has("bench") or DisplayServer.get_name() == "headless"
+	keeps = args.has("keep") or not (alone or args.has("fresh") or args.has("hull") or args.has("mission") or args.has("act") or args.has("wave"))
 	stage.at_once = not shots.is_empty() or args.has("record")
 	add_child(view)
 	add_child(flight)
@@ -68,7 +71,7 @@ func _ready() -> void:
 			view.behind = file.get_value("camera", "behind", false)
 	flight.open({
 		"seed": int(args["seed"]) if args.has("seed") else int(Time.get_unix_time_from_system()),
-		"demo": args.has("demo"), "full": args.has("full"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
+		"demo": args.has("demo"), "full": args.has("full"), "graphics": ["low", "medium", "high"].find(str(args.get("graphics", "")).to_lower()), "dives": args.has("dives"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
 		"mission": args.get("mission", "tryouts" if args.has("act") else ""),
 	})
 	state = flight.state()
@@ -130,7 +133,8 @@ func _lay_out() -> void:
 	if size.x < 1.0 or size.y < 1.0:
 		return  # minimized
 	# Above this many pixels the scene is drawn smaller and sharpened up to the window. The HUD never is.
-	var scale_ := clampf(sqrt(float(args.get("pixels", "2400000")) / (size.x * size.y)), 0.5, 1.0)
+	var most: float = float(args["pixels"]) if args.has("pixels") else [1000000.0, 1600000.0, 2400000.0][graphics]
+	var scale_ := clampf(sqrt(most / (size.x * size.y)), 0.5, 1.0)
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale_ < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	get_viewport().scaling_3d_scale = scale_
 	var tall := minf(size.y, size.x / FIELD_ASPECT)
@@ -139,11 +143,21 @@ func _lay_out() -> void:
 	stage.lay_out(view.resting().origin)
 
 
+func _set_graphics(to: int) -> void:
+	graphics = to
+	get_viewport().msaa_3d = Viewport.MSAA_4X if to == 2 else Viewport.MSAA_2X
+	stage.key.shadow_enabled = to > 0
+	RenderingServer.directional_shadow_atlas_set_size(4096 if to == 2 else 2048, true)
+	_lay_out()
+
+
 # ---------------------------------------------------------------- what comes in
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and keeps:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not alone:
 		_hold()
+	elif what == NOTIFICATION_WM_MOUSE_EXIT:
+		controls.mouse_left()
 
 
 ## Alt-Tab or a pad that was unplugged: the run doesn't go on unseen.
@@ -167,6 +181,10 @@ func _input(event: InputEvent) -> void:
 func _turn_camera() -> void:
 	if not playing:
 		return
+	if view.duel:  # up again, for the rest of it
+		stay_up = true
+		if not view.behind:
+			return
 	view.behind = not view.behind
 	if keeps:
 		var file := ConfigFile.new()
@@ -247,6 +265,11 @@ func _advance(delta: float) -> void:
 			leaving = minf(leaving + delta / 1.4, 0.8)
 			view.close_from = Vector3(5, 16, 17)
 		view.close = maxf(swoop, leaving)
+		stay_up = stay_up and state.duel
+		view.duel = state.duel and not stay_up
+		view.depth = state.depth
+	if state.graphics != graphics:
+		_set_graphics(state.graphics)
 	if state.fullscreen != full:
 		full = state.fullscreen
 		if DisplayServer.get_name() != "headless":
@@ -329,7 +352,7 @@ func _report(delta: float) -> void:
 			get_tree().quit()
 		return
 	if args.has("bench"):
-		if time > 3.0:
+		if time > 3.0 and playing:
 			bench.append(delta)
 			bench_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 		if time >= float(args.get("seconds", "60")) + 3.0:
@@ -340,6 +363,9 @@ func _report(delta: float) -> void:
 
 
 func _print_bench() -> void:
+	if bench.is_empty():
+		push_error("nothing was flown, so there is nothing to measure")
+		return
 	var total := 0.0
 	for d in bench:
 		total += d

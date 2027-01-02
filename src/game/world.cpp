@@ -184,6 +184,8 @@ void World::start_run() {
     parts_left_behind_ = 0;
     fit_out();
     specials_ = {};
+    dive_ = {};
+    low_groups_ = 0;
     prev_input_ = {};
     aim_mark_.reset();
     bomb_flash_ = 0.0f;
@@ -445,6 +447,7 @@ void World::tick(const PlayerInput& raw_input) {
             }
         } else if (player_.alive()) {
             player_.update({}, dt, play_bounds());  // a mission can be lost with the ship intact: it coasts
+            steer_dive({}, dt);
         }
     } else {
         ++run_ticks_;
@@ -455,6 +458,7 @@ void World::tick(const PlayerInput& raw_input) {
         }
         if (player_.alive() && mission_won()) {
             fly_home(*mission_, dt);
+            steer_dive({}, dt);
         } else if (player_.alive()) {
             float speed_scale = 1.0f;
             if (hull_ == Hull::Lance) {
@@ -469,6 +473,7 @@ void World::tick(const PlayerInput& raw_input) {
                 speed_scale *= Yard::kLoaded;
             }
             player_.update(input, dt, play_bounds(), speed_scale);
+            steer_dive(input, dt);
             loadout_.rapid_timer = std::max(loadout_.rapid_timer - dt, 0.0f);
             float fire_rate_scale = stats_.scale(PartStat::FireRate);
             if (hull_ == Hull::Wisp && specials_.graze_buff_timer > 0.0f) {
@@ -637,6 +642,7 @@ void World::fire_primary() {
         if (homing) {
             make_homing(b);
         }
+        b.low = dive_.below();
         bullets_.push_back(b);
         effects_.player_fires(kind, offset, angle_deg * kDegToRad);
     };
@@ -690,16 +696,21 @@ std::optional<Vec2> World::nearest_target(const Bullet& shot) const {
         }
     };
     for (const auto& e : enemies_) {
-        if (!e.dead && e.targetable()) {
+        if (!e.dead && e.deep() == shot.low && e.on_screen()) {
             consider(e.pos);
         }
     }
     if (mission_) {
         for (const Target& t : mission_->targets) {
-            if (t.on_screen()) {
+            if (t.on_screen() && t.low == shot.low) {
                 consider(t.pos);
             }
         }
+    }
+    if (shot.low) {
+        return best;  // there is nothing else under the field
+    }
+    if (mission_) {
         for (const ShowLight& light : mission_->lights) {
             if (light.there()) {
                 consider(light.pos);
@@ -908,7 +919,7 @@ bool World::shield_covers(const Enemy& warden, Vec2 pos) {
 }
 
 bool World::player_hittable() const {
-    return player_.alive() && !player_.invulnerable() && game_over_timer_ <= 0.0f;
+    return player_.alive() && !player_.invulnerable() && !dive_.below() && game_over_timer_ <= 0.0f;
 }
 
 float World::random_weave_phase() {
@@ -975,7 +986,7 @@ void World::enemy_fire(Enemy& e) {
 }
 
 void World::update_guns(Enemy& e, float dt) {
-    if (e.pos.y <= 0.0f || e.pos.y >= kHeight || e.pos.x <= 0.0f || e.pos.x >= kWidth ||
+    if (e.deep() || e.pos.y <= 0.0f || e.pos.y >= kHeight || e.pos.x <= 0.0f || e.pos.x >= kWidth ||
         (e.age >= kClearTimeout && !e.stays())) {
         return;
     }
@@ -1420,6 +1431,9 @@ void World::update_enemies(float dt) {
         }
         e.age += dt;
         e.hit_flash = std::max(e.hit_flash - dt, 0.0f);
+        if (e.depth > 0.0f && e.pos.y > kSurfaceY) {
+            e.depth = std::max(e.depth - dt / kSurfaceSeconds, 0.0f);
+        }
         switch (e.kind) {
             case EnemyKind::Drone: {
                 // Offset by sin(phase) so the weave starts exactly at the spawn point.
@@ -1681,7 +1695,7 @@ std::optional<World::Rumble> World::take_rumble() {
 }
 
 bool World::damage_player(int damage) {
-    if (!player_.alive() || player_.invulnerable()) {
+    if (!player_.alive() || player_.invulnerable() || dive_.below()) {
         return false;
     }
     const int dodge = stats_.get(PartStat::Dodge);
@@ -1749,6 +1763,7 @@ void World::player_destroyed() {
     player_.lose_thrust_level();
     specials_.lance_hold = 0.0f;
     specials_.dome_timer = 0.0f;
+    dive_ = {};
     --lives_;
     if (lives_ <= 0) {
         game_over_timer_ = kGameOverDelay;
@@ -1762,6 +1777,46 @@ void World::player_destroyed() {
     }
 }
 
+/// A shot of ours hits a machine.
+void World::strike(Bullet& b, Enemy& e) {
+    b.dead = true;
+    effects_.hit(b, b.crit ? 1.6f : 1.0f);
+    if (b.charges_special) {
+        // Only damage actually dealt counts: overkill on a 1-hp drone doesn't.
+        const float through = e.kind == EnemyKind::Breaker ? kBreakerArmour : 1.0f;
+        add_charge(std::min(b.damage * through, e.hp) * kChargePerDamage);
+    }
+    if (e.kind == EnemyKind::Breaker && !b.station) {
+        // It glances off.
+        effects_.spark({b.pos, {(b.pos.x - e.pos.x) * 4.0f, 130.0f}, 0.0f, 0.25f});
+    }
+    const Vec2 hit_pos = e.pos;
+    damage_enemy(e, b.damage, &b);
+    if (e.dead && hull_ == Hull::Lance && b.charges_special) {
+        if (const int shrap = skill(StrikerSkill::ShrapnelKill); shrap > 0) {
+            const float dmg = (0.6f + 0.3f * static_cast<float>(shrap)) * stats_.scale(PartStat::Damage);
+            for (const float angle : {-35.0f, 35.0f}) {
+                Bullet sb;
+                sb.kind = BulletKind::Bolt;
+                sb.pos = hit_pos;
+                sb.vel = from_angle(player_.facing() + angle * kDegToRad, 520.0f);
+                sb.radius = 4.0f;
+                sb.damage = dmg;
+                make_homing(sb);
+                sb.charges_special = false;
+                sb.low = b.low;
+                bullet_births_.push_back(sb);
+            }
+        }
+    }
+    if (b.crit) {
+        for (int s = 0; s < 3; ++s) {
+            effects_.spark(
+                {b.pos, {rng_.range(-110.0f, 110.0f), rng_.range(-110.0f, 110.0f)}, 0.0f, 0.25f});
+        }
+    }
+}
+
 void World::resolve_collisions() {
     auto& asteroids = background_.asteroids();
     const float player_r = player_.spec().hitbox_radius;
@@ -1769,6 +1824,12 @@ void World::resolve_collisions() {
     // invulnerable (or dead), and later shots must then pass through rather than be consumed.
 
     for (auto& b : bullets_) {
+        if (b.low && !b.dead) {
+            if (!door_stops(b)) {
+                strike_below(b);
+            }
+            continue;
+        }
         if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b) || welder_stops(b)) {
             continue;
         }
@@ -1791,41 +1852,7 @@ void World::resolve_collisions() {
             }
             for (auto& e : enemies_) {
                 if (!e.dead && e.targetable() && circles_overlap(b.pos, b.radius, e.pos, e.radius())) {
-                    b.dead = true;
-                    effects_.hit(b, b.crit ? 1.6f : 1.0f);
-                    if (b.charges_special) {
-                        // Only damage actually dealt counts: overkill on a 1-hp drone doesn't.
-                        const float through = e.kind == EnemyKind::Breaker ? kBreakerArmour : 1.0f;
-                        add_charge(std::min(b.damage * through, e.hp) * kChargePerDamage);
-                    }
-                    if (e.kind == EnemyKind::Breaker && !b.station) {
-                        // It glances off.
-                        effects_.spark({b.pos, {(b.pos.x - e.pos.x) * 4.0f, 130.0f}, 0.0f, 0.25f});
-                    }
-                    const Vec2 hit_pos = e.pos;
-                    damage_enemy(e, b.damage, &b);
-                    if (e.dead && hull_ == Hull::Lance && b.charges_special) {
-                        if (const int shrap = skill(StrikerSkill::ShrapnelKill); shrap > 0) {
-                            const float dmg = (0.6f + 0.3f * static_cast<float>(shrap)) * stats_.scale(PartStat::Damage);
-                            for (const float angle : {-35.0f, 35.0f}) {
-                                Bullet sb;
-                                sb.kind = BulletKind::Bolt;
-                                sb.pos = hit_pos;
-                                sb.vel = from_angle(player_.facing() + angle * kDegToRad, 520.0f);
-                                sb.radius = 4.0f;
-                                sb.damage = dmg;
-                                make_homing(sb);
-                                sb.charges_special = false;
-                                bullet_births_.push_back(sb);
-                            }
-                        }
-                    }
-                    if (b.crit) {
-                        for (int s = 0; s < 3; ++s) {
-                            effects_.spark(
-                                {b.pos, {rng_.range(-110.0f, 110.0f), rng_.range(-110.0f, 110.0f)}, 0.0f, 0.25f});
-                        }
-                    }
+                    strike(b, e);
                     break;
                 }
             }
@@ -1952,7 +1979,7 @@ void World::resolve_collisions() {
     }
     // Ramming: the enemy takes heavy damage, the player two hull points (reduced by Ramming Prow).
     for (auto& e : enemies_) {
-        if (!e.dead && circles_overlap(e.pos, e.radius(), player_.position(), player_r)) {
+        if (!e.dead && !e.deep() && circles_overlap(e.pos, e.radius(), player_.position(), player_r)) {
             const int prow = hull_ == Hull::Aegis ? skill(VanguardSkill::RammingProw) : 0;
             damage_enemy(e, 10.0f + 6.0f * static_cast<float>(prow));
             if (damage_player(prow >= 3 ? 1 : 2)) {
@@ -2282,7 +2309,7 @@ void World::maybe_drop_part(Vec2 pos, float chance) {
 }
 
 void World::update_crates(float dt) {
-    const bool can_collect = player_.alive() && !ending();  // the score stands once a mission is won
+    const bool can_collect = player_on_field() && !ending();  // the score stands once a mission is won
     for (auto& c : crates_) {
         c.age += dt;
         c.pos.y += Crate::kFallSpeed * dt;
@@ -2313,7 +2340,7 @@ void World::update_dock_beacon(float dt) {
     dock_beacon_->age += dt;
     dock_beacon_->pos.y += DockBeacon::kDriftSpeed * dt;
     // Never tractored in: the pilot chooses to fly into the docking pad or steer past it.
-    if (player_.alive() && game_over_timer_ <= 0.0f && dock_beacon_->age >= DockBeacon::kDockDelay &&
+    if (player_on_field() && game_over_timer_ <= 0.0f && dock_beacon_->age >= DockBeacon::kDockDelay &&
         circles_overlap(dock_beacon_->pos, DockBeacon::kRadius, player_.position(),
                         player_.spec().hitbox_radius + 8.0f)) {
         trader_after_boss_ = dock_beacon_->after_boss;
@@ -2429,7 +2456,7 @@ void World::apply_power_up(PowerUpKind kind) {
 }
 
 void World::update_power_ups(float dt) {
-    const bool can_collect = player_.alive() && !ending();  // the score stands once a mission is won
+    const bool can_collect = player_on_field() && !ending();  // the score stands once a mission is won
     for (auto& p : power_ups_) {
         p.age += dt;
         p.pos.y += PowerUp::kFallSpeed * dt;
@@ -2565,7 +2592,7 @@ void World::update_waves(float dt) {
             const auto& groups = w.plan.groups;
             // The last formation has to have come in whole first: a small one is "few" from the start.
             const auto arrived = [](const Enemy& e) {
-                return e.dead || (e.targetable() && (!e.stays() || e.pos.y >= e.target_y));
+                return e.dead || (e.on_screen() && (!e.stays() || e.pos.y >= e.target_y));
             };
             if (brisk() && w.next_group > 0 && left <= kFewEnemies && std::ranges::all_of(enemies_, arrived)) {
                 w.timer = std::min(w.timer, kFewWait);
@@ -2660,6 +2687,12 @@ void World::spawn_formation(Formation formation, float x, EnemyVariant variant, 
     if (formation == Formation::LancerPair) {
         // Now that it is known how long their beams burn: they take turns at every difficulty.
         group.back().fire_timer += 0.5f * lancer_cycle(group.back());
+    }
+    const bool can_be_low = formation == Formation::DroneColumn || formation == Formation::DroneVee || formation == Formation::DroneSwarm;
+    if (dives_ && can_be_low && low_groups_++ % 3 == 1) {
+        for (Enemy& e : group) {
+            e.depth = 1.0f;
+        }
     }
     if (elite && !group.empty()) {
         // The toughest of them leads, and of equals the one nearest the middle.
@@ -3106,7 +3139,7 @@ void World::drift_rings(MissionState& m, float dt) {
 void World::update_rings(MissionState& m, float dt) {
     bool done = !m.rings.empty();
     for (HoldRing& ring : m.rings) {
-        const bool here = ring.leaving <= 0.0f && player_.alive() && (player_.position() - ring.pos).length() < HoldRing::kRadius;
+        const bool here = ring.leaving <= 0.0f && player_on_field() && (player_.position() - ring.pos).length() < HoldRing::kRadius;
         ring.occupied = here && ring.held < ring.need;
         if (ring.leaving > 0.0f || ring.full) {
             continue;
@@ -3283,7 +3316,7 @@ void World::update_parcels(MissionState& m, float dt) {
         }
     }
     for (Parcel& t : m.parcels) {
-        if (!player_.alive() || t.taken) {
+        if (!player_on_field() || t.taken) {
             continue;
         }
         if (!t.gift) {

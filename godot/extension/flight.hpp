@@ -70,7 +70,7 @@ public:
     void set_fullscreen(bool on);
     /// What the scenes want to know of it.
     [[nodiscard]] godot::Dictionary state() const;
-    [[nodiscard]] godot::Transform3D ship_transform() const { return ship_; }
+    [[nodiscard]] godot::Transform3D ship_transform() const { return seat_; }
     /// How hard things have just been shaken, and forgets it.
     [[nodiscard]] float take_jolt();
     /// The rumble that is asked for: the heavy motor, the light one and for how long. All 0 if there is none.
@@ -78,7 +78,7 @@ public:
 
     enum Button {
         Fire = 1, Special = 2, Bomb = 4, Left = 8, Right = 16, Up = 32, Down = 64, SpecialReleased = 128,
-        Pause = 256, Back = 512, Start = 1024, Cargo = 2048
+        Pause = 256, Back = 512, Start = 1024, Cargo = 2048, Dive = 4096
     };
 
     [[nodiscard]] const shooter::Game* game() const { return game_ ? &*game_ : nullptr; }
@@ -111,6 +111,7 @@ private:
         bool light = true;    // added, instead of covering what is behind it
         bool facing = false;  // it faces the camera instead of lying on the field
         float height = 0.0f;
+        float depth = 0.0f;   // under the field, from 0 to 1 (see dive.hpp)
     };
     struct Glow {
         Vec2 at;
@@ -130,6 +131,10 @@ private:
     void upload(Batch& b);
     void push(Batch& b, const godot::Transform3D& at, const std::array<float, 4>& colour, const std::array<float, 4>& custom);
     [[nodiscard]] static godot::Vector3 place(Vec2 p, float height = 0.0f);
+    /// Where something under the field is drawn. Seen from above it stays at the same point of the screen and gets
+    /// smaller, so that it can be aimed at; from behind the ship it just lies lower.
+    [[nodiscard]] godot::Vector3 sunk(godot::Vector3 at, float depth) const;
+    void paint_dive();
     [[nodiscard]] godot::Transform3D pose(Vec2 p, float heading, float bank, float pitch, float scale, float height) const;
     void model(std::string_view name, const godot::Transform3D& at, float flash = 0.0f, Tint tint = {}, float lamps = 1.0f, float share = 0.0f, float gone = 0.0f);
     void draw(int layer, std::string_view name, Vec2 at, const Look& look);
@@ -198,6 +203,9 @@ private:
     shooter::StickFlick flick_;
     godot::Ref<ShooterSound> sound_;
     godot::Camera3D* camera_ = nullptr;
+    godot::Vector3 eye_{0.0f, 180.0f, 45.0f};
+    float from_above_ = 1.0f;
+    bool dives_ = false;
     godot::Ref<godot::ArrayMesh> quad_;
     std::map<std::string, Picture, std::less<>> pictures_;
     std::map<std::string, Batch, std::less<>> models_;
@@ -207,9 +215,19 @@ private:
     std::vector<Glow> glows_;
     std::vector<Seen> seen_;
     godot::Transform3D ship_;
+    godot::Transform3D seat_;  // where it would be on the field, which is what the camera follows
     godot::Vector3 right_{1, 0, 0}, down_{0, 0, 1};  // of the camera, for what faces it
     float frame_ = 0.0f;   // how long it has been since the last
     float roll_ = 0.0f, pitch_ = 0.0f;
+    float plunge_ = 0.0f;  // how far a dive tips the ship: its nose down on the way down, up on the way up
+    float gauge_ = 0.0f;   // how much of the air's arc shows, from 0 to 1
+    bool under_ = false;
+    float level_ = 0.0f;  // how deep under the field plain marks are drawn just now
+    struct Ripple {
+        Vec2 at;
+        float age = 0.0f;
+    };
+    std::vector<Ripple> ripples_;  // where the ship went through the field
     float jolt_ = 0.0f;
     double clock_ = 0.0;    // stands still while the run waits
     double elapsed_ = 0.0;

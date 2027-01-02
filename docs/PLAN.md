@@ -284,6 +284,11 @@ up. Until the last step the SDL game stays the one that is released, and both ru
 
   Each has to be readable from the usual camera, work with a mouse and a gamepad, and run in the same rules that both
   versions share for as long as there are two.
+
+  The study is [`docs/design/DEPTH.md`](design/DEPTH.md). It proposes a dive under the field with enemies that come from
+  there, a camera that goes behind the ship by itself, bosses with an underside, and lanes that go inside things. It leaves free
+  height, rolls and loops, and puts turning the whole flight off. The first two can be played in Tryouts with `--dives` (#55).
+  Left: Javier flies them and says which stay.
 - [x] **3. Every flight** (#54). The three ships with their specials and paints, and every enemy, boss, station and effect, in the
   endless run and the ten missions of region 1 that are in `main`. With the same seed the autopilot flies the same flight in
   both versions, shot for shot. Still open: Javier chooses which camera is the usual one, and where the camera moves by itself.
@@ -291,7 +296,18 @@ up. Until the last step the SDL game stays the one that is released, and both ru
   drawn by the SDL version's own code on Godot's canvas, so they are the same in both, with the ship on the turntable in 3D.
   Pilots, settings and the log of attempts are the same files, and the gamepads work as they do today.
 - [ ] **5. Speed.** 120 frames a second in full screen on Javier's PC from both cameras, with a setting for weaker ones.
-- [ ] **6. The switch.** Once every mission has been flown in both, the Godot build is the one that is released. `src/platform`,
+  The setting is in the options (#55): it draws the picture smaller, and with less smoothing. Left: measuring and tuning it on
+  that PC.
+- [ ] **6. A better sky and better explosions.** Asked for by Javier on 2027-01-01. They are made
+  for the Godot version only, and have to keep to the speed of step 5.
+  - [ ] **Stars.** They look poor now: two flat pictures of stars that slide past below the field, with the same few stars over
+    and over. Make them look better, and put them where they belong in 3D: at many distances, so that the near ones move past
+    the far ones, and right from both cameras, also when the view tilts, turns or swoops.
+  - [ ] **Comets.** Better ones in the background. Now each is one flat picture. They need a nucleus, a coma and tails with depth
+    that hold up from behind the ship as well.
+  - [ ] **Explosions.** No smoke, which looks out of place in space. Instead a flash, hot gas that spreads and thins out evenly,
+    sparks and glowing debris that fly on without slowing down. The smoke of damaged ships, lost guns and missiles is looked at in the same go.
+- [ ] **7. The switch.** Once every mission has been flown in both, the Godot build is the one that is released. `src/platform`,
   SDL and the pictures that only they use go.
 
 Real-time 3D also changes two open items on this page: parts can be fitted to a ship's model, so their looks don't have

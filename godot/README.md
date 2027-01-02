@@ -61,8 +61,10 @@ After `--` on the command line:
 | `--wave=N` | the same, in the endless run from wave N |
 | `--demo` | the autopilot flies, and with `--keep` only once the menus have been gone through |
 | `--seed=N`, `--behind`, `--full`, `--size=WxH` | the seed, the camera behind the ship, full screen, and the size of the window |
-| `--pixels=N` | how many pixels the 3D scene may have before it is drawn smaller and sharpened up to the window (2400000) |
+| `--graphics=low` | that setting of the options, or `medium` or `high` |
+| `--pixels=N` | how many pixels the 3D scene may have before it is drawn smaller and sharpened up to the window, instead of what the setting has |
 | `--seconds=N`, `--bench`, `--report=FILE` | quits after that long; measures the speed with vsync off; adds the result to a file |
 | `--shots=6,16 --out=FOLDER --name=NAME` | saves pictures at those seconds (with `--won`, counted from the win) |
 | `--press=1:Enter,2.5:Down` | presses keys at those seconds |
+| `--dives` | with the dive and what is under the field, which are being tried out: see [`DEPTH.md`](../docs/design/DEPTH.md) |
 | `--fresh`, `--keep` | never, or always, reads and saves pilots and settings. Without them it does unless it runs without a window or with `--demo`, `--shots`, `--press` or `--bench`, or skips the menus |

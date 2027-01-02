@@ -44,14 +44,20 @@ Settings parse_settings(std::string_view text) {
             read_percent(value, s.sound);
         } else if (key == "music") {
             read_percent(value, s.music);
+        } else if (key == "graphics") {
+            using enum Settings::Graphics;
+            const std::string name = lower_ascii(value);
+            s.graphics = name == "low" ? Low : name == "medium" ? Medium : name == "high" ? High : s.graphics;
         }
     });
     return s;
 }
 
 std::string format_settings(const Settings& settings) {
-    return std::format("# Space Shooter settings\nfullscreen={}\nrumble={}\nsound={}\nmusic={}\n",
-                       settings.fullscreen ? 1 : 0, settings.rumble ? 1 : 0, settings.sound, settings.music);
+    using enum Settings::Graphics;
+    return std::format("# Space Shooter settings\nfullscreen={}\nrumble={}\nsound={}\nmusic={}\ngraphics={}\n",
+                       settings.fullscreen ? 1 : 0, settings.rumble ? 1 : 0, settings.sound, settings.music,
+                       settings.graphics == Low ? "low" : settings.graphics == Medium ? "medium" : "high");
 }
 
 }  // namespace shooter

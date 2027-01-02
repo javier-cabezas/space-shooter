@@ -14,6 +14,7 @@ const PAUSE := 256
 const BACK := 512
 const START := 1024
 const CARGO := 2048
+const DIVE := 4096
 
 const KEYS := {
 	KEY_SPACE: FIRE, KEY_J: FIRE, KEY_Z: FIRE, KEY_ENTER: FIRE, KEY_KP_ENTER: FIRE,
@@ -21,10 +22,10 @@ const KEYS := {
 	KEY_CTRL: BOMB, KEY_L: BOMB, KEY_C: BOMB,
 	KEY_LEFT: LEFT, KEY_A: LEFT, KEY_RIGHT: RIGHT, KEY_D: RIGHT,
 	KEY_UP: UP, KEY_W: UP, KEY_DOWN: DOWN, KEY_S: DOWN,
-	KEY_ESCAPE: PAUSE | BACK, KEY_P: PAUSE, KEY_BACKSPACE: BACK, KEY_I: CARGO, KEY_TAB: CARGO,
+	KEY_ESCAPE: PAUSE | BACK, KEY_P: PAUSE, KEY_BACKSPACE: BACK, KEY_I: CARGO, KEY_TAB: CARGO, KEY_E: DIVE,
 }
 const PAD := {
-	JOY_BUTTON_A: FIRE, JOY_BUTTON_B: SPECIAL | BACK, JOY_BUTTON_Y: BOMB, JOY_BUTTON_RIGHT_SHOULDER: BOMB,
+	JOY_BUTTON_A: FIRE, JOY_BUTTON_X: DIVE, JOY_BUTTON_B: SPECIAL | BACK, JOY_BUTTON_Y: BOMB, JOY_BUTTON_RIGHT_SHOULDER: BOMB,
 	JOY_BUTTON_DPAD_LEFT: LEFT, JOY_BUTTON_DPAD_RIGHT: RIGHT, JOY_BUTTON_DPAD_UP: UP, JOY_BUTTON_DPAD_DOWN: DOWN,
 	JOY_BUTTON_START: PAUSE | START, JOY_BUTTON_BACK: BACK, JOY_BUTTON_LEFT_SHOULDER: CARGO,
 }
@@ -61,13 +62,15 @@ func handle(event: InputEvent, view: View) -> void:
 					_let_go_of_mouse()
 			_button("k%d" % key, KEYS[key], event.pressed)
 	elif event is InputEventMouseMotion:
+		var was := view.field_at(_pixel)
 		_pixel = event.position
 		if not flying:
+			_seen = false
 			return
-		var at := view.field_at(event.position)
+		var at := view.field_at(_pixel)
 		if not _seen or _now() - _moved_at > 0.3:
 			# Where it lay until now, as the camera sees that now.
-			_from = view.field_at(_pixel) if _seen else at
+			_from = was if _seen else at
 		_seen = true
 		_mouse = at
 		_moved_at = _now()
@@ -104,7 +107,7 @@ func handle(event: InputEvent, view: View) -> void:
 
 ## Move x and y, aim x and y, the point that is aimed at, whether there is one, and the left stick as it is.
 func axes(view: View) -> PackedFloat32Array:
-	if _mouse_aims:  # the camera may have moved under it
+	if _seen or _mouse_aims:  # the camera may have moved under it
 		_from += view.field_at(_pixel) - _mouse
 		_mouse = view.field_at(_pixel)
 	var bits := held()
@@ -129,6 +132,11 @@ func fly(on: bool) -> void:
 		for button in ["m1", "m2"]:
 			_down.erase(button)  # held into a menu, it is no press there
 	flying = on
+
+
+## The pointer left the window: where it comes back says nothing about how it was moved.
+func mouse_left() -> void:
+	_seen = false
 
 
 ## A new flight starts pointing up the screen, until the mouse is moved or clicked again.

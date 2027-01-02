@@ -233,7 +233,7 @@ void World::guard_with_shield(MissionState& m, Wingman& bear, float dt) {
         return;
     }
     // It runs on company: with the ship inside it charges, and without it only wears down.
-    const bool company = player_.alive() && (player_.position() - bear.pos).length() < Wingman::kShieldRadius;
+    const bool company = player_on_field() && (player_.position() - bear.pos).length() < Wingman::kShieldRadius;
     if (company) {
         bear.shield = std::min(bear.shield + Wingman::kShieldCharge * dt, Wingman::kShield);
         if (bear.shield_down && bear.shield >= Wingman::kShield * Wingman::kShieldBack) {
@@ -297,6 +297,7 @@ void World::throw_targets(MissionState& m) {
         t.wait = wait;
         t.rising = vel.y < 0.0f;
         t.face = m.targets.size() % 3 == 1;
+        t.low = dives_ && m.target_patterns % 2 == 0;  // every other lot of them
         m.targets.push_back(t);
     };
     constexpr float kOut = 30.0f;
@@ -453,7 +454,7 @@ bool World::props_stop(Bullet& b) {
     }
     MissionState& m = *mission_;
     for (Target& t : m.targets) {
-        if (t.on_screen() && circles_overlap(b.pos, b.radius, t.pos, Target::kRadius)) {
+        if (t.on_screen() && !t.low && circles_overlap(b.pos, b.radius, t.pos, Target::kRadius)) {
             b.dead = true;
             effects_.hit(b);
             hit_target(m, t);
@@ -485,7 +486,7 @@ void World::strike_props(const std::function<bool(Vec2, float)>& struck, float d
         return;
     }
     for (Target& t : mission_->targets) {
-        if (t.on_screen() && struck(t.pos, Target::kRadius)) {
+        if (t.on_screen() && !t.low && struck(t.pos, Target::kRadius)) {
             hit_target(*mission_, t);
         }
     }

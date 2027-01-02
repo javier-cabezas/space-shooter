@@ -37,6 +37,7 @@ add_library(shooter_core STATIC
     src/game/world_lane.cpp
     src/game/world_crossfire.cpp
     src/game/world_roll_call.cpp
+    src/game/world_dive.cpp
     src/game/world_wings.cpp
     src/game/world_beacons.cpp
     src/game/world_squad.cpp

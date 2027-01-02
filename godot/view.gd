@@ -5,9 +5,11 @@ extends Camera3D
 const FIELD := Vector2(60, 90)  # in Godot's units: ten of the game's each
 
 var behind := false
+var duel := false  # behind the ship for now, whichever it is
 var lean := 0.0  # 0 above, 1 behind
 var close := 0.0  # 1 when it is right at the ship, for the start and the end
 var close_from := Vector3(-6, 13, 13)
+var depth := 0.0  # how deep the ship is under the field: from behind, the camera sinks a little with it
 var shake := 0.0
 var _follow := Vector2.ZERO
 
@@ -42,10 +44,11 @@ func _pose(k: float, ship: Vector2) -> Array:
 
 func follow(delta: float, ship: Transform3D) -> void:
 	_follow = _follow.lerp(Vector2(ship.origin.x, ship.origin.z), 1.0 - exp(-delta * 5.0))
-	lean = move_toward(lean, 1.0 if behind else 0.0, delta * 1.6)
+	lean = move_toward(lean, 1.0 if behind or duel else 0.0, delta * (0.8 if duel else 1.6))
 	var pose := _pose(smoothstep(0.0, 1.0, lean), _follow)
 	var at: Transform3D = pose[0]
 	var angle: float = pose[1]
+	at.origin.y -= 2.5 * depth * smoothstep(0.0, 1.0, lean)
 	if close > 0.0:
 		var k := smoothstep(0.0, 1.0, close)
 		var from := ship.origin + close_from

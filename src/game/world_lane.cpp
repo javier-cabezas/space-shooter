@@ -35,18 +35,25 @@ void World::damage_lane_thing(LaneThing& t, float damage, bool hers) {
     }
 }
 
+bool World::door_stops(Bullet& b) {
+    if (!mission_ || mission_->spec->kind != MissionKind::Race || b.pos.y < 0.0f || !mission_->doors()) {
+        return false;
+    }
+    const float door = mission_->lane.door_y(mission_->spec->lane.back());
+    if (std::abs(b.pos.y - door) >= Lane::kDoorHalf || std::abs(b.pos.x - kWidth * 0.5f) <= mission_->lane.door_gap(mission_->clock) * 0.5f) {
+        return false;
+    }
+    b.dead = true;
+    effects_.hit(b);
+    return true;
+}
+
 bool World::lane_stops(Bullet& b) {
     if (!mission_ || mission_->spec->kind != MissionKind::Race || b.pos.y < 0.0f) {
         return false;
     }
-    if (mission_->doors()) {
-        const float door = mission_->lane.door_y(mission_->spec->lane.back());
-        if (std::abs(b.pos.y - door) < Lane::kDoorHalf &&
-            std::abs(b.pos.x - kWidth * 0.5f) > mission_->lane.door_gap(mission_->clock) * 0.5f) {
-            b.dead = true;
-            effects_.hit(b);
-            return true;
-        }
+    if (door_stops(b)) {
+        return true;
     }
     LaneThing* t = mission_->lane.hit(b.pos, b.radius);
     if (t == nullptr) {
@@ -93,7 +100,7 @@ void World::update_lane(MissionState& m, float dt) {
         if (t.kind != LaneThing::Kind::Gate || t.passed || t.missed || t.pos.y < line) {
             continue;
         }
-        if (player_.alive() && std::abs(before.x - t.pos.x) < LaneThing::kGateHalf - 4.0f) {
+        if (player_on_field() && std::abs(before.x - t.pos.x) < LaneThing::kGateHalf - 4.0f) {
             t.passed = true;
             ++lane.gates;
             win_time(t.pos, Lane::kGateSeconds);
@@ -104,7 +111,7 @@ void World::update_lane(MissionState& m, float dt) {
             ++lane.gates_missed;
         }
     }
-    if (player_.alive()) {
+    if (player_on_field()) {
         while (LaneThing* t = lane.crash(player_.position(), player_.spec().hitbox_radius)) {
             // Whatever it is gives way, but it costs the ship time as well.
             break_lane_thing(*t);

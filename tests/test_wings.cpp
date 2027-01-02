@@ -512,6 +512,21 @@ TEST_CASE("a tractor module draws in a part, but only one, and not at once after
         run(w, 0.5f);
         CHECK(yard(w).loose.at(0).pos.x == at.x + 60.0f);  // it has one on the rope
         yard(w).carried.reset();
+        w.set_dives(true);
+        const auto dive = [&](int ticks, bool down) {
+            for (int i = 0; i < ticks; ++i) {
+                PlayerInput in;
+                in.dive = down;
+                w.tick(in);
+            }
+        };
+        dive(48, true);
+        beside(0.0f);
+        dive(12, true);
+        REQUIRE(w.dive().below());
+        CHECK(yard(w).loose.at(0).pos.x == at.x + 60.0f);  // it is on the field, and the ship isn't
+        yard(w).loose.clear();
+        dive(120, false);
         beside(0.0f);
         while (w.player().alive()) {
             enemy_shot(w, w.player().position());

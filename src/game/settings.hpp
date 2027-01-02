@@ -11,6 +11,9 @@ struct Settings {
     bool rumble = true;
     int sound = 80;  // how loud the effects are, in percent; 0 is off
     int music = 80;
+    /// How much is drawn of a flight in 3D, for the Godot version: less of it on a weaker computer.
+    enum class Graphics { Low, Medium, High };
+    Graphics graphics = Graphics::High;
 
     bool operator==(const Settings&) const = default;
 };
