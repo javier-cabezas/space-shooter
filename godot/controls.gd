@@ -166,11 +166,6 @@ func take_pressed() -> int:
 	return bits
 
 
-## A new flight starts pointing up the screen, until the mouse is moved or clicked again.
-func new_flight() -> void:
-	_let_go_of_mouse()
-
-
 func forget() -> void:
 	_down.clear()
 	pressed = 0

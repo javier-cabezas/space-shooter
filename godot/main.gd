@@ -196,8 +196,8 @@ func _process(delta: float) -> void:
 	if args.has("from") and time == 0.0:  # a recording that starts later
 		flight.set_sound(null)
 		while time < float(args["from"]):
-			_advance(delta)
-			view.follow(delta, flight.ship_transform())
+			_advance(1.0 / 60.0)
+			view.follow(1.0 / 60.0, flight.ship_transform())
 		flight.set_sound(sound)
 	if args.has("turn") and time >= float(args["turn"]):
 		view.behind = not view.behind

@@ -341,7 +341,7 @@ void ShooterFlight::step(const PlayerInput& input) {
     // What shakes the camera: what blows up, by its size, and every hit on the hull.
     const World& w = game_->world();
     for (const Explosion& x : w.explosions()) {
-        if (x.age < static_cast<float>(World::kTickSeconds) * 0.5f) {
+        if (x.age < static_cast<float>(World::kTickSeconds) * 1.5f) {  // most are a tick old by now
             jolt_ = std::max(jolt_, x.kind == Blast::Bomb ? 1.0f : std::clamp((x.size - 50.0f) / 160.0f, 0.0f, 0.8f));
         }
     }
