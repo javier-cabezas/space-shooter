@@ -43,7 +43,7 @@ best scores and fastest times are saved. You are the rookie of the Ninth Squadro
 famous aces to beat, and your squadron talks you through each mission before, during and after it.
 Each new mission you beat moves you up the Board, which ranks all pilots, and every one you finish puts
 a little more on your bounty. The
-ten so far are from the first region of the story:
+eleven so far are from the first region of the story:
 
 - Tryouts: pass Wren's, Bear's and Tanaka's tests with the squadron beside you, then beat the raiders and their captain
 - Home Field: keep the Perch, your station, standing behind you
@@ -59,7 +59,9 @@ ten so far are from the first region of the story:
   raiders off her line
 - Keeping Count: race Tanaka down Kane's lane for his beacons. Each one counts for whoever puts it out and holds the alarm back, fly right behind
   her to go faster, catch the messengers, and shoot the lamps of the mast while their shutters are open
-- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and two of the other six are beaten
+- The Ninth Seat: not on the map at first. Follow a ship without a name through a dark scrapyard, not too close and not too far, and keep your lamp and
+  your guns away from the machines that sleep there
+- Victory Lap: shoot out the lights of Viktor Kane's show and beat him, the first ace, once the first three and two of the other seven are beaten
 
 Winning pays experience and a part of Tuned rarity or better. Most missions also pay salvage;
 Special Delivery pays for each parcel caught instead. The rest of this section
@@ -130,7 +132,7 @@ are gone. When a column lights up, get out of it, because the boss is about to d
 back stronger each time round. Kane, at the end of region 1, has spotlights and a lap of honour too.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
-- Story and mission list for the campaign (ten missions built so far): [docs/design/STORY.md](docs/design/STORY.md)
+- Story and mission list for the campaign (eleven missions built so far): [docs/design/STORY.md](docs/design/STORY.md)
 - RPG design (pilots, ship parts, loot, what is built and what is planned):
   [docs/design/RPG.md](docs/design/RPG.md)
 - Round 2 concept art (current): [docs/design/round2](docs/design/round2), hull specials in

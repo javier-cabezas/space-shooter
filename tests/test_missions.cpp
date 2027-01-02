@@ -162,7 +162,7 @@ Game in_hangar(const Pilot& pilot = new_pilot(Hull::Lance, "TEST")) {
 }
 
 /// The steps across the chart from one mission to another; fails if there is no way.
-std::vector<bool PlayerInput::*> way(int from, int to) {
+std::vector<bool PlayerInput::*> way(int from, int to, const MissionLog& log) {
     struct Step {
         int dx, dy;
         bool PlayerInput::* button;
@@ -176,7 +176,7 @@ std::vector<bool PlayerInput::*> way(int from, int to) {
             return path;
         }
         for (const Step& s : kSteps) {
-            const int next = mission_neighbour(at, s.dx, s.dy);
+            const int next = mission_neighbour(at, s.dx, s.dy, log);
             if (std::ranges::find(seen, next, [](const auto& entry) { return entry.first; }) == seen.end()) {
                 auto longer = path;
                 longer.push_back(s.button);
@@ -192,7 +192,7 @@ int index_of(const MissionSpec& spec) { return static_cast<int>(&spec - missions
 
 /// Steps the highlight on the mission screen to `spec`.
 void step_to(Game& game, const MissionSpec& spec) {
-    for (const auto button : way(index_of(game.highlighted_mission()), index_of(spec))) {
+    for (const auto button : way(index_of(game.highlighted_mission()), index_of(spec), game.pilot()->missions)) {
         press(game, button);
     }
     REQUIRE(&game.highlighted_mission() == &spec);
@@ -304,7 +304,8 @@ TEST_CASE("every mission is complete and can be found by its id") {
         CHECK((m.kind == MissionKind::Catch) == (m.parcels_needed > 0 || !m.rolls.empty()));
         CHECK((m.parcels_needed == 0 || m.rolls.empty()));  // one or the other
         CHECK((m.kind == MissionKind::Hold) == !m.rings.empty());
-        CHECK((m.kind == MissionKind::Race) == (m.clock > 0.0f));
+        CHECK((m.kind == MissionKind::Race) == (m.clock > 0.0f || !m.chases.empty()));
+        CHECK((m.clock == 0.0f || m.chases.empty()));  // one or the other
         if (m.parcels_needed > 0) {
             // Enough is thrown that a good third can be missed.
             REQUIRE(m.couriers.size() == m.acts.size());
@@ -2164,7 +2165,7 @@ TEST_CASE("a script with no breathers gets a pickup with every act, and between 
     }
 }
 
-TEST_CASE("a new pilot is level 3 after the first mission and 6 to 10 after all of them") {
+TEST_CASE("a new pilot is level 3 after the first mission and 7 to 11 after all of them") {
     for (const HullSpec& hull : kHulls) {
         INFO(hull.name);
         std::int64_t xp = 0;
@@ -2182,8 +2183,8 @@ TEST_CASE("a new pilot is level 3 after the first mission and 6 to 10 after all 
                 CHECK(pilot_level(xp) == 3);
             }
         }
-        CHECK(pilot_level(xp) >= 6);
-        CHECK(pilot_level(xp) <= 10);
+        CHECK(pilot_level(xp) >= 7);
+        CHECK(pilot_level(xp) <= 11);
     }
 }
 

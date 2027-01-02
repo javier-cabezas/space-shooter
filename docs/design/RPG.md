@@ -287,7 +287,7 @@ lv 1–5, 6–12, 13–20, 21–30). Rarity sets affix count, naming, crate glow
 
 A mission is flown from `MISSIONS` in the Hangar. It has a kind, scripted waves, an objective and
 an end. The story around them is in [`STORY.md`](STORY.md). Each is part of the
-region's story, about one of the squadron, or a contract on the side, which decides what it opens.
+region's story, about one of the squadron, a contract on the side, or hidden, which decides what it opens.
 
 | Mission | Part | Kind | Objective | XP | Salvage |
 | --- | --- | --- | --- | --- | --- |
@@ -300,6 +300,7 @@ region's story, about one of the squadron, or a contract on the side, which deci
 | Roll Call | Character | Catch | Catch the flight recorders of nine squadrons that Kane throws out, 9 of each, in three acts. Bonus: lose none of the Ninth's | 350 | 60, and 30 for the bonus |
 | Both Wings | Character | Defend | Cover Wren while she welds 15 seams of a fifth ship, in three acts. Bonus: she stops no more than 10 times | 350 | 60, and 30 for the bonus |
 | Keeping Count | Character | Race | Fly Kane's lane in three heats against Tanaka and shoot out his beacons before the alarm gets through, then the mast at the end. Bonus: win two heats of the three | 350 | 60, and 30 for the bonus |
+| The Ninth Seat | Hidden | Race | Follow a ship without a name through a dark yard in three acts without losing its signal, then pick up the crate that it leaves. Bonus: keep the signal above half | 400 | 80, and 30 for the bonus |
 | Victory Lap | Story | Boss | Clear 6 waves in two acts, then beat Kane in the Victory. Bonus: shoot out all six show lights | 500 | 80, and 30 for the bonus |
 
 **The map.** `MISSIONS` opens a star chart of the region, titled with its name and how many of its
@@ -312,9 +313,10 @@ amber while the one it leads to is still locked, and bright once that is open. I
 that one is beaten too.
 
 - **Unlocking.** A new pilot has only Tryouts. It opens Home Field and Fill Her
-  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count. The story missions of
+  Up; Home Field opens Special Delivery and Both Wings, Special Delivery opens Crossfire, Fill Her Up opens Late for Dinner, and that opens Roll Call and Keeping Count. Roll Call, Both Wings and Keeping Count together open The Ninth Seat. A **hidden** mission isn't on the map, and isn't counted
+  in what is left there, until it opens. Then it counts for the boss as the others do. The story missions of
   a region open in order. Its boss opens after all of them and any three of the other nine, or
-  the same share of those built so far, rounded up: with the six there are now that is any two.
+  the same share of those built so far, rounded up: with the six there are now, the hidden one aside, that is any two.
   A locked mission can be looked at but not flown.
 - **Rank** (`board_rank`). A new pilot is 912th on the Board. Each mission beaten in the first region
   moves them up, to 655th, 471st, 338th, 243rd, 174th and so on to 10th with all 14, whichever they are.
@@ -343,7 +345,7 @@ that one is beaten too.
   beat that first.
 - **Attempt times** (`attempts.hpp`). Every attempt a pilot makes is one line in `attempts.csv`, next
   to `settings.cfg`: when it ended (UTC), pilot, class, level, mission, result, seconds in flight,
-  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised` or
+  the last wave and the act it was flown from (1 is the start; lines from before the acts end at the wave). The result is `won`, `ship_lost`, `station_lost`, `out_of_parcels`, `out_of_time`, `order_lost`, `bear_down`, `recorders_lost`, `wren_in`, `alarm_raised`, `quarry_lost` or
   `left`. Time spent paused doesn't count. Restarting, quitting to the title or closing
   the window before the mission is decided counts as `left`.
   The file never leaves the player's computer and the game never reads it.
@@ -365,12 +367,12 @@ that one is beaten too.
 - **Radio.** Some waves open with a line on the radio, up to two rows of 44 characters in a panel
   under the counters for six seconds. It is only said the first time through a script that repeats,
   and never over a boss. Home Field also has one for each gun, and Special Delivery, Fill Her Up, Roll Call and Both Wings one for the
-  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count and Victory Lap some lines (`Cue`) answer what happens instead, each once
+  first time the bonus slips away. In Tryouts, Crossfire, Roll Call, Both Wings, Keeping Count, The Ninth Seat and Victory Lap some lines (`Cue`) answer what happens instead, each once
   a flight: Bear's shield going down, Tanaka's tenth, how the count or the lights came out, the first armour patch that sticks. These are heard out when the
   next wave begins, and its own line waits. The boss has lines of his own (see Bosses).
 - **The Board notice.** Every mission that ends adds a line under `WANTED FOR` and an amount to the bounty: its
   own line for the first win (265 to 2,200), 240 for a lost ship, 180 for a lost station, 60 for
-  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in, 45 for running out of time and 55 for letting the alarm through. A win after the first is judged by how it was
+  running out of parcels, 130 for losing the big order, 170 for losing Bear, 70 for losing too many recorders, 75 for Wren having to come in, 45 for running out of time, 55 for letting the alarm through and 35 for losing the ship in the dark. A win after the first is judged by how it was
   flown: 5 for the fifth, 150 with no hit to the hull, 130 on the last hull point, and otherwise
   one of four lines in turn (70 to 110). Leaving early costs nothing. The result screen shows the line, and the map shows the total. It is stored as `owed` in the pilot's file from version 6 on, and nothing in the game
   depends on it.
@@ -511,6 +513,20 @@ that one is beaten too.
   - *Act 1:* wrecks. *Act 2:* walls and posters. *Act 3:* walls that slide, and at the end the **mast** with six lamps (46 hit points each, times the wave's scale). Their shutters
     are open for 62% of the time. Shots, bombs and beams only hurt a lamp that is open. The race is won when all six are out, whoever shot them.
   - Each act is a heat, won by whoever has put out more beacons in it, and the next one starts from nothing. The beacons that are left go out as it does, but a messenger flies on into it.
+- **The Ninth Seat** (`chase.hpp`, `world_chase.cpp`) is a Race without a clock, gates or doors, in the dark.
+  - The **ship ahead** flies at about 1.1, a little faster and slower in turn, so that it is as far ahead as the ship's height on the screen lets it get, up to 420 units above the top.
+    Closer than 185 units, or no more than 110 further up the screen, it **bolts** for 2.4 seconds: 0.65 faster, and at least 0.45 faster than the ship. So does a shot
+    within 24 units of it, but only one every 7 seconds.
+  - The **signal** goes from full to nothing in 8 seconds while that ship is out of sight, and back in 3 while it is in sight. At nothing the mission is lost. It stands still
+    without a ship and while an act is announced, and each act starts with all of it.
+  - The ship's **lamp** shines 440 units ahead of the nose, 21 degrees to each side, and 115 all round. The rest of the yard is dark, with only the outlines of the wrecks to be seen.
+  - In acts 2 and 3 the ship ahead puts its **lights out**, four and three times, for 4.5 and 4 seconds, after a flicker of 0.9. Then it is only in sight in the lamp. What its engine leaves glows brighter.
+  - **Sleepers** (12 hit points) wake up after 1.5 seconds in the lamp, after 1.3 seconds of shooting within 240 units of them, at once when something in the lane blows up within 260 or from a Rail Lance within 480,
+    and when a shot leaves something of them. Left alone they calm down in 4 seconds. Two of three wake up as darts and the third as a fighter, with the share of hit points that is left. One shot dead in its sleep stays dead.
+  - Kane's **watch lights** (30 hit points) are in act 3. They turn 46 degrees a second and reach 330 units, 12 degrees to each side. A ship that is in one for 0.45 seconds
+    wakes everything on the screen and brings an ambush of darts. The light is out for 5 seconds then.
+  - The patrols are few and come when they are due, however few are left of the last one.
+  - At the end of the lane the ship ahead stops, leaves a **crate** and goes. Nothing more comes, and the mission is won by touching the crate.
 - **Boss.** The ship can't be hurt once the boss starts to break up.
 - **Catch, Hold and Race, and Both Wings, repeat the script of an act** until its objective is met, one threat harder each time
   and at most three. The counter at the top left shows the act there, not the wave.
@@ -579,7 +595,7 @@ that one is beaten too.
   (`250 x bosses`, plus `+250` on clean extraction via `END MISSION`). A mission pays its own
   fixed bonus instead, and only when it is won (see [Missions](#missions)). The level curve rises
   steadily (`xp_step(L) = 1800 + 1350*(L-1)`, so level 2 needs 1,800 XP and level 30 needs 600,300 in
-  all). The demo pilot is level 3 after the first mission and between 6 and 10 after the ten there are, by class. Each
+  all). The demo pilot is level 3 after the first mission and between 6 and 10 after the eleven there are, by class. Each
   level-up awards 1 skill point (up to 29 points at level 30).
 - **Live feedback:** during a pilot run, the HUD shows `LV <N>` and an XP progress bar under the
   salvage counter, and flashes a `LEVEL UP! LV <N>` toast when crossing a threshold mid-flight.

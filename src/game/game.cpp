@@ -1258,7 +1258,7 @@ void Game::tick_missions(const PlayerInput& input, float dt) {
     }
     refused_ += dt;
     if (const auto [dx, dy] = nav(input, dt); dx != 0 || dy != 0) {
-        const int to = mission_neighbour(cursor_, dx, dy);
+        const int to = mission_neighbour(cursor_, dx, dy, p->missions);
         refused_ = to != cursor_ ? 1e9f : refused_;
         cursor_ = to;
     }

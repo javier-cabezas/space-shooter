@@ -53,7 +53,7 @@ public:
 private:
     Renderer() = default;
 
-    void draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet = true);
+    void draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet = true, bool show_comets = true);
     /// Planet `kind` of BackgroundSim, turning: its maps wrapped round a sphere, lit from the upper left, `scale` times
     /// its size.
     void draw_planet(int kind, Vec2 centre, float time_seconds, float scale = 1.0f, float alpha = 1.0f, float light = 1.0f);
@@ -155,6 +155,13 @@ private:
     void draw_race(const MissionState& m, float time_seconds);
     /// The count, between these two edges, in UI units.
     void draw_race_score(const MissionState& m, float left, float right);
+    // The Ninth Seat (chase.cpp).
+    void draw_hulks(const Lane& lane);
+    void draw_quarry(const MissionState& m, float time_seconds);
+    /// The dark, over everything but the ship's instruments, the shots and what shines by itself.
+    void draw_dark(const World& world, float time_seconds);
+    /// How well the ship ahead is still on the scope, between these two edges, in UI units.
+    void draw_signal(const MissionState& m, float left, float right);
     void draw_mission_traffic(const MissionState& m, float time_seconds);
     // Who flies beside the ship, Wren's targets and Kane's show (squad.cpp).
     void draw_squad(const MissionState& m, float time_seconds);
@@ -338,6 +345,7 @@ private:
     bool ships_for_world_ = false;
     TexturePtr atlas_;
     TexturePtr font_;
+    TexturePtr dark_;  // what light falls where, made the first time that it is needed
     TexturePtr backdrop_;
     TexturePtr stars_far_;
     TexturePtr stars_near_;

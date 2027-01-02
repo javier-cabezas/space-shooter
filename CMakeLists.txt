@@ -39,6 +39,7 @@ add_library(shooter_core STATIC
     src/game/world_roll_call.cpp
     src/game/world_wings.cpp
     src/game/world_beacons.cpp
+    src/game/world_chase.cpp
     src/game/world_squad.cpp
     src/game/lane.cpp
     src/game/boss.cpp
@@ -81,6 +82,7 @@ add_executable(space_shooter
     src/platform/roll_call.cpp
     src/platform/wings.cpp
     src/platform/beacons.cpp
+    src/platform/chase.cpp
     src/platform/squad.cpp
     src/platform/effects.cpp
     src/platform/menus.cpp
@@ -142,7 +144,7 @@ if(SPACE_SHOOTER_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
     # The missions that draw things of their own: a station, parcels and gifts, rings, a lane,
     # painted targets, and a show with its stands.
-    foreach(mission tryouts victory_lap home_field special_delivery fill_her_up late_for_dinner crossfire roll_call both_wings keeping_count)
+    foreach(mission tryouts victory_lap home_field special_delivery fill_her_up late_for_dinner crossfire roll_call both_wings keeping_count ninth_seat)
         add_test(NAME smoke_${mission}
                  COMMAND space_shooter --demo --mission ${mission} --frames 420 --seed 7)
         set_tests_properties(smoke_${mission} PROPERTIES
@@ -155,7 +157,7 @@ if(SPACE_SHOOTER_BUILD_TESTS)
                 "special_delivery 2 360" "special_delivery 3 900" "fill_her_up 2 720" "fill_her_up 3 240"
                 "late_for_dinner 2 900" "late_for_dinner 3 900" "crossfire 2 900" "crossfire 3 900"
                 "roll_call 2 900" "roll_call 3 900" "roll_call 1 1500" "both_wings 2 900" "both_wings 3 900"
-                "keeping_count 2 900" "keeping_count 3 900")
+                "keeping_count 2 900" "keeping_count 3 900" "ninth_seat 2 900" "ninth_seat 3 900")
         separate_arguments(act)
         list(GET act 0 mission)
         list(GET act 1 number)

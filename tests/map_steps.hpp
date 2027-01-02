@@ -33,7 +33,7 @@ inline void go_to(Game& game, std::string_view id) {
         for (int from = 0; from < static_cast<int>(list.size()); ++from) {
             for (const Step& s : kSteps) {
                 auto& way = next[static_cast<std::size_t>(from)];
-                if (from != reached.front() && way.second == nullptr && mission_neighbour(from, s.dx, s.dy) == reached[k]) {
+                if (from != reached.front() && way.second == nullptr && mission_neighbour(from, s.dx, s.dy, game.pilot()->missions) == reached[k]) {
                     way = {reached[k], s.button};
                     reached.push_back(from);
                 }

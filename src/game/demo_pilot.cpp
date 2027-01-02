@@ -223,6 +223,10 @@ std::optional<Vec2> lane_course(const World& world, Vec2 pos, bool ahead) {
     }
     const Lane& lane = m->lane;
     const float ship = world.player().spec().hitbox_radius;
+    const Chase* chase = m->chase_plan() != nullptr ? &m->chase : nullptr;
+    if (chase != nullptr && chase->crate) {
+        return ((Vec2{World::kWidth * 0.5f, Chase::kCrateY} - pos) * (1.0f / 40.0f)).clamped(1.0f);
+    }
     // What Tanaka mustn't have: the closest beacon that is still above.
     const LaneThing* beacon = nullptr;
     for (const LaneThing& t : lane.things) {
@@ -236,6 +240,12 @@ std::optional<Vec2> lane_course(const World& world, Vec2 pos, bool ahead) {
         const float off = World::kWidth * 0.5f - pos.x;
         return Vec2{std::clamp(off / 20.0f, -1.0f, 1.0f), std::abs(off) < 25.0f ? -1.0f : 0.0f};
     }
+    const Enemy* prey = nullptr;  // without a free aim it has to get under somebody to hit them
+    for (const Enemy& e : world.enemies()) {
+        if (chase != nullptr && ahead && e.targetable() && e.pos.y < pos.y - 40.0f && (prey == nullptr || e.pos.y > prey->pos.y)) {
+            prey = &e;
+        }
+    }
     const float flow = Lane::kFlow * std::max(lane.speed, 0.5f);
     const float reach = world.player().max_speed();
     const auto danger = [&](float x) {
@@ -244,8 +254,24 @@ std::optional<Vec2> lane_course(const World& world, Vec2 pos, bool ahead) {
         if (beacon != nullptr) {
             cost += std::min(std::abs(x - beacon->pos.x), 200.0f) * (ahead ? 0.6f : 0.1f);  // a free aim gets it from further off
         }
+        if (chase != nullptr) {
+            // Under it, so that the lamp falls on it, which matters once its lights are out.
+            cost += std::min(std::abs(x - chase->pos.x), 200.0f) * (chase->lights() ? 0.08f : 0.5f);
+            if (prey != nullptr) {
+                cost += std::min(std::abs(x - prey->pos.x), 200.0f) * 0.25f;
+            }
+        }
         for (const LaneThing& t : lane.things) {
-            const float in = (pos.y - t.pos.y) / flow;
+            const float up = pos.y - t.pos.y;
+            if (t.kind == LaneThing::Kind::Sleeper && ahead && up > 0.0f && up < Chase::kLampReach &&
+                std::abs(x - t.pos.x) < up * 0.4f) {
+                cost += 6.0f + 30.0f * t.age;  // let it sleep
+            }
+            if (t.kind == LaneThing::Kind::Watch && t.age >= 0.0f && (Vec2{x, pos.y} - t.pos).length() < Chase::kWatchReach) {
+                const float off = wrap(heading_of(Vec2{x, pos.y} - t.pos) / kDegToRad - t.angle + 180.0f, 360.0f) - 180.0f;
+                cost += std::abs(off) < Chase::kWatchHalfDeg + 14.0f ? 50.0f : 0.0f;
+            }
+            const float in = up / flow;
             if (in < -0.15f || in > 2.3f || t.kind == LaneThing::Kind::Lamp || t.kind == LaneThing::Kind::Runner) {
                 continue;
             }
@@ -300,6 +326,10 @@ std::optional<Vec2> lane_course(const World& world, Vec2 pos, bool ahead) {
         }
     }
     // Short of time, it takes more of a risk.
+    if (chase != nullptr) {
+        const float want_y = std::clamp(chase->pos.y + (Chase::kNear + 105.0f), Lane::kFastY, 760.0f);
+        return Vec2{std::clamp((best_x - pos.x) / 14.0f, -1.0f, 1.0f), std::clamp((want_y - pos.y) / 60.0f, -1.0f, 1.0f)};
+    }
     const float want_y = least > 60.0f ? 760.0f : (m->clock < 35.0f ? 500.0f : 600.0f);
     return Vec2{std::clamp((best_x - pos.x) / 14.0f, -1.0f, 1.0f), std::clamp((want_y - pos.y) / 60.0f, -1.0f, 1.0f)};
 }
@@ -341,6 +371,28 @@ PlayerInput demo_input(const World& world, DemoAim aim) {
     // press would be refused and stay held, so no fresh press would ever follow.
     in.special = world.loadout().special_charge >= 1.0f && world.specials().lance_hold < World::kLanceChargeSeconds &&
                  world.specials().dome_timer <= 0.0f;
+    if (const auto& m = world.mission(); m && m->chase_plan() != nullptr) {
+        // Quietly: only at what is close and in front, and never past the ship it follows.
+        const Enemy* close = nullptr;
+        for (const Enemy& e : world.enemies()) {
+            const float far = (e.pos - pos).length();
+            if (e.targetable() && far < 420.0f && (aim == DemoAim::Free || (e.pos.y < pos.y && std::abs(e.pos.x - pos.x) < e.radius() + 26.0f)) &&
+                (close == nullptr || far < (close->pos - pos).length())) {
+                close = &e;
+            }
+        }
+        in.fire = close != nullptr;
+        if (close != nullptr) {
+            const Vec2 shot = (close->pos - pos).normalized();
+            const Vec2 ship = m->chase.pos - pos;
+            const float along = ship.x * shot.x + ship.y * shot.y;
+            in.fire = along < 0.0f || (ship - shot * along).length() > Chase::kShotNear + 18.0f;
+        }
+        in.special = in.special && world.enemies().size() > 4;
+        if (aim == DemoAim::Free) {
+            in.aim_at = close != nullptr ? close->pos : m->chase.pos;
+        }
+    }
     // Bomb out of trouble on the last hull point (the edge only fires once per press).
     bool threat = false;
     for (const auto& b : world.bullets()) {

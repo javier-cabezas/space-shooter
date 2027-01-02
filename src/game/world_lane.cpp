@@ -9,6 +9,9 @@ namespace shooter {
 
 void World::win_time(Vec2 at, float seconds, bool hers) {
     Lane& lane = mission_->lane;
+    if (mission_->chase_plan() != nullptr) {
+        return;  // there is no clock
+    }
     mission_->clock = std::clamp(mission_->clock + seconds, 0.0f, Lane::kMostClock);
     lane.notes.push_back({.pos = at, .seconds = static_cast<int>(seconds), .hers = hers});
 }
@@ -17,6 +20,7 @@ void World::break_lane_thing(LaneThing& t) {
     t.gone = true;
     const float size = t.round() ? t.radius * 3.2f : 80.0f;
     explode(t.pos, size, t.kind == LaneThing::Kind::Poster ? 10 : 14, Blast::Fire);
+    hear(t.pos, Chase::kBlastHeard, 1.0f);
 }
 
 void World::damage_lane_thing(LaneThing& t, float damage, bool hers) {
@@ -25,6 +29,9 @@ void World::damage_lane_thing(LaneThing& t, float damage, bool hers) {
     }
     t.flash = LaneThing::kFlashSeconds;
     t.hp -= damage / wave_.difficulty.enemy_hp;
+    if (t.kind == LaneThing::Kind::Sleeper) {
+        t.age = 1.0f;  // whatever is left of it is awake
+    }
     if (t.hp <= 0.0f) {
         break_lane_thing(t);
         if (t.counts()) {
@@ -84,6 +91,9 @@ void World::update_lane(MissionState& m, float dt) {
             fly_runner(m, t, dt);  // whatever has become of the race
         }
     }
+    if (m.chase_plan() != nullptr) {
+        steer_quarry(m, announced, dt);
+    }
     if (!flying) {
         return;
     }
@@ -118,6 +128,10 @@ void World::update_lane(MissionState& m, float dt) {
     }
     if (m.outcome != MissionState::Outcome::Flying) {
         return;  // that was the last ship: the act it was about to finish doesn't count
+    }
+    if (m.chase_plan() != nullptr) {
+        update_chase(m, announced, dt);
+        return;  // there is no clock
     }
     if (m.heat() != nullptr) {
         update_race(m, announced, dt);

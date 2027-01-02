@@ -317,6 +317,43 @@ constexpr std::array kCountCues{
     CueLine{Cue::MastInSight, {Wren, "THE MAST! ITS LAMPS HAVE SHUTTERS! ONLY SHOOT THEM WHILE THEY'RE OPEN!"}},
 };
 
+// ---------------------------------------------------------------- The Ninth Seat
+
+constexpr std::array kSeatBrief{
+    Speech{Wren, "THE WINGS. THE FUEL PUMP. THE LEFT PEDAL. EVERY PART I EVER NEEDED TURNED UP IN A YARD I'D ALREADY BEEN THROUGH."},
+    Speech{Tanaka, "I SAW A SHIP GO INTO THE OLD YARD AN HOUR AGO. NO NAME, NO RADIO, ONE SMALL LIGHT. FLIES WELL. VERY WELL."},
+    Speech{Hale, "FOLLOW IT, ROOKIE. DON'T CROWD IT AND DON'T SHOOT. HALF OF WHAT'S IN THAT YARD IS ONLY SWITCHED OFF."},
+    Speech{Wren, "IF YOU SEE WHO IT IS, DON'T TELL ME. I THINK I'D RATHER BE TOLD BY THEM."},
+};
+constexpr std::array kSeatReplies{
+    Reply{"DO YOU KNOW WHO IT IS, MARCUS?", {Hale, "I KNOW HOW THEY FLY. IT ISN'T THE SAME THING. KEEP YOUR LAMP OFF THE SLEEPERS."}},
+    Reply{"WHAT IF THEY SEE ME?", {Tanaka, "THEY WILL. THE TRICK IS TO LOOK LIKE SOMEBODY WHO ISN'T IN A HURRY."}},
+};
+constexpr std::array kSeatDebrief{
+    Speech{Wren, "IT'S A PILOT'S SEAT, SEWN BY HAND. THERE WERE TWO BARS ON THE HEADREST. SOMEBODY HAS UNPICKED THEM AND SEWN ON A NINE."},
+    Speech{Bear, "TWO BARS. I'VE SEEN THOSE BEFORE. ON YOUR NEW WINGS, WREN, UNDER THE PAINT."},
+    Speech{Wren, "I KNOW WHAT THEY ARE, BEAR. THERE'S A NOTE PINNED TO IT. IT SAYS TO CHECK THE LEFT PEDAL. THAT'S ALL IT SAYS."},
+    Speech{Hale, "PUT IT IN YOUR SHIP, WREN. IT'LL FIT. AND LEAVE THE LIGHT ON OVER THE DOOR TONIGHT."},
+    Speech{Finch, "ALL EIGHT ACES REPORT TO THE BOARD AT MIDNIGHT. LAST NIGHT SEVEN DID. I AM NOT TO SAY WHO DIDN'T, SO I HAVE SAID THAT."},
+};
+constexpr std::array kSeatRadio{
+    RadioCall{1, {Hale, "NOT TOO CLOSE, NOT TOO FAR. YOU'RE A LIGHT BEHIND THEM. BE A QUIET ONE."}},
+    RadioCall{2, {Bear, "THOSE BLUE EYES ARE MACHINES, ASLEEP. SHINE ON ONE FOR LONG AND IT GETS UP."}},
+    RadioCall{4, {Tanaka, "GUNS WAKE THEM TOO. PATROLS GO AWAY IF YOU LET THEM. IT HURTS TO SAY SO."}},
+    RadioCall{5, {Wren, "IT STOPPED BY EVERY SHIP WITH OUR PAINT ON IT. DID YOU SEE? ONLY FOR A SECOND."}},
+    RadioCall{7, {Bear, "I CARRIED PEOPLE OUT OF HERE ONCE. IT WAS A HANGAR THEN. MIND THE WALLS."}},
+    RadioCall{9, {Hale, "THOSE LIGHTS ON POLES ARE KANE'S. GO BY BEHIND THEM, WHILE THEY LOOK AWAY."}},
+    RadioCall{11, {Finch, "THE BOARD ASKS WHO IS OUT THERE. I AM TO SAY NOBODY. I HAVE ASKED: WHICH ONE?"}},
+};
+constexpr std::array kSeatCues{
+    CueLine{Cue::QuarryBolts, {Hale, "YOU'VE SCARED THEM. KEEP BACK, AND KEEP YOUR SHOTS WELL AWAY FROM THEM."}},
+    CueLine{Cue::QuarryDark, {Tanaka, "LIGHTS OUT. LOOK FOR THE GLOW BEHIND THE ENGINE, OR PUT YOUR LAMP ON IT."}},
+    CueLine{Cue::SignalLow, {Wren, "THE SIGNAL'S GOING! GO UP! GET THEM BACK IN SIGHT! PLEASE!"}},
+    CueLine{Cue::SleeperWakes, {Bear, "THAT ONE'S AWAKE NOW. DEAL WITH IT AWAY FROM THE OTHERS."}},
+    CueLine{Cue::Watched, {Kane, "SOMEBODY'S IN MY YARD! WAKE EVERYTHING! NOBODY STEALS MY SCRAP! I STOLE IT!"}},
+    CueLine{Cue::CrateLeft, {Hale, "THEY'VE LEFT SOMETHING. LET THEM GO, ROOKIE. GO AND SEE WHAT IT IS."}},
+};
+
 // ---------------------------------------------------------------- Victory Lap
 
 constexpr std::array kLapBrief{
@@ -374,6 +411,8 @@ constexpr std::array kStories{
                  "OWNING ONE SHIP TOO MANY.", 460, {}, {}, kWingsMishap, kWingsCues},
     MissionStory{"keeping_count", {kCountBrief, kCountReplies}, {kCountDebrief}, kCountRadio,
                  "TURNING OFF SOMEBODY ELSE'S LIGHTS.", 470, {}, {}, {}, kCountCues},
+    MissionStory{"ninth_seat", {kSeatBrief, kSeatReplies}, {kSeatDebrief}, kSeatRadio,
+                 "FOLLOWING NOBODY WITHOUT A PERMIT.", 520, {}, {}, {}, kSeatCues},
     MissionStory{"victory_lap", {kLapBrief, kLapReplies}, {kLapDebrief}, kLapRadio,
                  "DENTING A SHIP AND ITS OWNER.", 2'200, kLapBoss, {}, {}, kLapCues},
 };
@@ -481,6 +520,7 @@ Charge mission_charge(const MissionSpec& spec, const FlightReport& flight) {
         case MissionState::Loss::StationLost: return {"MISPLACING A STATION.", 180};
         case MissionState::Loss::OutOfParcels: return {"REFUSING DELIVERY. REPEATEDLY.", 60};
         case MissionState::Loss::AlarmRaised: return {"SETTING OFF AN ALARM. SLOWLY.", 55};
+        case MissionState::Loss::QuarryLost: return {"LOITERING IN A SCRAPYARD AT NIGHT.", 35};
         case MissionState::Loss::OutOfTime: return {"SIGHTSEEING DURING A DOGFIGHT.", 45};
         case MissionState::Loss::OrderLost: return {"SPILLING A LORRY.", 130};
         case MissionState::Loss::WrenIn: return {"KEEPING AN ENGINEER OUT TOO LONG.", 75};

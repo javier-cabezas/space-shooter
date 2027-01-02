@@ -75,6 +75,12 @@ enum class Cue {
     HeatWon,         // you put out more of them than Tanaka in a heat
     HeatLost,        // or she did
     MastInSight,     // the mast at the end of the lane is coming up
+    QuarryBolts,     // you came too close to the ship that you follow
+    QuarryDark,      // it has put its lights out
+    SignalLow,       // it has been out of sight for a while
+    SleeperWakes,    // the first machine in the yard has woken up
+    Watched,         // a watch light has had you for too long
+    CrateLeft,       // the ship ahead has put its crate down
 };
 struct CueLine {
     Cue cue;

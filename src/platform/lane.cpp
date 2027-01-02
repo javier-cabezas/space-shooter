@@ -55,6 +55,9 @@ void Renderer::draw_gate(const LaneThing& t, float time_seconds) {
 
 void Renderer::draw_lane(const MissionState& m, float time_seconds) {
     const Lane& lane = m.lane;
+    if (m.chase_plan() != nullptr) {
+        draw_hulks(lane);
+    }
     draw_lane_streaks(lane);
     draw_mast(m);
     for (const LaneThing& t : lane.things) {
@@ -67,6 +70,8 @@ void Renderer::draw_lane(const MissionState& m, float time_seconds) {
             case LaneThing::Kind::Beacon: draw_beacon(t, time_seconds); continue;
             case LaneThing::Kind::Lamp: draw_mast_lamp(t, time_seconds); continue;
             case LaneThing::Kind::Runner: continue;  // over all the rest of it
+            case LaneThing::Kind::Sleeper: name = "sleeper"; break;
+            case LaneThing::Kind::Watch: name = "watchlight"; break;
             case LaneThing::Kind::Barrier: name = "lane_barrier"; break;
             case LaneThing::Kind::Poster: name = "lane_poster"; break;
             case LaneThing::Kind::Wreck: name = t.radius > 40.0f ? "lane_wreck_a" : (t.radius > 25.0f ? "lane_wreck_b" : "lane_wreck_c"); break;
@@ -83,6 +88,9 @@ void Renderer::draw_lane(const MissionState& m, float time_seconds) {
     }
     if (m.heat() != nullptr) {
         draw_race(m, time_seconds);
+    }
+    if (m.chase_plan() != nullptr) {
+        draw_quarry(m, time_seconds);
     }
     if (m.doors()) {
         const float y = lane.door_y(m.spec->lane.back());

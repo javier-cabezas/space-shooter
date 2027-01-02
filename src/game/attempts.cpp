@@ -22,6 +22,7 @@ std::string_view result_name(const Attempt& attempt) {
         case MissionState::Loss::RecordersLost: return "recorders_lost";
         case MissionState::Loss::WrenIn: return "wren_in";
         case MissionState::Loss::AlarmRaised: return "alarm_raised";
+        case MissionState::Loss::QuarryLost: return "quarry_lost";
         case MissionState::Loss::BearDown: return "bear_down";
     }
     return "";

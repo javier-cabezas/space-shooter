@@ -1637,7 +1637,7 @@ void Renderer::draw_chart(const Game& game, const MissionLog& log, Vec2 origin) 
         }
     };
     for (const MissionSpec& to : list) {
-        if (to.region != chosen.region) {
+        if (to.region != chosen.region || !mission_shown(to, log)) {
             continue;
         }
         for (const std::string_view id : to.after) {
@@ -1649,9 +1649,9 @@ void Renderer::draw_chart(const Game& game, const MissionLog& log, Vec2 origin) 
             // It opens on how much of the region is beaten, so every way that ends points to it.
             for (const MissionSpec& from : list) {
                 const bool goes_on = std::ranges::any_of(list, [&](const MissionSpec& m) {
-                    return std::ranges::find(m.after, from.id) != m.after.end();
+                    return mission_shown(m, log) && std::ranges::find(m.after, from.id) != m.after.end();
                 });
-                if (from.region == to.region && &from != &to && !goes_on) {
+                if (from.region == to.region && &from != &to && !goes_on && mission_shown(from, log)) {
                     route(from, to);
                 }
             }
@@ -1659,7 +1659,7 @@ void Renderer::draw_chart(const Game& game, const MissionLog& log, Vec2 origin) 
     }
 
     for (const MissionSpec& m : list) {
-        if (m.region != chosen.region) {
+        if (m.region != chosen.region || !mission_shown(m, log)) {
             continue;
         }
         const Vec2 c = at(m);
@@ -1725,7 +1725,7 @@ void Renderer::draw_missions(const Game& game, const Prompts& prompts) {
     }
     const MissionLog& log = pilot->missions;
     const MissionSpec& m = game.highlighted_mission();
-    const auto in_region = [&](const MissionSpec& s) { return s.region == m.region; };
+    const auto in_region = [&](const MissionSpec& s) { return s.region == m.region && mission_shown(s, log); };
     const auto total = std::ranges::count_if(missions(), in_region);
     const auto beaten = std::ranges::count_if(
         missions(), [&](const MissionSpec& s) { return in_region(s) && mission_beaten(s, log); });

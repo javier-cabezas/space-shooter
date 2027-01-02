@@ -225,7 +225,7 @@ void Renderer::draw_tumbling(const Model& model, float angle, Vec2 centre, float
     }
 }
 
-void Renderer::draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet) {
+void Renderer::draw_background(const BackgroundSim& bg, float time_seconds, bool show_planet, bool show_comets) {
     // Stars sit behind the planet; asteroids and comets give the foreground motion.
     const auto& sky = bg.sky();
     for (SDL_Texture* layer : {backdrop_.get(), stars_far_.get()}) {
@@ -251,7 +251,7 @@ void Renderer::draw_background(const BackgroundSim& bg, float time_seconds, bool
         const float light = std::clamp(1.0f / bg.planet_scale(), 0.5f, 1.0f);
         draw_planet(bg.planet(), bg.planet_position(), time_seconds, bg.planet_scale(), 1.0f, light);
     }
-    if (const Model* comet = find_model("comet"); comet != nullptr) {
+    if (const Model* comet = show_comets ? find_model("comet") : nullptr; comet != nullptr) {
         for (const auto& c : bg.comets()) {
             // Its head is on the right of the picture, which is turned to the way it travels.
             const float angle = std::atan2(c.vel.y, c.vel.x) * 180.0f / kPi;

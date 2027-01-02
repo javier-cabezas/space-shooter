@@ -70,6 +70,10 @@ runner 186 186 3 5 1 360 5
 mast_lamp_open 186 186 3 1 1 360 1
 mast_lamp_shut 186 186 3 1 1 360 1
 mast 1080 320 2 1 1 360 1
+quarry 216 240 3 5 1 360 5
+sleeper 150 150 3 8 16 360 1
+watchlight 162 162 3 8 32 360 1
+seat_crate 150 150 3 1 1 360 1
 target 108 108 2 8 16 360 1
 target_face 108 108 2 8 16 360 1
 lap_light 124 124 2 1 1 360 1

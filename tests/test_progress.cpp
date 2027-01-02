@@ -192,8 +192,10 @@ TEST_CASE("a boss opens after every story mission of its region and some of the 
     REQUIRE_FALSE(story.empty());
     REQUIRE_FALSE(others.empty());
     const int needs = boss_needs(1);
-    CHECK(needs * 9 >= static_cast<int>(others.size()) * 3);  // 3 of 9, or the same share
-    CHECK((needs - 1) * 9 < static_cast<int>(others.size()) * 3);
+    // 3 of 9, or the same share, of those that are on the map from the start.
+    const auto known = static_cast<int>(std::ranges::count_if(others, [](const MissionSpec* m) { return m->role != MissionRole::Hidden; }));
+    CHECK(needs * 9 >= known * 3);
+    CHECK((needs - 1) * 9 < known * 3);
 
     // The story comes in order: each mission of it opens the next.
     MissionLog log;
@@ -344,6 +346,48 @@ TEST_CASE("a file with both names of a mission keeps the best of each, in any or
     CHECK(full->missions[0].wins == kMaxWins);
 }
 
+TEST_CASE("a hidden mission isn't on the map until it opens, and then it counts like the others") {
+    const auto it = std::ranges::find(missions(), MissionRole::Hidden, &MissionSpec::role);
+    REQUIRE(it != missions().end());
+    const MissionSpec& hidden = *it;
+    REQUIRE_FALSE(hidden.after.empty());
+    const auto reaches = [&](const MissionLog& log) {
+        std::set<int> seen{0};
+        std::vector<int> todo{0};
+        while (!todo.empty()) {
+            const int at = todo.back();
+            todo.pop_back();
+            for (const auto& [dx, dy] : {std::pair{0, -1}, std::pair{0, 1}, std::pair{-1, 0}, std::pair{1, 0}}) {
+                if (const int next = mission_neighbour(at, dx, dy, log); seen.insert(next).second) {
+                    todo.push_back(next);
+                }
+            }
+        }
+        return seen.contains(index_of(hidden));
+    };
+    MissionLog log;
+    for (const std::string_view id : hidden.after) {
+        CHECK_FALSE(mission_shown(hidden, log));
+        CHECK_FALSE(reaches(log));
+        const WinResult win = record_win(log, mission(id), {1, 1});
+        CHECK((std::ranges::find(win.opened, &hidden) != win.opened.end()) == (id == hidden.after.back()));
+    }
+    CHECK(mission_shown(hidden, log));
+    CHECK(reaches(log));
+    // The rest are always there.
+    CHECK(std::ranges::all_of(missions(), [](const MissionSpec& m) { return m.role == MissionRole::Hidden || mission_shown(m, {}); }));
+    // Beaten, it is one of those that a boss asks for.
+    MissionLog only;
+    for (const MissionSpec& m : missions()) {
+        if (m.region == 1 && m.role == MissionRole::Story && m.kind != MissionKind::Boss) {
+            record_win(only, m, {1, 1});
+        }
+    }
+    const std::string before = mission_lock_text(boss_of(1), only);
+    record_win(only, hidden, {1, 1});
+    CHECK(mission_lock_text(boss_of(1), only) != before);
+}
+
 TEST_CASE("a mission can come after several, and a boss can ask for one in particular") {
     static constexpr std::array<std::string_view, 2> kBoth{"home_field", "fill_her_up"};
     MissionSpec both = mission("special_delivery");
@@ -426,14 +470,24 @@ TEST_CASE("a log full of missions this build doesn't know still takes a win") {
 
 TEST_CASE("every marker can be reached with the stick from any other, and a step never leaves the list") {
     const int count = static_cast<int>(missions().size());
-    for (int start = 0; start < count; ++start) {
+    MissionLog every;
+    for (const MissionSpec& m : missions()) {
+        record_win(every, m, {1, 1});
+    }
+    // At first, with some of them hidden, and at the end.
+    for (int k = 0; k < 2 * count; ++k) {
+        const int start = k % count;
+        const MissionLog log = k < count ? MissionLog{} : every;
+        if (!mission_shown(missions()[static_cast<std::size_t>(start)], log)) {
+            continue;
+        }
         std::set<int> seen{start};
         std::vector<int> todo{start};
         while (!todo.empty()) {
             const int at = todo.back();
             todo.pop_back();
             for (const auto& [dx, dy] : {std::pair{0, -1}, std::pair{0, 1}, std::pair{-1, 0}, std::pair{1, 0}}) {
-                const int next = mission_neighbour(at, dx, dy);
+                const int next = mission_neighbour(at, dx, dy, log);
                 REQUIRE(next >= 0);
                 REQUIRE(next < count);
                 if (next != at) {
@@ -446,7 +500,9 @@ TEST_CASE("every marker can be reached with the stick from any other, and a step
                 }
             }
         }
-        CHECK(static_cast<int>(seen.size()) == count);
+        for (int i = 0; i < count; ++i) {
+            CHECK(seen.contains(i) == mission_shown(missions()[static_cast<std::size_t>(i)], log));
+        }
     }
     CHECK(mission_neighbour(0, 0, 0) == 0);
     CHECK(mission_neighbour(-1, 1, 0) == -1);
@@ -617,8 +673,7 @@ TEST_CASE("losing a mission records nothing and leads back to it") {
     record_win(pilot.missions, mission("home_field"), {1, 1});
     Game game = on_map(pilot);
     REQUIRE(&game.highlighted_mission() == &mission("special_delivery"));  // next, but not what is flown
-    press(game, &PlayerInput::left_pressed);
-    REQUIRE(&game.highlighted_mission() == &mission("home_field"));
+    go_to(game, "home_field");
     fire(game);
     skip_scene(game);
     REQUIRE(game.screen() == Screen::Playing);
