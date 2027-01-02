@@ -381,7 +381,7 @@ void ShooterFlight::step(const PlayerInput& input) {
         constexpr auto kTick = static_cast<float>(World::kTickSeconds);
         for (Blaze& b : blazes_) {
             b.age += kTick;
-            b.pos.y += 14.0f * kTick;  // the ship flies on
+            b.pos.y += flew ? 14.0f * kTick : 0.0f;  // the ship flies on
         }
         std::erase_if(blazes_, [](const Blaze& b) { return b.age >= b.life; });
     }

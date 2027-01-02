@@ -21,7 +21,7 @@ void vertex() {
 	vec3 over = cross(ahead, to_eye);
 	over = dot(over, over) > 1e-8 ? normalize(over) : INV_VIEW_MATRIX[0].xyz;  // right at the eye
 	vec3 along = cross(to_eye, over);  // as it is seen: shorter when it flies at the eye or away
-	along *= sign(dot(along, ahead));
+	along *= dot(along, ahead) < 0.0 ? -1.0 : 1.0;
 	float seen = max(abs(dot(along, ahead)), 0.25);
 	own = INSTANCE_CUSTOM;
 	tint = pow(COLOR.rgb, vec3(2.2));

@@ -261,7 +261,7 @@ func show_space(s: Dictionary, eye: Vector3, off: Vector3, with_planet: bool, wi
 	var gone := fposmod(s.scroll[2] - _scroll, 1800.0)
 	_scroll = s.scroll[2]
 	var sky := Vector2i(s.flights, 1 if s.flying else 0)
-	if sky != _whose:  # the sky of another flight, or of the menus
+	if sky != _whose or gone > 200.0:  # the sky of another flight, or of the menus, or a jump between two pictures
 		_whose = sky
 		gone = 0.0
 		if _travel > 3600.0:
@@ -415,8 +415,8 @@ func _bursts() -> void:
 	var square := PlaneMesh.new()
 	square.size = Vector2.ONE
 	square.custom_aabb = AABB(Vector3.ONE * -1.0, Vector3.ONE * 2.0)
-	# Under the light of the shots, the beams and the bars of what is hurt, which it would cover.
-	_fire = material(preload("res://shaders/burst.gdshader"), 8, {"lumps": cube})
+	# Under what can be picked up, the shields, the beams and the bars of what is hurt, which it would cover.
+	_fire = material(preload("res://shaders/burst.gdshader"), -19, {"lumps": cube})
 	square.material = _fire
 	flight.add_model("burst", square, 64, false)
 	flight.add_model("spray", _spray_mesh(), 64, false)

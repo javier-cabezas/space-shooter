@@ -52,12 +52,15 @@ vec4 ball(int i, float t, float seed, float dust) {
 	return vec4(way * (0.12 + 0.28 * spread(t)), 0.06 + wide * spread(since / (1.0 - 0.16)));
 }
 
+// How far from the middle the folds of one can get.
+float far_(vec4 b) {
+	return length(b.xyz) + 1.35 * b.w;
+}
+
 void vertex() {
 	own = INSTANCE_CUSTOM;
 	tint = COLOR.rgb;
 	float size = length(MODEL_MATRIX[0].xyz);
-	reach = min(0.21 + 0.90 * spread(own.x), 1.0);
-	at = VERTEX.xz * 2.0 * reach;
 	right = INV_VIEW_MATRIX[0].xyz;
 	up = INV_VIEW_MATRIX[1].xyz;
 	near_ = INV_VIEW_MATRIX[2].xyz;
@@ -67,6 +70,9 @@ void vertex() {
 	ball_3 = ball(3, own.x, own.y, own.z);
 	ball_4 = ball(4, own.x, own.y, own.z);
 	ball_5 = ball(5, own.x, own.y, own.z);
+	reach = max(max(max(far_(ball_0), far_(ball_1)), max(far_(ball_2), far_(ball_3))), max(far_(ball_4), far_(ball_5)));
+	reach = min(reach, 1.0);
+	at = VERTEX.xz * 2.0 * reach;
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + (right * at.x + up * at.y) * size, 1.0));
 }
 
@@ -100,7 +106,7 @@ void fragment() {
 	for (int i = 0; i < steps && left > 0.03; i++) {
 		vec3 p = right * at.x + up * at.y + near_ * (deep - (float(i) + 0.25 + 0.5 * jitter) * step_);
 		float f = max(max(max(inside(p, ball_0), inside(p, ball_1)), max(inside(p, ball_2), inside(p, ball_3))), max(inside(p, ball_4), inside(p, ball_5)));
-		if (f < max(-0.35, 0.35 * torn - 0.75)) {
+		if (f < -0.35) {
 			continue;
 		}
 		// Its folds spread with it, and roll a little on the way.
