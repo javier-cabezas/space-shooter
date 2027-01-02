@@ -56,6 +56,14 @@ public:
     void set_sound(const godot::Ref<ShooterSound>& sound) { sound_ = sound; }
     void set_camera(godot::Camera3D* camera) { camera_ = camera; }
     void set_resting_eye(const godot::Vector3& eye) { rest_ = eye; }
+    /// For measuring: how many of each batch there are in this frame, by name, and which of them to leave out while it stands still.
+    [[nodiscard]] godot::Dictionary batches() const;
+    void leave_out(const godot::String& batch, bool out);
+    /// The first time a thing is drawn, the graphics card gets its programs ready, and the flight stands still for that
+    /// long. So each of them is drawn once, too small to see, before it is needed. Again after the settings changed.
+    void warm();
+    /// How many of the lights may be on at once. The strongest are.
+    void set_most_lights(int most) { most_lights_ = most; }
     /// What is far off goes this far along with the camera, so that it stays where it is in the picture.
     void set_far_shift(const godot::Vector3& by) { far_shift_ = by; }
 
@@ -104,7 +112,10 @@ private:
         godot::RID instance;
         int most = 0;
         int count = 0;
+        int fresh = 3;  // for so many frames it is drawn in any case (see warm())
         godot::PackedFloat32Array data;
+        float reach = 1.0f;       // how far the mesh gets from its middle
+        godot::Vector3 low, high;  // around all of them in this frame
     };
     struct Look {
         Vec2 scale{1.0f, 1.0f};
@@ -219,6 +230,7 @@ private:
     std::array<std::array<Batch, 3>, 3> layers_;
     std::vector<godot::OmniLight3D*> lights_;
     std::vector<Glow> glows_;
+    int most_lights_ = 40;
     std::vector<Seen> seen_;
     godot::Transform3D ship_;
     godot::Transform3D seat_;  // where it would be on the field, which is what the camera follows

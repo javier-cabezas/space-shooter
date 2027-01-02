@@ -50,6 +50,8 @@ var _fire: ShaderMaterial
 var _sky_points: MultiMesh
 var _haste := 1.0   # and how fast that is now
 var _planet := Node3D.new()
+var parts := {}  # what costs.gd can leave out, by name
+var taken: Array[String] = []  # the models that were made ready, for who measures
 var _ball: ShaderMaterial
 var _air: ShaderMaterial
 var _rings: MeshInstance3D
@@ -198,6 +200,7 @@ func _space() -> void:
 	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_planet.add_child(_rings)
 	add_child(_planet)
+	parts.merge({"clouds": _far_plane, "stars": get_child(_far_plane.get_index() + 1), "dust": get_child(_far_plane.get_index() + 2), "planet": ball, "its air": air, "its rings": _rings})
 	_star = MeshInstance3D.new()
 	var square := PlaneMesh.new()
 	square.size = Vector2.ONE
@@ -208,6 +211,7 @@ func _space() -> void:
 	_star.scale = Vector3.ONE * 40.0
 	_star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_star)
+	parts["the star"] = _star
 	_nova = DirectionalLight3D.new()
 	_nova.light_color = Color(0.72, 0.84, 1.0)
 	_nova.visible = false
@@ -244,6 +248,8 @@ func lay_out(eye: Vector3, wide: float) -> void:
 func set_quality(to: int) -> void:
 	_fire.set_shader_parameter("steps", [8, 12, 16][to])
 	_fire.set_shader_parameter("fine", to > 0)
+	flight.set_most_lights([16, 28, 40][to])
+	key.light_angular_distance = 1.0 if to == 2 else 0.0  # a shadow whose edge gets softer with the distance takes many looks at it
 	_sky_points.visible_instance_count = [14000, 24000, 36000][to]
 
 
@@ -353,6 +359,7 @@ func stock() -> void:
 
 
 func _take(name: String) -> void:
+	taken.append(name)
 	flight.add_model(name, mesh(name), MOST.get(name, 1 if name.begins_with("player_") else 24), not name.begins_with("debris") and not name.begins_with("ghost_"))
 
 

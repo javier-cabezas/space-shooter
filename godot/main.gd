@@ -35,6 +35,8 @@ var stay_up := false  # the player wants no camera that goes behind the ship by 
 var presses: Array = []
 var bench: Array[float] = []
 var bench_gpu := 0.0
+var ours := 0.0  # how long the last frame spent in here, in milliseconds
+var hitches: Array[String] = []  # the frames that took much longer than they should, when measuring
 
 
 func _ready() -> void:
@@ -45,9 +47,9 @@ func _ready() -> void:
 		shots.append(float(t))
 	for p in args.get("press", "").split(",", false):
 		presses.append(p.split(":"))
-	alone = args.has("demo") or args.has("shots") or args.has("press") or args.has("bench") or DisplayServer.get_name() == "headless"
+	alone = args.has("demo") or args.has("shots") or args.has("press") or args.has("bench") or args.has("costs") or DisplayServer.get_name() == "headless"
 	keeps = args.has("keep") or not (alone or args.has("fresh") or args.has("hull") or args.has("mission") or args.has("act") or args.has("wave"))
-	stage.at_once = not shots.is_empty() or args.has("record")
+	stage.at_once = not shots.is_empty() or args.has("record") or args.has("costs")
 	add_child(view)
 	add_child(flight)
 	add_child(stage)
@@ -58,10 +60,12 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_lay_out)
 	Input.joy_connection_changed.connect(func(device: int, on: bool) -> void: if not on: controls.unplugged(device))
 	_lay_out()
+	if args.has("detail"):
+		get_viewport().mesh_lod_threshold = float(args["detail"])
 	if args.has("size"):
 		var size: PackedStringArray = args["size"].split("x")
 		get_window().size = Vector2i(int(size[0]), int(size[1]))
-	if args.has("bench"):
+	if args.has("bench") or args.has("costs"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	view.behind = args.has("behind")
@@ -148,6 +152,7 @@ func _set_graphics(to: int) -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_4X if to == 2 else Viewport.MSAA_2X
 	stage.key.shadow_enabled = to > 0
 	stage.set_quality(to)
+	flight.warm()
 	RenderingServer.directional_shadow_atlas_set_size(4096 if to == 2 else 2048, true)
 	_lay_out()
 
@@ -218,6 +223,8 @@ func _process(delta: float) -> void:
 				return
 			_advance(delta)
 			view.follow(delta, flight.ship_transform())
+	if args.has("costs") and time == 0.0:
+		args["from"] = str(float(args["costs"]) - 0.5)  # the same moment on any computer
 	if args.has("from") and time == 0.0:  # a recording that starts later
 		flight.set_sound(null)
 		while time < float(args["from"]):
@@ -227,10 +234,12 @@ func _process(delta: float) -> void:
 	if args.has("turn") and time >= float(args["turn"]):
 		view.behind = not view.behind
 		args.erase("turn")
+	var start := Time.get_ticks_usec()
 	_advance(delta)
 	stage.stock()
 	_see(delta)
 	_report(delta)
+	ours = (Time.get_ticks_usec() - start) * 0.001
 	if state.quit:
 		get_tree().quit()
 
@@ -355,10 +364,20 @@ func _report(delta: float) -> void:
 	if args.has("bench"):
 		if time > 3.0 and playing:
 			bench.append(delta)
+			if delta > 0.02:
+				hitches.append("%.1f ms (%.1f in the game's own code) at %.1f s%s" % [delta * 1000.0, ours, time, "" if stage.taken.is_empty() else ", after making ready " + ", ".join(stage.taken)])
+			stage.taken.clear()
 			bench_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 		if time >= float(args.get("seconds", "60")) + 3.0:
 			_print_bench()
 			get_tree().quit(1 if bench.is_empty() else 0)
+	elif args.has("costs") and time >= float(args["costs"]):
+		taking = true
+		var costs: Node = preload("res://costs.gd").new(self)
+		add_child(costs)
+		await costs.run()
+		_write(costs.result)
+		get_tree().quit()
 	elif args.has("seconds") and time >= float(args["seconds"]):
 		get_tree().quit()
 
@@ -379,6 +398,12 @@ func _print_bench() -> void:
 		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(),
 		get_window().size.x, get_window().size.y, roundi(get_viewport().scaling_3d_scale * 100.0), "behind" if view.behind else "above", n, total, n / total,
 		maxi(n / 100, 1) / slowest, bench[n / 2] * 1000.0, bench[n - 1] * 1000.0, bench_gpu / n]
+	if not hitches.is_empty():
+		out += "%d frames took more than 20 ms: %s\n" % [hitches.size(), "; ".join(hitches.slice(0, 20))]
+	_write(out)
+
+
+func _write(out: String) -> void:
 	print(out)
 	if args.has("report"):
 		var f := FileAccess.open(args["report"], FileAccess.READ_WRITE if FileAccess.file_exists(args["report"]) else FileAccess.WRITE)

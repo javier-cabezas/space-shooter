@@ -64,6 +64,8 @@ After `--` on the command line:
 | `--graphics=low` | that setting of the options, or `medium` or `high` |
 | `--pixels=N` | how many pixels the 3D scene may have before it is drawn smaller and sharpened up to the window, instead of what the setting has |
 | `--seconds=N`, `--bench`, `--report=FILE` | quits after that long; measures the speed with vsync off; adds the result to a file |
+| `--costs=N` | stops the flight after that many seconds and measures what each part of the picture costs on the graphics card; `--report` works with it too |
+| `--detail=N` | by how many pixels a model that is far off may differ from the full one (1 without it, 0 draws all of them in full) |
 | `--shots=6,16 --out=FOLDER --name=NAME` | saves pictures at those seconds (with `--won`, counted from the win) |
 | `--press=1:Enter,2.5:Down` | presses keys at those seconds |
 | `--dives` | with the dive and what is under the field, which are being tried out: see [`DEPTH.md`](../docs/design/DEPTH.md) |

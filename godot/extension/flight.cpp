@@ -148,12 +148,69 @@ void ShooterFlight::make_batch(Batch& b, const Ref<Mesh>& mesh, int most, bool s
     server->multimesh_set_mesh(b.multimesh, mesh->get_rid());
     server->multimesh_set_visible_instances(b.multimesh, 0);
     b.instance = server->instance_create2(b.multimesh, get_world_3d()->get_scenario());
-    // What is in it changes each frame, so its bounds would have to as well: it is always looked at instead.
-    server->instance_set_custom_aabb(b.instance, AABB(Vector3(-200, -160, -200), Vector3(400, 220, 400)));
+    AABB box = mesh->get_aabb();
+    if (const AABB own = mesh->call("get_custom_aabb"); own.has_volume()) {
+        box = own;  // what its shader makes of it
+    }
+    b.reach = static_cast<float>(box.position.abs().max(box.get_end().abs()).length());
     server->instance_geometry_set_cast_shadows_setting(
         b.instance, shadows ? RenderingServer::SHADOW_CASTING_SETTING_ON : RenderingServer::SHADOW_CASTING_SETTING_OFF);
     b.data.resize(most * 20);
     b.data.fill(0.0f);
+}
+
+void ShooterFlight::warm() {
+    for (auto& [name, batch] : models_) {
+        batch.fresh = 3;
+    }
+    for (auto& layer : layers_) {
+        for (Batch& batch : layer) {
+            batch.fresh = 3;
+        }
+    }
+}
+
+Dictionary ShooterFlight::batches() const {
+    Dictionary d;
+    for (const auto& [name, batch] : models_) {
+        if (batch.count > 0) {
+            d[String(name.c_str())] = batch.count;
+        }
+    }
+    for (std::size_t layer = 0; layer < layers_.size(); ++layer) {
+        for (std::size_t i = 0; i < layers_[layer].size(); ++i) {
+            if (layers_[layer][i].count > 0) {
+                d[String(std::format("pictures {} {}", layer, i).c_str())] = layers_[layer][i].count;
+            }
+        }
+    }
+    d["lights"] = std::min({static_cast<int64_t>(glows_.size()), static_cast<int64_t>(lights_.size()), static_cast<int64_t>(most_lights_)});
+    return d;
+}
+
+void ShooterFlight::leave_out(const String& batch, bool out) {
+    const auto set = [&](const Batch& b) {
+        if (b.multimesh.is_valid()) {
+            RenderingServer::get_singleton()->multimesh_set_visible_instances(b.multimesh, out ? 0 : b.count);
+        }
+    };
+    if (batch == "lights") {
+        for (std::size_t i = 0; i < lights_.size(); ++i) {
+            lights_[i]->set_visible(!out && i < glows_.size() && static_cast<int>(i) < most_lights_);
+        }
+        return;
+    }
+    if (const auto it = models_.find(std::string_view(batch.utf8().get_data())); it != models_.end()) {
+        set(it->second);
+        return;
+    }
+    for (std::size_t layer = 0; layer < layers_.size(); ++layer) {
+        for (std::size_t i = 0; i < layers_[layer].size(); ++i) {
+            if (batch == String(std::format("pictures {} {}", layer, i).c_str())) {
+                set(layers_[layer][i]);
+            }
+        }
+    }
 }
 
 void ShooterFlight::load_pictures(const String& manifest, const Array& sizes) {
@@ -508,6 +565,10 @@ void ShooterFlight::push(Batch& b, const Transform3D& at, const std::array<float
     }
     to = std::ranges::copy(colour, to).out;
     std::ranges::copy(custom, to);
+    const auto wide = static_cast<real_t>(b.reach) * std::max({at.basis.get_column(0).length(), at.basis.get_column(1).length(), at.basis.get_column(2).length()});
+    const Vector3 around(wide, wide, wide);
+    b.low = b.count == 0 ? at.origin - around : b.low.min(at.origin - around);
+    b.high = b.count == 0 ? at.origin + around : b.high.max(at.origin + around);
     ++b.count;
 }
 
@@ -516,9 +577,18 @@ void ShooterFlight::upload(Batch& b) {
         return;
     }
     RenderingServer* server = RenderingServer::get_singleton();
+    if (b.fresh > 0) {
+        --b.fresh;
+        if (b.count == 0) {
+            push(b, {Basis().scaled(Vector3(1, 1, 1) * 1e-4f), eye_ + right_.cross(down_) * 30.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.5f, 0.0f, 0.0f, 0.0f});
+        }
+    }
     if (b.count > 0) {
         server->multimesh_set_buffer(b.multimesh, b.data);
+        // Where they are: it is not drawn when none is in view, and in less detail the farther off the nearest is.
+        server->instance_set_custom_aabb(b.instance, AABB(b.low, b.high - b.low));
     }
+    server->instance_set_visible(b.instance, b.count > 0);
     server->multimesh_set_visible_instances(b.multimesh, b.count);
 }
 
@@ -666,7 +736,7 @@ void ShooterFlight::place_lights() {
     std::ranges::sort(glows_, std::ranges::greater{}, [](const Glow& g) { return g.energy * g.range; });
     for (std::size_t i = 0; i < lights_.size(); ++i) {
         OmniLight3D* light = lights_[i];
-        const bool on = i < glows_.size();
+        const bool on = i < glows_.size() && static_cast<int>(i) < most_lights_;
         light->set_visible(on);
         if (on) {
             const Glow& g = glows_[i];
@@ -1426,6 +1496,10 @@ void ShooterFlight::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_sound", "sound"), &ShooterFlight::set_sound);
     ClassDB::bind_method(D_METHOD("set_camera", "camera"), &ShooterFlight::set_camera);
     ClassDB::bind_method(D_METHOD("set_resting_eye", "eye"), &ShooterFlight::set_resting_eye);
+    ClassDB::bind_method(D_METHOD("set_most_lights", "most"), &ShooterFlight::set_most_lights);
+    ClassDB::bind_method(D_METHOD("warm"), &ShooterFlight::warm);
+    ClassDB::bind_method(D_METHOD("batches"), &ShooterFlight::batches);
+    ClassDB::bind_method(D_METHOD("leave_out", "batch", "out"), &ShooterFlight::leave_out);
     ClassDB::bind_method(D_METHOD("set_far_shift", "by"), &ShooterFlight::set_far_shift);
     ClassDB::bind_method(D_METHOD("advance", "delta", "axes", "held", "pressed"), &ShooterFlight::advance);
     ClassDB::bind_method(D_METHOD("open", "options"), &ShooterFlight::open);
