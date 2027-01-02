@@ -589,6 +589,8 @@ private:
     void damage_lane_thing(LaneThing& t, float damage, bool hers = false);
     /// Whether something in the lane stops this shot, which is used up if so.
     bool lane_stops(Bullet& b);
+    /// The closed doors at the end of a race stop it, under the field too.
+    bool door_stops(Bullet& b);
     // The squadron, Wren's targets and Kane's lights (world_squad.cpp).
     /// Who joins or leaves with wave `wave` of the script, and the lights that come with it.
     void muster(MissionState& m, int wave);

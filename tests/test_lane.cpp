@@ -488,3 +488,17 @@ TEST_CASE("the doors stop shots, and the gap between them doesn't") {
     w.tick({});
     CHECK(std::ranges::count_if(w.bullets(), [](const Bullet& b) { return !b.dead; }) == 1);
 }
+
+TEST_CASE("the doors stop a shot that is fired from under the field too", "[dive]") {
+    for (const float x : {80.0f, 300.0f}) {  // against a leaf, and through the gap
+        World w = at_the_doors(60.0f);
+        w.set_dives(true);
+        Bullet b;
+        b.pos = {x, Lane::kDoorY + Lane::kDoorHalf + 20.0f};
+        b.vel = {0.0f, -600.0f};
+        b.low = true;
+        w.add_bullet(b);
+        run(w, 0.15f);
+        CHECK(w.bullets().empty() == (x < 300.0f));
+    }
+}

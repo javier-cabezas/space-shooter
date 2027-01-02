@@ -811,9 +811,10 @@ void ShooterFlight::paint_blast_light() {
         const Vec2 size = f.kind == BulletKind::Flak ? Vec2{0.75f, 0.62f} : Vec2{0.42f, 0.55f};
         const float heading = p.facing() + f.heading;
         const Vec2 at = p.mount(f.at);
-        glow(1, at, 17.0f, tint, 0.55f * left);
+        const float depth = world()->dive().depth;
+        draw(1, "glow", at, {.scale = both(17.0f / 24.0f), .tint = tint, .alpha = 0.55f * left, .facing = true, .depth = depth});
         draw(1, "flash", at + from_angle(heading, 15.0f * size.y - 4.0f),
-             {.scale = size * (0.7f + 0.3f * left), .angle = heading, .tint = mix(tint, {}, 0.35f), .alpha = 0.9f * left});
+             {.scale = size * (0.7f + 0.3f * left), .angle = heading, .tint = mix(tint, {}, 0.35f), .alpha = 0.9f * left, .depth = depth});
         shine(at + from_angle(heading, 12.0f), 9.0f, tint, 1.8f * left, 60.0f);
     }
 }
@@ -848,9 +849,11 @@ void ShooterFlight::paint_enemies() {
         const std::string_view machine = v != nullptr && v->kind == e.kind ? v->sprite : e.kind == EnemyKind::Sentry && e.phase > 0.0f ? "sentry_blue" : e.spec().sprite;
         // They climb up to the field as they come in over its top edge.
         const float height = -std::clamp(-e.pos.y, 0.0f, 120.0f) * 0.9f;
+        const float deep = smooth(e.depth);
         if (e.elite) {
+            level_ = deep;
             const float pulse = 0.5f + 0.5f * std::sin(time * 4.0f);
-            glow(0, e.pos, e.radius() * (4.0f + 0.4f * pulse), kGold, 0.45f);
+            draw(0, "glow", e.pos, {.scale = both(e.radius() * (4.0f + 0.4f * pulse) / 24.0f), .tint = kGold, .alpha = 0.45f, .facing = true, .depth = deep});
             const float r = e.radius() + 9.0f;
             for (const float start : {0.0f, kPi}) {
                 for (int i = 0; i < 8; ++i) {
@@ -858,9 +861,9 @@ void ShooterFlight::paint_enemies() {
                     line(1, e.pos + from_angle(a, r), e.pos + from_angle(a + 0.2f, r), 2.5f, kGold, 0.9f);
                 }
             }
+            level_ = 0.0f;
         }
         // What comes up from below gathers way, lifts its nose and levels out on the field.
-        const float deep = smooth(e.depth);
         const float climb = e.depth < 1.0f ? std::sin(kPi * e.depth) * 0.5f : 0.0f;
         Transform3D at = pose(e.pos, e.facing, bank, climb, scale, height);
         if (e.kind == EnemyKind::Mine) {
@@ -923,7 +926,8 @@ void ShooterFlight::paint_enemies() {
         }
 
         // Its life.
-        if (e.kind != EnemyKind::Mine && e.kind != EnemyKind::Captain && e.targetable()) {
+        if (e.kind != EnemyKind::Mine && e.kind != EnemyKind::Captain && e.on_screen()) {
+            level_ = deep;
             const float wide = std::clamp(e.radius() * 1.7f, 24.0f, 72.0f);
             const float h = e.elite || e.kind == EnemyKind::Sentry ? 5.0f : 3.0f;
             const float y = std::max(e.pos.y - e.radius() - (e.elite ? 24.0f : 13.0f), e.elite ? 15.0f : 5.0f);
@@ -943,6 +947,7 @@ void ShooterFlight::paint_enemies() {
             if (e.kind == EnemyKind::Warden && e.shield > 0.0f && e.max_shield > 0.0f) {
                 bar(y + h + 2.0f, 2.0f, e.shield / e.max_shield, {0.43f, 0.86f, 1.0f});
             }
+            level_ = 0.0f;
         }
     }
     seen_ = std::move(now);
@@ -1262,8 +1267,8 @@ void ShooterFlight::paint_shots() {
         const bool ours = b.wing < 0;
         const Tint tint = ours ? Tint{} : Tint{0.3f, 1.0f, 0.85f};
         const float alpha = ours ? 1.0f : 0.75f;
-        // Fired on the way down, a shot leaves from where the ship is and is at the bottom a little ahead of it.
-        const float low = !b.low ? 0.0f : std::lerp(world()->dive().depth, 1.0f, std::clamp((b.pos - world()->player().position()).length() / 160.0f, 0.0f, 1.0f));
+        // Fired on the way down, a shot leaves from where the ship is and is at the bottom a little ahead of it. There it stays.
+        const float low = !b.low ? 0.0f : std::lerp(world()->dive().depth, 1.0f, std::clamp(b.age * b.vel.length() / 160.0f, 0.0f, 1.0f));
         switch (b.kind) {
             case BulletKind::Laser: draw(1, "laser", b.pos, {.scale = {0.8f * size, 0.72f * size}, .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;
             case BulletKind::Flak: draw(1, "flak", b.pos, {.scale = both(0.85f * size), .angle = heading, .tint = tint, .alpha = alpha, .depth = low}); break;

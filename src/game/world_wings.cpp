@@ -334,7 +334,7 @@ void World::drift_yard(MissionState& m, float dt) {
         p.age += dt;
         p.free = std::max(p.free - dt, 0.0f);
         p.pos += p.vel * dt;
-        if (player_.alive() && m.outcome == MissionState::Outcome::Flying && !y.carried && p.free <= 0.0f) {
+        if (player_on_field() && m.outcome == MissionState::Outcome::Flying && !y.carried && p.free <= 0.0f) {
             float anchor = 0.0f;
             tractor(p.pos, anchor, LoosePart::kRadius, dt);
         }

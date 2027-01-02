@@ -1825,7 +1825,9 @@ void World::resolve_collisions() {
 
     for (auto& b : bullets_) {
         if (b.low && !b.dead) {
-            strike_below(b);
+            if (!door_stops(b)) {
+                strike_below(b);
+            }
             continue;
         }
         if (b.dead || lane_stops(b) || patch_stops(b) || recorder_stops(b) || welder_stops(b)) {

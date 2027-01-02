@@ -70,7 +70,7 @@ func _ready() -> void:
 			view.behind = file.get_value("camera", "behind", false)
 	flight.open({
 		"seed": int(args["seed"]) if args.has("seed") else int(Time.get_unix_time_from_system()),
-		"demo": args.has("demo"), "full": args.has("full"), "graphics": ["low", "medium", "high"].find(args.get("graphics", "")), "dives": args.has("dives"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
+		"demo": args.has("demo"), "full": args.has("full"), "graphics": ["low", "medium", "high"].find(str(args.get("graphics", "")).to_lower()), "dives": args.has("dives"), "keep": keeps, "hull": args.get("hull", ""), "act": int(args.get("act", "0")), "wave": int(args.get("wave", "1")),
 		"mission": args.get("mission", "tryouts" if args.has("act") else ""),
 	})
 	state = flight.state()
